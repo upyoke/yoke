@@ -146,9 +146,10 @@ def writable_manifest(manifest: dict[str, Any], tracked: TrackedPaths) -> dict[s
         section = manifest.get(key)
         if isinstance(section, dict):
             view[key] = {rel: value for rel, value in section.items() if not tracked.covers(rel)}
-    created = manifest.get("created_settings_files")
-    if isinstance(created, list):
-        view["created_settings_files"] = [rel for rel in created if not tracked.covers(rel)]
+    for key in ("created_settings_files", "created_strategy_files"):
+        created = manifest.get(key)
+        if isinstance(created, list):
+            view[key] = [rel for rel in created if not tracked.covers(rel)]
     if tracked.covers(CLAUDE_LOCAL_SETTINGS_REL):
         view.pop("settings_permissions", None)
         view.pop(settings_status_line.STATUS_LINE_MANIFEST_KEY, None)

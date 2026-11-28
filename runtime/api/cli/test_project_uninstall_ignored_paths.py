@@ -86,24 +86,29 @@ def test_removal_commits_nothing_and_tracks_no_ignored_path(checkout):
     assert not git(checkout, "ls-files", "--", *IGNORED, *strategy)
 
 
-def test_strategy_documents_stay_on_disk_and_untracked(checkout):
+def test_created_views_go_and_an_edited_one_stays_untracked(checkout):
     strategy = _strategy_paths(checkout)
+    edited, *untouched = strategy
+    (checkout / edited).write_text("# my plan\n")
     report = uninstall(checkout)
-    assert report["strategy_files_preserved"] == strategy
-    assert _strategy_paths(checkout) == strategy
+    # Install recorded creating every view; only the untouched ones leave.
+    assert report["strategy_files_removed"] == untouched
+    assert report["strategy_files_preserved"] == [edited]
+    assert _strategy_paths(checkout) == [edited]
     assert not git(checkout, "ls-files", "--", *strategy)
     assert not git(checkout, "ls-tree", "-r", "--name-only", "HEAD", ".yoke/strategy")
 
 
 def test_check_previews_the_kept_strategy_views_the_real_run_names(checkout):
-    strategy = _strategy_paths(checkout)
+    edited = _strategy_paths(checkout)[0]
+    (checkout / edited).write_text("# my plan\n")
     status = git(checkout, "status", "--porcelain", "--untracked-files=all")
     check = uninstall(checkout, check=True)
-    # The check changes nothing and names what the real run keeps.
+    # The check changes nothing and plans what the real run does.
     assert git(checkout, "status", "--porcelain", "--untracked-files=all") == status
-    assert _strategy_paths(checkout) == strategy
     report = uninstall(checkout)
-    assert check["strategy_files_preserved"] == report["strategy_files_preserved"] == strategy
+    assert check["strategy_files_removed"] == report["strategy_files_removed"]
+    assert check["strategy_files_preserved"] == report["strategy_files_preserved"] == [edited]
     kept = [w for w in report["warnings"] if w.startswith("project_uninstall_strategy_views_kept")]
     assert check["warnings"] == kept and len(kept) == 1
 

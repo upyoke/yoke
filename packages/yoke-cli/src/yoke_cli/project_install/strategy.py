@@ -147,6 +147,30 @@ def _bodies_match(current_text: str, new_text: str) -> bool:
         return False
 
 
+CREATED_KEY = "created_strategy_files"
+
+
+def absent_views(repo_root: Path, entries: List[Dict[str, str]]) -> List[str]:
+    """Views this run would create: their path holds nothing yet."""
+    return [
+        entry["path"] for entry in entries
+        if not (repo_root / entry["path"]).exists() and not (repo_root / entry["path"]).is_symlink()
+    ]
+
+
+def created_views(
+    absent: Iterable[str], written: Iterable[str], prior: Iterable[str], strategy_map: Dict[str, str]
+) -> List[str]:
+    """The views an install created, kept across repeat installs.
+
+    A path enters only when this run wrote it where nothing was; a view the
+    checkout already had, even byte-identical, never does. A manifest without
+    the record (an older install) proves no creation.
+    """
+    made = (set(absent) & set(written)) | set(prior)
+    return sorted(rel for rel in made if rel in strategy_map)
+
+
 def strategy_mutation_paths(entries: List[Dict[str, str]]) -> List[str]:
     """All authoritative and opposite-location paths an apply can mutate."""
     paths: List[str] = []
@@ -162,6 +186,9 @@ def strategy_mutation_paths(entries: List[Dict[str, str]]) -> List[str]:
 
 
 __all__ = [
+    "CREATED_KEY",
+    "absent_views",
+    "created_views",
     "STRATEGY_INSTALL_POLICY",
     "apply_strategy_files",
     "assert_safe_strategy_paths",

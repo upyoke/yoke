@@ -48,6 +48,30 @@ def kept_warnings(root: Path) -> list[str]:
     return warnings
 
 
+def removable_strategy_views(root: Path, manifest: dict) -> list[str]:
+    """Untracked views this install created that still match their render.
+
+    Creation comes from the manifest's ``created_strategy_files`` record and
+    content from its hash; edited, pre-existing, tracked and unrecorded views
+    are not listed, so they stay.
+    """
+    from yoke_cli.project_install.files import sha256_text
+
+    records = dict(manifest.get("strategy_files") or {})
+    removable: list[str] = []
+    for rel in manifest.get("created_strategy_files") or []:
+        target = root / rel
+        if rel not in records or target.is_symlink() or not target.is_file():
+            continue
+        try:
+            current = target.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if sha256_text(current) == records[rel]:
+            removable.append(rel)
+    return sorted(removable)
+
+
 def strategy_kept_warning(paths: list[str]) -> str:
     return (
         "project_uninstall_strategy_views_kept: "
