@@ -1,25 +1,26 @@
-"""Yoke-managed permissions region inside ``.claude/settings.json``.
+"""Yoke's Claude permissions in the checkout's ``.claude/settings.local.json``.
 
-The bundle's hook subtree flows through :mod:`hooks`; this module owns the
-sibling ``permissions.allow`` list and the ``autoMemoryEnabled`` flag that the
-documented autonomous + streaming flow needs (without them a fresh project
-prompts on every ``Bash`` / ``Write`` / ``Edit`` / ``Monitor`` call, stalling
-the flow). It follows the same "manage exactly our region, never the operator's
-keys" contract as the hook merge:
+Claude reads the local settings file beside the project's
+``.claude/settings.json`` and merges it over that file. The local file is
+listed in the clone's ``.git/info/exclude`` and is never committed, so
+seeding it changes no tracked file. On native Windows a linked lane needs
+its own copy (YOK-5675), which lane preparation seeds from the checkout's.
+This module owns the ``permissions.allow`` list and the ``autoMemoryEnabled``
+flag the documented autonomous + streaming flow needs (without them a fresh
+project prompts on every ``Bash`` / ``Write`` / ``Edit`` / ``Monitor`` call):
 
 * ``permissions.allow`` — union in the entries Yoke renders and remove the
   entries a previous install recorded that the current bundle no longer
-  renders; an entry Yoke never recorded is operator-authored and is never
+  renders; an entry Yoke never recorded is the person's and is never
   removed or reordered, and refresh is idempotent.
-* ``autoMemoryEnabled`` — seed to the bundle value only when the key is absent;
-  an operator's explicit choice is never overwritten.
+* ``autoMemoryEnabled`` — seed to the bundle value only when neither the
+  local file nor the team's ``.claude/settings.json`` sets it; the local
+  value would outrank the team's, so a team or person choice always wins.
 
 The install manifest records the full allow set this pass renders
-(``rendered_allow``) and whether it seeded the flag, so the next refresh can
-retire entries Yoke stopped rendering and uninstall removes the recorded set.
-File creation/deletion of ``.claude/settings.json`` itself is
-owned by :mod:`hooks` (the hook merge always runs first and creates it); this
-pass only mutates the region when the file already exists in the normal flow.
+(``rendered_allow``), whether it seeded the flag and whether it created the
+file, so the next refresh can retire entries Yoke stopped rendering and
+uninstall removes exactly what Yoke wrote.
 """
 
 from __future__ import annotations
@@ -31,6 +32,9 @@ from typing import Any, Dict, List, Optional, Tuple
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_cli.project_install.files import assert_resolved_targets_within, remove_empty_parents
 from yoke_cli.project_install.hooks import CLAUDE_SETTINGS_REL
+
+#: The excluded per-checkout settings file Yoke seeds.
+CLAUDE_LOCAL_SETTINGS_REL = ".claude/settings.local.json"
 
 # Bundle key carrying the managed permissions region.
 MANAGED_PERMISSIONS_KEY = "claude_settings_permissions"
@@ -76,10 +80,16 @@ def _validate(managed: Any) -> Tuple[List[str], Optional[bool]]:
     return list(allow), auto
 
 
+def team_settings(repo_root: Path) -> Dict[str, Any]:
+    """The project's ``.claude/settings.json``, read only; ``{}`` when absent."""
+    return _load(repo_root / CLAUDE_SETTINGS_REL) or {}
+
+
 def _plan(
     payload: Optional[Dict[str, Any]],
     managed: Dict[str, Any],
     prior_record: Optional[Dict[str, Any]],
+    team: Optional[Dict[str, Any]] = None,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """Return (new_payload, record) — pure, no IO.
 
@@ -104,7 +114,7 @@ def _plan(
     permissions["allow"] = kept + added
     payload["permissions"] = permissions
     set_auto = False
-    if auto_wanted is not None and "autoMemoryEnabled" not in payload:
+    if auto_wanted is not None and "autoMemoryEnabled" not in {**(team or {}), **payload}:
         payload["autoMemoryEnabled"] = auto_wanted
         set_auto = True
     record = {
@@ -142,7 +152,7 @@ def apply_settings_permissions(
     managed: Optional[Dict[str, Any]],
     prior_record: Optional[Dict[str, Any]] = None,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """Reconcile our permissions region into ``.claude/settings.json``.
+    """Reconcile our permissions region into ``.claude/settings.local.json``.
 
     Returns ``(record, report)``. ``record`` (manifest-persisted) carries the
     full rendered allow set so the next refresh retires what Yoke stops
@@ -153,13 +163,15 @@ def apply_settings_permissions(
         return {}, {"actions": [], "changed": False}
     assert_resolved_targets_within(
         repo_root,
-        [CLAUDE_SETTINGS_REL],
+        [CLAUDE_LOCAL_SETTINGS_REL, CLAUDE_SETTINGS_REL],
         context="settings permissions mutation",
     )
-    target = repo_root / CLAUDE_SETTINGS_REL
+    target = repo_root / CLAUDE_LOCAL_SETTINGS_REL
     payload = _load(target)
     created_file = payload is None
-    new_payload, current = _plan(payload, managed, prior_record)
+    new_payload, current = _plan(
+        payload, managed, prior_record, team_settings(repo_root)
+    )
     changed = _changes(current) or created_file
     prior = prior_record if isinstance(prior_record, dict) else {}
     record = {
@@ -175,11 +187,11 @@ def apply_settings_permissions(
     if changed:
         _write(target, new_payload)
         action = (
-            f"Updated: {CLAUDE_SETTINGS_REL} ({_summary(current, preview=False)}; "
+            f"Updated: {CLAUDE_LOCAL_SETTINGS_REL} ({_summary(current, preview=False)}; "
             "your other settings preserved)"
         )
     else:
-        action = f"Exists: {CLAUDE_SETTINGS_REL} (Yoke tool permissions up to date)"
+        action = f"Exists: {CLAUDE_LOCAL_SETTINGS_REL} (Yoke tool permissions up to date)"
     return record, {"actions": [action], "changed": changed}
 
 
@@ -191,17 +203,19 @@ def preview_settings_permissions(
     """Plan the permissions mutation without writing (review/preview)."""
     if not managed:
         return {"actions": [], "would_change": False}
-    target = repo_root / CLAUDE_SETTINGS_REL
+    target = repo_root / CLAUDE_LOCAL_SETTINGS_REL
     payload = _load(target)
-    _new_payload, record = _plan(payload, managed, prior_record)
+    _new_payload, record = _plan(
+        payload, managed, prior_record, team_settings(repo_root)
+    )
     would_change = _changes(record) or payload is None
     if would_change:
         line = (
-            f"Would update: {CLAUDE_SETTINGS_REL} ({_summary(record, preview=True)}; "
+            f"Would update: {CLAUDE_LOCAL_SETTINGS_REL} ({_summary(record, preview=True)}; "
             "your other settings preserved)"
         )
     else:
-        line = f"Would keep: {CLAUDE_SETTINGS_REL} (Yoke tool permissions up to date)"
+        line = f"Would keep: {CLAUDE_LOCAL_SETTINGS_REL} (Yoke tool permissions up to date)"
     return {"actions": [line], "would_change": would_change}
 
 
@@ -211,18 +225,17 @@ def remove_settings_permissions(
 ) -> Dict[str, Any]:
     """Uninstall pass: remove the recorded allow set and the flag we seeded.
 
-    Runs BEFORE the hook de-merge so that, once our region is gone, the hook
-    de-merge's "delete when only an empty hooks block remains" check can fire.
-    Deletes the file itself only if this pass created it and nothing remains.
+    Runs after the status line removal, so the file Yoke created is deleted
+    once nothing of anyone's remains in it.
     """
     if not record:
         return {"removed_allow": [], "unset_auto_memory": False, "deleted_file": False}
     assert_resolved_targets_within(
         repo_root,
-        [CLAUDE_SETTINGS_REL],
+        [CLAUDE_LOCAL_SETTINGS_REL],
         context="settings permissions removal",
     )
-    target = repo_root / CLAUDE_SETTINGS_REL
+    target = repo_root / CLAUDE_LOCAL_SETTINGS_REL
     payload = _load(target)
     if payload is None:
         return {"removed_allow": [], "unset_auto_memory": False, "deleted_file": False}
@@ -247,7 +260,7 @@ def remove_settings_permissions(
     deleted_file = False
     if record.get("created_file") and not payload:
         target.unlink()
-        remove_empty_parents(repo_root, CLAUDE_SETTINGS_REL)
+        remove_empty_parents(repo_root, CLAUDE_LOCAL_SETTINGS_REL)
         deleted_file = True
     elif removed or unset_auto:
         _write(target, payload)
@@ -259,9 +272,10 @@ def remove_settings_permissions(
 
 
 __all__ = [
-    "CLAUDE_SETTINGS_REL",
+    "CLAUDE_LOCAL_SETTINGS_REL",
     "MANAGED_PERMISSIONS_KEY",
     "apply_settings_permissions",
     "preview_settings_permissions",
     "remove_settings_permissions",
+    "team_settings",
 ]

@@ -137,6 +137,7 @@ def test_cursor_imported_user_claude_hook_steps_aside_for_cursor_owner(tmp_path)
     hooks = {
         "sessionStart": [{"command": f"{owned} SessionStart"}],
         "beforeShellExecution": [{"command": f"{owned} PreToolUse"}],
+        "preToolUse": [{"command": f"{owned} PreToolUse", "matcher": "^(?!Shell$).+$"}],
     }
     (home / ".cursor/hooks.json").write_text(json.dumps({"version": 1, "hooks": hooks}))
     env = {

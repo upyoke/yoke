@@ -136,21 +136,23 @@ def plan(
         if planned["deleted_file"]:
             add(rel, None)
     claude = preflight["hook_plans"].get(".claude/settings.json")
-    payload = claude["payload"] if claude else None
+    team = (claude["payload"] if claude else None) or {}
+    local_rel = settings_permissions.CLAUDE_LOCAL_SETTINGS_REL
+    payload = settings_permissions._load(root / local_rel)
     permissions = bundle.get("claude_settings_permissions")
     if permissions:
         payload, _ = settings_permissions._plan(
-            payload, permissions, prior.get("settings_permissions")
+            payload, permissions, prior.get("settings_permissions"), team
         )
-        json_state(".claude/settings.json", payload)
+        json_state(local_rel, payload)
     status = bundle.get(settings_status_line.MANAGED_STATUS_LINE_KEY)
     if status and (
-        settings_status_line._seeds(payload)
+        settings_status_line._seeds(payload, team)
         or (prior.get("settings_status_line") or {}).get("seeded")
     ):
         payload = dict(payload or {})
         payload["statusLine"] = settings_status_line._validate(status)
-        json_state(".claude/settings.json", payload)
+        json_state(local_rel, payload)
     for region, _, payload, _ in cursor_permissions._region_plans(root):
         json_state(region.rel, payload)
     for entry in (

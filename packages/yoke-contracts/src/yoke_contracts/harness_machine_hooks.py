@@ -29,6 +29,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Optional
 
+from yoke_contracts.agent_rules_pointer import (
+    CLAUDE_PERSONAL_RULES_CHANNEL,
+    CURSOR_SANDBOX_READ_CHANNEL,
+    ORIENTATION_CHANNEL,
+)
 from yoke_contracts.hook_runner.config_owner import (
     CLAUDE_USER_CONFIG_OWNER,
     CODEX_USER_CONFIG_OWNER,
@@ -99,6 +104,9 @@ class HarnessMachineHooks:
     # writes none. Every hook budget stays below the shortest of these.
     hook_timeout_seconds: int
     windows_hook_shell: WindowsHookShell
+    # Where the agent-rules pointer reaches this harness's sessions
+    # (yoke_contracts.agent_rules_pointer); orientation reaches every one.
+    rules_channels: tuple[str, ...] = (ORIENTATION_CHANNEL,)
     deferrals: tuple[str, ...] = ()
 
     def home_path(self, environ: Optional[Mapping[str, str]] = None) -> Path:
@@ -141,6 +149,7 @@ class HarnessMachineHooks:
             "trust": self.trust,
             "hook_timeout_seconds": self.hook_timeout_seconds,
             "windows_hook_shell": self.windows_hook_shell,
+            "rules_channels": list(self.rules_channels),
             "deferrals": list(self.deferrals),
         }
 
@@ -172,6 +181,9 @@ HARNESS_MACHINE_HOOKS: Mapping[str, HarnessMachineHooks] = {
         hook_timeout_seconds=600,
         # Git Bash when installed, else Windows PowerShell (Claude Code hooks docs).
         windows_hook_shell="powershell",
+        # YOK-5675: a rules file reached generic and named children; the
+        # SessionStart pointer alone did not reliably force the read.
+        rules_channels=(ORIENTATION_CHANNEL, CLAUDE_PERSONAL_RULES_CHANNEL),
     ),
     "codex": HarnessMachineHooks(
         harness_id="codex",
@@ -227,6 +239,9 @@ HARNESS_MACHINE_HOOKS: Mapping[str, HarnessMachineHooks] = {
         hook_timeout_seconds=30,
         # Cursor hooks docs: the desktop app runs hook commands through PowerShell.
         windows_hook_shell="powershell",
+        # YOK-5677: a workspace Read boundary blocks the installed rules file
+        # until it is on the sandbox Read Allowlist.
+        rules_channels=(ORIENTATION_CHANNEL, CURSOR_SANDBOX_READ_CHANNEL),
     ),
 }
 

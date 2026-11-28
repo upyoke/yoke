@@ -1,4 +1,4 @@
-"""Installing Claude's status line into a project without taking it over.
+"""Seeding Claude's status line in a checkout's local settings without taking it over.
 
 Claude allows one status line per session and it is the only surface that
 states the served context window, so this pass has to do two things that
@@ -23,7 +23,8 @@ from yoke_cli.project_install.settings_status_line import (
 
 
 _MANAGED = {"type": "command", "command": "/bin/sh -c 'yoke hook status-line'"}
-_SETTINGS = ".claude/settings.json"
+_SETTINGS = ".claude/settings.local.json"
+_TEAM = ".claude/settings.json"
 
 
 def _write_settings(root: Path, payload: dict) -> Path:
@@ -135,3 +136,19 @@ def test_no_managed_region_is_a_no_op(tmp_path: Path) -> None:
 
     assert record == {}
     assert not report["changed"]
+
+
+def test_a_team_status_line_is_never_overridden_locally(tmp_path: Path) -> None:
+    """The local file outranks the team's, so a team line blocks the seed."""
+    theirs = {"type": "command", "command": "team-statusline.sh"}
+    team = tmp_path / _TEAM
+    team.parent.mkdir(parents=True)
+    team.write_text(json.dumps({"statusLine": theirs}), encoding="utf-8")
+
+    record, report = apply_settings_status_line(tmp_path, _MANAGED)
+
+    assert record == {"seeded": False}
+    assert not report["changed"]
+    assert not (tmp_path / _SETTINGS).exists()
+    assert "unattested" in report["actions"][0]
+    assert not preview_settings_status_line(tmp_path, _MANAGED)["would_change"]

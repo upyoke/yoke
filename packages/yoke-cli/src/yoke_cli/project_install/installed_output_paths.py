@@ -50,10 +50,6 @@ def owned_paths(report: Mapping[str, Any] | None) -> list[str]:
         paths.append(YOKE_GITIGNORE_REL)
     if report.get("skill_discovery_ignored"):
         paths.append(GITIGNORE_REL)
-    if report.get("settings_permissions_actions") or report.get(
-        "settings_status_line_actions"
-    ):
-        paths.append(HOOK_SETTINGS[0])
     if report.get("cursor_permissions_actions"):
         paths.extend(CURSOR_CONFIG_RELS)
     exceptions = report.get("file_line_managed_exceptions") or {}
