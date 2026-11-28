@@ -8,10 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from yoke_contracts.project_contract.managed_block import (
-    MANAGED_BLOCK_BEGIN,
-    MANAGED_BLOCK_END,
-)
 from yoke_core.domain import install_bundle_tree_build as build
 from yoke_core.domain.install_bundle import INSTALL_BUNDLE_SOURCE_DIRS
 from yoke_core.domain.install_bundle_sources import INSTALL_BUNDLE_SOURCE_FILES
@@ -37,11 +33,7 @@ def _seed_sources(root: Path) -> None:
             (d / "content.md").write_text(f"# {rel}\n", encoding="utf-8")
     for rel in INSTALL_BUNDLE_SOURCE_FILES:
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
-        (root / rel).write_text(
-            f"# {rel}\n{MANAGED_BLOCK_BEGIN}\nuniversal\n"
-            f"{MANAGED_BLOCK_END}\n# Yoke Repo Internals\nprivate\n",
-            encoding="utf-8",
-        )
+        (root / rel).write_text(f"# {rel}\nuniversal\n", encoding="utf-8")
 
 
 def _snapshot(root: Path) -> dict:
@@ -71,19 +63,19 @@ def test_write_tree_builds_a_byte_exact_tree(tmp_path) -> None:
     assert (dest / build.PACKAGE_MARKER).read_bytes() == build.PACKAGE_MARKER_BYTES
 
 
-def test_agents_md_ships_only_the_managed_region(tmp_path) -> None:
+def test_build_ships_source_files_verbatim_and_reads_no_root_agents_md(
+    tmp_path,
+) -> None:
     _seed_sources(tmp_path)
+    (tmp_path / "AGENTS.md").write_text("# Repo-only rules\nprivate\n")
 
     files = bundle_files(target_root=tmp_path)
+    (tmp_path / "AGENTS.md").unlink()
 
+    assert "AGENTS.md" not in files
+    assert bundle_files(target_root=tmp_path) == files
     for rel in INSTALL_BUNDLE_SOURCE_FILES:
-        source = (tmp_path / rel).read_bytes()
-        if rel != "AGENTS.md":
-            assert files[rel] == source
-            continue
-        text = files[rel].decode("utf-8")
-        assert text.endswith(f"{MANAGED_BLOCK_END}\n")
-        assert "Yoke Repo Internals" not in text
+        assert files[rel] == (tmp_path / rel).read_bytes()
 
 
 def test_source_symlink_ships_as_a_regular_file(tmp_path) -> None:
@@ -142,14 +134,6 @@ def test_missing_root_source_file_refuses(tmp_path) -> None:
     (tmp_path / INSTALL_BUNDLE_SOURCE_FILES[0]).unlink()
 
     with pytest.raises(InstallBundleTreeError, match="source file is missing"):
-        bundle_files(target_root=tmp_path)
-
-
-def test_root_source_file_without_shipping_boundary_is_refused(tmp_path) -> None:
-    _seed_sources(tmp_path)
-    (tmp_path / INSTALL_BUNDLE_SOURCE_FILES[0]).write_text("# no managed block\n")
-
-    with pytest.raises(InstallBundleTreeError, match="lacks managed-block boundary"):
         bundle_files(target_root=tmp_path)
 
 

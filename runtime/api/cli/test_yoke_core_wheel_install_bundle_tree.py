@@ -3,7 +3,7 @@
 The repository commits only the sources; ``packages/yoke-core/setup.py``
 builds ``yoke_core/install_bundle_tree`` into the wheel. This proof compares
 the wheel with an independent oracle: the tracked source files, symlinks
-followed, plus the managed region of each root doctrine file.
+followed, plus the declared source files, byte for byte.
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ from pathlib import Path
 
 import pytest
 
-from yoke_contracts.project_contract.managed_block import MANAGED_BLOCK_END
 from yoke_core.domain.install_bundle import INSTALL_BUNDLE_SOURCE_DIRS
 from yoke_core.domain.install_bundle_sources import INSTALL_BUNDLE_SOURCE_FILES
 
@@ -39,12 +38,8 @@ def _expected_tree() -> dict[str, bytes]:
         for path in _tracked(rel):
             if (REPO_ROOT / path).is_file():
                 expected[path] = (REPO_ROOT / path).read_bytes()
-    marker = MANAGED_BLOCK_END.encode("utf-8")
     for rel in INSTALL_BUNDLE_SOURCE_FILES:
-        data = (REPO_ROOT / rel).read_bytes()
-        if rel == "AGENTS.md":
-            data = data[: data.index(marker) + len(marker)] + b"\n"
-        expected[rel] = data
+        expected[rel] = (REPO_ROOT / rel).read_bytes()
     return expected
 
 
@@ -89,11 +84,11 @@ def test_wheel_install_bundle_tree_is_byte_identical_to_sources(
     assert expected
 
 
-def test_wheel_tree_omits_repo_internals_of_root_doctrine(
+def test_wheel_tree_carries_no_root_doctrine_file(
     product_wheelhouse: Path,
 ) -> None:
     shipped = _wheel_tree(product_wheelhouse)
 
-    agents = shipped["AGENTS.md"].decode("utf-8")
-    assert agents.endswith(f"{MANAGED_BLOCK_END}\n")
-    assert "## Yoke repository" not in agents
+    assert "AGENTS.md" not in shipped
+    rules = shipped["runtime/harness/project-rules.md"].decode("utf-8")
+    assert "## Yoke repository" not in rules

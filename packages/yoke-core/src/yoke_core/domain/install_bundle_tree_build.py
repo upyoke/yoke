@@ -1,8 +1,8 @@
 """Build the packaged install-bundle tree from a Yoke source checkout.
 
 ``yoke_core.install_bundle_tree`` is the server tree a product wheel serves
-through ``server_tree_root()``: byte-exact copies of the repo-root source dirs
-plus the managed, project-agnostic region of the root doctrine files. The
+through ``server_tree_root()``: byte-exact copies of the declared source dirs
+and source files (the doctrine body and the harness manifests). The
 repository commits only the sources; ``packages/yoke-core/setup.py`` calls
 :func:`write_tree` while it builds a wheel or sdist. Source checkouts and
 editable installs read the sources directly and never need this tree.
@@ -59,8 +59,8 @@ def bundle_files(*, target_root: Path) -> Dict[str, bytes]:
     """Every packaged tree file, keyed by tree-relative path.
 
     Refuses, before returning anything, when ``target_root`` is not a Yoke
-    source checkout, a declared source is missing, AGENTS.md lacks its
-    managed-block boundary, or the public docs corpus fails validation.
+    source checkout, a declared source is missing, or the public docs
+    corpus fails validation.
     """
     repo = Path(target_root)
     if not is_yoke_source_checkout(repo):

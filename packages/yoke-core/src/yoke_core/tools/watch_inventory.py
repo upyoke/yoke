@@ -61,6 +61,7 @@ from typing import Sequence
 # excluded by skipping files entirely.
 SCAN_ROOTS: tuple[str, ...] = (
     "AGENTS.md",
+    "runtime/harness/project-rules.md",
     "CLAUDE.md",
     "docs",
     "runtime/agents",

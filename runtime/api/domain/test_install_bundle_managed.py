@@ -12,6 +12,7 @@ from yoke_contracts.project_contract.managed_block import extract_block_body
 from yoke_core.domain import (
     install_bundle,
 )
+from yoke_core.domain.install_bundle_sources import PROJECT_RULES_SOURCE
 from yoke_core.domain.install_bundle_tree_build import write_tree
 
 
@@ -61,8 +62,8 @@ def packaged_root(tmp_path_factory) -> Path:
 
 
 def test_packaged_managed_rules_carry_the_field_note_directive(packaged_root) -> None:
-    body = extract_block_body((packaged_root / "AGENTS.md").read_text(encoding="utf-8"))
-    assert body is not None
+    assert not (packaged_root / "AGENTS.md").exists()
+    body = (packaged_root / PROJECT_RULES_SOURCE).read_text(encoding="utf-8")
     assert body.count(FIELD_NOTE_FOOTER) == 1
 
 
@@ -88,8 +89,9 @@ def test_packaged_tree_excludes_repo_internal_teaching(packaged_root) -> None:
 def test_bundle_ships_managed_markdown_and_permissions(conn) -> None:
     # A managed project needs canonical AGENTS.md plus the Claude tool
     # permissions — a fresh install otherwise has no rules files and prompts on
-    # every Bash/Write/Edit/Monitor call. The block bodies are extracted from
-    # this repo's OWN doctrine files (dogfooding), so what ships is what yoke runs.
+    # every Bash/Write/Edit/Monitor call. The doctrine body is the shipped
+    # project-rules source, and this repo's own root AGENTS.md block is rendered
+    # from it (dogfooding), so what ships is what yoke runs.
     from yoke_contracts.project_contract.managed_block import (
         MANAGED_BLOCK_BEGIN,
         extract_block_body,
@@ -108,11 +110,12 @@ def test_bundle_ships_managed_markdown_and_permissions(conn) -> None:
         # Bodies are block *bodies*, not blocks — non-empty and marker-free.
         assert body and MANAGED_BLOCK_BEGIN not in body
     root = install_bundle.server_tree_root()
-    agents_text = (root / "AGENTS.md").read_text("utf-8")
-    authored = extract_block_body(agents_text)
-    # The doctrine block leads with this repo's own authored block body...
-    assert mm["blocks"]["doctrine"].startswith(authored)
-    # ...and re-rendering that authored region reproduces the source file's block.
+    authored = (root / PROJECT_RULES_SOURCE).read_text("utf-8").strip("\n")
+    # The doctrine block is the shipped project-rules source...
+    assert mm["blocks"]["doctrine"] == authored
+    # ...and this repo's root AGENTS.md carries exactly that rendered block.
+    agents_text = (REPO_ROOT / "AGENTS.md").read_text("utf-8")
+    assert extract_block_body(agents_text) == authored
     assert render_block(authored) in agents_text
     # The doctrine names the command that reads the architecture model.
     assert (
