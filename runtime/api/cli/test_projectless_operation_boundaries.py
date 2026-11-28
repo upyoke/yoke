@@ -18,7 +18,7 @@ def test_install_refuses_non_git_before_bundle_or_config(tmp_path, monkeypatch):
         runner, "_resolve_bundle", lambda *_a, **_k: pytest.fail("bundle read")
     )
     with pytest.raises(ProjectInstallError, match="project_git_required.*git init"):
-        runner.install(tmp_path, project_id=7, force=True, commit=False)
+        runner.install(tmp_path, project_id=7)
     assert list(tmp_path.iterdir()) == []
 
 

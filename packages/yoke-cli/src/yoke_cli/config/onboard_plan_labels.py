@@ -12,7 +12,6 @@ from yoke_cli.config import onboard_global_skill
 from yoke_cli.config import onboard_hook_resident
 from yoke_cli.config import onboard_machine_registry
 from yoke_cli.config import onboard_project
-from yoke_cli.config import onboard_publication
 from yoke_cli.config.project_onboard_installed_layer import REMOVE_LAYER_ACTION
 from yoke_cli.config.project_clone_support import (
     CLONE_OUTCOME_FORK,
@@ -189,9 +188,10 @@ def friendly_line(action: str, target: str, project_name: str = "") -> str:
             "hooks run instead; keeps your other hooks)"
         )
     if action == "project-write-board-art":
-        return "Add a progress map and three art headers, rebuild BOARD.md, and commit the art"
-    if action == onboard_publication.PLAN_ACTION:
-        return target
+        return (
+            "Add a progress map and three art headers and rebuild BOARD.md "
+            "(kept out of Git status; nothing committed)"
+        )
     if action == "activate-yoke-source":
         return f"Set up the Yoke source checkout at {target}"
     if action == "project-github-auth-choice":

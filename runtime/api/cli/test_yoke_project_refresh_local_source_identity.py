@@ -114,8 +114,6 @@ def test_source_refresh_writes_checkout_head(tmp_path, capsys) -> None:
                 "51",
                 "--project-slug",
                 "identity-project",
-                "--force",
-                "--no-commit",
                 "--apply",
                 "--json",
             ]

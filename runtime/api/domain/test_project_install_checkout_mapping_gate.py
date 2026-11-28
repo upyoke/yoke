@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from runtime.api.cli.project_install_publication_test_support import local_only_checkout
+from runtime.api.cli.project_install_git_test_support import local_only_checkout
 
 import pytest
 

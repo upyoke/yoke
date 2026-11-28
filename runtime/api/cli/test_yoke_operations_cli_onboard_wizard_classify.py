@@ -143,7 +143,7 @@ def test_build_plan_existing_project_missing_board_art_lists_art_step() -> None:
     assert "project-write-board-art" in actions
     assert "Install the Yoke project scaffold (.yoke/)" in repo
     assert (
-        "Add a progress map and three art headers, rebuild BOARD.md, and commit the art"
+        "Add a progress map and three art headers and rebuild BOARD.md (kept out of Git status; nothing committed)"
         in repo
     )
     assert grouped["core"][-1] == (
@@ -171,7 +171,7 @@ def test_build_plan_existing_project_with_board_art_skips_art_step(
     assert "project-write-board-art" not in actions
     assert "Install the Yoke project scaffold (.yoke/)" in repo
     assert (
-        "Add a progress map and three art headers, rebuild BOARD.md, and commit the art"
+        "Add a progress map and three art headers and rebuild BOARD.md (kept out of Git status; nothing committed)"
         not in repo
     )
 

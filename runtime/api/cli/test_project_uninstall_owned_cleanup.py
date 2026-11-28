@@ -16,7 +16,7 @@ from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.codex_config_posture import parse_config
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_cli.config import writer
-from yoke_cli.project_install import files, owned_cleanup, uninstall_commit
+from yoke_cli.project_install import files, owned_cleanup
 from yoke_cli.project_install.uninstall import uninstall
 from runtime.api.cli.project_uninstall_test_support import git, read_json
 
@@ -126,7 +126,9 @@ def test_shared_checkout_scope_is_preserved(installed, sharing):
     hook = root / ".git/hooks/pre-commit"
     hook.write_bytes(b'#!/bin/sh\n# yoke-pre-commit hook installed by `yoke project install`\n'
                      b'exec yoke git pre-commit "$@"\n')
-    kept = (config, trust.claude_state_path(), root / ".gitignore")
+    # Install's ignore lines now live in the clone's exclude, which may serve
+    # the sharing checkout too.
+    kept = (config, trust.claude_state_path(), root / ".git/info/exclude")
     before = [path.read_bytes() for path in kept]
     report = uninstall(root, config_path=config)
     assert report["outcome"] == "partial"
@@ -242,22 +244,6 @@ def test_registration_write_failure_retains_truthful_trust_results(
     assert config.read_bytes() == before
     assert files.load_manifest(root)
     assert uninstall(root, config_path=config)["outcome"] == "complete"
-
-
-def test_commit_failure_keeps_local_ownership_for_recovery(installed, monkeypatch):
-    root, _, config = installed
-    before = config.read_bytes(), trust.claude_state_path().read_bytes()
-
-    def fail(*args):
-        raise ProjectInstallError("project_uninstall_commit_failed: fixture")
-
-    monkeypatch.setattr(uninstall_commit, "commit", fail)
-    with pytest.raises(
-        ProjectInstallError, match="project_uninstall_commit_failed"
-    ):
-        uninstall(root, config_path=config)
-    assert files.load_manifest(root)
-    assert (config.read_bytes(), trust.claude_state_path().read_bytes()) == before
 
 
 def test_different_empty_config_does_not_hide_the_recorded_registration(installed):

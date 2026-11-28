@@ -10,7 +10,7 @@ import pytest
 
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_cli.config import project_onboard_apply, writer
-from yoke_cli.project_install import files, uninstall_commit, validate
+from yoke_cli.project_install import files, validate
 from yoke_cli.project_install.uninstall import uninstall
 from yoke_core.domain.project_install_test_helpers import (
     DEFAULT_CONTRACT_FILES,
@@ -40,7 +40,6 @@ def machine(tmp_path, monkeypatch):
     launcher.write_text("#!/bin/sh\nexit 0\n")
     launcher.chmod(0o700)
     monkeypatch.setenv("PATH", str(launcher.parent) + os.pathsep + os.environ["PATH"])
-    monkeypatch.setattr(uninstall_commit, "dispatch", lambda *a, **_k: {"value": "main"})
     bundle = make_bundle(
         contract=[
             *DEFAULT_CONTRACT_FILES,
@@ -93,8 +92,8 @@ def onboard(root, config, monkeypatch):
 @pytest.mark.parametrize("release_change", [False, True])
 def test_onboarded_checkout_uninstalls_completely(machine, monkeypatch, release_change):
     root, config = machine
+    head = git(root, "rev-parse", "HEAD")
     if release_change:
-        head = git(root, "rev-parse", "HEAD")
         monkeypatch.setattr(validate, "local_handshake_version", lambda: "0.2.0.202611201926")
         with pytest.raises(ProjectInstallError, match="setup_bundle_version_mismatch"):
             onboard(root, config, monkeypatch)
@@ -108,11 +107,12 @@ def test_onboarded_checkout_uninstalls_completely(machine, monkeypatch, release_
     (root / ".yoke/strategy").mkdir()
     (root / ".yoke/strategy/MASTER-PLAN.md").write_text("plan\n")
     assert not git(root, "status", "--porcelain")
-    commits = int(git(root, "rev-list", "--count", "HEAD"))
     report = uninstall(root, config_path=config)
-    # One removal commit; only the named strategy view stays, untracked.
-    assert int(git(root, "rev-list", "--count", "HEAD")) == commits + 1
-    assert git(root, "log", "-1", "--format=%s") == "Uninstall Yoke operating layer"
+    # Onboarding and uninstall commit nothing; only the named strategy view
+    # stays, untracked.
+    assert git(root, "rev-parse", "HEAD") == head
+    assert git(root, "ls-files") == "app.txt"
+    assert "commit" not in report
     assert git(root, "status", "--porcelain", "--untracked-files=all") == (
         "?? .yoke/strategy/MASTER-PLAN.md"
     )
@@ -159,12 +159,12 @@ def test_partial_uninstall_retries_to_completion(machine, monkeypatch):
         if entry["checkout"] != str(root)
     ]
     config.write_text(json.dumps(payload, indent=2) + "\n")
-    commits = int(git(root, "rev-list", "--count", "HEAD"))
+    head = git(root, "rev-parse", "HEAD")
     retry = uninstall(root, config_path=config)
     assert retry["outcome"] == "complete", retry["warnings"]
     assert retry["local_cleanup"]["registration"]["reason"] == "no_exact_registration"
     assert ".yoke/.gitignore" in retry["contract_files_removed"]
     assert not files.manifest_path(root).exists()
-    assert int(git(root, "rev-list", "--count", "HEAD")) == commits + 1
+    assert git(root, "rev-parse", "HEAD") == head
+    assert "commit" not in retry
     assert not git(root, "status", "--porcelain", "--untracked-files=all")
-    assert git(root, "log", "-1", "--format=%s") == "Uninstall Yoke operating layer"

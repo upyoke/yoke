@@ -209,10 +209,16 @@ def preflight_hooks_settings(
     bundle_hooks: Dict[str, Any],
     prior_hook_entries: Dict[str, List[Dict[str, Any]]],
     created_settings: set[str],
+    skip: frozenset[str] = frozenset(),
 ) -> Dict[str, Dict[str, Any]]:
-    """Validate and plan every settings mutation without writing."""
+    """Validate and plan every settings mutation without writing.
+
+    ``skip`` names settings files Git tracks; no plan touches them.
+    """
     plans = {}
     for hooks_key, settings_rel in sorted(SETTINGS_FILE_BY_HOOKS_KEY.items()):
+        if settings_rel in skip:
+            continue
         plans[settings_rel] = plan_hooks_file(
             repo_root,
             settings_rel,

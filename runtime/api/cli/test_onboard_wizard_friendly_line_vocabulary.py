@@ -84,7 +84,7 @@ def test_friendly_line_covers_full_action_vocabulary() -> None:
         (
             "project-write-board-art",
             "",
-        ): "Add a progress map and three art headers, rebuild BOARD.md, and commit the art",
+        ): "Add a progress map and three art headers and rebuild BOARD.md (kept out of Git status; nothing committed)",
         (
             "activate-yoke-source",
             "/src/yoke",

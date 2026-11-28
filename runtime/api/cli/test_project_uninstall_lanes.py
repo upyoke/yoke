@@ -22,7 +22,7 @@ def _snapshot(root):
     return git(root, "rev-parse", "HEAD"), files.load_manifest(root)
 
 
-def test_open_lane_refuses_before_any_change_or_commit(installed):
+def test_open_lane_refuses_before_any_change(installed):
     root, _, config = installed
     lane = _lane(root)
     before = _snapshot(root)
@@ -43,7 +43,7 @@ def test_dirty_lane_refuses_even_when_removal_is_allowed(installed):
     assert (lane / "work.txt").is_file()
 
 
-def test_clean_lane_is_removed_and_uninstall_completes_in_one_commit(installed):
+def test_clean_lane_is_removed_and_uninstall_commits_nothing(installed):
     root, _, config = installed
     lane = _lane(root)
     (lane / "work.txt").write_text("committed\n")
@@ -57,9 +57,10 @@ def test_clean_lane_is_removed_and_uninstall_completes_in_one_commit(installed):
     [kept] = [w for w in report["warnings"] if "lane_branches_kept" in w]
     assert "WALKNE-1" in kept and f"git -C {root.resolve()} branch -D" in kept
     assert not (root / ".worktrees").exists()
-    # The lane's branch keeps its commit; uninstall adds exactly one commit.
+    # The lane's branch keeps its commit; uninstall adds no commit.
     assert git(root, "log", "-1", "--format=%s", "WALKNE-1") == "Lane work"
-    assert git(root, "rev-parse", "HEAD~1") == head
+    assert git(root, "rev-parse", "HEAD") == head
+    assert "commit" not in report
     assert not git(root, "status", "--porcelain")
 
 

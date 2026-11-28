@@ -1,14 +1,12 @@
 """What the onboard wizard's Apply does to the checkout for board art.
 
 The operator designs the master map and headers before Apply, but the art can
-only be written once Apply has materialized the checkout — after
-``project install`` has already committed everything the bundle wrote. So this
-module owns the whole close-out: write ``.yoke/board-art``, rebuild the initial
-``BOARD.md``, commit the art, prove no installer-written path was left
-uncommitted, and record what happened on the durable apply report. Without the
-commit the operator's first ``git status`` in a brand-new checkout reports the
-installer's own output as their uncommitted change. Publishing the art commit
-belongs to ``onboard_board_art_publication``.
+only be written once Apply has materialized the checkout. So this module owns
+the close-out: write ``.yoke/board-art``, rebuild the initial ``BOARD.md``,
+and record what happened on the durable apply report. The art is install
+output like any other: it stays untracked behind the clone exclude install
+wrote for it, and nothing is staged, committed or pushed. Board art the
+project already tracks is the project's and is left exactly as it is.
 """
 
 from __future__ import annotations
@@ -21,7 +19,6 @@ from yoke_contracts.project_contract.board_art.config_paths import (
     board_art_path_for_config,
 )
 
-BOARD_ART_COMMIT_MESSAGE = "Set project board art"
 BOARD_ART_STEP_ACTION = "project-write-board-art"
 
 
@@ -46,13 +43,15 @@ def board_art_exists(repo_root: str | Path | None) -> bool:
     return board_art_path_for_config(None, repo_root=str(repo_root)).is_file()
 
 
-def write_board_art(repo_root: Path, word: str, variants: list[Any]) -> None:
+def write_board_art(repo_root: Path, word: str, variants: list[Any]) -> dict[str, str]:
     """Write the generated master map + header variants to ``.yoke/board-art``.
 
     The art replaces the seed ``project install`` recorded, so the install
     manifest's record follows it; otherwise uninstall would mistake Yoke's own
-    art for an operator edit and leave it behind.
+    art for an operator edit and leave it behind. Tracked art is preserved.
     """
+    from yoke_cli.project_install.git_boundary import TrackedPaths
+
     from yoke_cli.project_install.contract_files import write_recorded_contract_file
     from yoke_contracts.project_contract.board_art.config import BLACK, WHITE
     from yoke_contracts.project_contract.board_art.render_seed import (
@@ -62,6 +61,9 @@ def write_board_art(repo_root: Path, word: str, variants: list[Any]) -> None:
 
     root = Path(repo_root).expanduser()
     art_path = board_art_path_for_config(None, repo_root=str(root))
+    rel = art_path.relative_to(root).as_posix()
+    if TrackedPaths.read(root).covers(rel):
+        return {"status": "tracked_preserved", "path": rel}
     parts = [
         _ART_HEADER.format(white=WHITE, black=BLACK),
         "## Master Map",
@@ -70,58 +72,8 @@ def write_board_art(repo_root: Path, word: str, variants: list[Any]) -> None:
     ]
     for variant in variants:
         parts.extend(("", f"## {variant.kind}", "", variant.text.rstrip()))
-    write_recorded_contract_file(
-        root,
-        art_path.relative_to(root).as_posix(),
-        "\n".join(parts).rstrip() + "\n",
-    )
-
-
-def commit_board_art(
-    repo_root: Path,
-    onboarding_report: Any,
-) -> dict[str, Any]:
-    """Commit the art this run wrote and prove the checkout is clean.
-
-    ``project install`` commits what the bundle wrote and returns; the
-    operator's own board art is written afterwards, once the checkout
-    exists. Committing it here is what keeps a freshly onboarded checkout
-    from being dirty with the installer's own output before its owner has
-    touched it, and the assertion refuses to report success when any
-    installer-written path is somehow still uncommitted.
-    """
-    from yoke_cli.project_install import checkout_gate, installed_output_paths
-
-    root = Path(repo_root).expanduser()
-    art_rel = str(
-        board_art_path_for_config(None, repo_root=str(root)).relative_to(root)
-    )
-    commit = checkout_gate.commit_paths(
-        root,
-        [art_rel],
-        message=BOARD_ART_COMMIT_MESSAGE,
-    )
-    from yoke_cli.config import onboard_apply_late_steps, onboard_publication_receipts
-
-    report_path = apply_report_path(onboarding_report)
-    if report_path:
-        onboard_publication_receipts.record_created(
-            root, commit, writer=onboard_apply_late_steps._writer(report_path),
-        )
-    install = install_report(onboarding_report)
-    verified = [art_rel]
-    # An install that did not commit (``--no-commit``, or a checkout git does
-    # not own) left its own writes uncommitted on purpose; only the art this
-    # step wrote is ours to prove.
-    if _install_committed(install):
-        verified += installed_output_paths.owned_paths(install)
-    return {
-        "commit": commit,
-        "verified_paths": checkout_gate.assert_paths_committed(
-            root,
-            verified,
-        ),
-    }
+    write_recorded_contract_file(root, rel, "\n".join(parts).rstrip() + "\n")
+    return {"status": "written", "path": rel}
 
 
 def record_board_art_done(
@@ -133,24 +85,20 @@ def record_board_art_done(
     """Record what the board-art step actually did on the durable receipt.
 
     The apply report finishes before this step runs, so it marks the step
-    done from the write plan alone. Writing the commit and the paths proved
-    clean back onto the step is what makes the receipt describe the run.
+    done from the write plan alone. Writing what the art write did back onto
+    the step is what makes the receipt describe the run.
     """
     from yoke_cli.config import onboard_apply_late_steps
 
     path = apply_report_path(onboarding_report) or report_path
     if not path:
         return {}
-    commit = receipt.get("commit")
-    commit = commit if isinstance(commit, Mapping) else {}
     return onboard_apply_late_steps.complete_report_path(
         path,
         action=BOARD_ART_STEP_ACTION,
         detail={
-            "commit_status": str(commit.get("status") or ""),
-            "commit_sha": str(commit.get("sha") or ""),
-            "committed_paths": list(commit.get("paths") or []),
-            "verified_clean_paths": list(receipt.get("verified_paths") or []),
+            "board_art_status": str(receipt.get("status") or ""),
+            "board_art_path": str(receipt.get("path") or ""),
         },
     )
 
@@ -192,23 +140,6 @@ def apply_report_path(onboarding_report: Any) -> str | None:
     return str(summary.get("path") or "") or None
 
 
-def install_report(onboarding_report: Any) -> Mapping[str, Any]:
-    if not isinstance(onboarding_report, Mapping):
-        return {}
-    onboarding = onboarding_report.get("project_onboarding")
-    if not isinstance(onboarding, Mapping):
-        return {}
-    install = onboarding.get("install")
-    return install if isinstance(install, Mapping) else {}
-
-
-def _install_committed(install: Mapping[str, Any]) -> bool:
-    commit = install.get("commit")
-    if not isinstance(commit, Mapping):
-        return False
-    return str(commit.get("status") or "") in ("created", "nothing_to_commit")
-
-
 def rebuild_board(repo_root: Path) -> Path:
     """Rebuild the project's initial BOARD.md and return the written path."""
     from yoke_cli.board import rebuild as board_rebuild_flow
@@ -229,12 +160,9 @@ def rebuild_board(repo_root: Path) -> Path:
 
 
 __all__ = [
-    "BOARD_ART_COMMIT_MESSAGE",
     "BOARD_ART_STEP_ACTION",
     "apply_report_path",
     "board_art_exists",
-    "commit_board_art",
-    "install_report",
     "mark_board_art_failed",
     "rebuild_board",
     "record_board_art_done",

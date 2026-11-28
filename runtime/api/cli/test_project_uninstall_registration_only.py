@@ -7,7 +7,6 @@ import pytest
 
 from yoke_cli.config import writer
 from yoke_contracts.machine_config import reader as machine_config
-from yoke_cli.project_install import uninstall_commit
 from yoke_cli.project_install.uninstall import uninstall
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 
@@ -38,44 +37,56 @@ def registered(tmp_path, monkeypatch):
     git(root, "add", "app.txt")
     git(root, "commit", "-m", "Initial fixture")
     writer.register_project(root, 7, path=config)
-    monkeypatch.setattr(uninstall_commit, "dispatch", lambda *a, **_k: {"value": "main"})
     return root, config
 
 
-def test_dirty_refusal_preserves_mapping_then_clean_retry_removes_only_it(registered):
+def test_dirty_tree_removes_only_the_mapping_and_commits_nothing(registered):
     root, config = registered
     original = json.loads(config.read_text())
     before = git(root, "rev-parse", "HEAD")
-    cause = root / "qa-owned-disposal-check.txt"
-    cause.write_text("owned refusal cause\n")
-    with pytest.raises(ProjectInstallError, match="project_uninstall_dirty_tree"):
-        uninstall(root, config_path=config)
-    assert json.loads(config.read_text()) == original
-    assert cause.exists()
-    cause.unlink()
+    (root / "app.txt").write_text("operator edit\n")
+    (root / "scratch.txt").write_text("untracked work\n")
+    dirty = git(root, "status", "--porcelain")
 
     report = uninstall(root, config_path=config)
 
     assert report["outcome"] == "complete"
     assert report["files_removed"] == []
+    assert "commit" not in report
     assert machine_config.project_id(root, config) is None
     expected = {**original, "connection_projects": {"prod": []}}
     assert json.loads(config.read_text()) == expected
-    assert (root / "app.txt").read_text() == "owned source\n"
+    assert (root / "app.txt").read_text() == "operator edit\n"
+    assert (root / "scratch.txt").read_text() == "untracked work\n"
     assert git(root, "rev-parse", "HEAD") == before
+    assert git(root, "status", "--porcelain") == dirty
 
 
 def test_missing_manifest_never_authorizes_deleting_unknown_installed_files(registered):
     root, config = registered
     (root / ".yoke").mkdir()
     (root / ".yoke/custom.txt").write_text("unowned\n")
-    git(root, "add", ".yoke/custom.txt")
-    git(root, "commit", "-m", "Keep operator content")
     before = config.read_bytes()
     with pytest.raises(ProjectInstallError, match="project_uninstall_manifest_missing"):
         uninstall(root, config_path=config)
     assert config.read_bytes() == before
     assert (root / ".yoke/custom.txt").read_text() == "unowned\n"
+
+
+def test_tracked_yoke_is_project_content_and_only_the_mapping_goes(registered):
+    root, config = registered
+    (root / ".yoke").mkdir()
+    (root / ".yoke/custom.txt").write_text("unowned\n")
+    git(root, "add", ".yoke/custom.txt")
+    git(root, "commit", "-m", "Keep operator content")
+    head = git(root, "rev-parse", "HEAD")
+    report = uninstall(root, config_path=config)
+    assert report["outcome"] == "complete"
+    assert report["files_removed"] == []
+    assert machine_config.project_id(root, config) is None
+    assert (root / ".yoke/custom.txt").read_text() == "unowned\n"
+    assert git(root, "rev-parse", "HEAD") == head
+    assert not git(root, "status", "--porcelain")
 
 
 def test_shared_connection_registration_is_preserved(registered):

@@ -89,7 +89,7 @@ class ApplyFlow:
             report = self._apply_report(kwargs, self._thread_progress)
             # Board art lands in the checkout Apply created and is pushed
             # beside setup's commit, so it runs here, off the event loop.
-            self._board_art_committed = self._board_art_after_apply(report)
+            self._board_art_written = self._board_art_after_apply(report)
         except Exception as exc:  # noqa: BLE001 - every failure routes to the screen
             self.call_from_thread(self._finish_apply, None, exc)
             return

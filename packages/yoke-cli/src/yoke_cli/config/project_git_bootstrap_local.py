@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
+from yoke_cli.config import onboard_checkout_ownership
 from yoke_cli.config import project_git_prerequisite
 from yoke_cli.config import project_local_git
 from yoke_cli.config import project_publish_support as pub
@@ -112,6 +113,17 @@ def prepare_checkout(
         }
     root.mkdir(parents=True, exist_ok=True)
     inited = bool(init_repo_if_needed(root, default_branch))
+    if not inited and _resumes_own_unborn_repo(root):
+        # An earlier create made this repo and stopped before its first
+        # commit; finish that commit. Install never commits for it.
+        ensure_initial_commit(root, default_branch)
+        skipped.append("init")
+        return {
+            "initialized": False,
+            "gitignore_written": False,
+            "committed": True,
+            "skipped": skipped,
+        }
     if not inited:
         skipped.append("init")
         return {
@@ -135,6 +147,13 @@ def prepare_checkout(
         "committed": committed,
         "skipped": skipped,
     }
+
+
+def _resumes_own_unborn_repo(root: Path) -> bool:
+    return (
+        onboard_checkout_ownership.capture(root) is not None
+        and not project_local_git.has_commit(root)
+    )
 
 
 __all__ = [

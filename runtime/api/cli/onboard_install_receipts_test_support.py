@@ -1,30 +1,22 @@
-# ruff: noqa: F401, E402
-"""Shared setup for tests in this directory."""
+"""Shared setup for tests of the setup install receipts."""
 
 import json
 
-import pytest
-
-
 from yoke_cli.config import (
     onboard_apply_report,
-    onboard_publication_receipts as receipts,
+    onboard_install_receipts as receipts,
 )
-
 from yoke_cli.config import project_publication_destination as destination
+from yoke_cli.project_install import runner
 
-from yoke_cli.project_install import publication, runner
-
-from yoke_cli.config import onboard_wizard_board_art_apply
-
-from runtime.api.cli.project_install_publication_test_support import (
+from runtime.api.cli.project_install_git_test_support import (
     bind_bundle,
-    git,
     remote_world,
 )
 
 
 def setup_read_only(tmp_path, monkeypatch):
+    """Install into a read-only-source checkout under a recorded setup run."""
     world = remote_world(tmp_path)
     bind_bundle(monkeypatch)
     from yoke_cli.project_install import harness_machine_persist
@@ -50,14 +42,6 @@ def setup_read_only(tmp_path, monkeypatch):
     destination.prevent_push(world.checkout)
     with receipts.recording(writer):
         install = runner.install(world.checkout, project_id=7)
-    art = world.checkout / ".yoke/board-art"
-    art.write_text("generated art\n")
-    art_commit = onboard_wizard_board_art_apply.commit_board_art(
-        world.checkout,
-        {
-            "apply_report": writer.summary(),
-            "project_onboarding": {"install": install},
-        },
-    )["commit"]
+        receipts.record_installed(world.checkout)
     writer.payload = json.loads(writer.path.read_text())
-    return world, writer, install, art_commit
+    return world, writer, install

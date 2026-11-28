@@ -18,9 +18,7 @@ from yoke_cli.config.onboard_wizard import (  # noqa: E402
     WizardResult,
 )
 from yoke_cli.config.onboard_wizard_flow_board_art import BoardArtFlow  # noqa: E402
-from yoke_cli.project_install import checkout_gate  # noqa: E402
 from yoke_cli.project_install import files as files_layer  # noqa: E402
-from yoke_contracts.project_contract.install_error import ProjectInstallError  # noqa: E402
 
 
 def test_rebuild_board_forces_rebuild_and_requires_file(
@@ -160,7 +158,7 @@ def test_repo_root_prefers_report_then_fallback(tmp_path: Path):
 
 
 def test_after_apply_hands_over_a_clean_checkout(tmp_path: Path, monkeypatch):
-    """A fresh install: Apply commits its art, so nothing is left uncommitted."""
+    """A fresh install: Apply writes its art untracked and commits nothing."""
     from yoke_core.domain import json_helper
 
     root = _installed_checkout(tmp_path / "repo")
@@ -179,25 +177,24 @@ def test_after_apply_hands_over_a_clean_checkout(tmp_path: Path, monkeypatch):
         "apply_report": {"path": str(report_path)},
     }
 
+    head = _git(root, "rev-parse", "HEAD").strip()
+
     assert shell._board_art_after_apply(report) is True
 
+    assert _git(root, "rev-parse", "HEAD").strip() == head
     assert _git(root, "status", "--porcelain", "--branch").splitlines()[1:] == []
     assert "## Master Map" in (root / ".yoke" / "board-art").read_text(encoding="utf-8")
     detail = json_helper.loads_text(report_path.read_text(encoding="utf-8"))["steps"][
         0
     ]["detail"]
-    assert detail["commit_status"] == "created"
-    assert detail["commit_sha"] == _git(root, "rev-parse", "HEAD").strip()
-    assert detail["committed_paths"] == [".yoke/board-art"]
-    assert ".yoke/board-art" in detail["verified_clean_paths"]
+    assert detail == {"board_art_status": "written", "board_art_path": ".yoke/board-art"}
 
 
 def test_after_apply_over_an_existing_yoke_layer_stays_clean(
     tmp_path: Path,
     monkeypatch,
 ):
-    """Converging over an installed layer whose art already matches commits
-    nothing, and still hands over a clean checkout."""
+    """Converging over an installed layer hands over a clean checkout."""
     root = _installed_checkout(tmp_path / "repo")
     monkeypatch.setattr(art_apply, "rebuild_board", _write_board_view)
     shell = _BoardArtShell()
@@ -212,63 +209,6 @@ def test_after_apply_over_an_existing_yoke_layer_stays_clean(
     assert _git(root, "status", "--porcelain", "--branch").splitlines()[1:] == []
 
 
-def test_after_apply_refuses_when_the_art_write_is_left_uncommitted(
-    tmp_path: Path,
-    monkeypatch,
-):
-    """A post-commit write that never got committed is named, not shipped."""
-    root = _installed_checkout(tmp_path / "repo")
-    monkeypatch.setattr(art_apply, "rebuild_board", _write_board_view)
-    monkeypatch.setattr(
-        checkout_gate,
-        "commit_paths",
-        lambda *_args, **_kwargs: {"status": "skipped", "reason": "no-commit"},
-    )
-    shell = _BoardArtShell()
-
-    with pytest.raises(WizardApplyError) as raised:
-        shell._board_art_after_apply({"project_onboarding": {"checkout": str(root)}})
-
-    assert ".yoke/board-art" in str(raised.value)
-    assert "git add -A && git commit" in str(raised.value)
-
-
-def test_commit_board_art_verifies_installer_paths_only_after_it_committed(
-    tmp_path: Path,
-):
-    """An install that deliberately did not commit owns its own dirt."""
-    root = _installed_checkout(tmp_path / "repo")
-    (root / ".claude").mkdir()
-    (root / ".claude" / "settings.json").write_text("{}\n", encoding="utf-8")
-    art_apply.write_board_art(root, "EXT", [])
-
-    receipt = art_apply.commit_board_art(
-        root,
-        {
-            "project_onboarding": {
-                "install": {
-                    "created_settings_files": [".claude/settings.json"],
-                    "commit": {"status": "skipped", "reason": "no-commit"},
-                }
-            }
-        },
-    )
-
-    assert receipt["verified_paths"] == [".yoke/board-art"]
-    with pytest.raises(ProjectInstallError, match=r"\.claude/settings\.json"):
-        art_apply.commit_board_art(
-            root,
-            {
-                "project_onboarding": {
-                    "install": {
-                        "created_settings_files": [".claude/settings.json"],
-                        "commit": {"status": "created", "sha": "abc123"},
-                    }
-                }
-            },
-        )
-
-
 def _git(root: Path, *args: str) -> str:
     return subprocess.run(
         ["git", "-C", str(root), *args],
@@ -279,19 +219,26 @@ def _git(root: Path, *args: str) -> str:
 
 
 def _installed_checkout(root: Path) -> Path:
-    """A checkout as `project install` leaves it: committed, nothing pending."""
+    """A checkout as `project install` leaves it: layer untracked and excluded."""
     root.mkdir(parents=True)
     _git(root, "init", "-q", "-b", "main")
     _git(root, "config", "user.email", "yoke@test.invalid")
     _git(root, "config", "user.name", "Yoke Test")
+    (root / "README.md").write_text("project\n", encoding="utf-8")
+    _git(root, "add", "README.md")
+    _git(root, "commit", "-q", "-m", "Create project")
     yoke_dir = root / ".yoke"
     yoke_dir.mkdir()
     (yoke_dir / ".gitignore").write_text("BOARD.md\ninstall-manifest.json\n")
     (yoke_dir / "board-art").write_text("## Master Map\n", encoding="utf-8")
     seed = {".yoke/board-art": files_layer.sha256_text("## Master Map\n")}
     files_layer.write_manifest(root, {"manifest_schema": 1, "contract_files": seed})
-    _git(root, "add", "-A")
-    _git(root, "commit", "-q", "-m", "Install Yoke operating layer 0.0.0")
+    exclude = root / ".git" / "info" / "exclude"
+    exclude.write_text(
+        exclude.read_text(encoding="utf-8")
+        + "/.yoke/.gitignore\n/.yoke/board-art\n/.yoke/install-manifest.json\n",
+        encoding="utf-8",
+    )
     return root
 
 
@@ -347,3 +294,22 @@ class _BoardArtShell(BoardArtFlow):
 
     def _goto(self, view):
         self.goto_views.append(view)
+
+
+def test_after_apply_preserves_board_art_the_project_tracks(tmp_path: Path, monkeypatch):
+    root = _installed_checkout(tmp_path / "repo")
+    art = root / ".yoke" / "board-art"
+    art.write_text("team art\n", encoding="utf-8")
+    _git(root, "add", "-f", ".yoke/board-art")
+    _git(root, "commit", "-q", "-m", "Team board art")
+    head = _git(root, "rev-parse", "HEAD").strip()
+    monkeypatch.setattr(art_apply, "rebuild_board", _write_board_view)
+
+    written = _BoardArtShell()._board_art_after_apply(
+        {"project_onboarding": {"checkout": str(root)}}
+    )
+
+    assert written is False
+    assert art.read_text(encoding="utf-8") == "team art\n"
+    assert _git(root, "rev-parse", "HEAD").strip() == head
+    assert _git(root, "status", "--porcelain").strip() == ""

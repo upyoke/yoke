@@ -5,7 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from yoke_cli.project_install import clone_excludes
+from yoke_cli.project_install import clone_excludes, git_boundary
+from yoke_contracts.project_contract.file_line_policy import PROJECT_CONFIG_REL
 from yoke_cli.project_install import cursor_permissions as cursor_permissions_layer
 from yoke_cli.project_install import files as files_layer
 from yoke_cli.project_install import hooks as hooks_layer
@@ -28,8 +29,16 @@ def preflight_apply(
     bundle: dict[str, Any],
     old_manifest: dict[str, Any],
     preserved_files: dict[str, str],
+    *,
+    tracked: git_boundary.TrackedPaths | None = None,
 ) -> dict[str, Any]:
-    """Validate every predictable apply failure without touching the repo."""
+    """Validate every predictable apply failure without touching the repo.
+
+    The caller passes the bundle and manifest already narrowed to the paths
+    Git does not track; ``tracked`` names the rest.
+    """
+    tracked = tracked or git_boundary.TrackedPaths()
+    skip = git_boundary.tracked_settings(tracked)
     if old_manifest:
         files_layer.validate_manifest(old_manifest, source="prior install manifest")
     skill_discovery.validate_links(bundle.get("skill_discovery_links"))
@@ -59,11 +68,10 @@ def preflight_apply(
         *(entry["path"] for entry in bundle_files),
         *(entry["path"] for entry in contracts),
         *strategy_layer.strategy_mutation_paths(strategies),
-        *hooks_layer.SETTINGS_FILE_BY_HOOKS_KEY.values(),
-        *CURSOR_CONFIG_RELS,
+        *(rel for rel in hooks_layer.SETTINGS_FILE_BY_HOOKS_KEY.values() if rel not in skip),
+        *(rel for rel in CURSOR_CONFIG_RELS if rel not in skip),
         *managed_markdown_targets,
         files_layer.MANIFEST_REL,
-        ".gitignore",
     ]
     files_layer.assert_file_targets_plannable(
         repo_root,
@@ -93,6 +101,7 @@ def preflight_apply(
         bundle["hooks"],
         prior_hooks,
         created_settings,
+        skip,
     )
     harness_health = instruction_discovery.preflight(repo_root)
     managed_markdown_preview = managed_markdown_layer.preview_managed_markdown(
@@ -107,7 +116,7 @@ def preflight_apply(
         )
     )
     cursor_permissions_preview = cursor_permissions_layer.preview_cursor_permissions(
-        repo_root
+        repo_root, skip=skip
     )
     result = {
         "harness_health": harness_health,
@@ -123,6 +132,8 @@ def preflight_apply(
         ),
         "cursor_permissions_preview": cursor_permissions_preview,
         "clone_excludes_would_add": clone_excludes.preview(repo_root),
+        "settings_skip": skip,
+        "config_tracked": tracked.covers(PROJECT_CONFIG_REL),
     }
 
     from yoke_cli.project_install.recovery_checkout import plan

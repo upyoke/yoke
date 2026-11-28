@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from runtime.api.cli.project_install_publication_test_support import local_only_checkout
+from runtime.api.cli.project_install_git_test_support import local_only_checkout
 from runtime.api.domain.project_install_test_support import MANIFEST_REL, _tree_bytes
 from yoke_cli.project_install import runner as project_install
 from yoke_cli.project_install.runner import ProjectInstallError

@@ -7,11 +7,6 @@ import pytest
 
 from yoke_cli.config import credentialed_git, project_onboard, project_clone_support
 from yoke_cli.config import project_publication_destination as destination
-from yoke_cli.config import onboard_publication
-from yoke_cli.project_install import (
-    publication_eligibility,
-    publication_commit_ownership,
-)
 from yoke_core.domain import worktree_preflight_upstream
 
 
@@ -68,12 +63,6 @@ def test_read_only_preserves_fetch_and_refuses_all_publication(checkout, monkeyp
     assert blocked.returncode != 0
     assert 'publication_destination_read_only' in blocked.stderr
     assert git(source, 'rev-parse', 'main') == original
-    outcome = publication_eligibility.push_eligibility(
-        root, branch='main', remote='origin',
-        territory=publication_commit_ownership.InstallerTerritory(),
-    )
-    assert outcome['status'] == 'publication_pending'
-    assert 'publication_destination_read_only' in outcome['recovery']
     gate = worktree_preflight_upstream.gate_upstream_for_preparation(
         str(root), {'project': {'default_branch': 'main'}}, no_worktree=False,
     )
@@ -98,17 +87,6 @@ def test_explicit_source_selection_restores_push_without_changing_fetch(checkout
     git(root, 'commit', '-m', 'owned work')
     git(root, 'push', 'origin', 'main')
     assert git(source, 'rev-parse', 'main') == git(root, 'rev-parse', 'HEAD')
-
-
-def test_read_only_review_does_not_offer_credential_fallback(checkout, tmp_path):
-    root, source = checkout
-    step = onboard_publication.plan_step({
-        'checkout': str(root), 'remote_url': str(source), 'default_branch': 'main',
-        'clone': project_clone_support.ClonePlan(),
-    }, tmp_path / 'config.json')
-    assert 'Yoke publication disabled' in step['target']
-    assert 'publication pending' in step['target']
-    assert 'try to push' not in step['target']
 
 
 def test_fork_without_authorization_does_not_silently_keep_source(checkout):

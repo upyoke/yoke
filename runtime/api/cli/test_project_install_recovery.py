@@ -8,7 +8,6 @@ from runtime.api.cli.project_install_recovery_test_support import (
 
 
 import json
-import subprocess
 import pytest
 from yoke_cli.project_install import install_recovery as recovery
 from yoke_cli.project_install import instruction_discovery
@@ -18,7 +17,7 @@ from yoke_cli.project_install.files import sha256_text
 from yoke_core.domain.project_install_test_helpers import make_bundle
 
 
-def test_record_ahead_of_installer_content_is_repaired(tmp_path, monkeypatch):
+def test_a_committed_install_file_is_left_as_the_project_tracks_it(tmp_path, monkeypatch):
     monkeypatch.setattr(instruction_discovery.shutil, "which", lambda _: None)
     bundle = make_bundle()
     _git(tmp_path, "init")
@@ -30,8 +29,9 @@ def test_record_ahead_of_installer_content_is_repaired(tmp_path, monkeypatch):
         "files": {rel: sha256_text("newer release content\n")},
     }
     report = apply_bundle(tmp_path, bundle, prior_manifest=prior)
-    assert rel in report["install_drift"]["changed"]
-    assert (tmp_path / rel).read_text() == bundle["files"][0]["content"]
+    assert rel in report["tracked_paths_preserved"]
+    assert report["install_drift"]["changed"] == []
+    assert (tmp_path / rel).read_text() == "older installer content\n"
 
 
 def test_missing_and_half_applied_files_converge_then_refresh_is_clean(
@@ -125,38 +125,10 @@ def test_crlf_only_interrupted_output_is_accepted_as_installed(tmp_path, monkeyp
     skill = tmp_path / bundle["files"][0]["path"]
     skill.write_bytes(skill.read_bytes().replace(b"\n", b"\r\n"))
 
-    assert recovery.recoverable_checkout(tmp_path)
     apply_bundle(tmp_path, bundle, retain_pending=True)
 
     # Git converts line endings on Windows checkouts; that is not an edit.
     assert skill.read_bytes() == b"# yoke\r\n"
-
-
-def test_dirty_interrupted_checkout_accepts_planned_settings_and_refuses_edits(
-    tmp_path, monkeypatch
-):
-    from yoke_cli.project_install.preflight import preflight_apply
-
-    monkeypatch.setattr(instruction_discovery.shutil, "which", lambda _: None)
-    _git(tmp_path, "init")
-    _file(tmp_path, "README.md", "project\n")
-    _commit(tmp_path, "Create project")
-    bundle = make_bundle()
-    bundle["hooks"]["cursor_hooks"] = {}
-    preflight = preflight_apply(tmp_path, bundle, {}, {})
-    recovery.begin(tmp_path, preflight["install_recovery"], {})
-    _file(
-        tmp_path,
-        ".claude/settings.json",
-        json.dumps(
-            preflight["hook_plans"][".claude/settings.json"]["payload"], indent=2
-        )
-        + "\n",
-    )
-    # Git reports untracked directories by default; production's porcelain reader expands them.
-    assert recovery.recoverable_checkout(tmp_path)
-    _file(tmp_path, "README.md", "new user edit\n")
-    assert not recovery.recoverable_checkout(tmp_path)
 
 
 def test_packaged_release_hashes_prove_old_bytes_without_source(tmp_path, monkeypatch):
@@ -172,55 +144,14 @@ def test_packaged_release_hashes_prove_old_bytes_without_source(tmp_path, monkey
     assert not proof.proves(".agents/skills/yoke/old/SKILL.md", "user edit\n")
 
 
-def test_commit_recovers_deleted_output_with_native_discovery_link(tmp_path):
-    from yoke_cli.project_install import checkout_gate
-    from yoke_cli.project_install.files import write_manifest
-
-    _git(tmp_path, "init")
-    old = _file(tmp_path, ".yoke/docs/retired.md", "old installed doc\n")
-    _file(tmp_path, ".agents/skills/yoke/SKILL.md", "old installed skill\n")
-    native = tmp_path / ".claude/skills/yoke"
-    native.parent.mkdir(parents=True, exist_ok=True)
-    native.symlink_to("../../.agents/skills/yoke", target_is_directory=True)
-    _file(tmp_path, "AGENTS.md", "old instructions\n")
-    _commit(tmp_path, "Install Yoke operating layer 1.0.0")
-    old.unlink()
-    _file(tmp_path, ".agents/skills/yoke/SKILL.md", "new skill\n")
-    _file(tmp_path, "AGENTS.md", "new instructions\n")
-    write_manifest(
-        tmp_path,
-        {
-            "files": {".agents/skills/yoke/SKILL.md": sha256_text("new skill\n")},
-            "manifest_schema": 1,
-            "managed_markdown": {
-                "AGENTS.md": {"block_sha": sha256_text("new instructions\n")}
-            },
-        },
-    )
-    report = {"yoke_version": "1.0.1", "skill_discovery_paths": [".claude/skills/yoke"]}
-    receipt = checkout_gate.commit_touched_paths(tmp_path, report, operation="refresh")
-    assert receipt["status"] == "created"
-    assert ".yoke/docs/retired.md" in receipt["paths"]
-    assert not checkout_gate.porcelain(tmp_path)
-
-
-def test_commit_touched_paths_on_non_git_checkout(tmp_path):
-    from yoke_cli.project_install import checkout_gate
-
-    assert (
-        checkout_gate.commit_touched_paths(tmp_path, {})["reason"]
-        == "not a git checkout"
-    )
-
-
-def test_apply_retains_recovery_until_commit_and_retry_converges(tmp_path, monkeypatch):
+def test_apply_retains_recovery_until_finish_and_retry_converges(tmp_path, monkeypatch):
     monkeypatch.setattr(instruction_discovery.shutil, "which", lambda _: None)
     from yoke_cli.project_install import checkout_gate, recovery_checkout
 
     _git(tmp_path, "init")
     _file(tmp_path, "README.md", "project\n")
     _commit(tmp_path, "Create project")
-    report = apply_bundle(tmp_path, make_bundle(), retain_pending=True)
+    apply_bundle(tmp_path, make_bundle(), retain_pending=True)
     assert recovery.pending(tmp_path)
     expected = recovery.pending_record(tmp_path)["checkout"]
     mismatched = {
@@ -229,22 +160,8 @@ def test_apply_retains_recovery_until_commit_and_retry_converges(tmp_path, monke
         if recovery_checkout.state(tmp_path / rel) not in states
     }
     assert not mismatched
-    assert recovery.recoverable_checkout(tmp_path)
-    original = checkout_gate.run_git
-
-    def fail_commit(root, *args):
-        if "commit" in args:
-            return subprocess.CompletedProcess(args, 1, "", "simulated commit failure")
-        return original(root, *args)
-
-    monkeypatch.setattr(checkout_gate, "run_git", fail_commit)
-    with pytest.raises(ProjectInstallError, match="could not commit"):
-        checkout_gate.commit_touched_paths(tmp_path, report)
-    assert recovery.pending(tmp_path)
-    assert recovery.recoverable_checkout(tmp_path)
-    monkeypatch.setattr(checkout_gate, "run_git", original)
     retried = apply_bundle(tmp_path, make_bundle(), retain_pending=True)
-    checkout_gate.commit_touched_paths(tmp_path, retried)
+    assert retried["install_drift"]["interrupted"]
     recovery.finish(tmp_path, recovery.pending(tmp_path))
     assert not recovery.pending(tmp_path)
     assert not checkout_gate.porcelain(tmp_path)

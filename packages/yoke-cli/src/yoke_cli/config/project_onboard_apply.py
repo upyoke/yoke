@@ -7,7 +7,7 @@ from typing import Any
 
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_cli.config import onboard_apply_progress
-from yoke_cli.config import onboard_publication
+from yoke_cli.config import onboard_install_receipts
 from yoke_cli.config import project_onboard_progress as progress_steps
 from yoke_cli.config import project_git_prerequisite
 from yoke_cli.config import project_onboard_installed_layer
@@ -19,8 +19,6 @@ from yoke_cli.config.project_onboard_support import (
     project_from_result,
 )
 from yoke_cli.project_install import owned_cleanup
-from yoke_cli.project_install import publication
-from yoke_cli.project_install import publication_outcome
 from yoke_cli.project_install import runner as install_runner
 from yoke_cli.project_install.transport import resolve_bundle
 from yoke_cli.project_install.validate import validate_cli_release
@@ -105,31 +103,11 @@ def finish_after_dispatch(
         config_path=config_path,
         operation=install_operation(scaffold_action),
         resolved_bundle=scaffold,
-        # Reviewed apply; the folder may be a just-cloned or
-        # just-inited tree with leftover install dirt.
-        force=True,
-        # Onboarding owns final publication after install convergence.
-        publish_skip_reason=publication_outcome.DEFERRED_REASON,
         # The mapping onboarding just wrote is this install's to retire.
         owns_registration=wrote_mapping,
     )
-    # Onboarding leaves the operator with a checkout whose layer is on the
-    # remote, not one carrying an unpushed commit they never made.
-    onboard_apply_progress.emit(
-        progress, onboard_publication.PLAN_ACTION, "", "running"
-    )
-    install["publication"] = publication.publish_onboarded_layer(
-        root,
-        install,
-        default_branch=str((install.get("checkout") or {}).get("branch") or ""),
-    )
-    onboard_apply_progress.emit(
-        progress,
-        onboard_publication.PLAN_ACTION,
-        "",
-        onboard_publication.step_status(install["publication"]),
-    )
-    publication_outcome.announce(install)
+    # A resumed setup keeps the layer this run installed here.
+    onboard_install_receipts.record_installed(root)
     return applied_report(
         operation,
         root,

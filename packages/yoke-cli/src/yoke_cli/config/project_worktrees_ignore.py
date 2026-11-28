@@ -1,32 +1,14 @@
-"""Installer-owned lines in the root ``.gitignore``.
+"""Retire installer lines an older install appended to the root ``.gitignore``.
 
-Project install owns one line per local skill-discovery entry.
-:func:`add_entry` and :func:`remove_entry`
-are the shared mechanics: append a missing line, or drop exactly one owned
-line while preserving every other byte.
+Install no longer edits ``.gitignore``; the clone exclude file keeps its
+local entries out of Git. :func:`remove_entry` drops exactly one line an
+earlier install owned, preserving every other byte.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
-
-def add_entry(repo_root: str | Path, entry: str) -> bool:
-    """Append *entry* to the root ``.gitignore`` when absent; return if written."""
-    path = _gitignore(repo_root, "root ignore mutation")
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    if _has_entry(text, entry):
-        return False
-    _append_entry(path, text, entry)
-    return True
-
-
-def planned_text(text: str, entry: str) -> str:
-    """Return root ``.gitignore`` *text* as :func:`add_entry` would leave it."""
-    if _has_entry(text, entry):
-        return text
-    return _with_entry(text, entry)
-
 
 def remove_entry(
     repo_root: str | Path, entry: str, *, created_file: bool = False,
@@ -65,20 +47,6 @@ def _has_entry(text: str, entry: str) -> bool:
     return any(line.strip() == entry for line in text.splitlines())
 
 
-def _with_entry(text: str, entry: str) -> str:
-    prefix = text
-    if prefix and not prefix.endswith("\n"):
-        prefix += "\n"
-    return prefix + entry + "\n"
-
-
-def _append_entry(path: Path, text: str, entry: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_with_entry(text, entry), encoding="utf-8", newline="")
-
-
 __all__ = [
-    "add_entry",
-    "planned_text",
     "remove_entry",
 ]

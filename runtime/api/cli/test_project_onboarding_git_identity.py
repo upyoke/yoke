@@ -17,6 +17,7 @@ from runtime.api.cli.project_onboarding_test_helpers import (
     write_https_config,
 )
 from yoke_cli import main as cli
+from yoke_cli.config import onboard_checkout_ownership
 from yoke_cli.config import project_git_bootstrap as boot
 from yoke_cli.config.project_git_identity import DEFAULT_GIT_IDENTITY
 
@@ -91,6 +92,8 @@ def test_resume_after_failed_initial_commit_has_head(
     checkout = tmp_path / "app"
     checkout.mkdir()
     run_git(checkout, "init", "--initial-branch", "main")
+    # The earlier create made this repo, then its first commit failed.
+    assert onboard_checkout_ownership.mark_created(checkout)
     failed = subprocess.run(
         ["git", "commit", "--allow-empty", "-m", "Initial commit"],
         cwd=checkout,

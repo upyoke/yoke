@@ -6,7 +6,7 @@ from yoke_cli.commands.adapters.onboard import _parser
 from yoke_cli.config import onboard_apply_resume, onboard_apply_snapshot
 from yoke_cli.config.onboard_wizard_flow_apply import ApplyFlow
 from yoke_cli.config.project_clone_support import ClonePlan
-from runtime.api.cli.onboard_publication_receipts_test_support import (
+from runtime.api.cli.onboard_install_receipts_test_support import (
     setup_read_only,
 )
 
@@ -55,7 +55,7 @@ def test_verified_same_run_layer_defaults_keep_but_foreign_project_does_not(
     tmp_path, monkeypatch
 ):
     monkeypatch.setenv("YOKE_MACHINE_HOME", str(tmp_path / "home"))
-    world, writer, _, _ = setup_read_only(tmp_path, monkeypatch)
+    world, writer, _ = setup_read_only(tmp_path, monkeypatch)
     parsed = SimpleNamespace(
         project_existing_yoke_layer=None,
         project_checkout=str(world.checkout),
@@ -78,7 +78,7 @@ def test_wizard_resume_reopens_destination_instead_of_replaying_read_only(
     tmp_path, monkeypatch
 ):
     monkeypatch.setenv("YOKE_MACHINE_HOME", str(tmp_path / "home"))
-    world, writer, _, _ = setup_read_only(tmp_path, monkeypatch)
+    world, writer, _ = setup_read_only(tmp_path, monkeypatch)
     shell = SimpleNamespace(
         report_path=str(writer.path),
         result=SimpleNamespace(

@@ -52,7 +52,7 @@ def test_build_plan_clone_make_it_mine_lists_post_checkout_repo_steps() -> None:
         onboard_project.PROJECT_MODE_CLONE_REMOTE,
     )
     assert (
-        "Add a progress map and three art headers, rebuild BOARD.md, and commit the art"
+        "Add a progress map and three art headers and rebuild BOARD.md (kept out of Git status; nothing committed)"
         in repo
     )
 
@@ -74,7 +74,7 @@ def test_build_plan_clone_just_clone_has_no_remote_rehome_step() -> None:
         onboard_project.PROJECT_MODE_CLONE_REMOTE,
     )
     assert (
-        "Add a progress map and three art headers, rebuild BOARD.md, and commit the art"
+        "Add a progress map and three art headers and rebuild BOARD.md (kept out of Git status; nothing committed)"
         in repo
     )
 
@@ -149,7 +149,6 @@ def test_build_plan_reused_existing_project_lists_missing_art_write(
         "project-install-tool-permissions",
         "project-install-harness-hooks",
         "project-write-board-art",
-        "project-setup-publication",
     ]
     # The posture, machine-wide hooks, yoke-global and evaluator steps are
     # machine-level writes, so they group together rather than with the
@@ -172,8 +171,7 @@ def test_build_plan_reused_existing_project_lists_missing_art_write(
         AGENT_RULES_LINE,
         TOOL_PERMISSIONS_LINE,
         next(line for line in grouped["repo"] if line.startswith(HARNESS_HOOKS_LINE)),
-        "Add a progress map and three art headers, rebuild BOARD.md, and commit the art",
-        "Commit locally (no remote)",
+        "Add a progress map and three art headers and rebuild BOARD.md (kept out of Git status; nothing committed)",
     ]
     assert (
         "Existing Yoke project detected in the Yoke core database: ExternalWebapp (id 37)."

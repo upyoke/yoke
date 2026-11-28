@@ -15,6 +15,49 @@ class GitHubProjectSetupError(RuntimeError):
     """Checkout sign-in could not be safely converged."""
 
 
+def attach_helper(root: Path, *, config_path: str | Path | None) -> dict[str, Any]:
+    """Attach Yoke's GitHub credential helper; never touch a remote.
+
+    Project install calls this: a checkout whose remote is already HTTPS on
+    the configured GitHub gets the verified helper, and every other remote
+    shape is reported as skipped rather than rewritten.
+    """
+    from yoke_cli.config.github_repo_helper_reconnect import has_matching_https_remote
+
+    if not (root / ".git").exists():
+        return {"configured": False, "reason": "git-checkout-absent"}
+    github = github_git_credentials._machine_github_config(config_path)
+    if not github:
+        return {
+            "configured": False,
+            "reason": "machine-github-not-configured",
+            "recovery": "Run yoke github connect, then rerun project install",
+        }
+    try:
+        remote = has_matching_https_remote(
+            root, web_url=str(github.get("web_url") or "https://github.com")
+        )
+        if remote is None:
+            raise GitHubProjectSetupError(
+                "github-remote-unreadable: a remote on the configured GitHub host is "
+                "not a safe repository URL; inspect git remote -v, correct it, "
+                "then rerun project install"
+            )
+        if remote is False:
+            return {"configured": False, "reason": "no-https-github-remote"}
+        helper = github_git_credentials.configure_repo_helper(root, config_path=config_path)
+    except GitHubProjectSetupError:
+        raise
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise GitHubProjectSetupError(
+            f"github-checkout-sign-in-failed: {exc}; inspect this checkout's "
+            "credential helper, run yoke github connect, then rerun project install"
+        ) from exc
+    if not helper.get("configured"):
+        return {**helper, "recovery": "Run yoke github connect, then rerun project install"}
+    return helper
+
+
 def converge(root: Path, *, config_path: str | Path | None) -> dict[str, Any]:
     """Use one verified Yoke helper and clean HTTPS origin for GitHub."""
     if not (root / ".git").exists():

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from runtime.api.cli.project_install_publication_test_support import (
+from runtime.api.cli.project_install_git_test_support import (
     git,
     local_only_checkout,
 )

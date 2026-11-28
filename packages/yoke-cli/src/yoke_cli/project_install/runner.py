@@ -1,7 +1,8 @@
 """Install, refresh, and uninstall the product operating layer.
 
-External checkouts receive tracked copy output and preserved project content.
-Source checkout wiring belongs to ``yoke dev setup``.
+External checkouts receive untracked copy output beside the project's own
+tracked content, which no run edits. Source checkout wiring belongs to
+``yoke dev setup``.
 """
 
 from __future__ import annotations
@@ -15,21 +16,19 @@ from yoke_contracts.machine_config.checkout import main_checkout
 from yoke_cli.project_repository_identity import assert_install_repository
 from yoke_cli.config import github_project_setup
 from yoke_contracts.machine_config import reader as machine_config
-from yoke_cli.config import project_publication_destination
 from yoke_cli.config import writer as machine_config_writer
 from yoke_cli.commands.adapters.project_snapshot import (
     sync_local_snapshot_for_write,
 )
 from yoke_cli.project_install import files as files_layer
 from yoke_cli.project_install import checkout_gate
+from yoke_cli.project_install import git_boundary
 from yoke_cli.project_install import owned_cleanup
 from yoke_cli.project_install import repository_layer
 
 # Re-exported: ``project_install`` and the source-dev refresh path both reach
 # the bundle write through this module's name.
 from yoke_cli.project_install.bundle_apply import apply_bundle
-from yoke_cli.project_install import publication
-from yoke_cli.project_install import publication_outcome
 from yoke_cli.project_install.preflight import preflight_apply
 from yoke_cli.project_install import source_dev
 from yoke_cli.project_install.files import MODE_COPY, MODE_KEY, MODE_SOURCE_LINK
@@ -47,26 +46,21 @@ def install(
     *,
     operation: str = "install",
     mode: Optional[str] = None,
-    force: bool = False,
-    commit: bool = True,
-    require_default_branch: bool = True,
-    publish_skip_reason: str = "",
     owns_registration: bool = False,
     resolved_bundle: Tuple[Dict[str, Any], str] | None = None,
 ) -> Dict[str, Any]:
     """Install (or refresh — same code path) the project-local layer.
 
-    ``mode`` is retained for compatibility with direct callers; source-link
-    setup now routes to ``yoke dev setup``.
-
-    The run generates against current upstream, commits the paths it owns,
-    and then publishes that commit to the branch's remote. A non-empty
-    ``publish_skip_reason`` keeps the commit local and reports that reason:
-    ``--no-publish``, or setup deferring publication to its own final step. GitHub sign-in
-    converges before upstream reads and publication on every install or refresh.
-    ``owns_registration`` says the caller wrote the checkout mapping for this
-    install, so uninstall may retire it like one install registered itself.
-    Setup passes the bundle it already checked before registering the checkout.
+    The run writes only paths Git does not track and keeps the files it
+    creates out of ``git status`` through the clone's exclude file. It never
+    stages, commits, fetches, moves a branch, rewrites a remote or pushes, so
+    any branch, dirty tree or unborn repository is a valid target. An HTTPS
+    GitHub remote gets Yoke's credential helper in local Git config.
+    ``mode`` is retained for direct callers; source-link setup routes to
+    ``yoke dev setup``. ``owns_registration`` says the caller wrote the
+    checkout mapping for this install, so uninstall may retire it like one
+    install registered itself. Setup passes the bundle it already checked
+    before registering the checkout.
     """
     root = files_layer.resolve_repo_root(repo_root)
     if not (root / ".git").exists() or not checkout_gate.is_git_checkout(root):
@@ -85,44 +79,18 @@ def install(
     )
     validate_bundle_for_project(bundle, resolved_id)
     assert_install_repository(root, resolved_id, config_path=config_path, explicit_env=explicit_env)
-    raw_branch = bundle.get("default_branch")
-    require_branch = (
-        require_default_branch
-        and isinstance(raw_branch, str)
-        and bool(raw_branch.strip())
-    )
-    default_branch = (
-        str(raw_branch).strip()
-        if require_branch
-        else checkout_gate.FALLBACK_DEFAULT_BRANCH
-    )
-    from yoke_cli.project_install.recovery_checkout import own_dirty_paths
     from yoke_cli.project_install.install_recovery import (
-        pending,
-        recoverable_checkout,
-        refuse_unclaimed_dirt,
-        unclaimed_dirt,
         PENDING_REL,
+        clear_staging_leftovers,
     )
 
-    recovery_checkout = (recoverable_checkout(root) if pending(root) else False) and (
-        not require_branch or checkout_gate.current_branch(root) == default_branch
-    )
-    recovered_paths = own_dirty_paths(root) if recovery_checkout else []
-    unclaimed = unclaimed_dirt(root, recovery_checkout)
-    checkout = checkout_gate.assert_ready_for_write(
-        root,
-        default_branch=default_branch,
-        force=force or recovery_checkout,
-        require_default_branch=require_branch,
-    )
+    clear_staging_leftovers(root)
     try:
-        git_credentials = github_project_setup.converge(root, config_path=config_path)
+        git_credentials = github_project_setup.attach_helper(root, config_path=config_path)
     except github_project_setup.GitHubProjectSetupError as exc:
         raise ProjectInstallError(str(exc)) from exc
-    upstream = _bring_branch_current(root, checkout.get("branch") or default_branch)
-    checkout["upstream"] = upstream
-    preflight_apply(root, bundle, files_layer.load_manifest(root) or {}, {})
+    tracked, writable, prior, _ = git_boundary.writable_inputs(root, bundle)
+    preflight_apply(root, writable, prior, {}, tracked=tracked)
     # Register between bundle resolution and apply: the fetch has already
     # validated the project id against the env (a 404 aborts before any
     # mapping is recorded), and an unwritable machine config fails fast
@@ -132,27 +100,21 @@ def install(
     registered = _register_in_machine_config(
         root, resolved_id, config_path, explicit_given
     )
-    project_publication_destination.migrate_legacy(root, config_path=config_path)
-    claimed = registered or owns_registration
-    owned = claimed or owned_cleanup.registration_intended(root, config_path)
-
-    def regenerate() -> Dict[str, Any]:
-        result = repository_layer.write_repository_layer(
-            root,
-            bundle,
-            operation=operation,
-            source=source,
-            mode=resolved_mode,
-        )
-        if owned:
-            owned_cleanup.record_registration(root, resolved_id, config_path)
-        return result
-
-    report = regenerate()
+    owned = (
+        registered
+        or owns_registration
+        or owned_cleanup.registration_intended(root, config_path)
+    )
+    report = repository_layer.write_repository_layer(
+        root,
+        bundle,
+        operation=operation,
+        source=source,
+        mode=resolved_mode,
+    )
+    if owned:
+        owned_cleanup.record_registration(root, resolved_id, config_path)
     report["git_credentials"] = git_credentials
-    report["files_recovered"] = recovered_paths
-    if upstream.get("warning"):
-        report.setdefault("warnings", []).append(upstream["warning"])
     from yoke_harness.harness_setup_reconcile import reconcile_harness_setup
 
     setup = reconcile_harness_setup(paths=[root])
@@ -171,43 +133,14 @@ def install(
         report.setdefault("warnings", []).append(
             f"harness machine report was not persisted: {exc}"
         )
-    report["checkout"] = checkout
-    report["commit"] = checkout_gate.commit_touched_paths(
-        root,
-        report,
-        skip=not commit,
-        operation=operation,
-    )
-    from yoke_cli.config import onboard_publication_receipts
-
-    onboard_publication_receipts.record_created(root, report["commit"])
-    if commit:
-        checkout_gate.assert_paths_committed(root, recovered_paths)
-        refuse_unclaimed_dirt(root, unclaimed)
-    # After the commit: a just-cloned empty repository has no HEAD to read
-    # until the installer's first commit exists.
+    # A just-initialized repository has no HEAD; the snapshot sync reads it.
     report["snapshot_sync"] = sync_local_snapshot_for_write(
         project=str(resolved_id),
         repo_root=str(root),
         integration_target=None,
         session_id=None,
     )
-    report["publication"] = publication.publish_installed_layer(
-        root,
-        report,
-        commit=report["commit"],
-        default_branch=str(checkout.get("branch") or ""),
-        operation=operation,
-        regenerate=regenerate,
-        project_slug=str(bundle.get("project_slug") or "") or None,
-        skip_reason=publish_skip_reason,
-    )
-    if commit:
-        from yoke_cli.project_install.installed_output_paths import owned_paths
-
-        checkout_gate.assert_paths_committed(root, owned_paths(report))
-        (root / PENDING_REL).unlink(missing_ok=True)
-    publication_outcome.announce(report)
+    (root / PENDING_REL).unlink(missing_ok=True)
     return report
 
 
@@ -218,10 +151,6 @@ def refresh(
     config_path: str | Path | None = None,
     *,
     mode: Optional[str] = None,
-    force: bool = False,
-    commit: bool = True,
-    require_default_branch: bool = True,
-    publish_skip_reason: str = "",
 ) -> Dict[str, Any]:
     return install(
         repo_root,
@@ -230,50 +159,7 @@ def refresh(
         config_path,
         operation="refresh",
         mode=mode,
-        force=force,
-        commit=commit,
-        require_default_branch=require_default_branch,
-        publish_skip_reason=publish_skip_reason,
     )
-
-
-def _bring_branch_current(repo_root: Path, branch: str) -> Dict[str, Any]:
-    """Generate against verified-current upstream, or record why it could not.
-
-    The shared project freshness contract owns the fetch and the safe
-    fast-forward. This call site owns one decision it deliberately does not
-    delegate: preparation REFUSES when the remote cannot be read, because a
-    lane then has no legitimate revision to start from, while install
-    materializes a LOCAL layer and refusing would deny an offline machine the
-    very thing it asked for. So the run degrades, records the reason as a
-    warning, and lets publication carry the refusal — an unreachable remote
-    ends as a pending publication naming the fetch failure, never as a claim
-    that the remote holds the layer.
-
-    ``local_branch_current`` is the signal kept here rather than
-    ``lane_base_is_current``: this run commits onto the checked-out branch in
-    place instead of cutting a lane, so what matters is whether THAT branch
-    holds everything the remote does. A branch that is behind reports false
-    here even though a lane cut from the fetched upstream would be current.
-    """
-    from yoke_cli.config import repo_upstream_freshness
-
-    freshness = repo_upstream_freshness.refresh_base_branch(str(repo_root), branch)
-    payload: Dict[str, Any] = {
-        "state": freshness.state,
-        "remote": freshness.remote,
-        "branch": freshness.base_branch,
-        "verified": freshness.verified,
-        "local_branch_current": freshness.local_branch_current,
-        "upstream_sha": freshness.upstream_sha,
-        "ahead": freshness.ahead,
-        "behind": freshness.behind,
-    }
-    if freshness.note:
-        payload["note"] = freshness.note
-        if freshness.needs_attention:
-            payload["warning"] = freshness.note
-    return payload
 
 
 def _resolve_project_id(

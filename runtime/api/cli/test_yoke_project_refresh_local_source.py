@@ -138,8 +138,6 @@ def test_apply_then_second_run_is_idempotent(
         str(REPO_ROOT),
         "--project-id",
         "42",
-        "--force",
-        "--no-commit",
         "--apply",
         "--json",
     ]
@@ -182,7 +180,7 @@ def test_preview_reports_non_file_convergence_when_source_files_unchanged(
         "49",
         "--json",
     ]
-    assert cli_main([*base[:-1], "--force", "--no-commit", "--apply", "--json"]) == 0
+    assert cli_main([*base[:-1], "--apply", "--json"]) == 0
     capsys.readouterr()
 
     settings_path = target / ".claude/settings.json"
@@ -208,7 +206,7 @@ def test_preview_reports_non_file_convergence_when_source_files_unchanged(
     assert pre_commit.exists()
     assert preview["clone_excludes_would_add"] == ["/.worktrees/"]
 
-    assert cli_main([*base[:-1], "--force", "--no-commit", "--apply", "--json"]) == 0
+    assert cli_main([*base[:-1], "--apply", "--json"]) == 0
     applied = json.loads(capsys.readouterr().out)
     assert applied["git_hooks_removed"] == ["pre-commit"]
     assert not pre_commit.exists()
@@ -233,8 +231,6 @@ def test_apply_requires_manifest_lineage_before_writes(
             str(REPO_ROOT),
             "--project-id",
             "45",
-            "--force",
-            "--no-commit",
             "--apply",
             "--json",
         ]

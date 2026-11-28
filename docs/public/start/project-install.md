@@ -28,48 +28,32 @@ Non-interactive setup shows and saves the result; machine-only runs omit project
 checks. Installed hooks need a new harness session to prove actual delivery.
 See [Doctor](../operations/doctor.md#doctor) for full checks.
 
-The run finishes the job rather than leaving you a commit to push. It fetches
-the branch's remote first and fast-forwards when the checkout is simply
-behind, so the layer is generated against current upstream; it commits the
-paths it owns; and it pushes that commit. If the remote advanced while the
-run was writing, it moves onto the new revision and **regenerates** the layer
-there — never a merge, which would keep whichever obsolete generated content
-the older side happened to carry.
+Install leaves Git alone. It never stages, commits, fetches, pulls, moves a
+branch, rewrites a remote or pushes, so it runs the same on any branch, on a
+dirty tree and in a repository with no commits yet. A file Git already tracks
+belongs to your project, and install never edits it. That includes a layer an
+earlier install committed and your own `AGENTS.md` or `.claude/settings.json`.
+The report lists those paths under `tracked_paths_preserved`.
 
-Where the branch does not accept a direct push, the same commit is pushed to
-a `yoke-install/<sha>` branch and proposed as a pull request. Where the push
-cannot land at all, the report says `publication_pending` and names the
-commit plus the command that finishes it — and the command exits `3` rather
-than reporting a clean install the remote never saw.
+Install writes everything else as untracked files and adds a line for each one
+it creates to the clone's own `.git/info/exclude`. That keeps `git status`
+clean without touching `.gitignore`. The install manifest records the lines
+it added. Refresh retires any it no longer needs, and uninstall removes
+exactly those lines. Lines you wrote yourself are never touched. Lanes start
+from Git history, so they do not receive these local files.
 
-Two refusals are deliberate. A default branch carrying commits of your own
-that the remote lacks is reported instead of pushed, because publishing the
-layer is not permission to publish your work-in-progress — and a commit
-merely *titled* like an install counts as yours unless its changes stay
-inside what the install writes. Files it shares with you rather than owns are
-on your side of that line: it merges its hook entries into your
-`.claude/settings.json`, adds a skill-discovery line to your `.gitignore`, and writes
-into the file-line policy config, so it cannot tell its content there from
-yours. A commit it did not just make that touches one of those is reported —
-never pushed, and never rewritten while reconciling with the remote. And a
-checkout with no remote is a local-only project: publication is skipped, not
-failed, as it is for `--no-commit`. Pass `--no-publish` to commit without
-pushing. A remote that has no such branch yet — a new empty repository —
-is not an unreadable remote: the install commit becomes its first push. Setup
-installs with publication deferred, then publishes as its own final step.
+When the checkout's remote is HTTPS on the GitHub you connected, install also
+attaches Yoke's credential helper in local Git config. It never changes the
+remote URL.
 
 Yoke creates lanes under `.worktrees/` and adds `/.worktrees/` and
 `/.claude/settings.local.json` to the clone's Git exclude file.
 `yoke dev setup` adds neither entry. The Yoke source checkout already
 ignores both paths.
 
-An unreachable remote does **not** stop the install, which is the one place
-it differs from starting other work. Creating a worktree refuses an
-unverifiable remote, because new work would have no current revision to
-start from; installing writes a local layer, so an offline machine still
-gets the thing it asked for. The run records why it could not read the
-remote and publication then reports `publication_pending` — you are never
-told the remote has a layer it never received.
+Uninstall works the same way. It removes the untracked files it wrote (it
+keeps any you edited and names them), its exclude lines and its registration.
+It stages and commits nothing.
 
 ## Source-maintainer launcher
 

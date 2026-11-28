@@ -7,7 +7,6 @@ from yoke_contracts.onboard_destinations import DESTINATION_LOCAL
 from yoke_cli.config import onboard as onboard_config
 from yoke_cli.config import onboard_apply_lock
 from yoke_cli.config import onboard_apply_report
-from yoke_cli.config import onboard_publication
 from yoke_cli.config import onboard_wizard
 from yoke_cli.config import path_doctor
 from yoke_cli.config import path_repair_plan
@@ -76,13 +75,13 @@ def _run_locked_apply(
         if tui_progress is not None:
             tui_progress(action, target, status)
 
-    from yoke_cli.config import onboard_publication_receipts
+    from yoke_cli.config import onboard_install_receipts
 
     try:
         try:
             if kwargs.get("destination") != DESTINATION_LOCAL:
                 setup_release_start.check_at_apply(str(kwargs.get("api_url") or ""))
-            with onboard_publication_receipts.recording(writer):
+            with onboard_install_receipts.recording(writer):
                 report = onboard_config.build_report(**report_kwargs, progress=progress)
         except CliReleaseMismatch as mismatch:
             # Still under the apply lock: the relay's release follow waits.
@@ -111,7 +110,7 @@ def _run_locked_apply(
 
         report["install_health"] = setup_readiness(report, kwargs)
         writer.payload["install_health"] = report["install_health"]
-    writer.finish(onboard_publication.record_outcome(writer, report))
+    writer.finish()
     if writer.payload.get("cli_followed_release"):
         report["cli_followed_release"] = writer.payload["cli_followed_release"]
     report["apply_report"] = writer.summary()

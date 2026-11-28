@@ -8,20 +8,18 @@ from pathlib import Path
 from yoke_contracts.machine_config import schema as contract
 from yoke_cli.config import github_repo_config, machine_config_file
 from yoke_cli.config.machine_config_mutation import load_payload, serialized_mutation
-from yoke_cli.project_install import owned_cleanup, retired_git_hooks, uninstall_commit
+from yoke_cli.project_install import git_boundary, owned_cleanup, retired_git_hooks
 from yoke_cli.project_install.files import MODE_COPY, MODE_KEY
 from yoke_contracts.project_contract.install_error import ProjectInstallError
-from yoke_cli.project_install.source_dev import (
-    is_yoke_source_checkout,
-    source_link_uninstall_refusal,
-)
 
 
 @serialized_mutation
 def uninstall_registration(root: Path, *, path=None) -> dict:
-    """Explicit uninstall owns only the exact selected registration, never unrecorded files."""
-    if is_yoke_source_checkout(root):
-        raise source_link_uninstall_refusal(root)
+    """Explicit uninstall owns only the exact selected registration, never unrecorded files.
+
+    :func:`yoke_cli.project_install.uninstall.uninstall` has already refused
+    the Yoke source checkout.
+    """
     payload, cfg = load_payload(path)
     connection = owned_cleanup.registration_connection(
         payload, owned_cleanup.owning_connections(payload, root)
@@ -43,12 +41,13 @@ def uninstall_registration(root: Path, *, path=None) -> dict:
             f"project_uninstall_git_unreadable: {root}; repair Git access or "
             "configuration, then retry project uninstall; nothing was removed."
         ) from exc
-    warnings = []
-    if repository:
-        _, warnings = uninstall_commit.prepare(
-            root, {"project_id": exact[0]["project_id"]}, cfg
-        )
-    if repository and ((root / ".yoke").exists() or (root / ".yoke").is_symlink()):
+    warnings: list[str] = []
+    # A tracked .yoke is the project's own content, not a lost install.
+    if (
+        repository
+        and ((root / ".yoke").exists() or (root / ".yoke").is_symlink())
+        and not git_boundary.TrackedPaths.read(root).covers(".yoke")
+    ):
         raise ProjectInstallError(
             "project_uninstall_manifest_missing: .yoke exists without its install "
             "manifest. Preserve its contents and recover the install manifest, "
@@ -86,5 +85,4 @@ def uninstall_registration(root: Path, *, path=None) -> dict:
             },
             "trust": [],
         },
-        "commit": {"status": "not_needed"},
     }

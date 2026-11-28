@@ -69,11 +69,10 @@ def test_onboard_project_apply_writes_handoff_and_clone_excludes(
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["install"]["clone_excludes"]["added"] == [
-        "/.worktrees/", "/.claude/settings.local.json",
+        "/.worktrees/", "/.claude/settings.local.json", "/.yoke/install-pending.json",
     ]
-    assert (checkout / ".gitignore").read_text(encoding="utf-8") == (
-        "node_modules/\n/.claude/skills/yoke\n"
-    )
+    # Install never edits the project's .gitignore.
+    assert (checkout / ".gitignore").read_text(encoding="utf-8") == "node_modules/\n"
     assert payload["install"]["snapshot_sync"]["status"] == "ok"
     assert payload["handoff"]["run_id"] == "run-handoff"
     assert payload["handoff"]["install_report"]["project_id"] == 43

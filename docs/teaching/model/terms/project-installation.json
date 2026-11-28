@@ -1,7 +1,7 @@
 {
  "id": "project-installation",
  "term": "Project installation",
- "definition": "Adding or refreshing the Yoke guidance and harness configuration for a checkout. Refresh accepts exact installer-committed files pulled from another checkout even when its local manifest is older, including the release receipt, rules and harness manifests; unproven edits remain protected.",
+ "definition": "Adding or refreshing the Yoke guidance and harness configuration for a checkout without changing its Git state: install, refresh and uninstall never stage, commit, fetch, move a branch, rewrite a remote or push, and never edit a file Git tracks, including a layer an earlier install committed. Files the install creates stay untracked behind the clone's .git/info/exclude, whose owned lines refresh and uninstall retire.",
  "status": "draft",
  "sources": ["docs/public/start/project-install.md"]
 }

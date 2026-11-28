@@ -22,7 +22,7 @@ from yoke_contracts.harness_folder_trust_grant import grant_folder_trust
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_cli.config import writer
 
-from yoke_cli.project_install import files, owned_cleanup, uninstall_commit
+from yoke_cli.project_install import files, owned_cleanup
 
 from yoke_cli.project_install.bundle_apply import apply_bundle
 
@@ -45,7 +45,6 @@ def installed(tmp_path, monkeypatch):
     launcher.write_text("#!/bin/sh\nexit 0\n")
     launcher.chmod(0o700)
     monkeypatch.setenv("PATH", str(launcher.parent) + os.pathsep + os.environ["PATH"])
-    monkeypatch.setattr(uninstall_commit, "dispatch", lambda *a, **_k: {"value": "main"})
     config = tmp_path / "machine/config.json"
     writer.set_connection(
         "local",
@@ -67,12 +66,13 @@ def installed(tmp_path, monkeypatch):
         git(root, "config", "gc.auto", "0")
         git(root, "config", "user.name", "Fixture")
         git(root, "config", "user.email", "fixture@example.com")
+        (root / "README.md").write_text("project\n")
+        git(root, "add", "-A")
+        git(root, "commit", "--no-verify", "-m", "Fixture project")
         bundle = make_bundle()
         bundle["project_id"] = index
         apply_bundle(root, bundle, source="fixture")
         writer.register_project(root, index, path=config)
         owned_cleanup.record_registration(root, index, config)
         grant_folder_trust(root)
-        git(root, "add", "-A")
-        git(root, "commit", "--no-verify", "-m", "Fixture install")
     return roots[0], roots[1], config

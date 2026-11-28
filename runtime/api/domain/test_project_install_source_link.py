@@ -252,6 +252,20 @@ class TestUninstallRefusal:
             project_install.uninstall(checkout)
         assert "refusing to uninstall" in str(exc_info.value)
 
+    @pytest.mark.parametrize("check", [True, False])
+    def test_manifestless_source_checkout_refuses_alike_with_and_without_check(
+        self, checkout, tmp_path, check
+    ) -> None:
+        # --check runs every refusal the real run raises, before any write.
+        config = tmp_path / "machine" / "config.json"
+        config.parent.mkdir()
+        config.write_text('{"connection_projects": {}}\n', encoding="utf-8")
+        before = (config.read_bytes(), sorted(p for p in checkout.rglob("*")))
+        with pytest.raises(ProjectInstallError, match="refusing to uninstall"):
+            project_install.uninstall(checkout, config_path=config, check=check)
+        assert (config.read_bytes(), sorted(p for p in checkout.rglob("*"))) == before
+        assert not (checkout / MANIFEST_REL).exists()
+
     def test_modeless_manifest_in_plain_repo_uninstalls_as_copy(
         self, plain_repo
     ) -> None:
