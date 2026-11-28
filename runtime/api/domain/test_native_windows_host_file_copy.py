@@ -86,11 +86,12 @@ def test_reader_exits_name_their_refusal(tmp_path, exit_code, code):
 @pytest.mark.posix_only(reason="runs /bin/sh to emulate the SSH stream")
 def test_stream_writes_exact_bytes_and_resolves_the_path(tmp_path):
     scripts = []
-    encoded = base64.b64encode(PAYLOAD).decode("ascii")
+    stream = tmp_path / "stream.b64"
+    stream.write_bytes(base64.b64encode(PAYLOAD))
 
     def ssh_argv(script):
         scripts.append(script)
-        return ["/bin/sh", "-c", f"printf %s {encoded}"]
+        return ["/bin/cat", str(stream)]
 
     destination = tmp_path / "cursor.log"
     source = r"C:\Users\yokeqa\AppData\Roaming\Cursor\logs\x\..\cursor.hooks.log"
