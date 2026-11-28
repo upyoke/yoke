@@ -75,15 +75,19 @@ def run(args: list[str]) -> int:
     if parsed.json:
         print(dumps_compact(result))
     else:
-        _print_partitions(result)
+        _print_partitions(result, item=bool(parsed.item and parsed.transition))
     return 0
 
 
-def _print_partitions(result: dict) -> None:
-    if lane := result.get("lane"):
-        print(f"Lane {lane.get('lane_path') or 'unavailable'}")
+def _print_partitions(result: dict, *, item: bool = False) -> None:
+    lane = result.get("lane")
+    if lane and lane.get("lane_path"):
+        print(f"Lane {lane['lane_path']}")
         if lane.get("lane_branch"):
             print(f"  Branch {lane['lane_branch']} at {lane.get('lane_commit_sha') or 'unrecorded'}")
+    elif item:
+        evidence = (lane or {}).get("lane_commit_sha")
+        print("No checkout lane" + (f"; evidence commit {evidence}" if evidence else ""))
     for row in result["partitions"]:
         cases = ", ".join(case["case_key"] for case in row["cases"])
         hosts = ", ".join(row["hosts"]) or "none selected"

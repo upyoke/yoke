@@ -185,8 +185,14 @@ def run(args: List[str]) -> int:
         and (not parsed.plan or not parsed.project)
     ):
         parser.error("standalone run requires --plan PLAN --project P")
-    if bool(parsed.expected_branch) != bool(parsed.expected_sha) and not standalone:
-        parser.error("--expected-branch and --expected-sha must be paired")
+    laneless_walk = parsed.item and parsed.transition and parsed.partition
+    if bool(parsed.expected_branch) != bool(parsed.expected_sha) and not standalone and not (
+        laneless_walk and parsed.expected_sha
+    ):
+        parser.error(
+            "--expected-branch and --expected-sha must be paired; only a delegated "
+            "--partition walk of an item with no checkout lane passes --expected-sha alone"
+        )
     if parsed.item and not (
         parsed.transition or parsed.stage or parsed.resume_execution_id
     ):

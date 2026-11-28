@@ -21,7 +21,11 @@ class WalkLaneMoved(SourceLaneError):
 
 def resolve_walk_lane(conn, *, item_id, session_id, expected_branch, expected_sha):
     """Use only the lane identity the claim holder froze when reading partitions."""
-    if not expected_branch or not expected_sha:
+    if not expected_branch:
+        return _laneless_walk(
+            conn, item_id=item_id, session_id=session_id, expected_sha=expected_sha
+        )
+    if not expected_sha:
         raise WalkLaneMoved(
             "qa_lane_moved: delegated item QA requires the claim holder's recorded "
             "--expected-branch and --expected-sha from yoke qa plan partitions."
@@ -42,6 +46,33 @@ def resolve_walk_lane(conn, *, item_id, session_id, expected_branch, expected_sh
             "again and launch with the new lane receipt."
         )
     return lane
+
+
+def _laneless_walk(conn, *, item_id, session_id, expected_sha):
+    """Admit a walk without a checkout only when the item owns no lane at all."""
+    try:
+        source = resolve_source_lane(conn, item_id=item_id, session_id=session_id)
+    except SourceLaneError as exc:
+        raise WalkLaneMoved(
+            "qa_lane_moved: delegated item QA requires the claim holder's recorded "
+            "--expected-branch and --expected-sha; the item's lanes do not resolve "
+            "to one authorized lane without them. Ask the claim holder to read "
+            "partitions again and launch with the lane receipt."
+        ) from exc
+    if source.get("lane_path"):
+        raise WalkLaneMoved(
+            "qa_lane_moved: delegated item QA requires the claim holder's recorded "
+            "--expected-branch and --expected-sha from yoke qa plan partitions; "
+            f"the item has lane {source.get('lane_branch')!r}."
+        )
+    evidence_sha = source.get("lane_commit_sha") or None
+    if expected_sha and expected_sha != evidence_sha:
+        raise WalkLaneMoved(
+            f"qa_lane_moved: the item has no checkout lane and its evidence commit is "
+            f"{evidence_sha}, expected {expected_sha}. Ask the claim holder to read "
+            "partitions again and launch with the new receipt."
+        )
+    return {"lane_path": None, "lane_commit_sha": evidence_sha}
 
 
 def resolve_source_lane(
