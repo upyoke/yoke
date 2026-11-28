@@ -93,14 +93,16 @@ def _validate_single_row(
 
 
 def _validate_diagnosis(parsed: Any, contract: HostControlExecutionContract) -> None:
-    from yoke_contracts.machine_qa_host_control import PERSISTENT_TERMINAL_BRIDGE_CHECKS
+    from yoke_contracts.machine_qa_host_control import (
+        NATIVE_WINDOWS_TERMINAL_BRIDGE_CHECKS,
+        PERSISTENT_TERMINAL_BRIDGE_CHECKS,
+    )
 
     names, outcomes = _named_rows(parsed.checks)
-    expected = (
-        TERMINAL_BRIDGE_CHECKS
-        if contract.settings["os"] == "macos"
-        else PERSISTENT_TERMINAL_BRIDGE_CHECKS
-    )
+    expected = {
+        "macos": TERMINAL_BRIDGE_CHECKS,
+        "windows": NATIVE_WINDOWS_TERMINAL_BRIDGE_CHECKS,
+    }.get(contract.settings["os"], PERSISTENT_TERMINAL_BRIDGE_CHECKS)
     if names != list(expected):
         raise ValueError(
             "a bridge diagnosis reports every registered capability in order"

@@ -39,16 +39,20 @@ from yoke_core.domain.machine_qa_local_execution import (
 )
 
 
-@pytest.mark.parametrize("os", ["macos", "linux", "wsl"])
+@pytest.mark.parametrize("os", ["macos", "linux", "wsl", "windows"])
 def test_bridge_diagnosis_accepts_only_its_os_capability_sequence(os):
-    from yoke_contracts.machine_qa_host_control import PERSISTENT_TERMINAL_BRIDGE_CHECKS
+    from yoke_contracts.machine_qa_host_control import (
+        NATIVE_WINDOWS_TERMINAL_BRIDGE_CHECKS,
+        PERSISTENT_TERMINAL_BRIDGE_CHECKS,
+    )
     from yoke_core.domain.handlers.machine_qa_operation_result import (
         validate_operation_result,
     )
 
-    names = (
-        TERMINAL_BRIDGE_CHECKS if os == "macos" else PERSISTENT_TERMINAL_BRIDGE_CHECKS
-    )
+    names = {
+        "macos": TERMINAL_BRIDGE_CHECKS,
+        "windows": NATIVE_WINDOWS_TERMINAL_BRIDGE_CHECKS,
+    }.get(os, PERSISTENT_TERMINAL_BRIDGE_CHECKS)
     result = SimpleNamespace(
         operation="bridge_diagnose",
         status="verified",

@@ -35,6 +35,15 @@ PERSISTENT_TERMINAL_BRIDGE_CHECKS = (
     "tmux_input_transcript",
     "gui_screenshot",
 )
+# The native Windows console bridge, in precondition order: an owned console
+# launch, typed input read back from its screen buffer, a desktop capture, and
+# removal of everything the diagnosis created.
+NATIVE_WINDOWS_TERMINAL_BRIDGE_CHECKS = (
+    "windows_console_launch",
+    "windows_console_input_transcript",
+    "windows_desktop_screenshot",
+    "windows_console_cleanup",
+)
 TEST_MACHINE_OPERATIONS = (
     VERIFY_OPERATION,
     RESET_OPERATION,
