@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import platform
+import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from yoke_cli.local_core import docker_plan as dp
 from yoke_cli.local_core import launcher_support as support
+from yoke_cli.local_core import ownership, readiness
 from yoke_cli.local_core import runtime as lc_runtime
 from yoke_cli.local_core import state
 from yoke_cli.local_core.inspection import LocalCoreInspection
@@ -25,8 +27,10 @@ class LocalCoreLauncher(LocalCoreInspection):
         runner: CommandRunner | None = None,
         machine_home: str | None = None,
         system: str | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.runner = runner or SubprocessRunner()
+        self.sleep = sleep
         self.machine_home = machine_home
         self.system = system or platform.system().lower()
 
@@ -44,11 +48,7 @@ class LocalCoreLauncher(LocalCoreInspection):
         build_issues: list[Issue] = []
         plan = dp.build_plan(checkout_path, selected_image, build_issues)
         base = self._base("build", selected)
-        issues, runtime = lc_runtime.preflight(
-            self.runner,
-            system=self.system,
-            check_ports=(),
-        )
+        issues, runtime = lc_runtime.preflight(self.runner, system=self.system)
         issues = [*support.checkout_issues(checkout_path), *build_issues, *issues]
         base["runtime"] = runtime
         if dry_run or issues:
@@ -83,6 +83,7 @@ class LocalCoreLauncher(LocalCoreInspection):
         from_checkout: str | None = None,
         build: bool = False,
         start_colima: bool = False,
+        admin_name: str | None = None,
         dry_run: bool = False,
     ) -> dict[str, Any]:
         current = state.load_state(self.machine_home)
@@ -93,87 +94,118 @@ class LocalCoreLauncher(LocalCoreInspection):
             build=build,
             action="start",
         )
+        name, name_issue = support.resolve_admin_name(self.machine_home, admin_name)
+        if name_issue is not None:
+            image_issues.append(name_issue)
         selected = dp.settings(current, image, api_port, postgres_port)
-        env_file = str(state.env_path(self.machine_home))
-        plan: list[list[str]] = []
-        if build and from_checkout and image:
-            plan.extend(dp.build_plan(from_checkout, image, image_issues))
-        if selected["image"]:
-            plan.extend(
-                dp.start_plan(
-                    selected["image"],
-                    env_file=env_file,
-                    api_port=selected["api_port"],
-                    postgres_port=selected["postgres_port"],
-                )
-            )
         base = self._base("start", selected)
         issues, runtime = lc_runtime.preflight(
             self.runner,
             system=self.system,
-            check_ports=(selected["api_port"], selected["postgres_port"]),
             start_colima=start_colima,
         )
-        issues = [*image_issues, *issues]
         base["runtime"] = runtime
-        if dry_run or issues:
-            return dp.planned_payload(base, plan, dry_run, issues)
-        env_path = support.write_env(self.machine_home, str(selected["image"]))
-        ran = lc_runtime.run_plan(
-            self.runner,
-            plan,
-            timeout=1800,
-            allow_missing=True,
-        )
-        issues = lc_runtime.issues_from_results(ran, allow_missing=True)
-        token = support.mint_token(
-            self.runner,
-            self.machine_home,
-            str(selected["image"]),
-        )
-        if token.returncode != 0:
-            issues.append(
-                dp.issue(
-                    "token_bootstrap_failed",
-                    "local-core API token bootstrap failed inside the core container",
-                    "Inspect `yoke core logs`; rebuild with "
-                    "`yoke core build --checkout PATH` if the local image is stale.",
+        owned = ownership.Ownership() if issues else ownership.survey(self.runner)
+        issues = [
+            *image_issues,
+            *issues,
+            *owned.issues,
+            *lc_runtime.port_issues(
+                (selected["api_port"], selected["postgres_port"]), owned.ports
+            ),
+        ]
+        env_file = str(state.env_path(self.machine_home))
+        build_cmds: list[list[str]] = []
+        if build and from_checkout and image:
+            build_cmds = dp.build_plan(from_checkout, image, issues)
+        plan = [*build_cmds]
+        if selected["image"]:
+            plan.extend(
+                dp.start_plan(
+                    str(selected["image"]),
+                    env_file=env_file,
+                    api_port=selected["api_port"],
+                    postgres_port=selected["postgres_port"],
+                    owned_containers=owned.owned,
+                    admin_name=name or "",
                 )
             )
-        if issues:
-            self._save_state(
-                **selected,
-                env_file=str(env_path),
-                installed=True,
-                last_action="start_failed",
+        if dry_run or issues:
+            return dp.planned_payload(base, plan, dry_run, issues)
+        env_path = support.write_env(self.machine_home, str(selected["image"]), name)
+        ran, issues, token = self._run_start(
+            selected, build_cmds, owned.owned, env_file, name
+        )
+        config_issue = (
+            None
+            if issues or token is None
+            else support.configure_env(
+                self.machine_home, selected["api_url"], token.stdout, config_path
             )
-            return dp.planned_payload(base, plan, False, issues, [*ran, token])
-        config_issue = support.configure_env(
-            self.machine_home,
-            selected["api_url"],
-            token.stdout,
-            config_path,
         )
         if config_issue is not None:
-            self._save_state(
-                **selected,
-                env_file=str(env_path),
-                installed=True,
-                last_action="start_failed",
-            )
-            return dp.planned_payload(
-                base,
-                plan,
-                False,
-                [config_issue],
-                [*ran, token],
-            )
+            issues.append(config_issue)
+        last_action = "start_failed" if issues else "start"
         saved = self._save_state(
-            **selected, env_file=str(env_path), installed=True, last_action="start"
+            **selected, env_file=str(env_path), installed=True, last_action=last_action
         )
+        if issues:
+            return dp.planned_payload(base, plan, False, issues, ran)
         status = self.status()
         status.update({"state_path": str(saved), "action": "start"})
         return status
+
+    def _run_start(
+        self,
+        selected: dict[str, Any],
+        build_cmds: list[list[str]],
+        owned_containers: tuple[str, ...],
+        env_file: str,
+        admin_name: str,
+    ) -> tuple[list[Any], list[Issue], Any]:
+        """Postgres, readiness, bootstrap, admin token, then the API container.
+
+        The token mints before the API boots, so the API finds the universe
+        complete and never runs its own first-boot birth.
+        """
+        image = str(selected["image"])
+        ran = lc_runtime.run_plan(
+            self.runner,
+            [
+                *build_cmds,
+                *dp.prepare_plan(env_file, selected["postgres_port"], owned_containers),
+            ],
+            timeout=1800,
+        )
+        issues = lc_runtime.issues_from_results(ran)
+        if issues:
+            return ran, issues, None
+        probe, ready_issue = readiness.wait_for_postgres(self.runner, sleep=self.sleep)
+        ran.append(probe)
+        if ready_issue is not None:
+            return ran, [ready_issue], None
+        bootstrap = lc_runtime.run_plan(
+            self.runner, dp.bootstrap_plan(image, env_file), timeout=1800
+        )
+        ran.extend(bootstrap)
+        issues = lc_runtime.issues_from_results(bootstrap)
+        if issues:
+            return ran, issues, None
+        token = support.mint_token(self.runner, self.machine_home, image, admin_name)
+        ran.append(token)
+        if token.returncode != 0:
+            return ran, [support.token_issue(token, "bootstrap")], None
+        api = lc_runtime.run_plan(
+            self.runner,
+            dp.api_plan(image, env_file, selected["api_port"]),
+            timeout=1800,
+        )
+        ran.extend(api)
+        issues = lc_runtime.issues_from_results(api)
+        if not issues:
+            api_issue = readiness.wait_for_api(self.runner, sleep=self.sleep)
+            issues = [api_issue] if api_issue is not None else []
+        return ran, issues, token
 
     def upgrade(
         self,
@@ -182,6 +214,7 @@ class LocalCoreLauncher(LocalCoreInspection):
         from_checkout: str | None = None,
         build: bool = False,
         config_path: str | None = None,
+        admin_name: str | None = None,
         dry_run: bool = False,
     ) -> dict[str, Any]:
         current = state.load_state(self.machine_home)
@@ -192,6 +225,9 @@ class LocalCoreLauncher(LocalCoreInspection):
             build=build,
             action="upgrade",
         )
+        name, name_issue = support.resolve_admin_name(self.machine_home, admin_name)
+        if name_issue is not None:
+            image_issues.append(name_issue)
         selected = dp.settings(current, image, None, None)
         env_file = str(state.env_path(self.machine_home))
         base = self._base("upgrade", selected)
@@ -208,11 +244,7 @@ class LocalCoreLauncher(LocalCoreInspection):
                     ),
                 ]
             )
-        issues, runtime = lc_runtime.preflight(
-            self.runner,
-            system=self.system,
-            check_ports=(),
-        )
+        issues, runtime = lc_runtime.preflight(self.runner, system=self.system)
         issues = [*image_issues, *issues]
         base["runtime"] = runtime
         if current.get("migration_status") == "running":
@@ -234,7 +266,7 @@ class LocalCoreLauncher(LocalCoreInspection):
             )
         if dry_run or issues:
             return dp.planned_payload(base, plan, dry_run, issues)
-        support.write_env(self.machine_home, str(selected["image"]))
+        support.write_env(self.machine_home, str(selected["image"]), name)
         ran = lc_runtime.run_plan(
             self.runner,
             plan,
@@ -243,18 +275,10 @@ class LocalCoreLauncher(LocalCoreInspection):
         )
         issues = lc_runtime.issues_from_results(ran, allow_missing=True)
         token = support.mint_token(
-            self.runner,
-            self.machine_home,
-            str(selected["image"]),
+            self.runner, self.machine_home, str(selected["image"]), name
         )
         if token.returncode != 0:
-            issues.append(
-                dp.issue(
-                    "token_bootstrap_failed",
-                    "local-core API token refresh failed inside the core container",
-                    "Rollback by restarting with the previous image from state.",
-                )
-            )
+            issues.append(support.token_issue(token, "refresh"))
         config_issue = (
             None
             if issues
@@ -304,9 +328,8 @@ class LocalCoreLauncher(LocalCoreInspection):
         )
 
     def _mark_last_action(self, action: str) -> None:
-        current = state.load_state(self.machine_home)
-        if current:
-            self._save_state(**current, last_action=action)
+        if state.load_state(self.machine_home):
+            self._save_state(last_action=action)
 
 
 __all__ = ["DEFAULT_API_PORT", "DEFAULT_POSTGRES_PORT", "Issue", "LocalCoreLauncher"]

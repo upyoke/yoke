@@ -35,21 +35,20 @@ import os
 from datetime import datetime
 from typing import Any, List, Optional
 
+from yoke_contracts.first_admin_name import LOCAL_HUMAN_NAME_ENV
 from yoke_contracts.refusal_recovery import compose_refusal
 from yoke_contracts.timestamps import utc_now
 
 from yoke_core.domain import db_backend
 from yoke_core.domain.db_helpers import instant_parameter
 
-#: Env var that injects the local human actor's name into canonical-human
-#: seeding. The environment-bootstrap init chain invokes each init module
-#: as ``main(["init"])`` with no parameters, so per-universe context rides
-#: pinned env vars (the same idiom as the ``YOKE_PG_DSN`` authority pin);
-#: the local-universe birth path pins this to the OS login so a fresh
-#: machine-local universe names its human actor after its actual owner.
-#: Naming a row being created is not identity selection — nothing later
-#: reads this value back to decide which actor a caller is.
-LOCAL_HUMAN_NAME_ENV = "YOKE_LOCAL_HUMAN_NAME"
+# ``LOCAL_HUMAN_NAME_ENV`` injects the local human actor's name into
+# canonical-human seeding. The environment-bootstrap init chain invokes each
+# init module as ``main(["init"])`` with no parameters, so per-universe
+# context rides pinned env vars (the same idiom as the ``YOKE_PG_DSN``
+# authority pin); every birth path pins it to the installer's name. Naming
+# a row being created is not identity selection — nothing later reads this
+# value back to decide which actor a caller is.
 
 #: Name given to a brand-new local universe's human actor when neither an
 #: explicit name nor the env injection supplies one.

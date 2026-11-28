@@ -287,6 +287,7 @@ def build_report(
             self_host_directory=self_host_directory,
             config_path=str(cfg_path),
             apply=True,
+            admin_name=admin_name,
             progress=progress,
         )
         report["message"] = "machine config and Yoke source activation written"
