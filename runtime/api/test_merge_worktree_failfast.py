@@ -114,7 +114,9 @@ class TestYOK1362MergeFailFast:
     def test_yok1362_pr_merge_failure_no_false_success(self, rest_env) -> None:
         """REST /merge returns 409 → exit 1, no false success line."""
         env, fake_dir = rest_env
-        rest_fakes.write_pr_merge_fail(fake_dir, branch=_branch())
+        rest_fakes.write_pr_merge_fail(
+            fake_dir, branch=_branch(), origin_path=str(env.origin)
+        )
         result = _run(rest_env)
         assert result.exit_code == 1
         assert "Successfully merged" not in result.stdout
@@ -166,10 +168,16 @@ class TestYOK1362MergeFailFast:
 
     def test_yok1362_no_checks_treated_as_no_ci(self, rest_env) -> None:
         """check-runs returning empty list → SKIPPED_NO_CHECKS path."""
+        from runtime.api.merge_worktree_full_test_support import TEST_ITEM_ID
+        from runtime.api.merge_worktree_test_db import stamp_seeded_verdict
+
         env, fake_dir = rest_env
         rest_fakes.write_happy_path(
-            fake_dir, branch=_branch(), origin_path=str(env.origin)
+            fake_dir, branch=_branch(), origin_path=str(env.origin),
+            checks=rest_fakes.CHECKS_NONE,
         )
+        lane_head = _git(env.worktree, "rev-parse", "HEAD").stdout.strip()
+        stamp_seeded_verdict(TEST_ITEM_ID, lane_head)
         result = _run(rest_env)
         assert result.exit_code == 0, result.stderr
         assert "(No CI checks configured" in result.stdout

@@ -28,12 +28,15 @@ from yoke_core.domain.gh_rest_transport_fakes import fake_response_filename
 TEST_REPO = "anthropics/yoke"
 TEST_OWNER, TEST_NAME = TEST_REPO.split("/", 1)
 
-# Canonical PR head SHA the happy-path fakes report for ``pulls/{n}``. The
-# merge gate's freshness binding compares the local verdict's stamped SHA
-# against this, so the seeded ``items.test_results`` verdict
-# (``merge_worktree_test_db``) is stamped with the same value. One source of
-# truth keeps the fake response and the seeded verdict in lockstep.
+# Stamp on the verdict ``merge_worktree_test_db`` seeds. It names no pushed
+# commit, so a merge that reaches the no-CI local substitute refuses it as
+# stale; a test exercising that path restamps the verdict with its lane head.
 DEFAULT_HEAD_SHA = "abc123def"
+
+# GitHub reports the commit the engine pushed as the PR head; these fakes do
+# the same by reading the branch from origin when the PR is created or found.
+CHECKS_PASSING = "passing"
+CHECKS_NONE = "none"
 
 
 def _write(
@@ -75,6 +78,38 @@ def _merge_side_effect_command(origin_path: str, branch: str) -> str:
         "git push origin main >/dev/null 2>&1 || true; "
         'cd /; '
         'rm -rf "$_tmp"'
+    )
+
+
+def _head_projection_side_effect(
+    fake_dir: Path, *, origin_path: str, branch: str, pr_num: str, checks: str,
+) -> str:
+    """POSIX sh snippet that writes ``pulls/{n}`` and its check-runs for the
+    branch head origin now holds, as GitHub would after the push."""
+    pulls_get = {
+        "status": 200, "headers": {},
+        "body": {
+            "number": int(pr_num), "head": {"sha": "HEADSHAPLACEHOLDER"},
+            "mergeable_state": "clean", "mergeable": True,
+        },
+    }
+    runs = (
+        [{"status": "completed", "conclusion": "success"}]
+        if checks == CHECKS_PASSING else []
+    )
+    check_runs = {"status": 200, "headers": {}, "body": {"check_runs": runs}}
+    fake = Path(fake_dir).as_posix()
+    get_path = shlex.quote(f"{fake}/{pulls_get_filename(pr_num)}")
+    runs_path = '"' + f"{fake}/{check_runs_filename('HEADSHAPLACEHOLDER')}".replace(
+        "HEADSHAPLACEHOLDER", "${sha}"
+    ) + '"'
+    origin = shlex.quote(Path(origin_path).as_posix())
+    return (
+        "set -e; "
+        f"sha=$(git -C {origin} rev-parse refs/heads/{shlex.quote(branch)}); "
+        f"printf '%s' {shlex.quote(json.dumps(pulls_get))} "
+        f"| sed \"s/HEADSHAPLACEHOLDER/$sha/\" > {get_path}; "
+        f"printf '%s' {shlex.quote(json.dumps(check_runs))} > {runs_path}"
     )
 
 
@@ -130,18 +165,16 @@ def write_happy_path(
     fake_dir: Path,
     *,
     branch: str,
+    origin_path: str,
     pr_num: str = "9999",
-    head_sha: str = DEFAULT_HEAD_SHA,
-    origin_path: Optional[str] = None,
+    checks: str = CHECKS_PASSING,
+    merges: bool = True,
 ) -> None:
-    """Successful PR create + no-checks + merge.
+    """Successful PR create, checks on the pushed head, then merge.
 
-    When ``origin_path`` is supplied the merge fake fires a side-effect
-    that pushes the branch into ``origin/main`` so the engine's
-    downstream verify step (which checks ``branch is ancestor of
-    origin/main``) finds the merge. Without ``origin_path`` only the
-    canned REST response fires — useful for unit-level fail-fast tests
-    that stop before the verify step.
+    Creating the PR projects ``pulls/{n}`` and its check-runs from the branch
+    head origin holds. With ``merges`` the merge fake pushes the branch into
+    ``origin/main`` so the engine's ancestry verification finds the merge.
     """
     fake_dir = Path(fake_dir)
     _write(
@@ -152,30 +185,18 @@ def write_happy_path(
             "number": int(pr_num),
             "html_url": f"https://github.com/{TEST_REPO}/pull/{pr_num}",
         },
-    )
-    _write(
-        fake_dir,
-        pulls_get_filename(pr_num),
-        body={
-            "number": int(pr_num),
-            "head": {"sha": head_sha},
-            "mergeable_state": "clean",
-            "mergeable": True,
-        },
-    )
-    _write(
-        fake_dir,
-        check_runs_filename(head_sha),
-        body={"check_runs": []},  # no checks → skipped, falls back to local evidence
-    )
-    side_effect = (
-        _merge_side_effect_command(origin_path, branch) if origin_path else None
+        side_effect=_head_projection_side_effect(
+            fake_dir, origin_path=origin_path, branch=branch,
+            pr_num=pr_num, checks=checks,
+        ),
     )
     _write(
         fake_dir,
         pulls_merge_filename(pr_num),
         body={"merged": True, "message": "Pull Request successfully merged"},
-        side_effect=side_effect,
+        side_effect=(
+            _merge_side_effect_command(origin_path, branch) if merges else None
+        ),
     )
 
 
@@ -206,9 +227,8 @@ def write_pr_exists_reuse(
     fake_dir: Path,
     *,
     branch: str,
+    origin_path: str,
     pr_num: str = "42",
-    head_sha: str = DEFAULT_HEAD_SHA,
-    origin_path: Optional[str] = None,
 ) -> None:
     """POST /pulls returns 422 already-exists; GET /pulls?head=… returns a PR."""
     fake_dir = Path(fake_dir)
@@ -240,30 +260,16 @@ def write_pr_exists_reuse(
                 "html_url": f"https://github.com/{TEST_REPO}/pull/{pr_num}",
             }
         ],
-    )
-    _write(
-        fake_dir,
-        pulls_get_filename(pr_num),
-        body={
-            "number": int(pr_num),
-            "head": {"sha": head_sha},
-            "mergeable_state": "clean",
-            "mergeable": True,
-        },
-    )
-    _write(
-        fake_dir,
-        check_runs_filename(head_sha),
-        body={"check_runs": []},
-    )
-    side_effect = (
-        _merge_side_effect_command(origin_path, branch) if origin_path else None
+        side_effect=_head_projection_side_effect(
+            fake_dir, origin_path=origin_path, branch=branch,
+            pr_num=pr_num, checks=CHECKS_PASSING,
+        ),
     )
     _write(
         fake_dir,
         pulls_merge_filename(pr_num),
         body={"merged": True, "message": "Pull Request successfully merged"},
-        side_effect=side_effect,
+        side_effect=_merge_side_effect_command(origin_path, branch),
     )
 
 
@@ -284,13 +290,15 @@ def write_pr_exists_unresolvable(fake_dir: Path, *, branch: str) -> None:
 
 
 def write_pr_merge_fail(
-    fake_dir: Path, *, branch: str, pr_num: str = "9999", head_sha: str = DEFAULT_HEAD_SHA
+    fake_dir: Path, *, branch: str, origin_path: str, pr_num: str = "9999",
 ) -> None:
     """Happy path through PR create + CI, then PUT /merge returns 409."""
-    write_happy_path(fake_dir, branch=branch, pr_num=pr_num, head_sha=head_sha)
-    fake_dir = Path(fake_dir)
+    write_happy_path(
+        fake_dir, branch=branch, origin_path=origin_path, pr_num=pr_num,
+        merges=False,
+    )
     _write(
-        fake_dir,
+        Path(fake_dir),
         pulls_merge_filename(pr_num),
         status=409,
         body={"message": "Pull Request is not mergeable"},
