@@ -1,4 +1,4 @@
-"""A killed install resumes to a clean checkout, or refuses to report success."""
+"""A killed install resumes to a clean checkout."""
 
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ from yoke_cli.project_install.file_line_managed_exceptions import (
     planned_config_text,
 )
 from yoke_contracts.project_contract.file_line_policy import PROJECT_CONFIG_REL
-from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_core.domain.project_contract import bundle_contract_files
 from yoke_core.domain.project_install_test_helpers import make_bundle
 
@@ -32,7 +31,7 @@ def _bundle() -> dict:
 
 @pytest.fixture
 def killed(tmp_path, monkeypatch):
-    """A checkout whose install wrote everything and died before its commit."""
+    """A checkout whose install wrote everything and died before finishing."""
     monkeypatch.setattr(instruction_discovery.shutil, "which", lambda _: None)
     _git(tmp_path, "init")
     _file(tmp_path, "README.md", "project\n")
@@ -42,10 +41,14 @@ def killed(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_recovery_accepts_the_installers_own_config_edit(killed):
+def test_retry_after_the_kill_finishes_with_a_clean_checkout(killed):
     assert "AGENTS.md" in (killed / PROJECT_CONFIG_REL).read_text("utf-8")
-    assert recovery.recoverable_checkout(killed)
-    assert recovery.unclaimed_dirt(killed, True) == []
+    recovery.clear_staging_leftovers(killed)
+    apply_bundle(killed, _bundle(), retain_pending=True)
+    recovery.finish(killed, recovery.pending(killed))
+
+    assert not recovery.pending(killed)
+    assert not checkout_gate.porcelain(killed)
 
 
 def test_recovery_removes_a_killed_writes_staging_file(killed):
@@ -55,10 +58,9 @@ def test_recovery_removes_a_killed_writes_staging_file(killed):
     lookalike = planned.with_name(f".{planned.name}.mine")
     lookalike.write_text("mine", encoding="utf-8")
 
-    assert not recovery.recoverable_checkout(killed)  # the lookalike stays dirty
+    recovery.clear_staging_leftovers(killed)
+
     assert not leftover.exists() and lookalike.read_text("utf-8") == "mine"
-    lookalike.unlink()
-    assert recovery.recoverable_checkout(killed)
 
 
 def test_a_tracked_file_named_like_a_staging_file_is_kept(killed):
@@ -67,49 +69,9 @@ def test_a_tracked_file_named_like_a_staging_file_is_kept(killed):
     kept.write_text("tracked", encoding="utf-8")
     _git(killed, "add", "-f", str(kept.relative_to(killed)))
 
-    recovery.recoverable_checkout(killed)
+    recovery.clear_staging_leftovers(killed)
 
     assert kept.read_text("utf-8") == "tracked"
-
-
-def test_retry_after_the_kill_commits_every_installer_path(killed):
-    assert recovery.recoverable_checkout(killed)
-    recovered = [
-        checkout_gate._porcelain_path(line) for line in checkout_gate.porcelain(killed)
-    ]
-    report = apply_bundle(killed, _bundle(), retain_pending=True)
-    report["files_recovered"] = recovered  # the runner claims them the same way
-    checkout_gate.commit_touched_paths(killed, report)
-    recovery.finish(killed, recovery.pending(killed))
-
-    assert not recovery.pending(killed)
-    assert not checkout_gate.porcelain(killed)
-
-
-def test_a_local_edit_rejects_recovery_and_blocks_success(killed):
-    config = killed / PROJECT_CONFIG_REL
-    config.write_text(config.read_text("utf-8") + "# my edit\n", encoding="utf-8")
-    assert not recovery.recoverable_checkout(killed)
-    unclaimed = recovery.unclaimed_dirt(killed, False)
-    assert PROJECT_CONFIG_REL in unclaimed and recovery.PENDING_REL not in unclaimed
-
-    with pytest.raises(ProjectInstallError) as exc:
-        recovery.refuse_unclaimed_dirt(killed, unclaimed)
-
-    assert "install_recovery_incomplete" in str(exc.value)
-    assert PROJECT_CONFIG_REL in str(exc.value)
-    assert recovery.pending(killed)
-
-
-def test_paths_committed_after_a_rejected_recovery_do_not_block(killed):
-    unclaimed = recovery.unclaimed_dirt(killed, False)
-    _git(killed, "add", "-A")
-    _git(
-        killed, "-c", "user.name=Owner", "-c", "user.email=owner@example.test",
-        "-c", "core.hooksPath=/dev/null", "commit", "-m", "Keep the interrupted install",
-    )
-
-    recovery.refuse_unclaimed_dirt(killed, unclaimed)
 
 
 def _skill_copy(root):

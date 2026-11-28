@@ -83,7 +83,7 @@ def test_a_clean_checkout_behind_its_remote_is_neither_fetched_nor_moved(tmp_pat
     # The tracked AGENTS.md is the project's: no managed block is written.
     assert (world.checkout / "AGENTS.md").read_text() == OPERATOR_TEXT
     assert "AGENTS.md" in report["tracked_paths_preserved"]
-    for gone in ("commit", "publication", "checkout", "git_credentials"):
+    for gone in ("commit", "publication", "checkout"):
         assert gone not in report
 
 

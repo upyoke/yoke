@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from yoke_cli.project_install import checkout_gate, clone_excludes
+from yoke_cli.project_install import checkout_gate
 from yoke_cli.project_install import runner as project_install
 from yoke_cli.project_install.runner import apply_bundle
 from yoke_core.domain.project_install_test_helpers import DEFAULT_FILES, make_bundle

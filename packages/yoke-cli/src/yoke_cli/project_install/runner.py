@@ -14,6 +14,7 @@ from typing import Any, Dict, Optional, Tuple
 from yoke_contracts.machine_config.checkout import main_checkout
 
 from yoke_cli.project_repository_identity import assert_install_repository
+from yoke_cli.config import github_project_setup
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_cli.config import writer as machine_config_writer
 from yoke_cli.commands.adapters.project_snapshot import (
@@ -53,7 +54,8 @@ def install(
     The run writes only paths Git does not track and keeps the files it
     creates out of ``git status`` through the clone's exclude file. It never
     stages, commits, fetches, moves a branch, rewrites a remote or pushes, so
-    any branch, dirty tree or unborn repository is a valid target.
+    any branch, dirty tree or unborn repository is a valid target. An HTTPS
+    GitHub remote gets Yoke's credential helper in local Git config.
     ``mode`` is retained for direct callers; source-link setup routes to
     ``yoke dev setup``. ``owns_registration`` says the caller wrote the
     checkout mapping for this install, so uninstall may retire it like one
@@ -83,6 +85,10 @@ def install(
     )
 
     clear_staging_leftovers(root)
+    try:
+        git_credentials = github_project_setup.attach_helper(root, config_path=config_path)
+    except github_project_setup.GitHubProjectSetupError as exc:
+        raise ProjectInstallError(str(exc)) from exc
     tracked, writable, prior, _ = git_boundary.writable_inputs(root, bundle)
     preflight_apply(root, writable, prior, {}, tracked=tracked)
     # Register between bundle resolution and apply: the fetch has already
@@ -108,6 +114,7 @@ def install(
     )
     if owned:
         owned_cleanup.record_registration(root, resolved_id, config_path)
+    report["git_credentials"] = git_credentials
     from yoke_harness.harness_setup_reconcile import reconcile_harness_setup
 
     setup = reconcile_harness_setup(paths=[root])

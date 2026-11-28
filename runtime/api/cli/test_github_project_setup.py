@@ -10,7 +10,6 @@ from runtime.api.cli.github_git_credential_install_test_support import (
 )
 from yoke_cli.config import github_git_credentials, github_project_setup
 from yoke_cli.config.project_publication_destination import LEGACY_READ_ONLY_PUSH_URL
-from yoke_cli.project_install import runner
 
 
 @pytest.mark.parametrize(
@@ -125,76 +124,6 @@ def test_missing_authorization_teaches_connect_and_preserves_origin(
     assert _git(repo, "remote", "get-url", "origin").stdout.strip().startswith("git@")
 
 
-@pytest.mark.parametrize("operation", ["install", "refresh"])
-@pytest.mark.parametrize("read_only", [False, True])
-def test_install_and_refresh_converge_before_upstream_and_publication(
-    tmp_path,
-    monkeypatch,
-    operation,
-    read_only,
-):
-    repo, config, _credential = _configured_repo(tmp_path, monkeypatch)
-    _git(repo, "remote", "add", "origin", "git@github.com:octo/repo.git")
-    if read_only:
-        from runtime.api.cli.project_publication_settings_test_support import (
-            seed_project,
-        )
-
-        seed_project(repo, config)
-        _git(repo, "config", "remote.origin.pushurl", LEGACY_READ_ONLY_PUSH_URL)
-    monkeypatch.setattr(
-        github_git_credentials, "_helper_dir", lambda: tmp_path / "site"
-    )
-    from yoke_cli import project_repository_identity
-
-    monkeypatch.setattr(project_repository_identity, "_binding_status", lambda *a, **k: None)
-    monkeypatch.setattr(runner, "_resolve_project_id", lambda *args: (7, False))
-    monkeypatch.setattr(
-        runner, "_resolve_bundle", lambda *a, **kw: ({"default_branch": "main"}, "test")
-    )
-    monkeypatch.setattr(runner, "validate_bundle_for_project", lambda *args: None)
-    monkeypatch.setattr(
-        runner.checkout_gate,
-        "assert_ready_for_write",
-        lambda *a, **kw: {"branch": "main"},
-    )
-    monkeypatch.setattr(runner, "preflight_apply", lambda *args: None)
-    monkeypatch.setattr(runner, "_register_in_machine_config", lambda *args: False)
-    monkeypatch.setattr(
-        runner.repository_layer, "write_repository_layer", lambda *a, **kw: {}
-    )
-    monkeypatch.setattr(runner, "sync_local_snapshot_for_write", lambda **kw: {})
-    monkeypatch.setattr(
-        runner.checkout_gate, "commit_touched_paths", lambda *a, **kw: {}
-    )
-
-    def check_https(*args, **kwargs):
-        if read_only:
-            assert _git(
-                repo, "remote", "get-url", "--push", "origin"
-            ).stdout.strip() == "git@github.com:octo/repo.git"
-        assert (
-            _git(repo, "remote", "get-url", "origin")
-            .stdout.strip()
-            .startswith("git@" if read_only else "https://")
-        )
-        assert _git(
-            repo,
-            "config",
-            "--local",
-            "--get-all",
-            github_git_credentials.GITHUB_CREDENTIAL_HELPER_KEY,
-        ).stdout
-        return {}
-
-    monkeypatch.setattr(runner, "_bring_branch_current", check_https)
-    monkeypatch.setattr(runner.publication, "publish_installed_layer", check_https)
-    report = getattr(runner, operation)(repo, config_path=config)
-    assert report["git_credentials"]["changes"] == (
-        ["credential-helper"] if read_only else ["credential-helper", "origin-url"]
-    )
-
-
 @pytest.mark.parametrize(
     "origin",
     ["https://github.com/octo/repo.git?bad=1", "ftp://github.com/octo/repo.git"],
@@ -292,3 +221,32 @@ def test_unconfigured_github_skips_folder_git_inspection(tmp_path, monkeypatch):
     assert report["configured"] is False
     assert report["reason"] == "machine-github-not-configured"
     assert "yoke github connect" in report["recovery"]
+
+
+@pytest.mark.parametrize(
+    "origin,attached",
+    [
+        ("git@github.com:octo/repo.git", False),
+        ("https://github.com/octo/repo.git", True),
+    ],
+)
+def test_install_attaches_the_helper_without_touching_any_remote(
+    tmp_path, monkeypatch, origin, attached
+):
+    repo, config, _credential = _configured_repo(tmp_path, monkeypatch)
+    _git(repo, "remote", "add", "origin", origin)
+    _git(repo, "config", "remote.origin.pushurl", LEGACY_READ_ONLY_PUSH_URL)
+    monkeypatch.setattr(
+        github_git_credentials, "_helper_dir", lambda: tmp_path / "site"
+    )
+    remotes = _git(repo, "config", "--get-regexp", "^remote\\.").stdout
+
+    report = github_project_setup.attach_helper(repo, config_path=config)
+
+    assert report["configured"] is attached
+    assert _git(repo, "config", "--get-regexp", "^remote\\.").stdout == remotes
+    helper = _git(
+        repo, "config", "--local", "--get-all",
+        github_git_credentials.GITHUB_CREDENTIAL_HELPER_KEY, check=False,
+    ).stdout
+    assert bool(helper.strip()) is attached
