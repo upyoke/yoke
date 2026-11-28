@@ -208,9 +208,9 @@ its exclusive start lock. An already-running resident from before this fix needs
 one ordinary `yoke hook resident restart` after installing the corrected CLI;
 installing code alone cannot change that old process. Hook timing stays in the
 diagnostics log. Setup also
-writes Yoke's machine-wide hooks into each existing harness home's user config,
-so sessions outside a project get local help without sending data; inside one,
-the project's hooks route to its connection. Disable any folder and subfolders
+installs Yoke's hooks and rules pointer once per machine, in each harness
+home's user config. Outside a project they help locally and send nothing; in
+a project and its lanes they use its connection. Disable a folder and subfolders
 on this machine with `yoke folder disable PATH`; restore with
 `yoke folder enable PATH`. See [What Yoke sends](../agents/harness-discovery.md#what-yoke-sends).
 

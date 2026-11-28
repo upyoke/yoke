@@ -27,6 +27,14 @@ The CLI's own authentication is separate from Yoke sign-in. Check it with
 `claude auth status --json`; use `claude auth login` when signed out.
 Setup can find Claude's bundled CLI even when it is absent from PATH.
 
+Setup writes `~/.claude/rules/yoke.md`, a pointer to the shipped
+[agent rules](rules.md) that Claude loads in every project, child agents
+included. Project install seeds Yoke's tool permissions, status line and
+auto-memory default in the checkout's excluded `.claude/settings.local.json`.
+It sets the status line and auto-memory only when neither that file nor your
+team's `.claude/settings.json` sets them. A native Windows lane gets its own
+copy of that file, because Claude there does not read the checkout's.
+
 Keep the built-in AGENTS plugin enabled. A conflicting `CLAUDE.md` can
 suppress shared instructions under Claude's default configuration; the
 [discovery guide](harness-discovery.md#claude-configuration) explains how to

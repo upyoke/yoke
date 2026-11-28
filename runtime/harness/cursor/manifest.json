@@ -217,8 +217,17 @@
         "verb": "PreToolUse"
       },
       {
+        "native_event": "preToolUse",
+        "verb": "PreToolUse",
+        "matcher": "^(?!Shell$).+$"
+      },
+      {
         "native_event": "postToolUse",
         "verb": "PostToolUse"
+      },
+      {
+        "native_event": "postToolUseFailure",
+        "verb": "PostToolUseFailure"
       },
       {
         "native_event": "preCompact",
@@ -236,6 +245,10 @@
     "trust": "none",
     "hook_timeout_seconds": 30,
     "windows_hook_shell": "powershell",
+    "rules_channels": [
+      "orientation",
+      "sandbox_read_allowlist"
+    ],
     "deferrals": []
   },
   "shell_tools": {

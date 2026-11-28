@@ -47,7 +47,7 @@ def _operator_hooks(harness_id: str) -> dict:
 
 
 @pytest.mark.parametrize("harness_id", HARNESSES)
-def test_install_writes_light_set_once_and_keeps_operator_entries(tmp_path, harness_id):
+def test_install_writes_machine_set_once_and_keeps_operator_entries(tmp_path, harness_id):
     spec = HARNESS_MACHINE_HOOKS[harness_id]
     env = _env(tmp_path, spec.home.removeprefix("~/"))
     path = _config(tmp_path, harness_id)

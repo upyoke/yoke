@@ -24,6 +24,10 @@ from yoke_contracts.machine_hooks_render import (
     evaluate_hook_command,
 )
 
+from yoke_contracts.harness_machine_hooks import (
+    CODEX_EDIT_MATCHER,
+    CURSOR_NON_SHELL_TOOL_MATCHER,
+)
 from yoke_contracts.hook_runner.hook_ordering import (
     HOOK_ORDERING,
     matchers_for,
@@ -162,12 +166,9 @@ def _codex_command(event_name: str) -> str:
 # Bash matcher plus the apply_patch|Write|Edit composite matcher. Other
 # events use no matcher.
 
-_CODEX_PRE_POST_TOOL_MATCHERS = (
-    "Bash",
-    "apply_patch|Write|Edit",
-)
+_CODEX_PRE_POST_TOOL_MATCHERS = ("Bash", CODEX_EDIT_MATCHER)
 
-_CODEX_PERMISSION_MATCHER = "apply_patch|Write|Edit"
+_CODEX_PERMISSION_MATCHER = CODEX_EDIT_MATCHER
 
 
 def _codex_entry(matcher: str | None, verb: str) -> dict:
@@ -246,9 +247,8 @@ def render_codex_hooks_block() -> dict:
 # stream whatever it replies — see docs/archive/decisions for the bisect.
 # Nothing is lost by leaving it unwired, because the events that open and
 # close a session now name the model themselves.
-_CURSOR_NON_SHELL_TOOL_MATCHER = "^(?!Shell$).+$"
 _CURSOR_MATCHER_BY_NATIVE_EVENT = {
-    "preToolUse": _CURSOR_NON_SHELL_TOOL_MATCHER,
+    "preToolUse": CURSOR_NON_SHELL_TOOL_MATCHER,
 }
 _CURSOR_EVENTS: tuple[tuple[str, str, str | None], ...] = tuple(
     (native_event, runner_event, _CURSOR_MATCHER_BY_NATIVE_EVENT.get(native_event))

@@ -282,10 +282,14 @@ repository nested inside it does not. A machine connection or a folder named
 `.yoke` alone does not make a checkout managed.
 
 Outside managed projects, hooks apply machine safety rules: privacy-database
-protection, literal search quoting and unmatched path globs. Setup writes
-these machine-wide hooks into each existing harness home's user config (the
-manifest's `machine_hooks` names the file and events); inside a managed
-project they step aside so the project's own hooks run once per event. Project rules
+protection, literal search quoting and unmatched path globs. Setup installs
+Yoke's hooks once per machine, into each existing harness home's user config
+(the manifest's `machine_hooks` names the file and events). They wire the same
+events as a project's hooks, so lanes and checkouts without project hook files
+run every project chain. Where a project still holds its own Yoke hook entries,
+the machine hooks step aside so one Yoke hook runs per event. Each project
+session's orientation names the [agent rules](rules.md) file shipped with the
+installed engine. Project rules
 (such as main-commit and destructive-Git checks) apply inside managed projects.
 Lane rules check the real lane and claim authority there, including on main.
 Unregistered folders run machine checks and orientation locally, without any connection call

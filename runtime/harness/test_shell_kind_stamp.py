@@ -103,9 +103,10 @@ def test_claude_machine_hook_matches_both_shell_tools() -> None:
     (pre,) = [
         e for e in HARNESS_MACHINE_HOOKS["claude-code"].events if e.verb == "PreToolUse"
     ]
-    assert set(pre.matcher.split("|")) == {
-        name for name, kind in HARNESS_SHELL_TOOLS["claude-code"].items() if name
-    }
+    shells = {name for name in HARNESS_SHELL_TOOLS["claude-code"] if name}
+    assert shells == {"Bash", "PowerShell"}
+    # Matcherless matches every tool, both shell tools included.
+    assert pre.matcher is None or shells <= set(pre.matcher.split("|"))
 
 
 @pytest.mark.parametrize("windows", [True, False])

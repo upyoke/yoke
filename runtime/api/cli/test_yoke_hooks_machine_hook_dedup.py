@@ -137,6 +137,7 @@ def test_cursor_imported_user_claude_hook_steps_aside_for_cursor_owner(tmp_path)
     hooks = {
         "sessionStart": [{"command": f"{owned} SessionStart"}],
         "beforeShellExecution": [{"command": f"{owned} PreToolUse"}],
+        "preToolUse": [{"command": f"{owned} PreToolUse", "matcher": "^(?!Shell$).+$"}],
     }
     (home / ".cursor/hooks.json").write_text(json.dumps({"version": 1, "hooks": hooks}))
     env = {
@@ -168,3 +169,20 @@ def test_skipped_claude_user_hook_prints_nothing_and_never_evaluates(
 
     assert cli_main(["hook", "evaluate", "PreToolUse"]) == 0
     assert capsys.readouterr().out == ""
+
+
+def test_claude_permission_request_steps_aside_on_its_own_event(tmp_path):
+    """A native Claude PermissionRequest is owned by the project's PermissionRequest only."""
+    settings = tmp_path / ".claude" / "settings.json"
+    settings.parent.mkdir(parents=True)
+    command = "env YOKE_HOOK_CONFIG_OWNER=claude yoke hook evaluate"
+
+    def entry(verb: str) -> list:
+        return [{"hooks": [{"type": "command", "command": f"{command} {verb}"}]}]
+
+    env = _environment("claude-code", tmp_path)
+    payload = _payload("claude-code", tmp_path)
+    settings.write_text(json.dumps({"hooks": {"PreToolUse": entry("PreToolUse")}}))
+    assert not should_skip_config_duplicate("PermissionRequest", env, payload)
+    settings.write_text(json.dumps({"hooks": {"PermissionRequest": entry("PermissionRequest")}}))
+    assert should_skip_config_duplicate("PermissionRequest", env, payload)

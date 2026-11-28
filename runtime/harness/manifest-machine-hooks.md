@@ -2,10 +2,12 @@
 
 The `machine_hooks` object of [`manifest.json`](manifest-schema.md) is rendered
 from `yoke_contracts.harness_machine_hooks.HARNESS_MACHINE_HOOKS`. It names
-where the harness reads user-level hooks and which events Yoke installs there,
-so a session opened outside any Yoke project stays local and receives
-messages and runs the machine-scope shell guards (Claude Code matches both its
-`Bash` and `PowerShell` tools; see `shell_tools` in the schema).
+where the harness reads user-level hooks and which events Yoke installs there.
+Yoke installs its hooks once per machine: each set equals the harness's
+project hook set, so every session runs the same chains in a checkout, in its
+linked lanes (which carry no untracked project files) and outside any
+project, where only the machine-scope guards apply. Claude Code matches every
+tool, both shell tools included (see `shell_tools` in the schema).
 
 Setup and project install or refresh write these entries; every Yoke hook
 re-checks its own harness's file and rewrites it only when it differs;
@@ -24,7 +26,29 @@ here: nothing is written and the result names `<harness>_not_installed`.
 | `events` | array | `{native_event, verb, matcher?}` entries installed in the user config. |
 | `trust` | string | `none`, or `codex_trusted_hash` when the harness runs a hooks file only after trusting each handler. |
 | `hook_timeout_seconds` | integer | Seconds the harness lets one hook command run: the `timeout` Yoke writes (Cursor), or the harness default when Yoke writes none (Claude Code, Codex). The hook budget stays below the shortest of these. |
+| `rules_channels` | array | Where the agent-rules pointer reaches sessions: `orientation` (every harness), `personal_rules_file` (Claude Code), `sandbox_read_allowlist` (Cursor). See [Rules pointer](#rules-pointer). |
 | `deferrals` | array | Events the harness offers that the set leaves out on purpose, each with its reason. |
+
+## Rules pointer
+
+The judgment rules ship with the engine at `docs/public/agents/rules.md` in the
+install-bundle tree (`yoke_contracts.agent_rules_pointer.shipped_rules_path`).
+Project orientation carries one `Yoke rules:` line naming that absolute file
+and telling the agent to give the path to every child agent; it is reserved
+above the 1,200-byte orientation budget and repeats on resume and compaction
+with the orientation. The installer and every hook's self-heal keep each
+harness's other channel current, because the path changes when a release
+updates; the harness settings ledger records each write for uninstall, and
+doctor reports a stale one.
+
+- `personal_rules_file`: Claude Code loads `~/.claude/rules/yoke.md` at launch
+  in every project, child agents included. Yoke writes that file whole and
+  never overwrites one it did not record.
+- `sandbox_read_allowlist`: with a `workspace` Read boundary, Cursor reads the
+  file only from its Read Allowlist. A file-owned list replaces the in-app one,
+  so Yoke adds the path only to an `additionalReadPaths` list already kept in
+  `~/.cursor/sandbox.json`, and adds `yoke` only to a `terminalAllowlist`
+  already kept in `~/.cursor/permissions.json`; it never creates either list.
 
 ## Step-aside rule
 

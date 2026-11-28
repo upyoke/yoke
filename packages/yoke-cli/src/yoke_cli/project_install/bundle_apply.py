@@ -213,9 +213,9 @@ def apply_bundle(
         if teaching and (result["added"] or result["removed"]):
             hook_trust.append(teaching)
 
-    # Canonical AGENTS.md and the .claude/settings.json permissions region run
-    # after the hook reconcile above so the settings file already exists; both
-    # own only their marked region and preserve operator content around it.
+    # Canonical AGENTS.md and the Claude permissions seed in the excluded
+    # .claude/settings.local.json own only their own region and preserve
+    # everything else in those files.
     managed_markdown_records, managed_markdown_report = (
         managed_markdown_layer.apply_managed_markdown(
             repo_root,

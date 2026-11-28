@@ -4,9 +4,9 @@ The client composes context from shipped packages, hook identity and local
 checkout facts. It needs neither runtime source imports nor database access,
 so orientation remains available when the control plane is unreachable.
 
-Orientation carries identity, checkout and machine advisories, then pointers
-for remaining questions. Full packets exceed harness inline budgets, causing
-file-backed previews that deliver the tail in name only.
+Orientation carries identity, checkout, the shipped agent-rules pointer and
+machine advisories, then pointers for remaining questions; full packets
+would exceed harness inline budgets.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ from yoke_contracts.hook_runner.chain_registry import (
     session_orientation_events,
     session_orientation_redelivery_events,
 )
+from yoke_contracts.agent_rules_pointer import rules_pointer_line, shipped_rules_path
 from yoke_contracts.hook_inline_context import INLINE_CONTEXT_BYTES
 from yoke_core.domain.session_orientation_delivery import (
     claim_orientation_attempt,
@@ -157,7 +158,10 @@ def render_orientation(payload: dict[str, Any], root: Path) -> str:
             session_id, root, required_lines=payload.get(REQUIRED_LINES_KEY, [])
         )
     lines: list[str] = _advisory_lines(root)
-    advisory_bytes = len("\n".join(lines).encode()) + 1 if lines else 0
+    rules = shipped_rules_path()
+    pointer = [rules_pointer_line(rules)] if rules else []
+    # Advisories and the rules pointer ride on top of the 1200-byte budget.
+    reserved = sum(len(line.encode()) + 1 for line in [*lines, *pointer])
     lines.extend(
         [
             ORIENTATION_HEADING,
@@ -165,24 +169,21 @@ def render_orientation(payload: dict[str, Any], root: Path) -> str:
             f"Your Session: {session_id}",
             "",
             f"Root: {root}",
+            *pointer,
         ]
     )
     lines.extend(payload.get(REQUIRED_LINES_KEY) or [])
     branch = _git_line(root, ["branch", "--show-current"])
     branch_lines = [f"Current branch: {branch}"] if branch else []
-    # One commit, not three: this block rides the inline hook channel, which
-    # Codex caps at 2,500 bytes, and the required authority and trust teaching
-    # comes first. `git log` is one command away for the rest.
+    # One commit, not three: this block rides the inline hook channel (Codex
+    # caps it at 2,500 bytes) behind the required teaching.
     commits = _git_line(root, ["log", "--oneline", "-1"])
     commit_lines = ["", "Recent commit:", commits] if commits else []
     tail: list[str] = []
     tail.extend(_startup_block_lines())
-    # Queue branches and commit subjects are unbounded. Drop optional Git
-    # context before it can crowd the authority/trust instructions out of
-    # the smallest harness channel; the checkout identity remains intact.
-    # Machine advisories ride on top of the 1200-byte compact budget, so a
-    # Windows interpreter note never costs a real root its Git lines.
-    budget = min(1200 + advisory_bytes, min(INLINE_CONTEXT_BYTES.values()))
+    # Branches and commit subjects are unbounded: drop optional Git context
+    # before it crowds required lines out of the smallest harness channel.
+    budget = min(1200 + reserved, min(INLINE_CONTEXT_BYTES.values()))
     from yoke_core.domain.session_orientation_setup import render_with_setup
 
     return render_with_setup(
