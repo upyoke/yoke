@@ -148,8 +148,9 @@ local exclude file. Existing lane rules in the tracked `.gitignore` stay.
 A file Git tracks is the project's, even one an older install committed, so it
 stays exactly as it is and the report lists it under `tracked_paths_preserved`.
 Nothing is staged or committed. A
-complete cleanup deletes the generated `.yoke/BOARD.md*` views and names every
-`.yoke` path it leaves untracked: strategy documents stay on disk under
+complete cleanup deletes the generated `.yoke/BOARD.md*` views and the
+strategy views still matching their render (the server keeps those documents),
+then names every `.yoke` path it leaves untracked: edited strategy views under
 `project_uninstall_strategy_views_kept`, anything else under
 `project_uninstall_local_files_kept`.
 A partial cleanup exits nonzero and keeps its manifest and `.yoke/.gitignore`,

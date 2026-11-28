@@ -192,9 +192,12 @@ def uninstall(
             hooks_removed[settings_rel] = result["removed"]
         if result["deleted_file"]:
             settings_deleted.append(settings_rel)
-    # Strategy files are planning content that outlives the tooling —
-    # uninstall never removes them, tracked or not.
-    strategy_preserved = sorted(dict(manifest.get("strategy_files") or {}))
+    # Strategy views render planning content the server keeps. A complete
+    # uninstall removes the untracked views still matching their render and
+    # keeps an edited one; tracked views are already out of this manifest view.
+    strategy_records = dict(manifest.get("strategy_files") or {})
+    strategy_removed: List[str] = []
+    strategy_preserved = sorted(strategy_records)
     # Older installs added discovery lines to an untracked root .gitignore.
     discovery_unignored = (
         []
@@ -223,6 +226,10 @@ def uninstall(
         excludes_removed = clone_excludes.remove(root, owned_excludes)
         # Deleting the ignore policy would expose the generated board views.
         board_views_removed = uninstall_local_views.remove_board_views(root)
+        strategy_removed, strategy_preserved, _, strategy_warnings = (
+            remove_manifest_files(root, strategy_records)
+        )
+        warnings.extend(strategy_warnings)
         ignore_removed, ignore_skipped, ignore_absent, ignore_warnings = (
             remove_manifest_files(root, ignore_record)
         )
@@ -251,6 +258,7 @@ def uninstall(
         "prior_strategy_records_discarded": list(
             manifest.get(DISCARDED_PRIOR_STRATEGY_RECORDS_KEY) or []
         ),
+        "strategy_files_removed": strategy_removed,
         "strategy_files_preserved": strategy_preserved,
         "board_views_removed": board_views_removed,
         "hooks_removed": hooks_removed,

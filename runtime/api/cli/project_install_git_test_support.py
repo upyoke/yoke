@@ -11,7 +11,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from yoke_core.domain.project_install_test_helpers import make_bundle
+from yoke_core.domain.project_install_test_helpers import make_bundle, strategy_entry
 
 OPERATOR_TEXT = "# Operator rules\n\nkeep this paragraph\n"
 MANAGED_BLOCK = "yoke managed content, current version\n"
@@ -147,8 +147,12 @@ def rewrite_outside_block(target: Path, operator_text: str) -> None:
 
 
 def managed_bundle(block: str = MANAGED_BLOCK) -> dict:
-    """A bundle that also renders one managed block into ``AGENTS.md``."""
-    bundle = make_bundle()
+    """A bundle that also renders one managed block into ``AGENTS.md``.
+
+    It carries a strategy view too, so every Git scenario proves rendered
+    planning views stay out of Git status and leave with uninstall.
+    """
+    bundle = make_bundle(strategy=[strategy_entry("MISSION", "# M\n\nv1\n")])
     bundle["managed_markdown"] = {
         "blocks": {"rules": block},
         "targets": [{"path": "AGENTS.md", "block": "rules"}],

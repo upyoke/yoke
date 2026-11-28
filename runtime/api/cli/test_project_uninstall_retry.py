@@ -123,7 +123,8 @@ def test_onboarded_checkout_uninstalls_completely(machine, monkeypatch, release_
     ]
     assert [w for w in report["warnings"] if "_kept:" in w] == [
         "project_uninstall_strategy_views_kept: .yoke/strategy/MASTER-PLAN.md "
-        "stay on disk untracked as your planning content; commit or delete them."
+        "carry your local edits and stay on disk untracked; ingest them with "
+        "`yoke strategy ingest`, commit or delete them."
     ]
     assert report["outcome"] == "complete", report["warnings"]
     assert report["local_cleanup"]["registration"]["reason"] == "owned_exact_entry"
