@@ -9,6 +9,7 @@ import subprocess
 
 import pytest
 
+from yoke_contracts.machine_qa_failures import HostControlLocalError
 from yoke_harness.native_windows import admin_staging, standard_staging, transport
 from yoke_harness.ssh_test_machine_transport import SshTestMachineTransport
 
@@ -21,25 +22,25 @@ def control():
     c = object.__new__(transport.WindowsTransport)
     c.home = r"C:\Users\controller 雪 with spaces"
     c._key_path, c._host, c._user, c._control_path = "key", "host", "qa", None
-    c.os = "windows"
+    c.os, c.windows_facts = "windows", {"admin": False}
     c.secret_values = ()
     return c
 
 
 @pytest.mark.parametrize(
-    ("os_name", "verified_admin", "negation", "unexpected_owner"),
+    ("os_name", "elevated", "verified_admin", "negation", "unexpected_owner"),
     [
-        ("wsl", True, "!", "-notin @($id.User.Value,'S-1-5-32-544')"),
-        ("wsl", False, "", "-ne $id.User.Value"),
-        ("windows", True, "", "-ne $id.User.Value"),
-        ("windows", False, "", "-ne $id.User.Value"),
+        ("wsl", False, True, "!", "-notin @($id.User.Value,'S-1-5-32-544')"),
+        ("wsl", False, False, "", "-ne $id.User.Value"),
+        ("windows", True, True, "!", "-notin @($id.User.Value,'S-1-5-32-544')"),
+        ("windows", False, False, "", "-ne $id.User.Value"),
     ],
 )
 def test_sftp_profile_staging_enforces_the_windows_route_identity(
-    monkeypatch, os_name, verified_admin, negation, unexpected_owner
+    monkeypatch, os_name, elevated, verified_admin, negation, unexpected_owner
 ):
     c = control()
-    c.os = os_name
+    c.os, c.elevated = os_name, elevated
     c.windows_facts = {"admin": verified_admin}
     policies = []
 
@@ -58,6 +59,20 @@ def test_sftp_profile_staging_enforces_the_windows_route_identity(
     assert role_check in policy["directory"]
     assert unexpected_owner in policy["owner"]
     assert "GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $id.User.Value" in policy["directory"]
+
+
+@pytest.mark.parametrize(("elevated", "verified_admin"), [(True, False), (False, True)])
+def test_native_staging_refuses_when_elevated_intent_and_token_differ(monkeypatch, elevated, verified_admin):
+    c = control()
+    c.elevated, c.windows_facts = elevated, {"admin": verified_admin}
+    touched = []
+    monkeypatch.setattr(admin_staging, "stage_script", lambda *a, **kw: touched.append("stage"))
+    monkeypatch.setattr(SshTestMachineTransport, "_run", lambda *a, **kw: touched.append("run"))
+    with pytest.raises(HostControlLocalError) as error:
+        with standard_staging.verified_payload(c, b"public bytes"):
+            pytest.fail("mismatched role reached execution")
+    assert error.value.code == "native_windows_staging_role_mismatch"
+    assert "--elevated" in error.value.recovery_hint and not touched
 
 
 @pytest.mark.parametrize("pending", [False, True])
