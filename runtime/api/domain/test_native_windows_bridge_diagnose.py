@@ -50,6 +50,9 @@ class ScriptedTerminal:
         assert expected not in typed, "the typed command must not contain the token"
         return f"PS> {typed}\n{expected}\n"
 
+    def transcript(self):
+        return "PS> " + (self.sent[-1] if self.sent else "")
+
     def close(self):
         self.closed = True
         return self.behaviour["close"]
@@ -183,3 +186,6 @@ def test_a_windows_diagnosis_submits_its_genuine_receipt(
     )
     if not healthy:
         assert receipt["error_code"] == "windows_terminal_transcript_timeout"
+        row = receipt["checks"][1]
+        assert row["typed"].startswith("Write-Host ('YOKE_BRIDGE_'")
+        assert row["observed"] == "PS> " + row["typed"]
