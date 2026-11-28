@@ -95,6 +95,19 @@ def test_strategy_documents_stay_on_disk_and_untracked(checkout):
     assert not git(checkout, "ls-tree", "-r", "--name-only", "HEAD", ".yoke/strategy")
 
 
+def test_check_previews_the_kept_strategy_views_the_real_run_names(checkout):
+    strategy = _strategy_paths(checkout)
+    status = git(checkout, "status", "--porcelain", "--untracked-files=all")
+    check = uninstall(checkout, check=True)
+    # The check changes nothing and names what the real run keeps.
+    assert git(checkout, "status", "--porcelain", "--untracked-files=all") == status
+    assert _strategy_paths(checkout) == strategy
+    report = uninstall(checkout)
+    assert check["strategy_files_preserved"] == report["strategy_files_preserved"] == strategy
+    kept = [w for w in report["warnings"] if w.startswith("project_uninstall_strategy_views_kept")]
+    assert check["warnings"] == kept and len(kept) == 1
+
+
 def test_install_appended_project_config_is_removed_without_warning(checkout):
     assert "AGENTS.md" in (checkout / PROJECT_CONFIG_REL).read_text()
     report = uninstall(checkout)

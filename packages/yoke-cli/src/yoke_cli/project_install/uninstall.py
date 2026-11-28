@@ -115,20 +115,26 @@ def uninstall(
     )
     shared_scope = owned_cleanup.scope_reason(root, manifest, config_path)
     owned_excludes = manifest.get(clone_excludes.KEY, [])
-    if not shared_scope or (
+    clears_excludes = not shared_scope or (
         remove_lanes and shared_scope == "registration_covers_git_worktrees"
-    ):
+    )
+    if clears_excludes:
         clone_excludes.remove(root, owned_excludes, check=True)
     # Lanes settle before anything changes: an open lane refuses here.
     lanes = uninstall_lanes.settle(
         root, remove=remove_lanes, check=check
     )
     if check:
+        # A complete cleanup drops the excludes, so the kept strategy views
+        # surface; the check names them as the real run will.
+        kept = uninstall_local_views.strategy_views_to_keep(root) if clears_excludes else []
         return {
             "operation": "uninstall-check",
             "repo_root": str(root),
-            "warnings": [],
+            "strategy_files_preserved": kept,
+            "warnings": [uninstall_local_views.strategy_kept_warning(kept)] if kept else [],
         }
+    # Removing lanes can settle the worktree sharing reason; read it again.
     shared_scope = owned_cleanup.scope_reason(root, manifest, config_path)
     hook_warnings: List[str] = []
     git_hooks_removed = retired_git_hooks.remove(root, manifest=manifest, warnings=hook_warnings)

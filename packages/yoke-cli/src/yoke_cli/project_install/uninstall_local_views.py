@@ -38,12 +38,7 @@ def kept_warnings(root: Path) -> list[str]:
     other = [path for path in kept if not path.startswith(STRATEGY_DIR)]
     warnings: list[str] = []
     if strategy:
-        warnings.append(
-            "project_uninstall_strategy_views_kept: "
-            + ", ".join(strategy)
-            + " stay on disk untracked as your planning content; commit or "
-            "delete them."
-        )
+        warnings.append(strategy_kept_warning(strategy))
     if other:
         warnings.append(
             "project_uninstall_local_files_kept: "
@@ -51,6 +46,35 @@ def kept_warnings(root: Path) -> list[str]:
             + " stay on disk untracked; commit or delete them."
         )
     return warnings
+
+
+def strategy_kept_warning(paths: list[str]) -> str:
+    return (
+        "project_uninstall_strategy_views_kept: "
+        + ", ".join(paths)
+        + " stay on disk untracked as your planning content; commit or "
+        "delete them."
+    )
+
+
+def strategy_views_to_keep(root: Path) -> list[str]:
+    """Strategy views a complete uninstall will leave, read before it runs.
+
+    Ignore rules still hide them here, so this lists every untracked file
+    under ``.yoke/strategy`` rather than only the visible ones.
+    """
+    if not checkout_gate.is_git_checkout(root):
+        return _untracked(root)
+    listed = checkout_gate.run_git(
+        root, "ls-files", "-z", "--others", "--", STRATEGY_DIR
+    )
+    if listed.returncode != 0:
+        detail = listed.stderr.strip() or listed.stdout.strip() or "git ls-files failed"
+        raise ProjectInstallError(
+            f"project_uninstall_untracked_paths_unread: {detail}. Nothing was "
+            f"removed; repair Git access in {root}, then rerun the check."
+        )
+    return sorted(path for path in listed.stdout.split("\0") if path)
 
 
 def _tracked(root: Path, rel: str) -> bool:
@@ -75,7 +99,7 @@ def _untracked(root: Path) -> list[str]:
         detail = listed.stderr.strip() or listed.stdout.strip() or "git ls-files failed"
         raise ProjectInstallError(
             f"project_uninstall_untracked_paths_unread: {detail}. The Yoke layer "
-            f"was removed and committed; run git status in {root} to see the "
-            ".yoke paths left untracked."
+            f"was removed and nothing was committed; run git status in {root} "
+            "to see the .yoke paths left untracked."
         )
     return sorted(path for path in listed.stdout.split("\0") if path)
