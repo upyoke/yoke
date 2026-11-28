@@ -22,7 +22,10 @@ Exploratory walkers reach machine-wide Windows state through
 - `--elevated` runs as the test user with its `grant-admin` token and refuses
   `native_windows_elevation_not_granted` without one. Without it, an admin
   token refuses `native_windows_test_user_required`, so a grant that was
-  never undone fails every later command loudly.
+  never undone fails every later command loudly. A command too long for one
+  SSH call is staged in the user's profile under the verified token's role:
+  administrator with `--elevated`, standard without. If that token and the
+  flag disagree, staging refuses `native_windows_staging_role_mismatch`.
 - `--second-user` connects as `Zoë Tester` (`ssh -o User="Zoë Tester"`)
   for commands and for verified staging and its SFTP upload. That user has no
   console session, so `--second-user --gui-session` runs one S4U task; when
