@@ -35,7 +35,9 @@ def test_install_retry_keeps_pre_manifest_ownership(checkout):
     root, _ = checkout
     plan = {"candidate": {}, "checkout": {}}
     first = install_recovery.begin(root, plan, {})
-    assert first == {"added": list(clone_excludes.ENTRIES), "owned": list(clone_excludes.ENTRIES)}
+    # The pending record stays out of Git status until the manifest owns it.
+    wanted = [*clone_excludes.ENTRIES, "/" + install_recovery.PENDING_REL]
+    assert first == {"added": wanted, "owned": wanted}
     retry = install_recovery.begin(root, plan, {})
     assert retry == {"added": [], "owned": first["owned"]}
 

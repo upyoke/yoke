@@ -110,8 +110,6 @@ def _refresh_args(target: Path, project_id: int) -> list[str]:
 def _apply_args(target: Path, project_id: int) -> list[str]:
     return [
         *_base_args(target, project_id),
-        "--force",
-        "--no-commit",
         "--apply",
         "--json",
     ]

@@ -29,8 +29,6 @@ def test_manifest_transfer_prunes_dropped_file_in_linked_checkout(
         str(REPO_ROOT),
         "--project-id",
         "43",
-        "--force",
-        "--no-commit",
         "--apply",
         "--json",
     ]
@@ -61,8 +59,6 @@ def test_manifest_transfer_prunes_dropped_file_in_linked_checkout(
             str(REPO_ROOT),
             "--manifest-from",
             str(manifest_path),
-            "--force",
-            "--no-commit",
             "--apply",
             "--json",
         ]
@@ -137,7 +133,7 @@ def test_full_manifest_preserves_unrendered_workflow_and_contract(
     assert (target / workflow_rel).read_text(encoding="utf-8") == workflow_content
     assert (target / contract_rel).read_text(encoding="utf-8") == contract_content
 
-    assert cli_main([*args[:-1], "--force", "--no-commit", "--apply", "--json"]) == 0
+    assert cli_main([*args[:-1], "--apply", "--json"]) == 0
     report = json.loads(capsys.readouterr().out)
     assert report["files_preserved_unrendered"] == [workflow_rel]
     assert report["files_pruned"] == [removed_source_rel]

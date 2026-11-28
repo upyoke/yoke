@@ -76,7 +76,6 @@ def smoke(
                 "7",
                 "--config",
                 str(config),
-                "--no-commit",
                 "--json",
             ],
             cwd=checkout,
@@ -117,8 +116,6 @@ def smoke(
                 str(checkout),
                 "--config",
                 str(config),
-                "--force",
-                "--no-commit",
                 "--json",
             ],
             cwd=checkout,
@@ -134,25 +131,11 @@ def smoke(
             encoding="utf-8"
         ) == "lint_main_commit=allow\n"
 
-        # Install and refresh deliberately used --no-commit; uninstall owns
-        # a removal commit and requires the operator's starting tree clean.
-        _run(["git", "add", "."], cwd=checkout, env=env)
-        _run(
-            [
-                "git",
-                "-c",
-                "core.hooksPath=/dev/null",
-                "-c",
-                "user.name=Smoke",
-                "-c",
-                "user.email=smoke@example.test",
-                "commit",
-                "-m",
-                "Install Yoke",
-            ],
-            cwd=checkout,
-            env=env,
-        )
+        # Install and refresh left Git alone: the checkout is clean and
+        # nothing was committed.
+        assert not _run(
+            ["git", "status", "--porcelain", "--untracked-files=all"], cwd=checkout
+        ).stdout.strip()
 
         uninstall = _run(
             [
@@ -169,17 +152,17 @@ def smoke(
             timeout=90,
         )
         payload = json.loads(uninstall.stdout)
-        branch_reads = [
+        # Uninstall commits nothing, so it never reads the default branch.
+        assert not [
             request
             for request in server.function_requests
             if request["function"] == "projects.get"
         ]
-        assert len(branch_reads) == 1
-        request = branch_reads[0]
-        assert request["function"] == "projects.get"
-        assert request["payload"] == {"project": "7", "field": "default_branch"}
-        assert payload["commit"]
-        assert not _run(["git", "status", "--porcelain"], cwd=checkout).stdout.strip()
+        assert "commit" not in payload
+        # Only the operator's kept files surface once Yoke's excludes go.
+        assert _run(
+            ["git", "status", "--porcelain", "--untracked-files=all"], cwd=checkout
+        ).stdout.splitlines() == ["?? .yoke/lint-config", "?? .yoke/strategy/MISSION.md"]
         assert payload["files_removed"] == [".agents/skills/yoke/onboard/SKILL.md"]
         assert payload["contract_files_preserved_modified"] == [".yoke/lint-config"]
         assert payload["strategy_files_preserved"] == [".yoke/strategy/MISSION.md"]
