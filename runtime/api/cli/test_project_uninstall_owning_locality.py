@@ -1,10 +1,10 @@
 """A call routed to a named connection runs under that connection's locality.
 
 The router marks a whole invocation remote when the *active* connection is
-https. Project uninstall asks the connection that owns the checkout for its
-default branch; when that owner is a local postgres connection, the lookup
-dispatches in-process and opens the database directly, so it must not inherit
-the active connection's remote mark (feedback 97693).
+https. A call routed to a local postgres owner dispatches in-process and opens
+the database directly, so it must not inherit the active connection's remote
+mark (feedback 97693). Project uninstall itself asks no connection anything:
+it no longer looks up the project's default branch.
 """
 
 from __future__ import annotations
@@ -65,6 +65,9 @@ def hosted_active_local_owner(tmp_path, monkeypatch):
     git(root, "config", "gc.auto", "0")
     git(root, "config", "user.name", "Fixture")
     git(root, "config", "user.email", "fixture@example.com")
+    (root / "README.md").write_text("project\n")
+    git(root, "add", "README.md")
+    git(root, "commit", "--no-verify", "-m", "Fixture project")
     monkeypatch.setenv("YOKE_ENV", "local")
     bundle = make_bundle()
     bundle["project_id"] = 1
@@ -72,36 +75,24 @@ def hosted_active_local_owner(tmp_path, monkeypatch):
     writer.register_project(root, 1, path=config)
     owned_cleanup.record_registration(root, 1, config)
     grant_folder_trust(root)
-    git(root, "add", "-A")
-    git(root, "commit", "--no-verify", "-m", "Fixture install")
     monkeypatch.delenv("YOKE_ENV")
     writer.set_active_env("hosted", path=config)
     return root, config
 
 
-def test_uninstall_reaches_the_local_owner_in_process_under_a_remote_mark(
+def test_uninstall_under_a_remote_mark_dispatches_nothing(
     hosted_active_local_owner, monkeypatch
 ):
     root, config = hosted_active_local_owner
     looked_up = []
 
-    def engine_dispatch(request):
-        # The in-process engine opens the owner's database first thing.
-        refuse_direct_connection("db_backend.connect()")
-        looked_up.append((request.function, os.environ.get("YOKE_ENV")))
-        return FunctionCallResponse(
-            request_id=request.request_id,
-            function=request.function,
-            version="1",
-            success=True,
-            result={"value": "main"},
-        )
-
-    monkeypatch.setattr(yoke_function_dispatch, "dispatch", engine_dispatch)
+    head = git(root, "rev-parse", "HEAD")
+    monkeypatch.setattr(yoke_function_dispatch, "dispatch", looked_up.append)
     with remote_control_plane():  # the router's mark for an https active connection
         report = uninstall(root, config_path=config)
         assert remote_control_plane_active()
-    assert looked_up == [("projects.get", "local")]
+    assert looked_up == []
+    assert git(root, "rev-parse", "HEAD") == head
     assert report["outcome"] == "complete", report
     assert not report["warnings"], report["warnings"]
 

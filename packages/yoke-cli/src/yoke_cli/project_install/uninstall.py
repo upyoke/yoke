@@ -197,7 +197,6 @@ def uninstall(
         if shared_scope or tracked.covers(".gitignore")
         else skill_discovery.unignore(root, manifest.get("skill_discovery_links"))
     )
-    excludes_removed = [] if shared_scope else clone_excludes.remove(root, owned_excludes)
     local_cleanup = owned_cleanup.cleanup(root, manifest, config_path)
     if shared_scope:
         local_cleanup["complete"] = False
@@ -213,7 +212,11 @@ def uninstall(
             warnings.append(f"{code}: {row['recovery']}")
     (root / PENDING_REL).unlink(missing_ok=True)
     board_views_removed: List[str] = []
+    # Excludes go only with a complete cleanup: a partial one keeps the
+    # manifest and ignore policy for its retry, and they must stay excluded.
+    excludes_removed: List[str] = []
     if local_cleanup["complete"]:
+        excludes_removed = clone_excludes.remove(root, owned_excludes)
         # Deleting the ignore policy would expose the generated board views.
         board_views_removed = uninstall_local_views.remove_board_views(root)
         ignore_removed, ignore_skipped, ignore_absent, ignore_warnings = (

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from yoke_cli.config import onboard_apply_report, onboard_publication_receipts as receipts
+from yoke_cli.config import onboard_apply_report, onboard_install_receipts as receipts
 from yoke_cli.config import project_onboard, project_onboard_clone
 from yoke_cli.config.project_clone_support import ClonePlan
 

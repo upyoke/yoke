@@ -126,7 +126,9 @@ def test_shared_checkout_scope_is_preserved(installed, sharing):
     hook = root / ".git/hooks/pre-commit"
     hook.write_bytes(b'#!/bin/sh\n# yoke-pre-commit hook installed by `yoke project install`\n'
                      b'exec yoke git pre-commit "$@"\n')
-    kept = (config, trust.claude_state_path(), root / ".gitignore")
+    # Install's ignore lines now live in the clone's exclude, which may serve
+    # the sharing checkout too.
+    kept = (config, trust.claude_state_path(), root / ".git/info/exclude")
     before = [path.read_bytes() for path in kept]
     report = uninstall(root, config_path=config)
     assert report["outcome"] == "partial"

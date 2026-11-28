@@ -52,14 +52,15 @@ def two_universes(tmp_path, monkeypatch):
         git(root, "config", "gc.auto", "0")
         git(root, "config", "user.name", "Fixture")
         git(root, "config", "user.email", "fixture@example.com")
+        (root / "README.md").write_text("project\n")
+        git(root, "add", "README.md")
+        git(root, "commit", "--no-verify", "-m", "Fixture project")
         bundle = make_bundle()
         bundle["project_id"] = 1  # Each universe numbers its first project 1.
         apply_bundle(root, bundle, source="fixture")
         writer.register_project(root, 1, path=config)
         owned_cleanup.record_registration(root, 1, config)
         grant_folder_trust(root)
-        git(root, "add", "-A")
-        git(root, "commit", "--no-verify", "-m", "Fixture install")
     monkeypatch.delenv("YOKE_ENV")
     writer.set_active_env("local", path=config)
     return roots, config

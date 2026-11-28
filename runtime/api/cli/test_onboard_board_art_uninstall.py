@@ -1,4 +1,7 @@
-"""Uninstall removes the board art setup wrote, and keeps an operator's edit."""
+"""Uninstall removes the board art setup wrote, and keeps an operator's edit.
+
+The art is install output: it stays untracked and nothing is committed.
+"""
 
 from __future__ import annotations
 
@@ -25,11 +28,6 @@ def _git(root: Path, *args: str) -> str:
     ).stdout.strip()
 
 
-def _commit(root: Path, message: str) -> None:
-    _git(root, "add", "-A")
-    _git(root, "commit", "--no-verify", "-q", "-m", message)
-
-
 @pytest.fixture
 def installed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path / "repo"
@@ -37,16 +35,21 @@ def installed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     _git(root, "init", "-q", "-b", "main")
     _git(root, "config", "user.name", "Test")
     _git(root, "config", "user.email", "test@example.com")
-    (root / ".gitignore").write_text(".yoke/install-manifest.json\n")
+    (root / "README.md").write_text("project\n")
+    _git(root, "add", "README.md")
+    _git(root, "commit", "--no-verify", "-q", "-m", "Project")
     apply_bundle(root, make_bundle(), source="test")
-    _commit(root, "Install operating layer")
     return root
 
 
 def _wizard_writes_art(root: Path) -> str:
     variants = generate_default_variants("EXT", seed_text="seed")
-    art_apply.write_board_art(root, "EXT", variants)
-    _commit(root, art_apply.BOARD_ART_COMMIT_MESSAGE)
+    head = _git(root, "rev-parse", "HEAD")
+    result = art_apply.write_board_art(root, "EXT", variants)
+    assert result == {"status": "written", "path": ART_REL}
+    assert _git(root, "rev-parse", "HEAD") == head
+    assert not _git(root, "ls-files", "--", ART_REL)
+    assert not _git(root, "status", "--porcelain", "--untracked-files=all")
     return (root / ART_REL).read_text(encoding="utf-8")
 
 
@@ -66,7 +69,6 @@ def test_uninstall_removes_the_art_the_wizard_wrote(installed: Path) -> None:
 def test_uninstall_preserves_an_edit_made_after_the_wizard(installed: Path) -> None:
     art = _wizard_writes_art(installed)
     (installed / ART_REL).write_text(art + "\n## Mine\n", encoding="utf-8")
-    _commit(installed, "Operator edits board art")
 
     report = uninstall(installed)
 

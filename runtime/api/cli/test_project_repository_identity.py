@@ -94,7 +94,7 @@ def test_install_refuses_before_checkout_or_repository_changes(repo, bound, monk
     monkeypatch.setattr(runner, "_resolve_project_id", lambda *a: (42, True))
     monkeypatch.setattr(runner, "_resolve_bundle", lambda *a, **k: ({}, "test"))
     monkeypatch.setattr(runner, "validate_bundle_for_project", lambda *a: None)
-    monkeypatch.setattr(runner.checkout_gate, "assert_ready_for_write", lambda *a, **k: pytest.fail("checkout write"))
+    monkeypatch.setattr(runner.git_boundary, "writable_inputs", lambda *a, **k: pytest.fail("checkout write"))
     with pytest.raises(runner.ProjectInstallError, match="project_repository_mismatch"):
         runner.install(repo, 42)
 

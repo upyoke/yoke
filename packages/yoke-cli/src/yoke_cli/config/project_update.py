@@ -34,7 +34,7 @@ def refresh_checkout(
     run=None,
     env: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Refresh one checkout through the installer's existing publish path."""
+    """Refresh one checkout through the ordinary project refresh command."""
     manifest = load_manifest(root)
     if (manifest or {}).get("mode") == "source-link":
         return {"status": "source_dev", "recovery": "yoke dev setup"}

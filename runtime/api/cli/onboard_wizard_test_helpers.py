@@ -71,9 +71,10 @@ def stub_board_art(monkeypatch) -> None:
     """Keep board-art apply side effects offline for flow scenarios."""
     from yoke_cli.config import onboard_wizard_board_art_apply as art_apply
 
-    monkeypatch.setattr(art_apply, "write_board_art", lambda *a, **k: None)
+    monkeypatch.setattr(
+        art_apply, "write_board_art", lambda *a, **k: {"status": "written", "path": ""}
+    )
     monkeypatch.setattr(art_apply, "rebuild_board", lambda *a, **k: None)
-    monkeypatch.setattr(art_apply, "commit_board_art", lambda *a, **k: {})
     monkeypatch.setattr(art_apply, "record_board_art_done", lambda *a, **k: {})
 
 
