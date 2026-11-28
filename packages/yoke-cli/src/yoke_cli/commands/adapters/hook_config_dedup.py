@@ -200,9 +200,15 @@ def should_skip_config_duplicate(
 ) -> bool:
     """Return whether another config owns this invocation of *event_name*."""
     payload = _payload(stdin_data)
-    verb = CURSOR_COMPATIBILITY_RUNNER_ALIASES.get(event_name, event_name)
     folder = _session_folder(environment, payload)
     under_cursor = is_cursor_hook_payload(environment, payload)
+    # Cursor runs an imported Claude PermissionRequest as its PreToolUse; a
+    # native Claude or Codex invocation keeps its own event.
+    verb = (
+        CURSOR_COMPATIBILITY_RUNNER_ALIASES.get(event_name, event_name)
+        if under_cursor
+        else event_name
+    )
     owner = environment.get(CONFIG_OWNER_ENV_VAR, "")
     harness_id = HARNESS_BY_USER_OWNER.get(owner)
     if harness_id is not None:

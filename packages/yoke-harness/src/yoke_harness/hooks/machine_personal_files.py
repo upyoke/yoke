@@ -74,8 +74,11 @@ def _recorded() -> list[dict[str, Any]]:
 def _claude_rules(spec: HarnessMachineHooks, env, rules: Path, apply: bool) -> str:
     target = spec.home_path(env) / CLAUDE_PERSONAL_RULES_FILE
     text = claude_personal_rules_text(rules)
-    if target.is_file() and target.read_text(encoding="utf-8") == text:
-        return ""
+    try:
+        if target.is_file() and target.read_text(encoding="utf-8") == text:
+            return ""
+    except (OSError, UnicodeError):
+        pass  # unreadable: ownership below decides whether Yoke rewrites it
     if os.path.lexists(target) and ledger.created_file_entry(target) not in _recorded():
         return compose_refusal(
             f"{target} exists and Yoke did not write it, so the Yoke rules pointer is not installed.",

@@ -43,7 +43,7 @@ def test_a_project_with_no_status_line_gets_yokes(tmp_path: Path) -> None:
 
     record, report = apply_settings_status_line(tmp_path, _MANAGED)
 
-    assert record == {"seeded": True}
+    assert record == {"file": _SETTINGS, "seeded": True}
     assert report["changed"]
     assert _read_settings(tmp_path)["statusLine"] == _MANAGED
 
@@ -55,7 +55,7 @@ def test_an_operators_own_status_line_is_never_overwritten(tmp_path: Path) -> No
 
     record, report = apply_settings_status_line(tmp_path, _MANAGED)
 
-    assert record == {"seeded": False}
+    assert record == {"file": _SETTINGS, "seeded": False}
     assert not report["changed"]
     assert _read_settings(tmp_path)["statusLine"] == theirs
 
@@ -79,9 +79,9 @@ def test_a_refresh_converges_yokes_own_line(tmp_path: Path) -> None:
         {"statusLine": {"type": "command", "command": "stale"}},
     )
 
-    record, report = apply_settings_status_line(tmp_path, _MANAGED, {"seeded": True})
+    record, report = apply_settings_status_line(tmp_path, _MANAGED, {"file": _SETTINGS, "seeded": True})
 
-    assert record == {"seeded": True}
+    assert record == {"file": _SETTINGS, "seeded": True}
     assert report["changed"]
     assert _read_settings(tmp_path)["statusLine"] == _MANAGED
 
@@ -91,7 +91,7 @@ def test_a_second_install_of_the_same_command_writes_nothing(
 ) -> None:
     _write_settings(tmp_path, {"statusLine": dict(_MANAGED)})
 
-    _record, report = apply_settings_status_line(tmp_path, _MANAGED, {"seeded": True})
+    _record, report = apply_settings_status_line(tmp_path, _MANAGED, {"file": _SETTINGS, "seeded": True})
 
     assert not report["changed"]
 
@@ -101,7 +101,7 @@ def test_uninstall_removes_only_a_line_this_install_seeded(
 ) -> None:
     _write_settings(tmp_path, {"hooks": {}, "statusLine": dict(_MANAGED)})
 
-    assert remove_settings_status_line(tmp_path, {"seeded": True}) == {"removed": True}
+    assert remove_settings_status_line(tmp_path, {"file": _SETTINGS, "seeded": True}) == {"removed": True}
     assert "statusLine" not in _read_settings(tmp_path)
 
 
@@ -109,7 +109,7 @@ def test_uninstall_leaves_an_operators_status_line_alone(tmp_path: Path) -> None
     theirs = {"type": "command", "command": "mine.sh"}
     _write_settings(tmp_path, {"statusLine": theirs})
 
-    assert remove_settings_status_line(tmp_path, {"seeded": False}) == {
+    assert remove_settings_status_line(tmp_path, {"file": _SETTINGS, "seeded": False}) == {
         "removed": False
     }
     assert _read_settings(tmp_path)["statusLine"] == theirs
@@ -147,8 +147,19 @@ def test_a_team_status_line_is_never_overridden_locally(tmp_path: Path) -> None:
 
     record, report = apply_settings_status_line(tmp_path, _MANAGED)
 
-    assert record == {"seeded": False}
+    assert record == {"file": _SETTINGS, "seeded": False}
     assert not report["changed"]
     assert not (tmp_path / _SETTINGS).exists()
     assert "unattested" in report["actions"][0]
     assert not preview_settings_status_line(tmp_path, _MANAGED)["would_change"]
+
+
+def test_a_record_of_the_tracked_file_owns_nothing_locally(tmp_path: Path) -> None:
+    """Records from before the move describe .claude/settings.json, which install never edits."""
+    team = tmp_path / _TEAM
+    team.parent.mkdir(parents=True)
+    team.write_text(json.dumps({"statusLine": dict(_MANAGED)}), encoding="utf-8")
+    record, _ = apply_settings_status_line(tmp_path, _MANAGED, {"seeded": True})
+    assert record == {"file": _SETTINGS, "seeded": False}
+    assert json.loads(team.read_text(encoding="utf-8")) == {"statusLine": _MANAGED}
+    assert remove_settings_status_line(tmp_path, {"seeded": True}) == {"removed": False}

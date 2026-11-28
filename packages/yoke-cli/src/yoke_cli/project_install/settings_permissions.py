@@ -80,6 +80,18 @@ def _validate(managed: Any) -> Tuple[List[str], Optional[bool]]:
     return list(allow), auto
 
 
+def local_record(record: Any) -> Dict[str, Any]:
+    """A manifest record of this file; a record without ``file`` is older.
+
+    Older records describe Yoke's writes into the tracked
+    ``.claude/settings.json``. Install never edits that file (the one-time
+    manual cutover removes those keys), so such a record owns nothing here.
+    """
+    if isinstance(record, dict) and record.get("file") == CLAUDE_LOCAL_SETTINGS_REL:
+        return record
+    return {}
+
+
 def team_settings(repo_root: Path) -> Dict[str, Any]:
     """The project's ``.claude/settings.json``, read only; ``{}`` when absent."""
     return _load(repo_root / CLAUDE_SETTINGS_REL) or {}
@@ -98,7 +110,7 @@ def _plan(
     retired; an entry absent from that record is the operator's and stays.
     """
     allow_wanted, auto_wanted = _validate(managed)
-    prior = prior_record if isinstance(prior_record, dict) else {}
+    prior = local_record(prior_record)
     retired = [
         entry
         for entry in prior.get("rendered_allow") or []
@@ -173,8 +185,9 @@ def apply_settings_permissions(
         payload, managed, prior_record, team_settings(repo_root)
     )
     changed = _changes(current) or created_file
-    prior = prior_record if isinstance(prior_record, dict) else {}
+    prior = local_record(prior_record)
     record = {
+        "file": CLAUDE_LOCAL_SETTINGS_REL,
         "rendered_allow": current["rendered_allow"],
         "set_auto_memory": bool(
             prior.get("set_auto_memory") or current["set_auto_memory"]
@@ -228,6 +241,7 @@ def remove_settings_permissions(
     Runs after the status line removal, so the file Yoke created is deleted
     once nothing of anyone's remains in it.
     """
+    record = local_record(record)
     if not record:
         return {"removed_allow": [], "unset_auto_memory": False, "deleted_file": False}
     assert_resolved_targets_within(
@@ -277,5 +291,6 @@ __all__ = [
     "apply_settings_permissions",
     "preview_settings_permissions",
     "remove_settings_permissions",
+    "local_record",
     "team_settings",
 ]

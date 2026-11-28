@@ -148,7 +148,7 @@ def plan(
     status = bundle.get(settings_status_line.MANAGED_STATUS_LINE_KEY)
     if status and (
         settings_status_line._seeds(payload, team)
-        or (prior.get("settings_status_line") or {}).get("seeded")
+        or settings_status_line.seeded_here(payload, prior.get("settings_status_line"))
     ):
         payload = dict(payload or {})
         payload["statusLine"] = settings_status_line._validate(status)

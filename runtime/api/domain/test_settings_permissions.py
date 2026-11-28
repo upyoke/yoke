@@ -147,3 +147,14 @@ def test_seed_creates_the_local_file_and_never_touches_team_settings(tmp_path) -
     assert _REL in report["actions"][0]
     assert remove_settings_permissions(tmp_path, record)["deleted_file"] is True
     assert not (tmp_path / _REL).exists() and team.is_file()
+
+
+def test_a_record_of_the_tracked_file_owns_nothing_locally(tmp_path) -> None:
+    older = {"rendered_allow": ["MyTool"], "set_auto_memory": True, "created_file": True}
+    _write_settings(tmp_path, {"permissions": {"allow": ["MyTool"]}, "autoMemoryEnabled": True})
+    record, _ = apply_settings_permissions(tmp_path, _MANAGED, older)
+    assert "MyTool" in _read_settings(tmp_path)["permissions"]["allow"]  # not retired
+    assert record["set_auto_memory"] is False and record["created_file"] is False
+    assert record["file"] == _REL
+    assert remove_settings_permissions(tmp_path, older)["removed_allow"] == []
+    assert _read_settings(tmp_path)["autoMemoryEnabled"] is True
