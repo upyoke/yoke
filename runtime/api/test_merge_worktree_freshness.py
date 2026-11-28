@@ -237,7 +237,7 @@ class TestSkippedCiGateFreshness:
         )
         monkeypatch.setattr(
             merge_worktree_pr,
-            "get_pr_head_sha",
+            "get_verified_pr_head",
             lambda *_a, **_kw: ("", "pulls/9999 REST read failed"),
         )
         rc = do_pr_merge(_stub_ctx())

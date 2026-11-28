@@ -55,6 +55,9 @@ class MergeContext:
     # pushed local target forward (before trial merge). Used to detect a
     # race where the target moves underfoot between validation and PR merge.
     target_sha_at_validation: Optional[str] = None
+    # Lane commit pushed for the PR. CI is read against it and the REST merge
+    # sends it as ``sha`` so GitHub refuses a head that moved after checks.
+    candidate_head_sha: Optional[str] = None
 
     # File classification patterns.
     doc_files: list[str] = field(

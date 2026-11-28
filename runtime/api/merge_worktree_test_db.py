@@ -49,6 +49,22 @@ _SEEDED_FRESH_VERDICT = (
 )
 
 
+def stamp_seeded_verdict(item_id: int, head_sha: str) -> None:
+    """Rebind the seeded PASS verdict to ``head_sha``, as polish would."""
+    from yoke_core.domain import db_backend
+
+    verdict = _SEEDED_FRESH_VERDICT.rsplit("\n\n", 1)[0]
+    conn = db_backend.connect()
+    try:
+        conn.execute(
+            _sql(conn, "UPDATE items SET test_results = ? WHERE id = ?"),
+            (verdict + "\n\n" + format_verdict_head_sha_trailer(head_sha), item_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def _seed_yoke_project_with_github_app(
     conn,
     *,

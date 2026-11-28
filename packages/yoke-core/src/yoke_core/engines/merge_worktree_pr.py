@@ -22,7 +22,7 @@ from yoke_core.engines.merge_worktree_ci import (
     _read_item_test_results,
     _wait_for_ci,
 )
-from yoke_core.engines.merge_worktree_ci_rest import get_pr_head_sha
+from yoke_core.engines.merge_worktree_ci_rest import get_verified_pr_head
 from yoke_core.domain.item_test_results_classify import evaluate_ci_substitute
 
 
@@ -69,7 +69,7 @@ def do_pr_merge(ctx: MergeContext) -> int:
     # 1. Push branch -- fail-fast on push failure.
     _print(f"Pushing {ctx.args.branch}...")
     try:
-        push_lane(
+        ctx.candidate_head_sha = push_lane(
             Path(ctx.worktree_path),
             ctx.args.branch,
             project=ctx.project,
@@ -207,12 +207,12 @@ def do_pr_merge(ctx: MergeContext) -> int:
         )
         raw_results = _read_item_test_results(ctx.item_id or "")
         verdict = _classify_test_results(raw_results)
-        # A PASS only substitutes for CI when provably bound to
-        # the PR head SHA; a stale (pre-rebase / pre-fix) or unstamped verdict
+        # A PASS only substitutes for CI when bound to the PR head SHA, which
+        # must still be the pushed candidate; a stale or unstamped verdict
         # is refused. The decision lives in the domain classifier; the engine
         # owns event emission. The head SHA is read only on the PASS path.
         head_sha, head_sha_err = (
-            get_pr_head_sha(ctx, pr_num) if verdict == "passed" else ("", None)
+            get_verified_pr_head(ctx, pr_num) if verdict == "passed" else ("", None)
         )
         accept, evidence_state, reason_phrase = evaluate_ci_substitute(
             verdict, raw_results, head_sha, head_sha_err
@@ -260,6 +260,7 @@ def do_pr_merge(ctx: MergeContext) -> int:
                 "Merge refused: no required CI checks gated this PR and "
                 "items.test_results is "
                 + reason_phrase
+                + (f" ({head_sha_err})" if head_sha_err else "")
                 + ". Run `/yoke polish` to capture a fresh passing pytest "
                 "verdict bound to the current head, or configure required CI "
                 "checks on the target repo.",

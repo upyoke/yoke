@@ -154,8 +154,8 @@ def push_lane(
     target: str,
     source_ref: str = "HEAD",
     selected_checkout: str | None = None,
-) -> None:
-    """Publish the lane branch so CI can check out the tree under test.
+) -> str:
+    """Publish the lane branch and return the commit published.
 
     Fetch supplies the lease; a failed push still succeeds if origin already
     holds the requested commit. Queue safety and published-head recording
@@ -201,6 +201,7 @@ def push_lane(
         selected_checkout=selected_checkout,
         branch=branch,
     )
+    return head_sha
 
 
 def workflow_file(case: dict) -> str:

@@ -75,11 +75,37 @@ def get_pr_head_sha(ctx: MergeContext, pr_num: str) -> Tuple[str, Optional[str]]
     return sha, None
 
 
+def get_verified_pr_head(
+    ctx: MergeContext, pr_num: str
+) -> Tuple[str, Optional[str]]:
+    """Return ``(head_sha, error)`` once the PR head is the pushed candidate.
+
+    Verification reads only the commit selected for merge: a missing
+    candidate or a PR head that moved away from it is an error.
+    """
+    candidate = (ctx.candidate_head_sha or "").strip()
+    if not candidate:
+        return "", (
+            f"no candidate commit was recorded for PR #{pr_num}; refusing to "
+            "verify an unpinned head. Re-run `yoke merge item`."
+        )
+    head_sha, err = get_pr_head_sha(ctx, pr_num)
+    if err is not None:
+        return "", err
+    if head_sha != candidate:
+        return "", (
+            f"PR #{pr_num} head moved: expected candidate {candidate[:12]}, "
+            f"GitHub reports {head_sha[:12]}. Nothing was merged; re-run "
+            "`yoke merge item` to verify the new head."
+        )
+    return head_sha, None
+
+
 def get_check_runs(
     ctx: MergeContext, pr_num: str
 ) -> Tuple[Optional[CheckRunsState], Optional[str]]:
-    """Fetch modern Check Runs state list for ``pr_num``'s head commit."""
-    head_sha, sha_err = get_pr_head_sha(ctx, pr_num)
+    """Fetch Check Runs for ``pr_num``'s head, which must be the candidate."""
+    head_sha, sha_err = get_verified_pr_head(ctx, pr_num)
     if sha_err is not None:
         return None, sha_err
     try:
