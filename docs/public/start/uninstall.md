@@ -43,10 +43,8 @@ removal and names the recovery. Hosted-only clients see no data warning.
 
 Next, the command lists registered checkouts with a Yoke install manifest.
 Choose all, none, or a selection to also run `yoke project uninstall` on.
-A Git checkout must be on the project's default branch before its layer is
-removed. When the Yoke install that owns a project no longer answers, its layer
-is still removed and committed on the current branch, with a warning to merge
-that commit into the default branch.
+Any branch or dirty tree is fine: project uninstall removes only untracked
+files Yoke wrote and commits nothing.
 It first asks the identity browsers started by `yoke browser open` to close and
 stops Browser QA daemons. It waits up to 10 seconds for processes running from
 Yoke's Playwright cache, kills any that are still running, and reports the name
@@ -119,9 +117,8 @@ command that deletes them, and refuses before changing anything while a lane
 holds uncommitted work. It leaves uv, user-owned
 PATH entries, each project's `.yoke/strategy` documents and the GitHub App,
 names each one, and prints uv's own removal commands for when nothing else uses
-uv; remove the App in GitHub settings if desired. Push the removal commits made in the
-chosen checkouts. Project-owned edits and strategy documents are preserved by
-the existing project uninstall.
+uv; remove the App in GitHub settings if desired. Project-owned edits, tracked
+files and strategy documents are preserved by the existing project uninstall.
 
 ## Remove one project layer
 
@@ -140,8 +137,7 @@ to delete before you rerun. Shared roots, Git worktrees outside the lanes
 directory and unproven registration are preserved with named reasons. A Yoke
 lane worktree of an open item refuses with `project_uninstall_open_lanes` before
 anything changes; `--remove-lanes` removes clean lanes first, and `--check` runs
-every such refusal and changes nothing. The default-branch
-check asks the connection that registered the checkout, not the active one.
+every such refusal and changes nothing.
 A checkout registered on one connection only is retired from that connection
 whichever connection is active, so projects from different universes that share
 a project number uninstall independently; a checkout registered on two
@@ -149,8 +145,9 @@ connections is preserved as `checkout_shared_with_other_connection`. Each
 reason is reported once, however many harnesses it covers. In an exclusive
 clone, uninstall removes only the entries Yoke recorded adding to Git's
 local exclude file. Existing lane rules in the tracked `.gitignore` stay.
-Each run lands one removal commit, recording only files Git already tracked;
-ignored local views, including the install manifest, never enter history. A
+A file Git tracks is the project's, even one an older install committed, so it
+stays exactly as it is and the report lists it under `tracked_paths_preserved`.
+Nothing is staged or committed. A
 complete cleanup deletes the generated `.yoke/BOARD.md*` views and names every
 `.yoke` path it leaves untracked: strategy documents stay on disk under
 `project_uninstall_strategy_views_kept`, anything else under
@@ -162,7 +159,7 @@ projects, shared tools and server history stay intact; source checkouts refuse.
 
 If installation failed before writing a `.yoke` layer, onboarding still keeps
 the checkout registered. The same command removes that exact registration
-only after checking for uncommitted work and shared checkout scope; it changes
+only after checking shared checkout scope; it changes
 no source files or folder trust. If the selected folder still exists but is no
 longer a Git repository, the command skips Git guards and removes only its exact
 registration (on the active connection, else its only one), preserving every file, layer, trust

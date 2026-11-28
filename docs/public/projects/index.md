@@ -102,22 +102,11 @@ yoke project install ~/path/to/checkout
 Writes skills, agents, hooks, contract seeds, and `.yoke/docs` from the
 engine. The folder must already be a Git checkout root; initialize it with
 `git init` before installing, or use project create for a new folder.
-Refresh after upgrades the same way. Both operations require a
-clean checkout on the project default branch, fast-forward it onto its
-remote so the layer is generated against current upstream, commit the
-bundle output, and push that commit. A branch that refuses a direct push
-gets the same commit on a `yoke-install/<sha>` branch and a pull request;
-a push that cannot land leaves `publication_pending` in the report with
-the commit and the recovery command, and exits `3`.
-
-`--force` overrides the checkout gate; `--no-commit` skips the commit;
-`--no-publish` commits without pushing. A checkout with no remote, and a
-default branch carrying your own unpushed commits, are both reported
-rather than pushed — publishing the layer is not permission to publish
-anything else on the branch.
-
-Project uninstall also requires a clean checkout on the project's declared
-default branch before removing the installed layer and committing its removal.
+Refresh after upgrades the same way. Install, refresh and uninstall never
+stage, commit, fetch, move a branch, rewrite a remote or push, and they never
+edit a file Git tracks. They run on any branch or dirty tree, and the files
+they create stay untracked behind the clone's `.git/info/exclude`. See
+[Project installation](../start/project-install.md).
 
 ## Init git and a private GitHub remote
 

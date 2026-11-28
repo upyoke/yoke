@@ -97,21 +97,19 @@ the source as the destination and states whether write access was confirmed or
 remains unverified; **Fork** and **Duplicate** select an owned destination through
 the available GitHub capabilities. A configured project's existing destination
 stays selected. Review names the destination and branch before Apply.
-Read-only setup stays `publication-pending`; lane preparation and local merges
-remain available, including when the checkout has an `origin` remote. Yoke pushes
+Lane preparation and local merges stay available in a read-only checkout, including when the checkout has an `origin` remote. Yoke pushes
 refuse with `publication_destination_read_only`. To publish, choose/configure an
 owned writable destination using the refusal's recovery, then retry publication.
 Source fetching remains usable. Existing
 legacy disabled push URLs migrate once into the Yoke setting and are removed;
 other fetch and push URLs remain intact.
 
-Review names the setup commit's remote and branch before Apply. With stored
-GitHub authorization, Apply commits Yoke setup and attempts to push it; an
-empty remote takes that commit as its first push, and branch
-protection can require a review proposal instead. Without that authorization,
-Review names an optional push with your own git credentials and the exact
-command to push later. If no helper or SSH key works, Apply completes with the
-setup committed locally and not pushed; it never asks for credentials. A checkout without a remote stays local-only. Skipping
+Setup installs the operating layer without committing or pushing it, like
+`yoke project install`. The layer and the generated board art stay untracked,
+and the clone's `.git/info/exclude` keeps them out of `git status`. A file the
+repository already tracks, board art included, is left as it is. Creating a
+new project (`git init`, its first commit and its first push) and cloning are
+the only Git steps setup takes. Skipping
 GitHub shows no GitHub App binding in Review; it disables GitHub automation,
 and does not disable Git pushes to a selected writable destination. Cancel at Review
 to leave Apply's writes undone.
@@ -121,19 +119,8 @@ merge close-out records the result and verification, runs the remaining
 lifecycle gates and reaches `done` without a GitHub repository or release run.
 See [flow completion](../deployments/model/flows.md).
 
-The run report records what publication did on its own step: complete when
-the commit reached the remote, skipped with its reason, or incomplete with the
-recovery command when the commit stayed local. Setup's board art is committed
-after that commit and goes where it went: pushed to the same branch, or added
-to the review pull request's branch. A refused art push turns the step
-incomplete with its recovery; when setup's commit stayed local, its recovery
-also names the art commit. The report's `final_status` is
-`done` only when setup was published (or had nothing to publish);
-otherwise it reads `publication-pending` or `publication-skipped`.
-
 During Apply, each reviewed operation shows its status: ○ pending, ◐ running,
-✔ complete, ⊘ skipped or ✗ failed; an incomplete operation, such as a setup
-commit left unpushed, also shows ✗. Plain terminals use `o`, `~`, `+`, `-` and
+✔ complete, ⊘ skipped or ✗ failed; an incomplete operation also shows ✗. Plain terminals use `o`, `~`, `+`, `-` and
 `x`. Overall and group counts summarize completion; the list follows the running
 operation and supports PageUp/PageDown. Relay steps name the actual plist or
 user-service file for the selected connection, including its instance suffix.
