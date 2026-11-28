@@ -223,7 +223,8 @@ def run(args: list[str]) -> int:
             "Native Windows: ARGV starts the named executable directly without "
             "a shell, so a bare `yoke` does not find the installed yoke.cmd "
             "shim. Pass the shim by its full path, for example "
-            "-- C:\\Users\\USER\\.local\\bin\\yoke.cmd --version."
+            "-- %USERPROFILE%\\.local\\bin\\yoke.cmd --version, with the "
+            "test user's profile folder written out."
         ),
     )
     add_mission_subject_arguments(parser)

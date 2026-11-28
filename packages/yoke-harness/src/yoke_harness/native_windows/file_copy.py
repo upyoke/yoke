@@ -72,7 +72,9 @@ def copy_windows_file(transport, path, destination, *, max_bytes, refused_root):
     ``..`` resolves before the mission scratch guard, so no traversal reaches
     the scratch root and no refusal reveals which names exist there.
     """
-    refuse = lambda code: exit_refusal(code, path, max_bytes, refused_root, "")
+    def refuse(code):
+        return exit_refusal(code, path, max_bytes, refused_root, "")
+
     if not PureWindowsPath(path).is_absolute():
         raise refuse(NOT_ABSOLUTE_EXIT)
     resolved = ntpath.normpath(path)

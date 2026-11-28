@@ -283,6 +283,20 @@ the next lease cold-boots and autologon signs in), `windows_window_not_found`,
 `desktop_input_unsupported_os`: drive macOS apps with `--gui-session`
 osascript, and Linux apps with `--gui-session` xdotool.
 
+## Host commands and copies
+
+`yoke qa mission host-command` argv starts the named executable directly,
+without a shell, so a bare `yoke` does not find the installed `yoke.cmd` shim.
+Pass the shim by its full path:
+`-- %USERPROFILE%\.local\bin\yoke.cmd --version`, with the test user's
+profile folder written out.
+
+`yoke qa mission host-copy` names the same refusals as on macOS and Linux. On
+Windows it also refuses a path through a link or junction
+(`host_copy_path_has_link`) and a file another program holds open against all
+readers (`host_copy_file_locked`); for that, copy the file to a temporary
+folder with host-command first. A log a program is still writing copies.
+
 ## Tray startup and autologon
 
 Follow [tray startup and cold-boot checks](windows-native-desktop.md#tray-startup-and-autologon).
