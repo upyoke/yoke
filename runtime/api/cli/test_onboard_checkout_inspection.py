@@ -77,27 +77,29 @@ def test_removal_takes_the_layer_and_leaves_the_project(tmp_path: Path) -> None:
     assert layer.scan(root).present is False
 
 
-def test_removal_commits_itself_in_a_git_checkout(tmp_path: Path) -> None:
+def _git_out(root: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(root), *args], capture_output=True, text=True, check=True
+    ).stdout
+
+
+def test_removal_leaves_a_committed_layer_and_commits_nothing(tmp_path: Path) -> None:
     root = _repo_with_layer(tmp_path)
     _git_repo(root)
+    head = _git_out(root, "rev-parse", "HEAD")
+    stray = root / ".yoke/docs/untracked-copy.md"
+    stray.parent.mkdir(parents=True, exist_ok=True)
+    stray.write_text("installed but never committed\n", encoding="utf-8")
 
     report = removal.remove(root)
 
-    assert report["committed"] is True
-    subject = subprocess.run(
-        ["git", "-C", str(root), "log", "-1", "--pretty=%s"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    assert subject == removal.REMOVAL_COMMIT_MESSAGE
-    porcelain = subprocess.run(
-        ["git", "-C", str(root), "status", "--porcelain"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    assert porcelain == ""
+    assert report["removed_paths"] == [".yoke/docs/untracked-copy.md"]
+    assert ".yoke" in report["tracked_paths_preserved"]
+    assert "AGENTS.md" in report["tracked_paths_preserved"]
+    assert "committed" not in report
+    assert _git_out(root, "rev-parse", "HEAD") == head
+    assert _git_out(root, "status", "--porcelain") == ""
+    assert layer.scan(root).present is True
 
 
 def test_removal_of_a_clean_repository_changes_nothing(tmp_path: Path) -> None:
@@ -106,7 +108,7 @@ def test_removal_of_a_clean_repository_changes_nothing(tmp_path: Path) -> None:
     report = removal.remove(root)
 
     assert report["removed_paths"] == []
-    assert report["committed"] is False
+    assert report["tracked_paths_preserved"] == []
 
 
 def test_apply_refuses_a_repository_nobody_inspected(tmp_path: Path) -> None:

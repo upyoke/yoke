@@ -125,13 +125,14 @@ def test_windows_without_symlink_privilege_gets_a_copy_not_a_junction(tmp_path, 
     assert (tmp_path / ".agents/skills/yoke/SKILL.md").is_file()
 
 
-def test_install_ignores_the_local_entry_and_uninstall_removes_the_line(tmp_path):
+def test_uninstall_retires_an_older_installs_root_ignore_line(tmp_path):
     _skill(tmp_path, ".agents/skills/yoke/SKILL.md")
-    (tmp_path / ".gitignore").write_text("dist/\n", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("dist/\n/.claude/skills/yoke\n", encoding="utf-8")
 
-    assert skills.ignore(tmp_path) == ["/.claude/skills/yoke"]
-    assert skills.ignore(tmp_path) == []
     skills.apply(tmp_path)
+    assert (tmp_path / ".gitignore").read_text(encoding="utf-8") == (
+        "dist/\n/.claude/skills/yoke\n"
+    )
     skills.remove(tmp_path, skills.SKILL_DISCOVERY_LINKS)
     assert skills.unignore(tmp_path, skills.SKILL_DISCOVERY_LINKS) == [
         "/.claude/skills/yoke"

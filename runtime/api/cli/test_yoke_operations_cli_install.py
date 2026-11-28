@@ -111,9 +111,12 @@ def test_install_then_refresh_then_uninstall_round_trip(
     assert report["snapshot_sync"]["repair_command"] == ""
     assert (repo / ".claude/skills/yoke/onboard/SKILL.md").is_file()
     assert (repo / ".yoke/install-manifest.json").is_file()
-    assert report["clone_excludes"]["added"] == ["/.worktrees/", "/.claude/settings.local.json"]
-    ignored = (repo / ".gitignore").read_text(encoding="utf-8")
-    assert ignored == "/.claude/skills/yoke\n"
+    assert report["clone_excludes"]["added"] == [
+        "/.worktrees/", "/.claude/settings.local.json", "/.yoke/install-pending.json"
+    ]
+    assert "/.claude/skills/yoke" in report["clone_excludes"]["owned"]
+    assert not (repo / ".gitignore").exists()
+    assert git(repo, "status", "--porcelain").stdout == ""
     assert sorted(report["contract_files_written"]) == sorted(
         e["path"] for e in DEFAULT_CONTRACT_FILES
     )
@@ -123,9 +126,6 @@ def test_install_then_refresh_then_uninstall_round_trip(
     (repo / ".yoke/lint-config").write_text(
         "lint_destructive_git=warn\n", encoding="utf-8"
     )
-
-    git(repo, "add", "-A")
-    git(repo, "commit", "-m", "Customize project lint policy")
 
     # Refresh resolves the project id from the registered mapping.
     rc = yoke_operations_cli.main(
