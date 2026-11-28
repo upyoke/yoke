@@ -50,7 +50,7 @@ def windows_hook_command(harness_id: str, verb: str, config_owner: str | None) -
     command = f"yoke hook evaluate {verb} {HOOK_HARNESS_OPTION} {harness_id}"
     if config_owner:
         command += f" {HOOK_CONFIG_OWNER_OPTION} {config_owner}"
-    if HARNESS_MACHINE_HOOKS[harness_id].windows_hook_shell == "powershell":
+    if HARNESS_MACHINE_HOOKS[harness_id].windows_hook_shell != "cmd":
         command += _POWERSHELL_EXIT
     return command
 
@@ -77,10 +77,29 @@ def hook_command_for_os(command: str, windows: str) -> str:
     return windows if os.name == "nt" else command
 
 
-def hook_command_start_problem(handler: dict, *, codex: bool = False) -> str:
-    """Check the selected executable without running a policy hook as doctor."""
+def _git_bash_available() -> bool:
+    """Whether Git for Windows' bundled ``sh.exe`` is installed on this host."""
+    from yoke_contracts.project_command_shell import (
+        ProjectCommandShellUnavailable,
+        project_command_shell,
+    )
+
+    try:
+        project_command_shell(platform_name="win32")
+    except ProjectCommandShellUnavailable:
+        return False
+    return True
+
+
+def hook_command_start_problem(handler: dict, *, harness_id: str) -> str:
+    """Check the executable *harness_id* would start, without running the hook.
+
+    On Windows a POSIX launcher such as ``/bin/sh`` starts only where the
+    harness runs hook commands through Git Bash and Git for Windows is
+    installed; anywhere else it cannot start.
+    """
     command = handler.get("command", "")
-    if codex and os.name == "nt":
+    if harness_id == "codex" and os.name == "nt":
         command = handler.get("commandWindows", command)
     try:
         argv = shlex.split(command, posix=os.name != "nt")
@@ -99,11 +118,17 @@ def hook_command_start_problem(handler: dict, *, codex: bool = False) -> str:
         "rem",
     }:
         return ""  # Shell builtins do not have an executable to locate.
-    if (
-        not launcher
-        or (os.name == "nt" and launcher.startswith("/"))
-        or not shutil.which(launcher)
-    ):
+    if os.name == "nt" and launcher.startswith("/"):
+        if (
+            HARNESS_MACHINE_HOOKS[harness_id].windows_hook_shell == "git-bash"
+            and _git_bash_available()
+        ):
+            return ""  # Git Bash maps the POSIX launcher to its own tools.
+        return (
+            f"hook_command_unstartable: {launcher} on {os.name} for {harness_id}; "
+            "run yoke project refresh and yoke setup; install the named shell if still missing"
+        )
+    if not launcher or not shutil.which(launcher):
         return (
             f"hook_command_unstartable: {launcher or 'empty command'} on {os.name}; "
             "run yoke project refresh and yoke setup; install the named shell if still missing"

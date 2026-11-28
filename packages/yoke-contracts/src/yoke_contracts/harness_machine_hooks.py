@@ -46,11 +46,13 @@ TrustKind = Literal["none", "codex_trusted_hash"]
 
 #: The shell a harness hands a Windows hook command to. ``cmd``: the command
 #: line runs under ``%COMSPEC% /C`` and its exit status passes through.
-#: ``powershell``: Windows PowerShell or Git Bash; PowerShell 5.1 ``-Command``
-#: turns a native command's status into 0 or 1, so the command must exit with
-#: ``$LASTEXITCODE`` itself (Git Bash expands that to nothing and ``exit``
-#: keeps the last status).
-WindowsHookShell = Literal["cmd", "powershell"]
+#: ``powershell``: Windows PowerShell; PowerShell 5.1 ``-Command`` turns a
+#: native command's status into 0 or 1, so the command must exit with
+#: ``$LASTEXITCODE`` itself. ``git-bash``: Git Bash when Git for Windows is
+#: installed, else Windows PowerShell; the same ``$LASTEXITCODE`` ending works
+#: in both (Git Bash expands it to nothing and ``exit`` keeps the last status),
+#: and under Git Bash a POSIX command such as ``/bin/sh -c ...`` starts.
+WindowsHookShell = Literal["cmd", "powershell", "git-bash"]
 
 #: Codex's edit tools share one matcher in every Yoke hooks file.
 CODEX_EDIT_MATCHER = "apply_patch|Write|Edit"
@@ -179,8 +181,10 @@ HARNESS_MACHINE_HOOKS: Mapping[str, HarnessMachineHooks] = {
         # Claude Code's 600 s default; SessionEnd 1.5 s unless the entry sets
         # timeout, so Yoke writes CLAUDE_SESSION_END_HOOK_TIMEOUT_S there.
         hook_timeout_seconds=600,
-        # Git Bash when installed, else Windows PowerShell (Claude Code hooks docs).
-        windows_hook_shell="powershell",
+        # Git Bash when installed, else Windows PowerShell (Claude Code hooks
+        # docs); measured on Claude desktop 6.28899.6.0, where a tracked
+        # /bin/sh project hook ran through Git Bash.
+        windows_hook_shell="git-bash",
         # YOK-5675: a rules file reached generic and named children; the
         # SessionStart pointer alone did not reliably force the read.
         rules_channels=(ORIENTATION_CHANNEL, CLAUDE_PERSONAL_RULES_CHANNEL),
@@ -237,7 +241,8 @@ HARNESS_MACHINE_HOOKS: Mapping[str, HarnessMachineHooks] = {
         # Written into every Cursor hook entry; the platform default is
         # undocumented.
         hook_timeout_seconds=30,
-        # Cursor hooks docs: the desktop app runs hook commands through PowerShell.
+        # Cursor hooks docs: the desktop app runs hook commands through
+        # PowerShell; measured on Cursor 3.30.14, where /bin/sh exited 127.
         windows_hook_shell="powershell",
         # YOK-5677: a workspace Read boundary blocks the installed rules file
         # until it is on the sandbox Read Allowlist.

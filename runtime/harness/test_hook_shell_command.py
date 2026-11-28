@@ -13,8 +13,11 @@ import pytest
 
 # The shells that run each declared Windows hook shell's text: Claude Code
 # runs Git Bash, or PowerShell without it; Codex runs cmd; Cursor PowerShell.
-_SHELLS_RUNNING = {"cmd": ("cmd",), "powershell": ("powershell", "git-bash")}
-_EXIT_SUFFIX = {"cmd": "", "powershell": "; exit $LASTEXITCODE"}
+_SHELLS_RUNNING = {
+    "cmd": ("cmd",), "powershell": ("powershell",), "git-bash": ("git-bash", "powershell")
+}
+_PS_EXIT = "; exit $LASTEXITCODE"
+_EXIT_SUFFIX = {"cmd": "", "powershell": _PS_EXIT, "git-bash": _PS_EXIT}
 
 
 @pytest.mark.posix_only(reason='POSIX shell execution')
@@ -138,8 +141,10 @@ def test_doctor_selects_windows_command_and_names_missing_shell(monkeypatch):
         "command": "/bin/sh -c yoke",
         "commandWindows": shell.windows_hook_command("codex", "Stop", None),
     }
-    assert shell.hook_command_start_problem(handler, codex=True) == ""
-    assert "hook_command_unstartable" in shell.hook_command_start_problem(handler)
+    assert shell.hook_command_start_problem(handler, harness_id="codex") == ""
+    assert "hook_command_unstartable" in shell.hook_command_start_problem(
+        handler, harness_id="cursor"
+    )
 
 
 @pytest.mark.windows

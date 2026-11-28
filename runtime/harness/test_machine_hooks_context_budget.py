@@ -137,7 +137,7 @@ def _evaluations(
     payload = json.dumps(payload)
     count = 0
     for handler in _fired(harness_id, native_event, in_project=in_project):
-        if hook_command_start_problem(handler, codex=harness_id == "codex"):
+        if hook_command_start_problem(handler, harness_id=harness_id):
             continue  # The harness cannot start it, so it evaluates nothing.
         command = hook_command_source(handler.get("command", ""))
         owner = hook_command_owner(command)

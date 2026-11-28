@@ -30,6 +30,14 @@ _CONFIG_PATHS = (
 )
 _CURSOR_CONFIG = Path(".cursor/hooks.json")
 
+#: The harness that runs each config's commands, so the start check uses that
+#: harness's Windows hook shell.
+_HARNESS_BY_CONFIG = {
+    Path(".claude/settings.json"): "claude-code",
+    Path(".codex/hooks.json"): "codex",
+    _CURSOR_CONFIG: "cursor",
+}
+
 #: Cursor refuses a hook config reached through a symlink, and it scans both
 #: its own file and Claude's, so for these two a symlink is a real defect that
 #: silently costs the project its hooks. Codex reads its own file directly and
@@ -105,7 +113,7 @@ def _validate_payload(
         for entry in entries:
             for handler in entry.get("hooks", [entry]):
                 problem = hook_command_start_problem(
-                    handler, codex=relative == Path(".codex/hooks.json")
+                    handler, harness_id=_HARNESS_BY_CONFIG[relative]
                 )
                 if problem:
                     issues.append(f"- {relative.as_posix()}: {problem}")

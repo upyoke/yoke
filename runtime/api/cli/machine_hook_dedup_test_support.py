@@ -14,15 +14,17 @@ from yoke_core.domain.agents_render_hooks import (
 )
 
 
-def native_windows(monkeypatch) -> None:
+def native_windows(monkeypatch, *, git_bash: bool = False) -> None:
     """Native Windows as the launchability check sees it: no ``/bin/sh``.
 
     Only the check's own module sees ``nt``, so pathlib in this process keeps
-    its POSIX paths; ``yoke`` resolves the way ``yoke.cmd`` does on PATH.
+    its POSIX paths; ``yoke`` resolves the way ``yoke.cmd`` does on PATH, and
+    *git_bash* says whether Git for Windows is installed.
     """
     from yoke_contracts import hook_shell_command as shell
 
     monkeypatch.setattr(shell, "os", SimpleNamespace(name="nt"))
+    monkeypatch.setattr(shell, "_git_bash_available", lambda: git_bash)
     monkeypatch.setattr(
         shell,
         "shutil",

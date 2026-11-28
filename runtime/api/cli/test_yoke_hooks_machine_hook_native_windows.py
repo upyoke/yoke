@@ -65,10 +65,15 @@ def test_encoded_windows_hook_ownership(
 
 
 _PROJECT_OWNER = {"claude-code": "claude", "cursor": "cursor-project"}
+#: The events each desktop app fires, as measured on native Windows: Claude
+#: desktop fires SessionStart, UserPromptSubmit and Stop (and no machine
+#: PostToolUse is installed for it); Cursor 3.30.14 registers through
+#: beforeSubmitPrompt and fires postToolUse, and never fires sessionStart.
 _NATIVE = {
     ("claude-code", "SessionStart"): "SessionStart",
-    ("claude-code", "PostToolUse"): "PostToolUse",
-    ("cursor", "SessionStart"): "sessionStart",
+    ("claude-code", "UserPromptSubmit"): "UserPromptSubmit",
+    ("claude-code", "Stop"): "Stop",
+    ("cursor", "UserPromptSubmit"): "beforeSubmitPrompt",
     ("cursor", "PostToolUse"): "postToolUse",
 }
 
@@ -94,21 +99,27 @@ def _write_windows_project(root: Path, harness_id: str, verb: str) -> None:
     path.write_text(json.dumps(document), encoding="utf-8")
 
 
-@pytest.mark.parametrize("harness_id", ("claude-code", "cursor"))
-@pytest.mark.parametrize("verb", ("SessionStart", "PostToolUse"))
-@pytest.mark.parametrize("project_startable", (False, True))
-def test_native_windows_runs_one_hook_whether_or_not_the_project_hook_starts(
-    monkeypatch, tmp_path, harness_id, verb, project_startable
+@pytest.mark.parametrize(("harness_id", "verb"), sorted(_NATIVE))
+@pytest.mark.parametrize("render", ("tracked", "native"))
+@pytest.mark.parametrize("git_bash", (False, True))
+def test_native_windows_runs_one_hook_for_each_event(
+    monkeypatch, tmp_path, harness_id, verb, render, git_bash
 ):
-    """An unstartable ``/bin/sh`` project hook never silences the machine hook."""
+    """Exactly one Yoke hook runs per event, whichever project hook can start.
+
+    A tracked ``/bin/sh`` project hook starts only where the harness runs hooks
+    through Git Bash (Claude Code with Git for Windows installed); there it owns
+    the event. Under Cursor's PowerShell, or without Git Bash, it cannot start,
+    so the machine hook keeps the event. A native render always starts.
+    """
     from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
     from yoke_contracts.hook_shell_command import hook_command_start_problem
 
-    _native_windows(monkeypatch)
-    if project_startable:
+    _native_windows(monkeypatch, git_bash=git_bash)
+    if render == "native":
         _write_windows_project(tmp_path, harness_id, verb)
     else:
-        _write_project(tmp_path, harness_id, native=False)  # Tracked /bin/sh.
+        _write_project(tmp_path, harness_id, native=False)
     document = json.loads(
         next((tmp_path / rel).read_text() for rel in (
             ".claude/settings.json", ".cursor/hooks.json"
@@ -116,8 +127,11 @@ def test_native_windows_runs_one_hook_whether_or_not_the_project_hook_starts(
     )
     entries = document["hooks"][_NATIVE[(harness_id, verb)]]
     handlers = [h for entry in entries for h in entry.get("hooks", [entry])]
-    project_starts = all(not hook_command_start_problem(h) for h in handlers)
-    assert project_starts is project_startable
+    project_starts = all(
+        not hook_command_start_problem(h, harness_id=harness_id) for h in handlers
+    )
+    expected_start = render == "native" or (harness_id == "claude-code" and git_bash)
+    assert project_starts is expected_start
 
     payload = _payload(harness_id, tmp_path)
     machine_env = _environment(harness_id, tmp_path)
@@ -130,8 +144,22 @@ def test_native_windows_runs_one_hook_whether_or_not_the_project_hook_starts(
         runs.append("machine")
     if project_starts and not should_skip_config_duplicate(verb, project_env, payload):
         runs.append("project")
-    if project_startable:
+    if project_starts:
         assert runs == ["project"]
     else:
-        # Claude installs no machine PostToolUse, so nothing else owns it.
-        assert runs == (["machine"] if machine_installed else [])
+        assert machine_installed
+        assert runs == ["machine"]
+
+
+@pytest.mark.parametrize("git_bash", (False, True))
+def test_posix_hook_starts_only_under_a_git_bash_harness(monkeypatch, git_bash):
+    """Claude Code runs a ``/bin/sh`` hook through Git Bash; Cursor cannot."""
+    from yoke_contracts.hook_shell_command import hook_command_start_problem
+
+    _native_windows(monkeypatch, git_bash=git_bash)
+    handler = {"command": "/bin/sh -c 'yoke hook evaluate SessionStart'"}
+    claude = hook_command_start_problem(handler, harness_id="claude-code")
+    assert (claude == "") is git_bash
+    assert "hook_command_unstartable" in hook_command_start_problem(
+        handler, harness_id="cursor"
+    )
