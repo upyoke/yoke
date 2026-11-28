@@ -102,10 +102,19 @@ def _input_transcript(diagnosis, terminal):
         )
         return
     if seen is None:
+        # The screen the wait last saw is the evidence of where the keys went.
+        try:
+            observed = terminal.transcript()
+        except RuntimeError as exc:
+            observed = f"unreadable: {exc}"
         diagnosis.failed(
             INPUT_TRANSCRIPT_CHECK,
             "windows_terminal_transcript_timeout",
             TRANSCRIPT_RECOVERY,
+            typed=command,
+            observed=bounded_machine_qa_diagnostic(
+                observed.rstrip(), diagnosis.secrets
+            ),
         )
     else:
         diagnosis.passed(INPUT_TRANSCRIPT_CHECK, transcript=token)
