@@ -4,9 +4,10 @@ Split out of :mod:`install_bundle` so the bundle renderer stays within its
 size budget. Owns the repo-root doctrine source files, the managed-markdown
 block set a managed project installs, and the Claude permissions region.
 
-The block bodies are extracted from the server tree's OWN doctrine files —
-this repo dogfoods the same managed-block system it installs — so there is one
-source for the shipped agnostic doctrine.
+The doctrine block body is the server tree's authored
+``runtime/harness/project-rules.md``. This repo's own root AGENTS.md block is
+rendered from that same file, so there is one source for the shipped agnostic
+doctrine and the wheel build reads no repo-root file.
 """
 
 from __future__ import annotations
@@ -14,16 +15,16 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List
 
-from yoke_contracts.project_contract.managed_block import extract_block_body
+from yoke_contracts.project_contract.managed_block import (
+    MANAGED_BLOCK_BEGIN,
+    MANAGED_BLOCK_END,
+)
 from yoke_core.domain.install_bundle import (
     DOCS_SOURCE,
     InstallBundleError,
     _read_text,
 )
-
-# The managed-markdown doctrine sources and the co-owned files each block
-# installs into. AGENTS.md is the single shared instruction owner.
-_DOCTRINE_SOURCE = "AGENTS.md"
+from yoke_core.domain.install_bundle_sources import PROJECT_RULES_SOURCE
 
 
 def managed_bundle_keys(root: Path) -> Dict[str, Any]:
@@ -56,20 +57,23 @@ def _doctrine_block(root: Path) -> str:
     Generated schema/API context belongs to session orientation, not this
     auto-loaded file, so project-owned additions retain ample harness headroom.
     """
-    return _managed_block_body(root / _DOCTRINE_SOURCE)
+    return doctrine_body(root / PROJECT_RULES_SOURCE)
 
 
-def _managed_block_body(path: Path) -> str:
-    """Extract one doctrine file's managed-block body, or raise."""
+def doctrine_body(path: Path) -> str:
+    """Read the authored doctrine body the managed AGENTS.md block carries."""
     text = _read_text(path)
     if text is None:
         raise InstallBundleError(
-            f"managed-markdown doctrine source is missing or non-text: {path}"
+            f"managed-markdown doctrine source is missing or non-text: {path}. "
+            "Restore it from this release and retry."
         )
-    body = extract_block_body(text)
-    if not body:
+    body = text.strip("\n")
+    if not body or MANAGED_BLOCK_BEGIN in body or MANAGED_BLOCK_END in body:
         raise InstallBundleError(
-            f"doctrine source carries no Yoke managed block: {path}"
+            f"managed-markdown doctrine source must hold one non-empty block "
+            f"body without managed-block markers: {path}. Restore it from "
+            "this release and retry."
         )
     return body
 
@@ -134,5 +138,6 @@ def _claude_settings_status_line() -> Dict[str, Any]:
 
 
 __all__ = [
+    "doctrine_body",
     "managed_bundle_keys",
 ]

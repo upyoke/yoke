@@ -218,6 +218,7 @@ SOURCE_RECIPE_CONTRACT_TESTS = ("runtime/api/test_external_project_recipe_contra
 #: full suite to catch, after the branch had already been armed to land.
 SOURCE_RECIPE_SOURCE_PREFIXES = (
     "AGENTS.md",
+    "runtime/harness/project-rules.md",
     "docs/source-dev-doctrine.md",
     "docs/testing-verification.md",
     "docs/testing-verification/source-development.md",

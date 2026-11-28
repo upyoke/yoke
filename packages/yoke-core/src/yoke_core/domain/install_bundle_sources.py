@@ -1,8 +1,7 @@
-"""Standalone release inputs and installed harness manifest destinations."""
+"""Standalone release source files and installed harness manifest destinations."""
 
 from pathlib import Path
 
-from yoke_contracts.project_contract.managed_block import MANAGED_BLOCK_END
 from yoke_contracts.project_contract.source_installed_views import (
     HARNESS_MANIFEST_SOURCES,
     harness_manifest_view,
@@ -10,7 +9,13 @@ from yoke_contracts.project_contract.source_installed_views import (
 from yoke_core.domain.install_bundle import InstallBundleError
 
 
-INSTALL_BUNDLE_SOURCE_FILES = ("AGENTS.md", *HARNESS_MANIFEST_SOURCES)
+# The authored project-agnostic doctrine body every managed project's
+# AGENTS.md block carries. The root AGENTS.md block is rendered from it
+# (``yoke_core.tools.render_project_rules_block``), so the wheel build reads
+# no repo-root file.
+PROJECT_RULES_SOURCE = "runtime/harness/project-rules.md"
+
+INSTALL_BUNDLE_SOURCE_FILES = (PROJECT_RULES_SOURCE, *HARNESS_MANIFEST_SOURCES)
 
 
 class InstallBundleTreeError(InstallBundleError):
@@ -18,24 +23,14 @@ class InstallBundleTreeError(InstallBundleError):
 
 
 def source_file_bytes(source: Path) -> bytes:
-    """Keep doctrine project-neutral and manifests byte-identical to the release."""
+    """Release bytes of one bundle source file, byte-identical to the source."""
     try:
-        data = source.read_bytes()
+        return source.read_bytes()
     except OSError as exc:
         raise InstallBundleTreeError(
             f"install_bundle_source_unreadable: {source}. "
             "Restore this release's bundle source file and retry."
         ) from exc
-    if source.name != "AGENTS.md":
-        return data
-    marker = MANAGED_BLOCK_END.encode("utf-8")
-    end = data.find(marker)
-    if end < 0:
-        raise InstallBundleTreeError(
-            f"install-bundle root source lacks managed-block boundary: {source}. "
-            "Restore the managed AGENTS.md boundary and retry."
-        )
-    return data[: end + len(marker)] + b"\n"
 
 
 def harness_manifest_files(root: Path) -> list[dict[str, str]]:

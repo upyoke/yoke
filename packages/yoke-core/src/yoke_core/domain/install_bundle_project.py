@@ -61,7 +61,6 @@ def proven_source_build(root: Path, *, require_clean: bool = False) -> str:
                 "docs/public",
                 ".agents/skills/yoke",
                 "runtime/harness",
-                "AGENTS.md",
             )
             if status.returncode:
                 return ""

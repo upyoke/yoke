@@ -37,6 +37,7 @@ TIER_GLOBS: dict[int, tuple[str, ...]] = {
     # Tier 0 — substrate disciplines, auto-loaded into every session prompt.
     0: (
         "AGENTS.md",
+        "runtime/harness/project-rules.md",
         "runtime/harness/claude/rules/session.md",
         "docs/prompt-philosophy.md",
     ),

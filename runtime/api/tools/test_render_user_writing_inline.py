@@ -17,7 +17,7 @@ def test_family_is_checked_with_every_other_family() -> None:
 
 def test_inventory_names_the_project_and_global_surfaces() -> None:
     assert family.INVENTORY == (
-        "AGENTS.md",
+        "runtime/harness/project-rules.md",
         "packages/yoke-contracts/src/yoke_contracts/global_skill/SKILL.md",
     )
 

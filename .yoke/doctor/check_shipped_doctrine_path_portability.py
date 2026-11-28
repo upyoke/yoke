@@ -1,8 +1,8 @@
 """HC-shipped-doctrine-path-portability: shipped doctrine cites reachable paths.
 
 ``yoke project install`` ships two kinds of surface into every managed project
-verbatim: the managed block of each repo-root doctrine file (the shared
-canonical AGENTS.md doctrine), and the Claude session rules tree. A
+verbatim: the AGENTS.md managed block (its body is the shipped
+``runtime/harness/project-rules.md``), and the Claude session rules tree. A
 repo path named inside any of them only means something to its reader if the
 install bundle puts a file there. Citing a Yoke source path the bundle does not
 ship — a ``docs/archive/`` decision record, a harness-build reference under
@@ -15,8 +15,8 @@ A cited path gets one of three answers:
 * **Shipped** — it is an install destination whose rendering source exists in
   this tree, or an exact file the bundle writes. Fine.
 * **Yoke-only** — it is tracked in this repo but the bundle ships nothing at
-  that path. FAIL: move the material outside the managed markers (into the
-  repo-internals section), or cite the shipped path instead.
+  that path. FAIL: move the material out of the shipped source (into the
+  root AGENTS.md repo-internals section), or cite the shipped path instead.
 * **Not a repo path** — untracked (a generated view every project rebuilds for
   itself), a ``<placeholder>``, a bare directory convention, or a home-relative
   path. Skipped; this check is about portability, not spelling.
@@ -33,7 +33,6 @@ from typing import List, Optional, Set, Tuple
 
 from yoke_contracts.cursor_permissions import CURSOR_CONFIG_RELS
 from yoke_contracts.packs import PACK_RECEIPT_REL
-from yoke_contracts.project_contract.managed_block import extract_block_body
 from yoke_core.domain.file_line_check_helpers import run_git
 from yoke_core.domain.install_bundle import (
     CANONICAL_SKILLS_DEST,
@@ -50,7 +49,10 @@ from yoke_core.domain.install_bundle import (
     SKILLS_SOURCE,
     is_bundle_junk_path,
 )
-from yoke_core.domain.install_bundle_sources import INSTALL_BUNDLE_SOURCE_FILES
+from yoke_core.domain.install_bundle_sources import (
+    HARNESS_MANIFEST_SOURCES,
+    PROJECT_RULES_SOURCE,
+)
 from yoke_contracts.project_contract.installed_layer import CLAUDE_SKILLS_DEST
 from yoke_core.engines.doctor_report import (
     DoctorArgs,
@@ -105,7 +107,7 @@ def _exact_installed_paths() -> Set[str]:
     paths.update(CURSOR_CONFIG_RELS)
     paths.update(
         name.replace("runtime/harness/", ".yoke/harness/", 1)
-        for name in INSTALL_BUNDLE_SOURCE_FILES
+        for name in HARNESS_MANIFEST_SOURCES
     )
     for manifest in (CLAUDE_MANIFEST, CODEX_MANIFEST, CURSOR_MANIFEST):
         config = manifest.get("worktree_hook_enablement", {}).get("config_path")
@@ -117,13 +119,11 @@ def _exact_installed_paths() -> Set[str]:
 def _shipped_surfaces(root: Path) -> List[Tuple[str, str]]:
     """``(label, text)`` for every managed-markdown block plus the session rules."""
     surfaces: List[Tuple[str, str]] = []
-    for name in INSTALL_BUNDLE_SOURCE_FILES:
-        source = root / name
-        if not source.is_file():
-            continue
-        body = extract_block_body(source.read_text(encoding="utf-8", errors="replace"))
+    source = root / PROJECT_RULES_SOURCE
+    if source.is_file():
+        body = source.read_text(encoding="utf-8", errors="replace").strip("\n")
         if body:
-            surfaces.append((f"{name} (managed block)", body))
+            surfaces.append((f"AGENTS.md managed block ({PROJECT_RULES_SOURCE})", body))
     rules = root / CLAUDE_RULES_SOURCE
     if rules.is_dir():
         for path in sorted(

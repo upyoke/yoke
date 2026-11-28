@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from yoke_contracts.project_contract.managed_block import render_block
+from yoke_core.domain.install_bundle_sources import PROJECT_RULES_SOURCE
 from yoke_core.engines.doctor_report import DoctorArgs, RecordCollector
 from yoke_project_checks import check_shipped_doctrine_path_portability as mod
 
@@ -21,9 +22,13 @@ def _seed(
 ) -> None:
     """Build a miniature tree with one shipped source of each kind."""
     (root / "AGENTS.md").write_text(
-        f"# Rules\n\n{render_block(doctrine_body + additional_doctrine)}\n\n# Repo Internals\n",
+        f"# Rules\n\n{render_block('rendered copy')}\n\n"
+        "# Repo Internals\n- Why: `docs/archive/decisions/some-topic.md`.\n",
         encoding="utf-8",
     )
+    project_rules = root / PROJECT_RULES_SOURCE
+    project_rules.parent.mkdir(parents=True)
+    project_rules.write_text(f"{doctrine_body}{additional_doctrine}\n", encoding="utf-8")
     skill = root / ".agents/skills/yoke/idea/path-claim-blocking.md"
     skill.parent.mkdir(parents=True)
     skill.write_text("shipped skill\n", encoding="utf-8")
@@ -34,7 +39,7 @@ def _seed(
     decision.parent.mkdir(parents=True)
     decision.write_text("repo-only decision record\n", encoding="utf-8")
     rules = root / "runtime/harness/claude/rules/session.md"
-    rules.parent.mkdir(parents=True)
+    rules.parent.mkdir(parents=True, exist_ok=True)
     rules.write_text(f"# Session rules\n\n{rules_body}\n", encoding="utf-8")
     board = root / ".yoke/BOARD.md"
     board.parent.mkdir(parents=True)
@@ -112,7 +117,7 @@ def test_fails_on_a_repo_only_path_in_additional_shared_doctrine(
     )
     result, detail = _run(tmp_path, monkeypatch)
     assert result == "FAIL"
-    assert "AGENTS.md (managed block)" in detail
+    assert f"AGENTS.md managed block ({PROJECT_RULES_SOURCE})" in detail
 
 
 def test_accepts_the_cursor_approval_and_sandbox_files(

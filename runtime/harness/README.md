@@ -16,6 +16,7 @@ Each harness adapter lives in its own subdirectory:
 runtime/harness/
   bootstrap-spec.json      # Shared startup-read spec (single source of truth)
   bootstrap.py             # Shared startup-read renderer
+  project-rules.md         # Shipped doctrine body of every project's AGENTS.md managed block
   claude/                 # Claude Code adapter
     settings.json         # Hook source materialized at .claude/settings.json
     agents/               # Rendered Claude agent adapters (yoke-*.md)
@@ -36,6 +37,8 @@ runtime/harness/
     agents/
     python entrypoint(s)
 ```
+
+`project-rules.md` is the one authored source of the Yoke managed block: the yoke-core wheel ships it and the install bundle serves it as `managed_markdown` doctrine. Edit it there, then run `python3 -m yoke_core.tools.render_project_rules_block --target-root .` to render this repository's root `AGENTS.md` block; CI rejects drift.
 
 The agent adapter directories are populated by the substrate renderer (`python3 -m yoke_core.domain.agents_render`) from the canonical bodies at `runtime/agents/{agent}.md`. See [`docs/harness-substrate.md`](../../docs/harness-substrate.md) for the universal-source + per-harness-renderer model.
 
