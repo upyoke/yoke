@@ -233,30 +233,45 @@
     "project_config_in_ancestors": false,
     "events": [
       {
+        "native_event": "PreToolUse",
+        "verb": "PreToolUse"
+      },
+      {
+        "native_event": "PostToolUse",
+        "verb": "PostToolUse"
+      },
+      {
+        "native_event": "PostToolUseFailure",
+        "verb": "PostToolUseFailure"
+      },
+      {
+        "native_event": "PermissionRequest",
+        "verb": "PermissionRequest"
+      },
+      {
         "native_event": "SessionStart",
         "verb": "SessionStart"
+      },
+      {
+        "native_event": "SessionEnd",
+        "verb": "SessionEnd"
       },
       {
         "native_event": "UserPromptSubmit",
         "verb": "UserPromptSubmit"
       },
       {
-        "native_event": "PreToolUse",
-        "verb": "PreToolUse",
-        "matcher": "Bash|PowerShell"
-      },
-      {
         "native_event": "Stop",
         "verb": "Stop"
-      },
-      {
-        "native_event": "SessionEnd",
-        "verb": "SessionEnd"
       }
     ],
     "trust": "none",
     "hook_timeout_seconds": 600,
     "windows_hook_shell": "powershell",
+    "rules_channels": [
+      "orientation",
+      "personal_rules_file"
+    ],
     "deferrals": []
   },
   "session_permission_posture": {
@@ -291,6 +306,12 @@
       "verify_hook_config",
       "verify_environment_export"
     ],
+    "lane_local_settings": {
+      "path": ".claude/settings.local.json",
+      "platforms": [
+        "win32"
+      ]
+    },
     "environment": {
       "root_variable": "YOKE_ROOT",
       "root_expression": "${CLAUDE_PROJECT_DIR:-$PWD}"

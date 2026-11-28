@@ -1,6 +1,7 @@
 """Install, self-heal, inspect and remove Yoke's machine-wide hooks.
 
-One owner for every harness: it reads the per-harness facts from
+One owner for every harness, with the personal rules-pointer files of
+:mod:`yoke_harness.hooks.machine_personal_files`: it reads the per-harness facts from
 :mod:`yoke_contracts.harness_machine_hooks` and the entry shapes from
 :mod:`yoke_contracts.machine_hooks_render`. Setup, project install and
 refresh, the per-hook self-heal and uninstall call it; doctor reads through
@@ -226,7 +227,10 @@ def ensure_harness(
         failure = _trust(spec, environ, prune=False)
         if failure:
             return MachineHookResult(spec.harness_id, str(path), TRUST_FAILED, failure)
-    return MachineHookResult(spec.harness_id, str(path), outcome, unrecorded)
+    from yoke_harness.hooks.machine_personal_files import ensure_personal_files
+
+    notes = [unrecorded, *ensure_personal_files(spec, environ)]
+    return MachineHookResult(spec.harness_id, str(path), outcome, "; ".join(filter(None, notes)))
 
 
 def _record_created(path: Path, existed: bool, had_hooks: bool) -> str:

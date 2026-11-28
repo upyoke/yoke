@@ -1,6 +1,7 @@
 """Read each installed harness's machine-wide hooks for doctor.
 
-Read-only: it reports what :mod:`yoke_harness.hooks.machine_hooks` would find,
+Read-only: it reports what :mod:`yoke_harness.hooks.machine_hooks` would find
+(the personal rules-pointer files included),
 with the setup step that repairs each state, and never writes a file.
 """
 
@@ -19,6 +20,7 @@ from yoke_harness.hooks.machine_hooks import (
     specs_for,
 )
 from yoke_contracts.machine_hooks_render import is_machine_hook_entry
+from yoke_harness.hooks.machine_personal_files import ensure_personal_files
 from yoke_contracts.hook_shell_command import hook_command_start_problem
 
 STATE_INSTALLED = "installed"
@@ -52,6 +54,8 @@ def inspect_machine_hooks(
             state, detail = STATE_STALE, problem
         elif spec.trust == "codex_trusted_hash" and not _codex_trusted(spec, environ):
             state, detail = STATE_UNTRUSTED, "run `yoke setup` to trust them"
+        elif personal := ensure_personal_files(spec, environ, apply=False):
+            state, detail = STATE_STALE, "; ".join(personal)
         else:
             state, detail = STATE_INSTALLED, ""
         results.append(MachineHookResult(spec.harness_id, str(path), state, detail))

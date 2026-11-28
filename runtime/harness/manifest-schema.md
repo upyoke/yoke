@@ -280,8 +280,9 @@ it does not contain a harness-specific branch for each adapter.
 
 | Key | Type | Description |
 |-----|------|-------------|
-| `config_path` | string | Repo-relative native hook configuration path that the worktree must expose. |
+| `config_path` | string | Repo-relative native hook configuration path, verified when the lane carries one. Machine-wide hooks serve lanes without it. |
 | `operations` | list[string] | Ordered enablement operations: `verify_hook_config` and `verify_environment_export`. |
+| `lane_local_settings` | object | Optional. `{path, platforms}`: on those `sys.platform` values the harness reads no main-checkout local settings in a lane, so lane preparation copies the checkout's file into a lane that has none (Claude, `win32`). |
 | `environment` | object | Workspace export used by hook subprocesses. |
 | `command_byte_restrictions` | object | Optional. Byte sequences the harness's own hook-config loader mishandles inside a rendered command. |
 

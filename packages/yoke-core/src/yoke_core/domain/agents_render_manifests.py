@@ -173,6 +173,8 @@ CLAUDE_MANIFEST: dict = {
             "verify_hook_config",
             "verify_environment_export",
         ],
+        # YOK-5675: native Windows Claude reads no main-checkout local settings in a lane.
+        "lane_local_settings": {"path": ".claude/settings.local.json", "platforms": ["win32"]},
         "environment": {
             "root_variable": "YOKE_ROOT",
             "root_expression": HOOK_ROOT_EXPRESSIONS["claude-code"],

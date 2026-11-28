@@ -1,4 +1,4 @@
-"""Yoke-managed permissions region merge/preserve/remove in settings.json."""
+"""Yoke's Claude permissions seed merge/preserve/remove in settings.local.json."""
 
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ from yoke_cli.project_install.settings_permissions import (
     remove_settings_permissions,
 )
 
-_REL = ".claude/settings.json"
+_REL = ".claude/settings.local.json"
+_TEAM = ".claude/settings.json"
 _MANAGED = {
     "allow": ["Bash", "Write(**)", "Edit(**)", "Read(*)", "Monitor"],
     "auto_memory_enabled": False,
@@ -132,3 +133,28 @@ def test_preview_names_retired_entries_without_writing(tmp_path) -> None:
     assert result["would_change"] is True
     assert "remove 1 retired Yoke permission(s)" in result["actions"][0]
     assert (tmp_path / _REL).read_text(encoding="utf-8") == before
+
+
+def test_seed_creates_the_local_file_and_never_touches_team_settings(tmp_path) -> None:
+    team = tmp_path / _TEAM
+    team.parent.mkdir(parents=True)
+    team.write_text('{"autoMemoryEnabled": true, "hooks": {}}\n', encoding="utf-8")
+    record, report = apply_settings_permissions(tmp_path, _MANAGED)
+    local = _read_settings(tmp_path)
+    assert local == {"permissions": {"allow": _MANAGED["allow"]}}  # team flag wins
+    assert record["set_auto_memory"] is False and record["created_file"] is True
+    assert team.read_text(encoding="utf-8") == '{"autoMemoryEnabled": true, "hooks": {}}\n'
+    assert _REL in report["actions"][0]
+    assert remove_settings_permissions(tmp_path, record)["deleted_file"] is True
+    assert not (tmp_path / _REL).exists() and team.is_file()
+
+
+def test_a_record_of_the_tracked_file_owns_nothing_locally(tmp_path) -> None:
+    older = {"rendered_allow": ["MyTool"], "set_auto_memory": True, "created_file": True}
+    _write_settings(tmp_path, {"permissions": {"allow": ["MyTool"]}, "autoMemoryEnabled": True})
+    record, _ = apply_settings_permissions(tmp_path, _MANAGED, older)
+    assert "MyTool" in _read_settings(tmp_path)["permissions"]["allow"]  # not retired
+    assert record["set_auto_memory"] is False and record["created_file"] is False
+    assert record["file"] == _REL
+    assert remove_settings_permissions(tmp_path, older)["removed_allow"] == []
+    assert _read_settings(tmp_path)["autoMemoryEnabled"] is True

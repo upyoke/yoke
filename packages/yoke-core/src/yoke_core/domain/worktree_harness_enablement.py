@@ -1,8 +1,17 @@
-"""Manifest-driven hook enablement for linked worktree lanes."""
+"""Manifest-driven harness preparation for linked worktree lanes.
+
+Yoke's machine-wide hooks serve every lane, so a lane without project hook
+files is normal; a project hook file a lane does carry is verified. A
+harness that reads no main-checkout local settings in a lane on some
+platforms declares ``lane_local_settings``; the lane then gets a copy of the
+checkout's file when it has none of its own.
+"""
 
 from __future__ import annotations
 
 import json
+import shutil
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional, Tuple
@@ -22,6 +31,7 @@ class HookEnablementContribution:
     root_env_var: str
     root_expression: str
     affordances: Tuple[str, ...]
+    local_settings: Optional[str] = None
 
 
 @dataclass
@@ -66,6 +76,12 @@ def load_hook_enablement_contributions(
             and isinstance(environment.get("root_expression"), str)
         ):
             continue
+        local = enablement.get("lane_local_settings")
+        local_path = (
+            local.get("path")
+            if isinstance(local, dict) and sys.platform in (local.get("platforms") or [])
+            else None
+        )
         supports = manifest.get("supports") or {}
         affordances = supports.get("optional_local_affordances") or []
         if not isinstance(affordances, list):
@@ -80,6 +96,7 @@ def load_hook_enablement_contributions(
                 affordances=tuple(
                     value for value in affordances if isinstance(value, str)
                 ),
+                local_settings=local_path if isinstance(local_path, str) else None,
             )
         )
     return tuple(contributions)
@@ -96,20 +113,15 @@ def prepare_worktree_harnesses(
     worktree = Path(worktree_path).expanduser()
     reports: List[HarnessEnablementReport] = []
     for contribution in load_hook_enablement_contributions(adapter_root):
-        source_config = source / contribution.config_path
+        report = HarnessEnablementReport(contribution.harness_id, [], [])
+        if contribution.local_settings:
+            _copy_local_settings(contribution.local_settings, source, worktree, report)
         target_config = worktree / contribution.config_path
         if not target_config.exists():
-            if source_config.exists():
-                reports.append(
-                    HarnessEnablementReport(
-                        contribution.harness_id,
-                        [],
-                        [f"hook config missing from worktree: {target_config}"],
-                    )
-                )
+            if report.actions or report.warnings:
+                reports.append(report)
             continue
 
-        report = HarnessEnablementReport(contribution.harness_id, [], [])
         for operation in contribution.operations:
             _run_operation(
                 operation,
@@ -121,6 +133,24 @@ def prepare_worktree_harnesses(
             )
         reports.append(report)
     return tuple(reports)
+
+
+def _copy_local_settings(
+    rel: str, source: Path, worktree: Path, report: HarnessEnablementReport
+) -> None:
+    """Seed the lane's local settings from the checkout's; never overwrite."""
+    origin, target = source / rel, worktree / rel
+    if not origin.is_file() or target.exists():
+        return
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(origin, target)
+    except OSError as exc:
+        report.warnings.append(
+            f"could not copy {origin} to {target} ({exc}); copy it by hand"
+        )
+    else:
+        report.actions.append(f"copied {rel} from the checkout")
 
 
 def _run_operation(

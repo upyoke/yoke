@@ -16,6 +16,7 @@ from yoke_core.domain.project_install_test_helpers import make_bundle
 from yoke_cli.project_install.managed_markdown import MANAGED_BLOCK_BEGIN
 
 MANIFEST_REL = ".yoke/install-manifest.json"
+_LOCAL = ".claude/settings.local.json"
 
 
 @pytest.fixture()
@@ -30,7 +31,7 @@ def _manifest(repo) -> dict:
 
 
 def _settings(repo) -> dict:
-    return json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+    return json.loads((repo / _LOCAL).read_text(encoding="utf-8"))
 
 
 def _bundle() -> dict:
@@ -60,7 +61,8 @@ def test_install_creates_rules_and_permissions(repo) -> None:
     settings = _settings(repo)
     assert "Monitor" in settings["permissions"]["allow"]
     assert settings["autoMemoryEnabled"] is False
-    assert "hooks" in settings  # hook subtree co-managed, untouched
+    team = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+    assert "hooks" in team and "permissions" not in team  # team file holds hooks only
 
     man = _manifest(repo)
     assert set(man["managed_markdown"]) == {"AGENTS.md"}
@@ -85,7 +87,7 @@ def test_refresh_retires_permission_yoke_stopped_rendering(repo) -> None:
     apply_bundle(repo, _bundle(), source="test")
     settings = _settings(repo)
     settings["permissions"]["allow"].append("OperatorTool")
-    (repo / ".claude/settings.json").write_text(json.dumps(settings), encoding="utf-8")
+    (repo / _LOCAL).write_text(json.dumps(settings), encoding="utf-8")
     bundle = _bundle()
     bundle["claude_settings_permissions"]["allow"].remove("Write(**)")
 

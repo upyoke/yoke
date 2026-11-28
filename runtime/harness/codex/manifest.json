@@ -246,6 +246,26 @@
         "matcher": "Bash"
       },
       {
+        "native_event": "PreToolUse",
+        "verb": "PreToolUse",
+        "matcher": "apply_patch|Write|Edit"
+      },
+      {
+        "native_event": "PermissionRequest",
+        "verb": "PreToolUse",
+        "matcher": "apply_patch|Write|Edit"
+      },
+      {
+        "native_event": "PostToolUse",
+        "verb": "PostToolUse",
+        "matcher": "Bash"
+      },
+      {
+        "native_event": "PostToolUse",
+        "verb": "PostToolUse",
+        "matcher": "apply_patch|Write|Edit"
+      },
+      {
         "native_event": "Stop",
         "verb": "Stop"
       }
@@ -253,6 +273,9 @@
     "trust": "codex_trusted_hash",
     "hook_timeout_seconds": 600,
     "windows_hook_shell": "cmd",
+    "rules_channels": [
+      "orientation"
+    ],
     "deferrals": [
       "SessionEnd: codex-cli 0.161.0 fires a SessionEnd hook, but Yoke's Codex project hooks do not wire it; the machine-wide set matches the project set so one Yoke evaluation runs per native event."
     ]

@@ -105,3 +105,64 @@ def test_lane_preparation_runs_declared_operations(tmp_path: Path, monkeypatch) 
     ]
     assert "verified YOKE_ROOT lane export" in report_map["codex"].actions
     assert report_map["cursor"].warnings == []
+
+
+def _claude_manifest(adapter_root: Path, platforms: list[str]) -> None:
+    manifest_dir = adapter_root / "runtime" / "harness" / "claude"
+    manifest_dir.mkdir(parents=True)
+    (manifest_dir / "manifest.json").write_text(json.dumps({
+        "harness_id": "claude-code",
+        "worktree_hook_enablement": {
+            "config_path": ".claude/settings.json",
+            "operations": ["verify_hook_config"],
+            "environment": {"root_variable": "YOKE_ROOT", "root_expression": "${PWD}"},
+            "lane_local_settings": {
+                "path": ".claude/settings.local.json", "platforms": platforms,
+            },
+        },
+    }), encoding="utf-8")
+
+
+def test_shipped_claude_manifest_declares_the_windows_lane_copy() -> None:
+    manifest = json.loads(
+        (Path(__file__).resolve().parents[2] / "runtime/harness/claude/manifest.json")
+        .read_text(encoding="utf-8")
+    )
+    assert manifest["worktree_hook_enablement"]["lane_local_settings"] == {
+        "path": ".claude/settings.local.json", "platforms": ["win32"],
+    }
+
+
+def test_lane_gets_the_checkouts_local_settings_without_project_hooks(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import sys
+
+    adapter_root, source = tmp_path / "adapter", tmp_path / "checkout"
+    target = source / ".worktrees" / "lane"
+    target.mkdir(parents=True)
+    _claude_manifest(adapter_root, [sys.platform])
+    local = source / ".claude/settings.local.json"
+    local.parent.mkdir(parents=True)
+    local.write_text('{"permissions": {"allow": ["Bash"]}}', encoding="utf-8")
+
+    [report] = prepare_worktree_harnesses(str(source), str(target), adapter_root=str(adapter_root))
+
+    assert report.actions == ["copied .claude/settings.local.json from the checkout"]
+    assert report.warnings == []  # no project hook file is not a lane problem
+    copied = target / ".claude/settings.local.json"
+    assert copied.read_text(encoding="utf-8") == local.read_text(encoding="utf-8")
+    copied.write_text("{}", encoding="utf-8")
+    assert prepare_worktree_harnesses(str(source), str(target), adapter_root=str(adapter_root)) == ()
+    assert copied.read_text(encoding="utf-8") == "{}"  # the lane's own copy is kept
+
+
+def test_other_platforms_read_the_checkout_settings_in_place(tmp_path: Path) -> None:
+    adapter_root, source = tmp_path / "adapter", tmp_path / "checkout"
+    target = source / ".worktrees" / "lane"
+    target.mkdir(parents=True)
+    _claude_manifest(adapter_root, ["no-such-platform"])
+    (source / ".claude").mkdir()
+    (source / ".claude/settings.local.json").write_text("{}", encoding="utf-8")
+    assert prepare_worktree_harnesses(str(source), str(target), adapter_root=str(adapter_root)) == ()
+    assert not (target / ".claude/settings.local.json").exists()

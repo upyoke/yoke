@@ -17,7 +17,7 @@ from yoke_contracts.hook_runner.config_owner import CURSOR_NATIVE_RUNNER_EVENTS
 
 from yoke_core.domain.agents_render_hooks import (
     _CURSOR_HOOK_TIMEOUT_S,
-    _CURSOR_NON_SHELL_TOOL_MATCHER,
+    CURSOR_NON_SHELL_TOOL_MATCHER as _CURSOR_NON_SHELL_TOOL_MATCHER,
     render_claude_hooks_block,
     render_codex_hooks_block,
     render_cursor_hooks_block,
