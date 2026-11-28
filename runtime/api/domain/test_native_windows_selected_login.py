@@ -13,7 +13,7 @@ def control(login_user):
     c = object.__new__(transport.WindowsTransport)
     c.home = r"C:\Users\Zoë Tester" if login_user else r"C:\Users\qa"
     c._key_path, c._host, c._user, c._control_path = "key", "lab.example.ts.net", "qa", None
-    c.os = "windows"
+    c.os, c.windows_facts = "windows", {"admin": False}
     c.secret_values = ()
     c.login_user = login_user
     return c
