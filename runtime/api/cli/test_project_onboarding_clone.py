@@ -2,6 +2,7 @@
 
 import pytest
 import json
+import subprocess
 from pathlib import Path
 
 from runtime.api.cli.project_clone_test_support import allow_local_clone
@@ -222,4 +223,9 @@ def test_project_import_adopts_empty_private_remote_through_install(
     assert (checkout / ".yoke/install-manifest.json").is_file()
     assert git_output(checkout, "symbolic-ref", "--short", "HEAD") == "main"
     assert git_output(checkout, "status", "--porcelain") == ""
-    assert git_output(checkout, "rev-list", "--count", "HEAD") != "0"
+    # Install never commits, so an empty remote's clone stays unborn.
+    unborn = subprocess.run(
+        ["git", "-C", str(checkout), "rev-parse", "--verify", "--quiet", "HEAD"],
+        capture_output=True, text=True,
+    )
+    assert unborn.returncode != 0
