@@ -106,3 +106,5 @@ def test_plan_run_help_teaches_member_and_shared_ownership(capsys):
         "exact --partition KEY, --expected-branch BRANCH and --expected-sha FULL_SHA "
         "so the server resolves the requester's recorded lane"
     ) in help_text
+    assert "pins your launch instructions carry from the item holder's partition" in help_text
+    assert "ask the holder to re-read the partitions" in help_text

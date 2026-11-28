@@ -38,9 +38,8 @@ yoke --env <connection> qa mission host-copy ... --from REMOTE_PATH --to LOCAL_F
 ```
 
 It writes the file's exact bytes to `LOCAL_FILE` and prints its byte count and
-`sha256`. It refuses a file over the QA artifact limit (20 MB), a missing
-path, and any path inside the mission scratch directory, which holds staged
-secrets; each refusal names its recovery.
+`sha256`. It refuses an oversized (over 20 MB) or missing file, or one in the
+mission scratch directory, which holds staged secrets, with a named recovery; see [Windows copies](test-machines/windows-native-harnesses.md#host-commands-and-copies).
 
 For session-start receiving proof, read the delivered marker on the receiving
 host through the same `host-command` template with `-- cat MARKER_PATH`.

@@ -2,6 +2,8 @@
 
 from contextlib import contextmanager
 import hashlib
+from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 import subprocess
 
@@ -239,6 +241,14 @@ try {
     assert result.staging_diagnostics["cleanup"] == "verified_absent"
 
 
+def read_back(c, path):
+    """Read a host file through the host-copy reader into a local temporary file."""
+    with tempfile.TemporaryDirectory() as local:
+        copy = Path(local) / "copy.bin"
+        c.copy_file_to(path, copy, max_bytes=8192, refused_root=c.home + r"\yoke-qa-unused")
+        return copy.read_bytes()
+
+
 def verify_real_standard_sftp(c):
     """Called by the disposable Windows SSH client matrix with a real standard user."""
     from uuid import uuid4
@@ -247,7 +257,7 @@ def verify_real_standard_sftp(c):
     try:
         for payload in (b"", b"small\x00\xff", bytes(range(256)) * 20):
             assert c._upload_bytes(destination, payload)
-            assert c.read_remote_bytes(destination, max_bytes=8192) == payload
+            assert read_back(c, destination) == payload
         large = c._run("# public padding\n" * 500 + "Write-Output 'LARGE_SFTP_EXECUTED'")
         assert large.returncode == 0 and "LARGE_SFTP_EXECUTED" in large.stdout
         assert large.staging_diagnostics["cleanup"] == "verified_absent"
@@ -260,13 +270,13 @@ def verify_real_standard_sftp(c):
             assert collision.returncode != 0
             mismatch = admin_staging.cleanup_script(root, owned=True, payload=b"different", policy=policy)
             assert SshTestMachineTransport._run(c, mismatch).returncode != 0
-            assert c.read_remote_bytes(root + r"\script.ps1", max_bytes=8192) == b"public fixture"
+            assert read_back(c, root + r"\script.ps1") == b"public fixture"
             file = transport.quote(root + r"\script.ps1")
             broaden = "$p=" + file + ";$a=Get-Acl -LiteralPath $p;$a.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new('S-1-1-0'),'Read','Allow'));Set-Acl -LiteralPath $p -AclObject $a"
             assert c._run(broaden).returncode == 0
             cleanup = admin_staging.cleanup_script(root, owned=True, payload=b"public fixture", policy=policy)
             assert SshTestMachineTransport._run(c, cleanup).returncode != 0
-            assert c.read_remote_bytes(root + r"\script.ps1", max_bytes=8192) == b"public fixture"
+            assert read_back(c, root + r"\script.ps1") == b"public fixture"
             restore = "$p=" + file + ";$a=[Security.AccessControl.FileSecurity]::new();$a.SetOwner([Security.Principal.WindowsIdentity]::GetCurrent().User);$a.SetAccessRuleProtection($false,$false);Set-Acl -LiteralPath $p -AclObject $a"
             assert c._run(restore).returncode == 0
         assert stage.diagnostics["cleanup"] == "verified_absent"

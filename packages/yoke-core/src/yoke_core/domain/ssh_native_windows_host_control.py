@@ -1,7 +1,5 @@
 """Machine QA protocol binding for the native Windows adapter."""
 
-from pathlib import PureWindowsPath
-
 from yoke_contracts.runtime_ports.ssh_windows_host_operations import (
     get_ssh_windows_host_operations,
 )
@@ -47,21 +45,6 @@ class SshNativeWindowsHostControl(SshNativeWindowsHostOperations):
 
     def write_text(self, path, content):
         self.upload_remote_text(path, content)
-
-    def copy_file_to(self, path, destination, *, max_bytes, refused_root):
-        selected, refused = PureWindowsPath(path), PureWindowsPath(refused_root)
-        if (
-            not selected.is_absolute()
-            or ".." in selected.parts
-            or selected == refused
-            or refused in selected.parents
-        ):
-            raise ValueError(
-                "windows_host_copy_refused: choose a literal regular file outside the refused root"
-            )
-        content = self.read_remote_bytes(path, max_bytes)
-        destination.write_bytes(content)
-        return len(content)
 
     def capture_terminal_checkpoint(self, *, focused_window=False):
         from yoke_core.domain.machine_terminal_screenshot import (
