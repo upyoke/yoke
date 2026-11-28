@@ -276,16 +276,11 @@ class SshNativeWindowsHostOperations(WindowsMissionOperations, WindowsTransport)
         )
 
     def diagnose_terminal_bridge(self):
-        from yoke_harness.native_windows.terminal import run_native_terminal_case
-
-        token = "YOKE_BRIDGE_NATIVE"
-        return run_native_terminal_case(
-            self,
-            entry_surface="Write-Host ('YOKE_BRIDGE_'+'NATIVE')",
-            required_completion="bridge",
-            steps=[{"key": "bridge", "expect": token}],
-            capture_checkpoints=["bridge"],
+        from yoke_harness.native_windows.terminal_bridge import (
+            diagnose_native_terminal,
         )
+
+        return diagnose_native_terminal(self)
 
     def check_terminal_bridge(self):
         return verify_console(self, self.diagnose_terminal_bridge)
