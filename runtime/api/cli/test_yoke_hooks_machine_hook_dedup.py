@@ -176,7 +176,10 @@ def test_claude_permission_request_steps_aside_on_its_own_event(tmp_path):
     settings = tmp_path / ".claude" / "settings.json"
     settings.parent.mkdir(parents=True)
     command = "env YOKE_HOOK_CONFIG_OWNER=claude yoke hook evaluate"
-    entry = lambda verb: [{"hooks": [{"type": "command", "command": f"{command} {verb}"}]}]
+
+    def entry(verb: str) -> list:
+        return [{"hooks": [{"type": "command", "command": f"{command} {verb}"}]}]
+
     env = _environment("claude-code", tmp_path)
     payload = _payload("claude-code", tmp_path)
     settings.write_text(json.dumps({"hooks": {"PreToolUse": entry("PreToolUse")}}))
