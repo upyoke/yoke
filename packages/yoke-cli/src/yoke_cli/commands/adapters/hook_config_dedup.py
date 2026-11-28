@@ -17,9 +17,10 @@ any evaluation or server call:
   for tool events the imported project config can be the only one fired.
 
 A config the harness would reject does not own anything, and neither does an
-entry whose command cannot start on this machine (a ``/bin/sh`` project
-command on native Windows): skipping in its favour would drop the only
-invocation the event produces.
+entry whose command that harness cannot start on this machine (a ``/bin/sh``
+project command on native Windows, unless the harness runs hooks through Git
+Bash and Git for Windows is installed): skipping in its favour would drop the
+only invocation the event produces.
 """
 
 from __future__ import annotations
@@ -120,7 +121,6 @@ def _config_owns(
     if hooks is None:
         return False
     evaluate = _evaluate_pattern(verb)
-    codex = spec.harness_id == "codex"
 
     def counts(handler: dict[str, Any]) -> bool:
         command = handler.get("command", "")
@@ -129,7 +129,7 @@ def _config_owns(
         carried = hook_command_owner(command)
         if not (carried == owner if owner else carried not in HARNESS_BY_USER_OWNER):
             return False
-        return not hook_command_start_problem(handler, codex=codex)
+        return not hook_command_start_problem(handler, harness_id=spec.harness_id)
 
     # The schema check above already proved each entry's shape: a nested
     # entry lists its handlers, a flat (Cursor) entry is its own handler.

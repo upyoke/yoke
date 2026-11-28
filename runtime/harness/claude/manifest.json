@@ -267,7 +267,7 @@
     ],
     "trust": "none",
     "hook_timeout_seconds": 600,
-    "windows_hook_shell": "powershell",
+    "windows_hook_shell": "git-bash",
     "rules_channels": [
       "orientation",
       "personal_rules_file"

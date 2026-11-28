@@ -58,9 +58,11 @@ harness's project config for the session folder holds any non-machine-wide
 invocation exits as a no-op, for tool events too. Exactly one Yoke evaluation
 then runs per native event, so composed context is delivered once. A project
 file the harness would reject owns nothing, and neither does an entry whose
-command cannot start on this machine (doctor's `hook_command_unstartable`
-check, such as a `/bin/sh` command on native Windows): the user-level hook then
-keeps the event.
+command that harness cannot start on this machine (doctor's
+`hook_command_unstartable` check): the user-level hook then keeps the event.
+On native Windows a `/bin/sh` project command starts only for a harness whose
+`windows_hook_shell` is `git-bash` (Claude Code) and only when Git for Windows
+is installed; under Cursor's PowerShell it cannot start.
 
 Cursor also fires imported Claude hook configs, including the user-level
 `~/.claude/settings.json`. The imported user-level Claude hook steps aside on

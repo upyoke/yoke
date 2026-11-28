@@ -69,7 +69,7 @@ def _start_problem(spec: HarnessMachineHooks, document: dict) -> str:
                 continue
             for handler in entry.get("hooks", [entry]):
                 if problem := hook_command_start_problem(
-                    handler, codex=spec.harness_id == "codex"
+                    handler, harness_id=spec.harness_id
                 ):
                     return problem
     return ""

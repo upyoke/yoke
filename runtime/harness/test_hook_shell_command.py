@@ -13,8 +13,16 @@ import pytest
 
 # The shells that run each declared Windows hook shell's text: Claude Code
 # runs Git Bash, or PowerShell without it; Codex runs cmd; Cursor PowerShell.
-_SHELLS_RUNNING = {"cmd": ("cmd",), "powershell": ("powershell", "git-bash")}
-_EXIT_SUFFIX = {"cmd": "", "powershell": "; exit $LASTEXITCODE"}
+_SHELLS_RUNNING = {
+    "cmd": ("cmd",),
+    "powershell": ("powershell",),
+    "git-bash": ("git-bash", "powershell"),
+}
+_EXIT_SUFFIX = {
+    "cmd": "",
+    "powershell": "; exit $LASTEXITCODE",
+    "git-bash": "; exit $LASTEXITCODE",
+}
 
 
 @pytest.mark.posix_only(reason='POSIX shell execution')
@@ -138,8 +146,28 @@ def test_doctor_selects_windows_command_and_names_missing_shell(monkeypatch):
         "command": "/bin/sh -c yoke",
         "commandWindows": shell.windows_hook_command("codex", "Stop", None),
     }
-    assert shell.hook_command_start_problem(handler, codex=True) == ""
-    assert "hook_command_unstartable" in shell.hook_command_start_problem(handler)
+    assert shell.hook_command_start_problem(handler, harness_id="codex") == ""
+    assert "hook_command_unstartable" in shell.hook_command_start_problem(
+        handler, harness_id="cursor"
+    )
+
+
+@pytest.mark.windows
+@pytest.mark.parametrize("git_bash", (False, True))
+def test_posix_hook_starts_only_under_a_git_bash_harness(monkeypatch, git_bash):
+    """Claude Code runs a ``/bin/sh`` hook through Git Bash; Cursor cannot."""
+    from types import SimpleNamespace
+
+    from yoke_contracts import hook_shell_command as shell
+
+    monkeypatch.setattr(shell, "os", SimpleNamespace(name="nt"))
+    monkeypatch.setattr(shell, "_git_bash_available", lambda: git_bash)
+    handler = {"command": "/bin/sh -c 'yoke hook evaluate SessionStart'"}
+    claude = shell.hook_command_start_problem(handler, harness_id="claude-code")
+    assert (claude == "") is git_bash
+    assert "hook_command_unstartable" in shell.hook_command_start_problem(
+        handler, harness_id="cursor"
+    )
 
 
 @pytest.mark.windows
