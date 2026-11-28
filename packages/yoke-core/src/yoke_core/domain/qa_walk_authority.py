@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass
 
 from yoke_core.domain.db_helpers import query_one, query_rows
@@ -15,9 +14,9 @@ from yoke_core.domain.qa_plan_execution_store import (
 )
 from yoke_core.domain.qa_plan_partition_chains import partition_key
 from yoke_core.domain.qa_plan_partition_custody import PartitionScope, live_partition_executions
+from yoke_core.domain.qa_walk_launch_key import ITEM_WALK_KEY
 from yoke_core.domain.sessions_queries_lookup import get_claim_for_work_unit
 
-_WALK_KEY = re.compile(r"qa-walk:([^:]+):([^:]+):([0-9a-f]{64}):([1-9][0-9]*)")
 _WALK_PREFIXES = (
     "qa.plan_execution.", "qa.plan_review.", "test_machine.plan_case.", "test_machine.mission.",
 )
@@ -60,7 +59,7 @@ def walk_launch(conn, *, item_id: int, session_id: str) -> WalkLaunch | None:
     ref = render_item_ref(conn, item_id)
     matches = []
     for row in rows:
-        parsed = _WALK_KEY.fullmatch(str(row["idempotency_key"] or ""))
+        parsed = ITEM_WALK_KEY.fullmatch(str(row["idempotency_key"] or ""))
         if parsed and parsed[1] == ref and row["requester_session_id"]:
             matches.append(WalkLaunch(str(row["requester_session_id"]), parsed[2], parsed[3]))
     return matches[0] if len(matches) == 1 else None

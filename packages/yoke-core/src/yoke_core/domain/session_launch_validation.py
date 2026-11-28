@@ -15,6 +15,7 @@ from yoke_contracts.session_control.model_selection import (
 from yoke_contracts.session_control.models import LaunchPreviewRequest
 from yoke_contracts.session_control.presentation import CLAUDE_LOCAL_PRESENTATION
 
+from yoke_core.domain.qa_walk_launch_key import malformed_walk_key_refusal
 from yoke_core.domain.session_launch_types import (
     MAX_LAUNCH_DEADLINE_SECONDS,
     LaunchRequest,
@@ -94,6 +95,9 @@ def _validate_body(request: LaunchRequest, *, max_body_bytes: int) -> LaunchRequ
         raise SessionLaunchError("body_too_large", "instructions exceed the body limit")
     if not request.idempotency_key.strip():
         raise SessionLaunchError("payload_invalid", "idempotency key is required")
+    walk_key_refusal = malformed_walk_key_refusal(request.idempotency_key)
+    if walk_key_refusal:
+        raise SessionLaunchError("qa_walk_key_invalid", walk_key_refusal)
     if not 60 <= request.deadline_seconds <= MAX_LAUNCH_DEADLINE_SECONDS:
         raise SessionLaunchError(
             "deadline_invalid",

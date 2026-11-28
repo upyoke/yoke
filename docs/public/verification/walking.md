@@ -34,6 +34,9 @@ and optionally add `--reasoning-effort EFFORT`. Supply no `--item` to launch cre
 Use the item or member ref as SUBJECT and its transition or stage as SCOPE.
 For a run-scoped plan or plan group, use `RUN:STAGE:PLAN` and `-`. Reuse the same ATTEMPT if the launch reply was lost. Use a new ATTEMPT
 only when replacing a launch that ended or failed to start.
+KEY is the 64-hex partition key and ATTEMPT a positive integer; launch create
+refuses any other `qa-walk:` key with `qa_walk_key_invalid`, because it could
+never grant delegated QA access.
 
 Put the exact subject flags, partition key, launcher level and report route in
 INSTRUCTIONS. Tell item and member walkers to use delegated QA access.
