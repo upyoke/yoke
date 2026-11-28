@@ -8,42 +8,45 @@ and adapters go, and the regions Yoke merged into files a project co-owns —
 the managed Markdown block, the harness hook entries — are stripped while the
 rest of those files stays untouched.
 
-The removal commits itself in a git checkout. Onboarding installs into the
-folder immediately afterwards, and an install that begins on a tree carrying
-uncommitted deletions leaves the operator with a dirty repository whose
-history never records what was taken out.
+Like install, the removal leaves Git alone: a layer path Git tracks is the
+project's history and stays exactly as it is, and nothing is staged or
+committed. Only untracked layer files are taken out; the report names the
+tracked ones it kept.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import shutil
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from yoke_contracts.project_contract.managed_block import block_span
 from yoke_contracts.project_contract import installed_layer_scan as layer
-from yoke_cli.config.project_git_transport import non_interactive_git_env
-from yoke_cli.project_install.checkout_gate import commit_identity_args
-from yoke_contracts import terminal_detached_process
-
-REMOVAL_COMMIT_MESSAGE = "Remove the existing Yoke operating layer"
+from yoke_cli.project_install.git_boundary import TrackedPaths
 
 
 @dataclass
 class LayerRemovalReport:
-    """What the removal took out of the checkout, and whether it committed."""
+    """What the removal took out of the checkout, and what Git kept."""
 
+    tracked: TrackedPaths
     removed_paths: list[str] = field(default_factory=list)
-    committed: bool = False
+    tracked_paths_preserved: list[str] = field(default_factory=list)
+
+    def keeps(self, rel: str) -> bool:
+        if self.tracked.covers(rel):
+            self.tracked_paths_preserved.append(rel)
+            return True
+        return False
 
     def as_dict(self) -> dict[str, Any]:
         return {
             "removed_paths": list(self.removed_paths),
             "removed_path_count": len(self.removed_paths),
-            "committed": self.committed,
+            "tracked_paths_preserved": sorted(set(self.tracked_paths_preserved)),
         }
 
 
@@ -55,7 +58,7 @@ def remove(root: str | Path) -> dict[str, Any]:
     """
     checkout = Path(str(root)).expanduser()
     scan = layer.scan(checkout)
-    report = LayerRemovalReport()
+    report = LayerRemovalReport(TrackedPaths.read(checkout))
     for group in scan.groups:
         target = checkout / group.rel
         if group.kind == layer.KIND_DIRECTORY:
@@ -70,22 +73,32 @@ def remove(root: str | Path) -> dict[str, Any]:
         elif group.kind == layer.KIND_HOOK_ENTRIES:
             _strip_hook_entries(target, group.rel, report)
     _prune_empty_parents(checkout, report.removed_paths)
-    report.committed = _commit_removal(checkout, report.removed_paths)
     return report.as_dict()
 
 
 def _remove_tree(target: Path, rel: str, report: LayerRemovalReport) -> None:
     if target.is_symlink():
-        target.unlink()
-    elif target.is_dir():
-        shutil.rmtree(target)
-    else:
+        if not report.keeps(rel):
+            target.unlink()
+            report.removed_paths.append(rel)
         return
-    report.removed_paths.append(rel)
+    if not target.is_dir():
+        return
+    if not report.tracked.covers(rel):
+        shutil.rmtree(target)
+        report.removed_paths.append(rel)
+        return
+    # Partly tracked: take only the untracked files out from under it.
+    report.keeps(rel)
+    checkout = target.parents[len(Path(rel).parts) - 1]
+    for parent, _dirs, names in os.walk(target):
+        for name in names:
+            path = Path(parent) / name
+            _remove_file(path, path.relative_to(checkout).as_posix(), report)
 
 
 def _remove_file(target: Path, rel: str, report: LayerRemovalReport) -> None:
-    if not target.is_file():
+    if not (target.is_file() or target.is_symlink()) or report.keeps(rel):
         return
     target.unlink()
     report.removed_paths.append(rel)
@@ -93,6 +106,8 @@ def _remove_file(target: Path, rel: str, report: LayerRemovalReport) -> None:
 
 def _strip_managed_block(target: Path, rel: str, report: LayerRemovalReport) -> None:
     """Cut the managed block out, deleting a file the block was all of."""
+    if report.keeps(rel):
+        return
     try:
         text = target.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
@@ -111,6 +126,8 @@ def _strip_managed_block(target: Path, rel: str, report: LayerRemovalReport) -> 
 
 def _strip_hook_entries(target: Path, rel: str, report: LayerRemovalReport) -> None:
     """Drop Yoke's hook entries, leaving every other entry where it was."""
+    if report.keeps(rel):
+        return
     locations = layer.hook_entry_locations(target)
     if not locations:
         return
@@ -150,35 +167,4 @@ def _prune_empty_parents(checkout: Path, removed_paths: list[str]) -> None:
             parent = parent.parent
 
 
-def _commit_removal(checkout: Path, removed_paths: list[str]) -> bool:
-    """Commit the removal, or report that there was nothing git could record."""
-    if not removed_paths or not (checkout / ".git").exists():
-        return False
-    if _git(checkout, "add", "-A", "--", *removed_paths).returncode != 0:
-        return False
-    if _git(checkout, "diff", "--cached", "--quiet").returncode == 0:
-        return False
-    committed = _git(
-        checkout,
-        *commit_identity_args(checkout),
-        "-c",
-        "commit.gpgsign=false",
-        "commit",
-        "--no-verify",
-        "-m",
-        REMOVAL_COMMIT_MESSAGE,
-    )
-    return committed.returncode == 0
-
-
-def _git(checkout: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return terminal_detached_process.run(
-        ["git", "-C", str(checkout), *args],
-        capture_output=True,
-        text=True,
-        env=non_interactive_git_env(),
-        check=False,
-    )
-
-
-__all__ = ["REMOVAL_COMMIT_MESSAGE", "LayerRemovalReport", "remove"]
+__all__ = ["LayerRemovalReport", "remove"]

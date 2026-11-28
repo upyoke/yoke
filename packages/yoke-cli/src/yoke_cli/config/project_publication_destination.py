@@ -99,19 +99,29 @@ def require_published_source(root: Path, selected_url: str, web_url: str) -> Non
     from yoke_cli.config.project_clone_resume import origin_is
     from yoke_cli.config.project_git_transport import git_current_branch
     from yoke_cli.config.project_onboard_support import ProjectOnboardError
-    from yoke_cli.project_install import publication_reconcile as reconcile
 
     if origin_is(root, selected_url, web_url=web_url):
         return  # The existing owned-repository verifier owns a resumed push.
-    source = reconcile.read_remote_state(
-        root,
-        branch=git_current_branch(root),
-        remote="origin",
-    )
-    if source.status not in (reconcile.CURRENT, reconcile.BEHIND):
+    detail = _local_commits_absent_from_source(root, git_current_branch(root))
+    if detail:
         raise ProjectOnboardError(
             "publication_source_unverified: Duplicate cannot silently publish "
             "local commits absent from the source, or an unreadable source. "
             "Reconcile those commits explicitly and restore source fetch "
-            "access, then retry Duplicate. " + source.detail
+            "access, then retry Duplicate. " + detail
         )
+
+
+def _local_commits_absent_from_source(root: Path, branch: str) -> str:
+    """Why origin does not hold every local commit on *branch*, or ``""``."""
+    from yoke_cli.config import repo_upstream_git as upstream_git
+
+    fetched = upstream_git.fetch_branch(str(root), "origin", branch)
+    if fetched.returncode != 0:
+        return upstream_git.reason(fetched)
+    read, ahead, _, detail = upstream_git.count_ahead_behind(
+        str(root), branch, upstream_git.tracking_ref("origin", branch)
+    )
+    if not read:
+        return detail or "the source tip or the local branch tip is unreadable"
+    return f"{ahead} local commit(s) are absent from origin/{branch}" if ahead else ""

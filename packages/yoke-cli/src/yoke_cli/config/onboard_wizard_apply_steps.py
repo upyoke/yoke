@@ -196,18 +196,18 @@ def apply_different_folder_body(
     return widgets
 
 
-BOARD_ART_COMMITTED_LINE = "✓ Board art committed and board rebuilt"
+BOARD_ART_WRITTEN_LINE = "✓ Board art written and board rebuilt"
 
 
 def apply_success_body_from_report(
     report_path: str | None,
     report: Any,
     *,
-    board_art_committed: bool = False,
+    board_art_written: bool = False,
 ) -> list[Static]:
     """The success screen for one applied report, reading what it recorded.
 
-    Board art is the one thing the report cannot carry: this run commits it
+    Board art is the one thing the report cannot carry: this run writes it
     after the report is written, so the caller passes that outcome in.
     """
     report = report if isinstance(report, dict) else {}
@@ -224,7 +224,7 @@ def apply_success_body_from_report(
         )
         + onboard_global_skill.summary_lines(report.get("global_skill"))
         + onboard_hook_resident.summary_lines(report.get("hook_evaluator")),
-        board_art_committed=board_art_committed,
+        board_art_written=board_art_written,
     )
 
 
@@ -234,7 +234,7 @@ def apply_success_body(
     *,
     relay_lines: Sequence[str] = (),
     registry_lines: Sequence[str] = (),
-    board_art_committed: bool = False,
+    board_art_written: bool = False,
 ) -> list[Static]:
     widgets = [
         Static("✓ Setup complete.", classes="onboard-title"),
@@ -244,7 +244,7 @@ def apply_success_body(
             classes="onboard-plan-line",
         ),
     ]
-    if board_art_committed:
+    if board_art_written:
         widgets.append(
             Static(
                 "✓ Progress map and ASCII, Emoji, Mixed headers ready",
@@ -279,7 +279,7 @@ def apply_success_body(
 
 
 __all__ = [
-    "BOARD_ART_COMMITTED_LINE",
+    "BOARD_ART_WRITTEN_LINE",
     "APPLY_STATUS_GLYPHS",
     "apply_failure_body",
     "apply_progress_body",

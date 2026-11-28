@@ -45,15 +45,6 @@ def ignore_entry(rel: str) -> str:
     return "/" + rel
 
 
-def ignore(root: Path) -> list[str]:
-    """Add the root ``.gitignore`` lines for every entry; return lines written."""
-    return [
-        ignore_entry(rel)
-        for rel in SKILL_DISCOVERY_LINKS
-        if project_worktrees_ignore.add_entry(root, ignore_entry(rel))
-    ]
-
-
 def validate_links(value: Any) -> dict[str, str]:
     if value != SKILL_DISCOVERY_LINKS:
         raise ProjectInstallError(
@@ -186,7 +177,7 @@ def remove(root: Path, records: Any) -> list[str]:
 
 
 def unignore(root: Path, records: Any) -> list[str]:
-    """Drop the root ``.gitignore`` lines of the recorded entries."""
+    """Drop root ``.gitignore`` lines an older install wrote for these entries."""
     if not records:
         return []
     return [
@@ -215,7 +206,6 @@ __all__ = [
     "SKILL_DISCOVERY_LINKS",
     "apply",
     "entry_state",
-    "ignore",
     "ignore_entry",
     "is_link_entry",
     "preflight",

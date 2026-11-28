@@ -1,7 +1,8 @@
 """Project-install adapters for the ``yoke`` CLI.
 
 ``yoke project install`` / ``refresh`` / ``uninstall`` write the
-project-local operating layer into an external project repo. Yoke
+project-local operating layer into an external project repo, leaving its
+Git index, HEAD, refs, remotes and tracked files alone. Yoke
 source checkout setup lives under ``yoke dev setup``. Sibling of
 :mod:`yoke_cli.commands.adapters.config_write`: these run the domain functions
 in-process on this machine (the repo lives here), printing the report
@@ -21,26 +22,25 @@ from yoke_cli.commands._helpers import (
 )
 from yoke_contracts.machine_config.reader import MachineConfigError
 from yoke_cli.config.writer import MachineConfigWriteError
-from yoke_cli.project_install import publication_outcome
 from yoke_cli.project_install import runner as project_install_runner
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_contracts.machine_config.schema import MachineConfigContractError
 
 PROJECT_INSTALL_USAGE = (
-    "yoke project install [REPO_ROOT] [--project-id N] [--config PATH] "
-    "[--force] [--no-commit] [--no-publish] [--json]"
+    "yoke project install [REPO_ROOT] [--project-id N] [--config PATH] [--json]"
 )
 PROJECT_REFRESH_USAGE = (
     "yoke project refresh [REPO_ROOT] [--project-id N] [--config PATH] "
-    "[--force] [--no-commit] [--no-publish] "
     "[--source-checkout PATH] [--project-slug SLUG] "
     "[--manifest-from PATH] [--apply] [--json]"
 )
-
-# Exit 0 means the layer is installed AND on its remote. A run that wrote and
-# committed the layer but could not publish it is neither a success nor an
-# install failure, so it gets its own status rather than borrowing either.
-PUBLICATION_PENDING_EXIT = 3
+INSTALL_DESCRIPTION = (
+    "Write the project's operating layer into this checkout. Only paths Git "
+    "does not track are written; tracked files, including a layer an earlier "
+    "install committed, stay as they are. New files are kept out of git "
+    "status through the clone's .git/info/exclude. Nothing is staged, "
+    "committed, fetched or pushed, so any branch or dirty tree is fine."
+)
 PROJECT_UNINSTALL_USAGE = (
     "yoke project uninstall [REPO_ROOT] [--config PATH] [--remove-lanes] [--check] [--json]"
 )
@@ -48,7 +48,10 @@ PROJECT_UNINSTALL_USAGE = (
 
 def _install_parser(prog: str, usage: str) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        formatter_class=argparse.RawDescriptionHelpFormatter, prog=prog, usage=usage
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        prog=prog,
+        usage=usage,
+        description=INSTALL_DESCRIPTION,
     )
     _add_root_and_config(parser)
     parser.add_argument(
@@ -58,30 +61,6 @@ def _install_parser(prog: str, usage: str) -> argparse.ArgumentParser:
         default=None,
         metavar="N",
         help="Project id; default: the checkout's mapped project.",
-    )
-    parser.add_argument(
-        "--force",
-        action="store_true",
-        help=(
-            "Proceed despite a dirty working tree or a checkout that is not "
-            "on the project default branch."
-        ),
-    )
-    parser.add_argument(
-        "--no-commit",
-        dest="no_commit",
-        action="store_true",
-        help="Write the bundle without committing the touched paths.",
-    )
-    parser.add_argument(
-        "--no-publish",
-        dest="no_publish",
-        action="store_true",
-        help=(
-            "Commit the touched paths without pushing them to the branch's "
-            "remote. A run that tries and cannot exits "
-            f"{PUBLICATION_PENDING_EXIT} and names the recovery."
-        ),
     )
     parser.add_argument(
         "--json", dest="json_mode", action="store_true", help="Print JSON output."
@@ -158,17 +137,10 @@ def _run_install(args: List[str], usage: str, prog: str, operation: str) -> int:
             project_id=parsed.project_id,
             config_path=parsed.config_path,
             mode=None,
-            force=parsed.force,
-            commit=not parsed.no_commit,
-            publish_skip_reason=_publish_skip_reason(parsed),
         ),
         json_mode=parsed.json_mode,
         config_path=parsed.config_path,
     )
-
-
-def _publish_skip_reason(parsed: argparse.Namespace) -> str:
-    return publication_outcome.DISABLED_REASON if parsed.no_publish else ""
 
 
 def project_install(args: List[str]) -> int:
@@ -206,8 +178,6 @@ def project_refresh(args: List[str]) -> int:
                 project_slug=parsed.project_slug,
                 manifest_from=parsed.manifest_from,
                 apply=parsed.apply,
-                force=parsed.force,
-                commit=not parsed.no_commit,
             ),
             json_mode=parsed.json_mode,
             config_path=parsed.config_path,
@@ -218,9 +188,6 @@ def project_refresh(args: List[str]) -> int:
             project_id=parsed.project_id,
             config_path=parsed.config_path,
             mode=None,
-            force=parsed.force,
-            commit=not parsed.no_commit,
-            publish_skip_reason=_publish_skip_reason(parsed),
         ),
         json_mode=parsed.json_mode,
         config_path=parsed.config_path,
@@ -248,7 +215,7 @@ def project_uninstall(args: List[str]) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         prog="yoke project uninstall",
         usage=PROJECT_UNINSTALL_USAGE,
-        description="Remove this checkout's installed layer, installer-owned registration and the exact folder trust Yoke recorded writing. Trust Yoke did not write is left alone; trust edited after Yoke wrote it stays and is reported. Shared or unproven registration stays with a reason and recovery, and the manifest stays for retry. Credentials, shared tools and server history stay intact.",
+        description="Remove this checkout's installed layer, installer-owned registration and the exact folder trust Yoke recorded writing. Only untracked files Yoke wrote are removed; files Git tracks stay, and nothing is staged or committed. Trust Yoke did not write is left alone; trust edited after Yoke wrote it stays and is reported. Shared or unproven registration stays with a reason and recovery, and the manifest stays for retry. Credentials, shared tools and server history stay intact.",
     )
     _add_root_and_config(parser)
     parser.add_argument(
@@ -308,8 +275,6 @@ def _run(operation, *, json_mode: bool = False, config_path=None) -> int:
         write_local(result, sys.stdout)
         if setup:
             print("\n".join(setup["lines"]))
-    if publication_outcome.is_publication_pending(result):
-        return PUBLICATION_PENDING_EXIT
     if result.get("outcome") == "partial":
         return 1
     return 0
@@ -330,7 +295,6 @@ def _install_errors():
 
 __all__ = [
     "PROJECT_INSTALL_USAGE",
-    "PUBLICATION_PENDING_EXIT",
     "PROJECT_REFRESH_USAGE",
     "PROJECT_UNINSTALL_USAGE",
     "project_install",

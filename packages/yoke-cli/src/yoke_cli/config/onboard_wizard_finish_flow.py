@@ -74,7 +74,7 @@ class FinishBodyFlow:
         widgets = steps.apply_success_body_from_report(
             self.report_path,
             getattr(self, "_applied_report", None),
-            board_art_committed=getattr(self, "_board_art_committed", False),
+            board_art_written=getattr(self, "_board_art_written", False),
         )
         widgets[-1:-1] = machine_finish_widgets(self.result)
         widgets[-1:-1] = [

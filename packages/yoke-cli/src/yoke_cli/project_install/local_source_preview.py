@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from yoke_cli.project_install import files as files_layer
+from yoke_cli.project_install import git_boundary
 from yoke_cli.project_install import skill_discovery
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_cli.project_install.preflight import preflight_apply
@@ -20,11 +21,18 @@ def preview_report(
     source_label: str,
     preserved_files: dict[str, str],
 ) -> dict[str, Any]:
+    tracked, bundle, prior_manifest, tracked_preserved = git_boundary.writable_inputs(
+        root, bundle, prior_manifest
+    )
+    preserved_files = {
+        rel: digest for rel, digest in preserved_files.items() if not tracked.covers(rel)
+    }
     preflight = preflight_apply(
         root,
         bundle,
         prior_manifest,
         preserved_files,
+        tracked=tracked,
     )
     bundle_files = bundle["files"]
     files_layer.assert_safe_bundle_paths(entry["path"] for entry in bundle_files)

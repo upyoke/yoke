@@ -15,10 +15,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from yoke_cli.config import github_project_setup
 from yoke_cli.project_install import clone_excludes
 from yoke_cli.project_install import files as files_layer
-from yoke_cli.project_install import publication_outcome
 from yoke_cli.project_install import repository_layer
 from yoke_cli.project_install import runner
 from yoke_cli.project_install import source_dev
@@ -39,8 +37,6 @@ def refresh_from_source(
     project_slug: str | None,
     manifest_from: str | Path | None,
     apply: bool,
-    force: bool = False,
-    commit: bool = True,
 ) -> dict[str, Any]:
     """Preview or apply source-derived project files without server state."""
     root = files_layer.resolve_repo_root(repo_root)
@@ -86,35 +82,12 @@ def refresh_from_source(
             source_label=source_label,
             preserved_files=preserved_files,
         )
-    from yoke_cli.project_install import checkout_gate
-
     from yoke_cli.project_install.install_recovery import (
         PENDING_REL,
-        recoverable_checkout,
+        clear_staging_leftovers,
     )
 
-    recovering = recoverable_checkout(root)
-    recovered_paths = (
-        [
-            checkout_gate._porcelain_path(line)
-            for line in checkout_gate.porcelain(root)
-            if checkout_gate._porcelain_path(line) != PENDING_REL
-        ]
-        if recovering
-        else []
-    )
-    checkout_gate.assert_ready_for_write(
-        root,
-        default_branch=str(
-            bundle.get("default_branch") or checkout_gate.FALLBACK_DEFAULT_BRANCH
-        ),
-        force=force or recovering,
-        require_default_branch=False,
-    )
-    try:
-        git_credentials = github_project_setup.converge(root, config_path=None)
-    except github_project_setup.GitHubProjectSetupError as exc:
-        raise ProjectInstallError(str(exc)) from exc
+    clear_staging_leftovers(root)
     report = runner.apply_bundle(
         root,
         bundle,
@@ -124,8 +97,6 @@ def refresh_from_source(
         preserved_manifest_files=preserved_files,
         retain_pending=True,
     )
-    report["git_credentials"] = git_credentials
-    report["files_recovered"] = recovered_paths
     report["codex_hook_trust"] = repository_layer.mint_codex_hook_trust(root)
     report.update(
         {
@@ -143,24 +114,7 @@ def refresh_from_source(
             "machine_config_newly_registered": False,
         }
     )
-    report["commit"] = checkout_gate.commit_touched_paths(
-        root,
-        report,
-        skip=not commit,
-        operation="refresh",
-    )
-    if commit:
-        from yoke_cli.project_install.installed_output_paths import owned_paths
-
-        checkout_gate.assert_paths_committed(root, owned_paths(report))
-        (root / PENDING_REL).unlink(missing_ok=True)
-    # This path builds an unshipped bundle from a local Yoke checkout, so the
-    # commit it makes is a local experiment: publishing it would push content
-    # no released Yoke version renders.
-    report["publication"] = {
-        "status": publication_outcome.SKIPPED,
-        "reason": publication_outcome.SOURCE_DEV_REASON,
-    }
+    (root / PENDING_REL).unlink(missing_ok=True)
     return report
 
 

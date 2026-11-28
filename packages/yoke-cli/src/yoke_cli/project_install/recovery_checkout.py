@@ -54,20 +54,6 @@ def in_interrupted_copy(root: Path, rel: str) -> bool:
     )
 
 
-def own_dirty_paths(root: Path) -> list[str]:
-    """Dirty paths a recovery must commit: local discovery copies stay untracked."""
-    from yoke_cli.project_install.install_recovery import PENDING_REL
-
-    paths = [
-        checkout_gate._porcelain_path(line) for line in checkout_gate.porcelain(root)
-    ]
-    return [
-        rel
-        for rel in paths
-        if rel != PENDING_REL and not in_interrupted_copy(root, rel)
-    ]
-
-
 def remove_staging_leftovers(root: Path, expected: dict[str, Any]) -> None:
     """Delete untracked temp files a killed atomic write left beside planned paths."""
     for rel in expected:
@@ -125,7 +111,8 @@ def plan(
         add(entry["path"], entry["content"])
     for entry in bundle.get("strategy_files") or []:
         add(entry["path"], entry["content"])
-    _add_line_exception_states(root, bundle, add)
+    if not preflight["config_tracked"]:
+        _add_line_exception_states(root, bundle, add)
     for rel in preflight["install_recovery"]["removed_paths"]:
         add(rel, None)
     for rel, destination in SKILL_DISCOVERY_LINKS.items():
@@ -151,7 +138,9 @@ def plan(
         payload = dict(payload or {})
         payload["statusLine"] = settings_status_line._validate(status)
         json_state(".claude/settings.json", payload)
-    for region, _, payload, _ in cursor_permissions._region_plans(root):
+    for region, _, payload, _ in cursor_permissions._region_plans(
+        root, None, preflight["settings_skip"]
+    ):
         json_state(region.rel, payload)
     for entry in (
         managed_markdown.resolve_targets(bundle.get("managed_markdown"))
@@ -162,16 +151,6 @@ def plan(
             managed_markdown._read_current(root / entry["path"]), entry["content"]
         )
         add(entry["path"], text)
-    from yoke_cli.config.project_worktrees_ignore import planned_text
-
-    ignore = root / ".gitignore"
-    text = ignore.read_text(encoding="utf-8") if ignore.is_file() else ""
-    for rel in SKILL_DISCOVERY_LINKS:
-        entry = skill_discovery.ignore_entry(rel)
-        planned = planned_text(text, entry)
-        if planned != text:
-            add(".gitignore", planned)
-            text = planned
     for entry in bundle.get("project_contract_files") or []:
         if entry["path"] != ".yoke/.gitignore":
             continue

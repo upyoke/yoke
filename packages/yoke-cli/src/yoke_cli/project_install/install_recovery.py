@@ -4,17 +4,10 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import tempfile
 from pathlib import Path
 from typing import Any
 
-from yoke_contracts.project_contract.installed_layer import (
-    INSTALLED_LAYER_AGENT_DIR_RELS,
-    INSTALLED_LAYER_DIR_RELS,
-    INSTALLED_LAYER_FILE_RELS,
-    INSTALLED_LAYER_MARKDOWN_RELS,
-)
 
 from yoke_cli.project_install import checkout_gate, clone_excludes
 from yoke_contracts.project_contract.install_error import ProjectInstallError
@@ -99,60 +92,12 @@ def pending(root: Path) -> dict[str, str]:
     return pending_record(root).get("files", {})
 
 
-class GitOwnership:
-    """Read the last path writer once; compare bytes against its committed blob."""
-
-    def __init__(self, root: Path, *, revision: str = "HEAD"):
-        self.root = root
-        self.writers: dict[str, str] = {}
-        result = checkout_gate.run_git(
-            root,
-            "log",
-            "--format=%x00%H%x00%s",
-            "--name-only",
-            "--no-renames",
-            revision,
-            "--",
-            *INSTALLED_LAYER_DIR_RELS,
-            *INSTALLED_LAYER_AGENT_DIR_RELS,
-            *INSTALLED_LAYER_FILE_RELS,
-            *INSTALLED_LAYER_MARKDOWN_RELS,
-        )
-        if result.returncode:
-            return
-        commit = ""
-        for line in result.stdout.splitlines():
-            if line.startswith("\0"):
-                _, sha, subject = line.split("\0", 2)
-                commit = sha if _installer_subject(subject) else ""
-            elif line.strip() and line not in self.writers:
-                self.writers[line] = commit
-
-    def proves(self, rel: str, digest: str) -> bool:
-        commit = self.writers.get(rel)
-        if not commit:
-            return False
-        blob = checkout_gate.run_git(self.root, "show", f"{commit}:{rel}")
-        return blob.returncode == 0 and sha256_text(blob.stdout) == digest
-
-
-def _installer_subject(subject: str) -> bool:
-    # History is ownership evidence, including the installer's earlier wording.
-    return bool(
-        re.fullmatch(
-            r"(?:Install Yoke operating layer |Refresh (?:the )?installed Yoke operating layer to )[^\s]+",
-            subject,
-        )
-    )
-
-
 def plan(root: Path, bundle: dict[str, Any], prior: dict[str, Any]) -> dict[str, Any]:
     """Refuse real edits; missing files and positively proven drift are repairable."""
     incoming = {e["path"]: sha256_text(e["content"]) for e in bundle["files"]}
     previous = dict(prior.get("files") or {})
     interrupted = pending(root)
     missing, changed = [], []
-    proof = None
     from yoke_cli.project_install.released_bundle_files import ReleasedBundleFiles
 
     archives = ReleasedBundleFiles()
@@ -178,16 +123,12 @@ def plan(root: Path, bundle: dict[str, Any], prior: dict[str, Any]) -> dict[str,
         if digest in {incoming.get(rel), interrupted.get(rel)}:
             previous[rel] = digest
             continue
-        if proof is None:
-            proof = GitOwnership(root)
-        if proof.proves(rel, digest) or archives.proves(
-            rel, target.read_text(encoding="utf-8")
-        ):
+        if archives.proves(rel, target.read_text(encoding="utf-8")):
             previous[rel] = digest
             continue
         raise ProjectInstallError(
             f"install_drift_local_edits: {rel} differs from the install record "
-            "and has no bundle or installer-history proof. Preserved all files. "
+            "and has no bundle or released-file proof. Preserved all files. "
             "Save the local edits outside installer-owned paths, restore the "
             "recorded release bytes, then rerun yoke project refresh. "
             "If this linked worktree lacks .yoke/install-manifest.json, run "
@@ -213,17 +154,19 @@ def begin(root: Path, plan: dict[str, Any], manifest: dict[str, Any]) -> dict:
             )
 
     # Keep exclude ownership recoverable until the manifest is written.
+    prior = [
+        *manifest.get(clone_excludes.KEY, []),
+        *previous.get(clone_excludes.KEY, []),
+    ]
+
     def record(added: list[str]) -> None:
-        prior = set(manifest.get(clone_excludes.KEY, [])) | set(previous.get(clone_excludes.KEY, []))
-        value[clone_excludes.KEY] = [
-            entry for entry in clone_excludes.ENTRIES if entry in prior or entry in added
-        ]
+        value[clone_excludes.KEY] = list(dict.fromkeys([*prior, *added]))
         atomic_text(root / PENDING_REL, json.dumps(value, sort_keys=True) + "\n")
 
     added = []
     if checkout_gate.is_git_checkout(root):
-        clone_excludes.append(root, ("/" + PENDING_REL,))
-        added = clone_excludes.append(root, clone_excludes.ENTRIES, before_write=record)
+        wanted = (*clone_excludes.ENTRIES, "/" + PENDING_REL)
+        added = clone_excludes.append(root, wanted, before_write=record)
     else:
         record([])
     return {"added": added, "owned": value[clone_excludes.KEY]}
@@ -257,93 +200,10 @@ def finish(root: Path, hashes: dict[str, str], *, clear_pending: bool = True) ->
         (root / PENDING_REL).unlink(missing_ok=True)
 
 
-def recoverable_checkout(root: Path) -> bool:
-    """Only exact planned states bypass the ordinary dirty gate."""
+def clear_staging_leftovers(root: Path) -> None:
+    """Delete temp files a killed atomic write left beside its planned paths."""
     from yoke_cli.project_install import recovery_checkout as planned
 
     expected = pending_record(root).get("checkout", {})
-    if not expected:
-        return False
-    planned.remove_staging_leftovers(root, expected)
-    paths = [
-        checkout_gate._porcelain_path(line) for line in checkout_gate.porcelain(root)
-    ]
-    for rel in checkout_gate.discovery_commit_paths(root, paths):
-        if rel == PENDING_REL or planned.in_interrupted_copy(root, rel):
-            continue
-        try:
-            if planned.states(root / rel).isdisjoint(expected.get(rel, [])):
-                return False
-        except (OSError, UnicodeError):
-            return False
-    return True
-
-
-def unclaimed_dirt(root: Path, recovery_accepted: bool) -> list[str]:
-    """Dirty paths an interrupted install's rejected recovery may leave behind."""
-    if recovery_accepted or not pending(root):
-        return []
-    paths = [
-        checkout_gate._porcelain_path(line) for line in checkout_gate.porcelain(root)
-    ]
-    return [rel for rel in paths if rel != PENDING_REL]
-
-
-def refuse_unclaimed_dirt(root: Path, before: list[str]) -> None:
-    """Never report success over paths a rejected recovery left uncommitted."""
-    if not before:
-        return
-    dirty = [
-        checkout_gate._porcelain_path(line) for line in checkout_gate.porcelain(root)
-    ]
-    left = sorted(
-        rel
-        for rel in dirty
-        if rel != PENDING_REL
-        and any(
-            rel == old or rel.startswith(old.rstrip("/") + "/")
-            or old.startswith(rel.rstrip("/") + "/")
-            for old in before
-        )
-    )
-    if left:
-        listed = "\n".join(f"  {rel}" for rel in left)
-        raise ProjectInstallError(
-            "install_recovery_incomplete: an interrupted install left these "
-            f"paths uncommitted, and this install could not prove they are its own:\n{listed}\n"
-            "recipe: review them with `git status`, commit or restore them, then "
-            "retry (in setup, answer Try again); the apply record was retained."
-        )
-
-
-def removed_owned_paths(root: Path, existing: list[str]) -> list[str]:
-    """Recover positively owned deletions after an earlier apply lost its record."""
-    from yoke_cli.project_install import checkout_gate
-    from yoke_cli.project_install.released_bundle_files import ReleasedBundleFiles
-
-    proof, released = None, ReleasedBundleFiles()
-    removed = []
-    for line in checkout_gate.porcelain(root):
-        rel = checkout_gate._porcelain_path(line)
-        if (root / rel).exists() or rel in existing:
-            continue
-        if not rel.startswith(
-            (
-                ".agents/skills/yoke/",
-                ".yoke/docs/",
-                ".claude/agents/",
-                ".codex/agents/",
-                ".cursor/agents/",
-            )
-        ):
-            continue
-        blob = checkout_gate.run_git(root, "show", f"HEAD:{rel}")
-        if blob.returncode:
-            continue
-        if proof is None:
-            proof = GitOwnership(root)
-        if proof.proves(rel, sha256_text(blob.stdout)) or released.proves(
-            rel, blob.stdout
-        ):
-            removed.append(rel)
-    return removed
+    if expected:
+        planned.remove_staging_leftovers(root, expected)

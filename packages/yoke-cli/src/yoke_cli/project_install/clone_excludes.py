@@ -1,7 +1,14 @@
-"""Git clone-local ignore entries and the install ownership they carry."""
+"""Git clone-local ignore entries and the install ownership they carry.
+
+Every file the install creates in the checkout stays untracked, and an entry
+here keeps it out of ``git status``. The manifest records the entries the
+install added, so refresh retires the ones it no longer needs and uninstall
+removes exactly those; a line the operator wrote is never recorded.
+"""
 
 from __future__ import annotations
 
+import re
 import stat
 from collections.abc import Callable
 from pathlib import Path
@@ -14,15 +21,30 @@ from yoke_contracts.refusal_recovery import compose_refusal
 
 KEY = "clone_excludes"
 ENTRIES = (f"/{LANES_DIR}/", "/.claude/settings.local.json")
+# Anchored, literal paths only: no pattern syntax, comments or negation.
+_ENTRY = re.compile(r"/(?:[^\s*?\[\]\\!#/][^\s*?\[\]\\/]*/?)+")
+
+
+def entry_for(rel: str) -> str:
+    """The anchored exclude line for one repo-relative path or tree."""
+    entry = "/" + rel.replace("\\", "/").strip("/")
+    if not _ENTRY.fullmatch(entry):
+        raise ProjectInstallError(
+            compose_refusal(
+                f"clone_exclude_path_unsupported: {rel!r} cannot be written as a literal Git exclude line.",
+                recovery="Rename the path without spaces or pattern characters, then rerun yoke project install.",
+            )
+        )
+    return entry
 
 
 def validate_entries(value: object, *, source: str) -> None:
     if (
         not isinstance(value, list)
-        or any(entry not in ENTRIES for entry in value)
+        or any(not isinstance(entry, str) or not _ENTRY.fullmatch(entry) for entry in value)
         or len(value) != len(set(value))
     ):
-        raise ProjectInstallError(f"{source} {KEY} must list unique Yoke clone excludes")
+        raise ProjectInstallError(f"{source} {KEY} must list unique anchored Yoke clone excludes")
 
 
 def _refusal(path: Path, reason: object) -> ProjectInstallError:
@@ -73,10 +95,27 @@ def _missing(data: bytes, entries: tuple[str, ...]) -> list[str]:
     return [entry for entry in entries if entry.encode() not in lines]
 
 
-def preview(root: Path) -> list[str]:
+def preview(root: Path, entries: tuple[str, ...] = ENTRIES) -> list[str]:
     if not checkout_gate.is_git_checkout(root):
         return []
-    return _missing(_read(_path(root)), ENTRIES)
+    return _missing(_read(_path(root)), entries)
+
+
+def converge(root: Path, wanted: list[str], owned: list[str]) -> dict[str, list[str]]:
+    """Add the wanted entries and retire owned ones no longer wanted.
+
+    Returns the entries added and removed plus the new owned list: owned
+    entries still wanted, then the ones this call added.
+    """
+    added = append(root, tuple(wanted))
+    stale = [entry for entry in owned if entry not in wanted]
+    removed = remove(root, stale)
+    kept = [entry for entry in owned if entry in wanted]
+    return {
+        "added": added,
+        "removed": removed,
+        "owned": kept + [entry for entry in added if entry not in kept],
+    }
 
 
 def append(

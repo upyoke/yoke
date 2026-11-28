@@ -226,7 +226,7 @@ def import_project(
             plan=plan,
             clone_reused=clone_reused,
         )
-    from yoke_cli.config.onboard_publication_receipts import record_destination
+    from yoke_cli.config.onboard_install_receipts import record_destination
 
     if outcome is not None and outcome.github_repo:
         record_destination(root, outcome.github_repo)

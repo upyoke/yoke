@@ -76,6 +76,7 @@ def _write(target: Path, payload: Dict[str, Any]) -> None:
 
 def _region_plans(
     repo_root: Path, config: Optional[Dict[str, Any]] = None,
+    skip: frozenset[str] = frozenset(),
 ) -> List[Tuple[CursorConfigRegion, Path, Dict[str, Any], Dict[str, Any]]]:
     """Plan every managed region without writing; shared by apply/preview.
 
@@ -89,6 +90,8 @@ def _region_plans(
     managed_by_rel = managed_cursor_regions(config)
     plans = []
     for region in CURSOR_CONFIG_REGIONS:
+        if region.rel in skip:
+            continue  # Git tracks it: the project's file, not install's.
         target = repo_root / region.rel
         new_payload, record = _plan(
             region, _load(target), managed_by_rel[region.rel],
@@ -128,6 +131,7 @@ def apply_cursor_permissions(
     *,
     prior_records: Optional[Dict[str, Any]] = None,
     config: Optional[Dict[str, Any]] = None,
+    skip: frozenset[str] = frozenset(),
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """Union Yoke's regions into the Cursor config files.
 
@@ -140,7 +144,7 @@ def apply_cursor_permissions(
     actions: List[str] = []
     changed_any = False
     prior = prior_records if isinstance(prior_records, dict) else {}
-    for region, target, new_payload, record in _region_plans(repo_root, config):
+    for region, target, new_payload, record in _region_plans(repo_root, config, skip):
         # Judge the write from THIS run's plan, then fold history into the
         # record — carrying a prior ``created_file`` forward would otherwise
         # make every refresh look like a change and rewrite the file.
@@ -160,11 +164,12 @@ def apply_cursor_permissions(
 
 def preview_cursor_permissions(
     repo_root: Path, *, config: Optional[Dict[str, Any]] = None,
+    skip: frozenset[str] = frozenset(),
 ) -> Dict[str, Any]:
     """Plan the Cursor region mutations without writing (review/preview)."""
     actions: List[str] = []
     would_change = False
-    for region, _target, _new_payload, record in _region_plans(repo_root, config):
+    for region, _target, _new_payload, record in _region_plans(repo_root, config, skip):
         if _changed(record):
             would_change = True
             actions.append(

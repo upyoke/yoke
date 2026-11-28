@@ -128,21 +128,17 @@ def restore_owned_layer_choice(parsed: Any, payload: Mapping[str, Any]) -> None:
     """Keep a layer created in the same verified checkout, never remove it."""
     if getattr(parsed, "project_existing_yoke_layer", None):
         return
-    from yoke_cli.config import onboard_publication_receipts as receipts
+    from yoke_cli.config import onboard_install_receipts as receipts
 
     project = _mapping(_mapping(payload.get("input_snapshot")).get("project"))
     root = Path(str(getattr(parsed, "project_checkout", "") or "")).expanduser()
-    branch = str(getattr(parsed, "project_default_branch", "") or "")
-    binding = receipts.checkout_binding(root, branch)
+    binding = receipts.installed_here(root, payload)
     selected_id = getattr(parsed, "existing_project_id", None)
     if selected_id and str(selected_id) != str(binding.get("project_id")):
         return
     if not binding or str(root.resolve()) != str(Path(str(project.get("checkout") or "")).expanduser().resolve()):
         return
-    proven = set(receipts.verified_commits(root, branch))
-    if any(isinstance(row, Mapping) and row.get("binding") == binding
-           and row.get("sha") in proven for row in payload.get("created_commits", [])):
-        parsed.project_existing_yoke_layer = "keep"
+    parsed.project_existing_yoke_layer = "keep"
 
 
 def restore_wizard_layer_choice(result: Any, payload: Mapping[str, Any]) -> None:

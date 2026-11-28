@@ -7,8 +7,9 @@ own tracked content, not an installed copy. Split from
 :mod:`project_install`, which owns install/refresh and the apply core.
 It retires only exclusive installer-owned checkout registration and folder
 trust; a partial cleanup preserves unresolved ownership, the manifest and the
-``.yoke/.gitignore`` that keeps it ignored for a retry. Either way the
-removal lands as one commit.
+``.yoke/.gitignore`` that keeps it ignored for a retry. It removes only
+untracked files: a path Git tracks is the project's and stays as it is, and
+the run stages, commits and pushes nothing.
 """
 
 from __future__ import annotations
@@ -16,9 +17,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List
 
-from yoke_cli.project_install import clone_excludes
+from yoke_cli.project_install import clone_excludes, git_boundary
 from yoke_cli.project_install import files as files_layer
-from yoke_cli.project_install import uninstall_commit, uninstall_lanes, uninstall_local_views
+from yoke_cli.project_install import uninstall_lanes, uninstall_local_views
 from yoke_cli.project_install.installed_output_paths import YOKE_GITIGNORE_REL
 from yoke_cli.project_install import owned_cleanup
 from yoke_cli.project_install import skill_discovery
@@ -66,7 +67,11 @@ def uninstall(
     from yoke_cli.project_install.install_recovery import PENDING_REL
 
     root = files_layer.resolve_repo_root(repo_root)
-    manifest = files_layer.load_manifest(root)
+    recorded = files_layer.load_manifest(root)
+    tracked = git_boundary.TrackedPaths.read(root)
+    manifest = (
+        None if recorded is None else git_boundary.writable_manifest(recorded, tracked)
+    )
     if manifest is None and check:
         return {"operation": "uninstall-check", "repo_root": str(root), "warnings": []}
     if manifest is None:
@@ -92,6 +97,7 @@ def uninstall(
         ],
         context="project uninstall",
     )
+    skip = git_boundary.tracked_settings(tracked)
     hooks_layer.preflight_hooks_settings(
         root,
         {key: {} for key in hooks_layer.SETTINGS_FILE_BY_HOOKS_KEY},
@@ -100,6 +106,7 @@ def uninstall(
             for rel, records in dict(manifest.get("hook_entries", {})).items()
         },
         set(manifest.get("created_settings_files", [])),
+        skip,
     )
     shared_scope = owned_cleanup.scope_reason(root, manifest, config_path)
     owned_excludes = manifest.get(clone_excludes.KEY, [])
@@ -107,11 +114,7 @@ def uninstall(
         remove_lanes and shared_scope == "registration_covers_git_worktrees"
     ):
         clone_excludes.remove(root, owned_excludes, check=True)
-    commit_paths, commit_warnings = uninstall_commit.prepare(
-        root, manifest, config_path
-    )
-    # Lanes settle before anything changes: an open lane refuses here, never
-    # after the removal commit.
+    # Lanes settle before anything changes: an open lane refuses here.
     lanes = uninstall_lanes.settle(
         root, remove=remove_lanes, check=check
     )
@@ -119,7 +122,7 @@ def uninstall(
         return {
             "operation": "uninstall-check",
             "repo_root": str(root),
-            "warnings": commit_warnings,
+            "warnings": [],
         }
     shared_scope = owned_cleanup.scope_reason(root, manifest, config_path)
     hook_warnings: List[str] = []
@@ -129,7 +132,7 @@ def uninstall(
         root, manifest.get("skill_discovery_links")
     )
     removed, skipped, absent, warnings = remove_manifest_files(root, file_records)
-    warnings.extend([*commit_warnings, *hook_warnings])
+    warnings.extend(hook_warnings)
     warnings.extend(uninstall_lanes.kept_branches_warning(root, lanes["branches_kept"]))
     # Contract files: remove only installer-created files still byte-equal
     # to their seeded content; edited ones are preserved with a warning and
@@ -149,6 +152,7 @@ def uninstall(
     # Strip the managed permissions region and Markdown blocks first. Removing
     # our permissions keys before the hook de-merge below lets the de-merge's
     # "delete when only an empty hooks block remains" check fire correctly.
+    # A tracked settings file lost these records in the manifest view above.
     settings_status_line_removed = (
         settings_status_line_layer.remove_settings_status_line(
             root,
@@ -186,14 +190,12 @@ def uninstall(
     # Strategy files are planning content that outlives the tooling —
     # uninstall never removes them, tracked or not.
     strategy_preserved = sorted(dict(manifest.get("strategy_files") or {}))
+    # Older installs added discovery lines to an untracked root .gitignore.
     discovery_unignored = (
         []
-        if shared_scope
+        if shared_scope or tracked.covers(".gitignore")
         else skill_discovery.unignore(root, manifest.get("skill_discovery_links"))
     )
-    # Commit before retiring ownership: a commit failure leaves the manifest,
-    # registration and trust in place for the same command's retry.
-    commit_report = uninstall_commit.commit(root, commit_paths)
     excludes_removed = [] if shared_scope else clone_excludes.remove(root, owned_excludes)
     local_cleanup = owned_cleanup.cleanup(root, manifest, config_path)
     if shared_scope:
@@ -222,9 +224,6 @@ def uninstall(
         warnings.extend(ignore_warnings)
         files_layer.manifest_path(root).unlink()
         files_layer.remove_empty_parents(root, files_layer.MANIFEST_REL)
-        commit_report = uninstall_commit.fold(
-            root, [files_layer.MANIFEST_REL, *ignore_removed], commit_report
-        )
         warnings.extend(uninstall_local_views.kept_warnings(root))
     report = {
         "operation": "uninstall",
@@ -251,6 +250,7 @@ def uninstall(
         "settings_permissions_removed": settings_permissions_removed,
         "settings_status_line_removed": settings_status_line_removed,
         "cursor_permissions_removed": cursor_permissions_removed,
+        git_boundary.REPORT_KEY: _tracked_records(recorded, manifest),
         "managed_markdown_removed_files": managed_markdown_removed["removed_files"],
         "managed_markdown_stripped_blocks": (
             managed_markdown_removed["stripped_blocks"]
@@ -264,11 +264,19 @@ def uninstall(
         "manifest_removed": local_cleanup["complete"],
         "warnings": warnings,
     }
-    report["commit"] = commit_report
     return report
 
 
 __all__ = ["uninstall"]
+
+
+def _tracked_records(recorded: Dict[str, Any], view: Dict[str, Any]) -> List[str]:
+    """Recorded paths left in place because Git now tracks them."""
+    kept: set[str] = set()
+    for key, section in recorded.items():
+        if isinstance(section, dict) and isinstance(view.get(key), dict):
+            kept.update(rel for rel in section if rel not in view[key])
+    return sorted(kept)
 
 
 def remove_manifest_files(

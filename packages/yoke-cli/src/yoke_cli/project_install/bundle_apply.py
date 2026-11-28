@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List
 
-from yoke_cli.project_install import clone_excludes
+from yoke_cli.project_install import clone_excludes, git_boundary
 from yoke_cli.project_install import cursor_permissions as cursor_permissions_layer
 from yoke_cli.project_install import files as files_layer
 from yoke_cli.project_install import retired_git_hooks
@@ -30,7 +30,6 @@ from yoke_cli.project_install.files import (
 )
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_cli.project_install.preflight import preflight_apply
-from yoke_cli.project_install.hook_platform import native_bundle_hooks
 from yoke_contracts.cursor_permissions import CURSOR_PERMISSIONS_MANIFEST_KEY
 from yoke_cli.project_install import hook_trust_report
 from yoke_cli.project_install.contract_files import follow_installer_edit
@@ -78,19 +77,25 @@ def apply_bundle(
 ) -> Dict[str, Any]:
     """Apply a resolved bundle to ``repo_root`` (the network-free core)."""
     _validate_bundle(bundle)
-    bundle = native_bundle_hooks(bundle)
-    old_manifest = (
+    tracked, bundle, old_manifest, tracked_preserved = git_boundary.writable_inputs(
+        repo_root,
+        bundle,
         prior_manifest
         if prior_manifest is not None
-        else files_layer.load_manifest(repo_root) or {}
+        else files_layer.load_manifest(repo_root) or {},
     )
+    skip = git_boundary.tracked_settings(tracked)
     bundle_files: List[Dict[str, str]] = bundle["files"]
     files_layer.assert_safe_bundle_paths(e["path"] for e in bundle_files)
     contract_files: List[Dict[str, str]] = bundle.get("project_contract_files") or []
     files_layer.assert_safe_contract_paths(e["path"] for e in contract_files)
     strategy_files: List[Dict[str, str]] = bundle.get("strategy_files") or []
     strategy_layer.assert_safe_strategy_paths(e["path"] for e in strategy_files)
-    preserved_files = dict(preserved_manifest_files or {})
+    preserved_files = {
+        rel: digest
+        for rel, digest in dict(preserved_manifest_files or {}).items()
+        if not tracked.covers(rel)
+    }
     files_layer.assert_safe_bundle_paths(preserved_files)
     rendered_paths = {entry["path"] for entry in bundle_files}
     overlap = sorted(rendered_paths & set(preserved_files))
@@ -105,6 +110,7 @@ def apply_bundle(
         bundle,
         old_manifest,
         preserved_files,
+        tracked=tracked,
     )
 
     hook_warnings: list[str] = []
@@ -141,13 +147,17 @@ def apply_bundle(
         lambda: files_layer.reconcile_gitignore(repo_root, contract_files),
     )
     # Keep generated rules exempt from the authored-file checks.
-    file_line_exceptions = follow_installer_edit(
-        repo_root,
-        contract_map,
-        PROJECT_CONFIG_REL,
-        lambda: ensure_managed_file_line_exceptions(
-            repo_root, managed_markdown_paths(bundle)
-        ),
+    file_line_exceptions = (
+        {"attempted": False, "status": "tracked", "added": [], "migrated": []}
+        if tracked.covers(PROJECT_CONFIG_REL)
+        else follow_installer_edit(
+            repo_root,
+            contract_map,
+            PROJECT_CONFIG_REL,
+            lambda: ensure_managed_file_line_exceptions(
+                repo_root, managed_markdown_paths(bundle)
+            ),
+        )
     )
     (
         strategy_map,
@@ -174,6 +184,8 @@ def apply_bundle(
     for hooks_key, settings_rel in sorted(
         hooks_layer.SETTINGS_FILE_BY_HOOKS_KEY.items()
     ):
+        if settings_rel in skip:
+            continue
         subtree = bundle["hooks"][hooks_key]
         result = hooks_layer.reconcile_hooks_file(
             repo_root,
@@ -199,7 +211,6 @@ def apply_bundle(
         if teaching and (result["added"] or result["removed"]):
             hook_trust.append(teaching)
 
-    discovery_ignored = skill_discovery.ignore(repo_root)
     # Canonical AGENTS.md and the .claude/settings.json permissions region run
     # after the hook reconcile above so the settings file already exists; both
     # own only their marked region and preserve operator content around it.
@@ -233,6 +244,7 @@ def apply_bundle(
         cursor_permissions_layer.apply_cursor_permissions(
             repo_root,
             prior_records=old_manifest.get(CURSOR_PERMISSIONS_MANIFEST_KEY),
+            skip=skip,
         )
     )
 
@@ -266,6 +278,10 @@ def apply_bundle(
             CURSOR_PERMISSIONS_MANIFEST_KEY: cursor_permissions_records,
         }
     )
+    excludes.update(
+        git_boundary.converge_excludes(repo_root, manifest, tracked, excludes["owned"])
+    )
+    manifest[clone_excludes.KEY] = excludes["owned"]
     manifest_file = files_layer.write_manifest(repo_root, manifest)
     install_recovery.finish(repo_root, hashes, clear_pending=not retain_pending)
     return {
@@ -285,8 +301,8 @@ def apply_bundle(
         "files_unchanged": len(hashes) - len(written),
         "files_pruned": pruned,
         "skill_discovery_written": discovery_written,
-        "skill_discovery_ignored": discovery_ignored,
         "files_skipped_modified": skipped,
+        git_boundary.REPORT_KEY: tracked_preserved,
         "files_preserved_unrendered": sorted(preserved_files),
         "contract_files_written": contract_written,
         "contract_files_existing": contract_existing,
