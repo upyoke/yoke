@@ -67,8 +67,9 @@ def uninstall(
     from yoke_cli.project_install.install_recovery import PENDING_REL
 
     root = files_layer.resolve_repo_root(repo_root)
-    recorded = files_layer.load_manifest(root)
     tracked = git_boundary.TrackedPaths.read(root)
+    git_boundary.refuse_tracked_manifest(tracked)
+    recorded = files_layer.load_manifest(root)
     manifest = (
         None if recorded is None else git_boundary.writable_manifest(recorded, tracked)
     )

@@ -100,13 +100,20 @@ def writable_bundle(bundle: dict[str, Any], tracked: TrackedPaths) -> tuple[dict
 
 
 def writable_inputs(
-    root: Path, bundle: dict[str, Any], manifest: dict[str, Any]
+    root: Path, bundle: dict[str, Any], manifest: dict[str, Any] | None = None
 ) -> tuple[TrackedPaths, dict[str, Any], dict[str, Any], list[str]]:
-    """Read the tracked paths once and narrow bundle and manifest to the rest."""
+    """Read the tracked paths once and narrow bundle and manifest to the rest.
+
+    ``manifest=None`` reads the checkout's own, after the tracked-manifest
+    refusal, so a tracked record is refused rather than parsed.
+    """
+    from yoke_cli.project_install.files import load_manifest
     from yoke_cli.project_install.hook_platform import native_bundle_hooks
 
     tracked = TrackedPaths.read(root)
     refuse_tracked_manifest(tracked)
+    if manifest is None:
+        manifest = load_manifest(root) or {}
     view, preserved = writable_bundle(native_bundle_hooks(bundle), tracked)
     return tracked, view, writable_manifest(manifest, tracked), preserved
 
@@ -180,7 +187,9 @@ def exclude_entries(root: Path, manifest: dict[str, Any], tracked: TrackedPaths)
     ]
     entries: list[str] = []
     for rel in sorted(set(paths)):
-        if tracked.covers(rel) or not (root / rel).exists() and not (root / rel).is_symlink():
+        # The manifest is written right after this, so it never exists yet.
+        on_disk = (root / rel).exists() or (root / rel).is_symlink() or rel == MANIFEST_REL
+        if tracked.covers(rel) or not on_disk:
             continue
         home = next((d for d in owned_dirs if rel == d or rel.startswith(d + "/")), None)
         # No trailing slash: a discovery entry may be a link, not a directory.

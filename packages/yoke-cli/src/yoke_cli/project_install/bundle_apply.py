@@ -78,11 +78,7 @@ def apply_bundle(
     """Apply a resolved bundle to ``repo_root`` (the network-free core)."""
     _validate_bundle(bundle)
     tracked, bundle, old_manifest, tracked_preserved = git_boundary.writable_inputs(
-        repo_root,
-        bundle,
-        prior_manifest
-        if prior_manifest is not None
-        else files_layer.load_manifest(repo_root) or {},
+        repo_root, bundle, prior_manifest
     )
     skip = git_boundary.tracked_settings(tracked)
     bundle_files: List[Dict[str, str]] = bundle["files"]
@@ -146,7 +142,9 @@ def apply_bundle(
         YOKE_GITIGNORE_REL,
         lambda: files_layer.reconcile_gitignore(repo_root, contract_files),
     )
-    # Keep generated rules exempt from the authored-file checks.
+    # Keep generated rules exempt from the authored-file checks. A config
+    # this run creates is the install's own, recorded like a seeded file.
+    config_existed = (repo_root / PROJECT_CONFIG_REL).exists()
     file_line_exceptions = (
         {"attempted": False, "status": "tracked", "added": [], "migrated": []}
         if tracked.covers(PROJECT_CONFIG_REL)
@@ -159,6 +157,10 @@ def apply_bundle(
             ),
         )
     )
+    if not config_existed and (repo_root / PROJECT_CONFIG_REL).is_file():
+        contract_map[PROJECT_CONFIG_REL] = files_layer.sha256_text(
+            (repo_root / PROJECT_CONFIG_REL).read_text(encoding="utf-8")
+        )
     (
         strategy_map,
         strategy_written,

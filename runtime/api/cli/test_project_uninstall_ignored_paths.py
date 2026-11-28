@@ -10,7 +10,6 @@ import subprocess
 
 import pytest
 
-from yoke_cli.project_install import uninstall_commit
 from yoke_cli.project_install.bundle_apply import apply_bundle
 from yoke_cli.project_install.uninstall import uninstall
 from yoke_contracts.project_contract.file_line_policy import PROJECT_CONFIG_REL
@@ -50,7 +49,6 @@ def _bundle():
 
 @pytest.fixture
 def checkout(tmp_path, monkeypatch):
-    monkeypatch.setattr(uninstall_commit, "dispatch", lambda *a, **_k: {"value": "main"})
     root = tmp_path / "repo"
     root.mkdir()
     git(root, "init", "-b", "main")

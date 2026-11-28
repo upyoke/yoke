@@ -9,7 +9,6 @@ import pytest
 
 from yoke_cli.config import onboard_wizard_board_art_apply as art_apply
 from yoke_cli.project_install import files as files_layer
-from yoke_cli.project_install import uninstall_commit
 from yoke_cli.project_install.bundle_apply import apply_bundle
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_cli.project_install.uninstall import uninstall
@@ -33,7 +32,6 @@ def _commit(root: Path, message: str) -> None:
 
 @pytest.fixture
 def installed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setattr(uninstall_commit, "dispatch", lambda *a, **_k: {"value": "main"})
     root = tmp_path / "repo"
     root.mkdir()
     _git(root, "init", "-q", "-b", "main")

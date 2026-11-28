@@ -7,7 +7,6 @@ import pytest
 
 from yoke_cli.config import writer
 from yoke_contracts.machine_config import reader as machine_config
-from yoke_cli.project_install import uninstall_commit
 from yoke_cli.project_install.uninstall import uninstall
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 
@@ -38,7 +37,6 @@ def registered(tmp_path, monkeypatch):
     git(root, "add", "app.txt")
     git(root, "commit", "-m", "Initial fixture")
     writer.register_project(root, 7, path=config)
-    monkeypatch.setattr(uninstall_commit, "dispatch", lambda *a, **_k: {"value": "main"})
     return root, config
 
 

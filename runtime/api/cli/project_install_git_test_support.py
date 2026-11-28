@@ -1,9 +1,8 @@
-"""Remote-backed checkout worlds for the install publication tests.
+"""Remote-backed checkout worlds for the install Git-boundary tests.
 
-Publication is a git operation against a real remote, so the tests build a
-real one: a bare repository, a seeding clone that stands in for a teammate's
-machine, and the clone under test. Everything is local paths, so no test
-touches the network.
+Proving install leaves Git alone needs a real remote: a bare repository, a
+seeding clone that stands in for a teammate's machine, and the clone under
+test. Everything is local paths, so no test touches the network.
 """
 
 from __future__ import annotations
@@ -17,24 +16,6 @@ from yoke_core.domain.project_install_test_helpers import make_bundle
 OPERATOR_TEXT = "# Operator rules\n\nkeep this paragraph\n"
 MANAGED_BLOCK = "yoke managed content, current version\n"
 STALE_BLOCK = "yoke managed content, older version\n"
-
-PROTECTED_PRE_RECEIVE_HOOK = """#!/bin/sh
-while read old new ref; do
-  if [ "$ref" = "refs/heads/main" ]; then
-    echo "remote: error: GH006: Protected branch update failed." >&2
-    echo "remote: error: Changes must be made through a pull request." >&2
-    exit 1
-  fi
-done
-exit 0
-"""
-
-REJECTING_PRE_RECEIVE_HOOK = """#!/bin/sh
-echo "remote: Permission to demo/demo.git denied." >&2
-echo "remote: error: HTTP 403" >&2
-exit 1
-"""
-
 
 @dataclass(frozen=True)
 class RemoteWorld:
@@ -79,15 +60,11 @@ def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def identify(root: Path) -> None:
-    git(root, "config", "user.email", "publication@test.invalid")
-    git(root, "config", "user.name", "Publication Test")
+    git(root, "config", "user.email", "install@test.invalid")
+    git(root, "config", "user.name", "Install Test")
 
 
-def remote_world(
-    tmp_path: Path,
-    *,
-    pre_receive_hook: str | None = None,
-) -> RemoteWorld:
+def remote_world(tmp_path: Path) -> RemoteWorld:
     """Build the bare remote, seed it, and clone the checkout under test."""
     remote = tmp_path / "remote.git"
     subprocess.run(
@@ -104,10 +81,6 @@ def remote_world(
     git(teammate, "commit", "-q", "-m", "seed")
     git(teammate, "remote", "add", "origin", str(remote))
     git(teammate, "push", "-q", "-u", "origin", "main")
-    if pre_receive_hook is not None:
-        hook = remote / "hooks" / "pre-receive"
-        hook.write_text(pre_receive_hook, encoding="utf-8")
-        hook.chmod(0o755)
     checkout = tmp_path / "checkout"
     subprocess.run(
         ["git", "clone", "-q", str(remote), str(checkout)],
@@ -204,8 +177,6 @@ def bind_bundle(monkeypatch, bundle: dict | None = None) -> None:
 __all__ = [
     "MANAGED_BLOCK",
     "OPERATOR_TEXT",
-    "PROTECTED_PRE_RECEIVE_HOOK",
-    "REJECTING_PRE_RECEIVE_HOOK",
     "RemoteWorld",
     "STALE_BLOCK",
     "agents_markdown",

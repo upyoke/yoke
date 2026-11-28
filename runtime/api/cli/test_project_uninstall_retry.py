@@ -10,7 +10,7 @@ import pytest
 
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_cli.config import project_onboard_apply, writer
-from yoke_cli.project_install import files, uninstall_commit, validate
+from yoke_cli.project_install import files, validate
 from yoke_cli.project_install.uninstall import uninstall
 from yoke_core.domain.project_install_test_helpers import (
     DEFAULT_CONTRACT_FILES,
@@ -40,7 +40,6 @@ def machine(tmp_path, monkeypatch):
     launcher.write_text("#!/bin/sh\nexit 0\n")
     launcher.chmod(0o700)
     monkeypatch.setenv("PATH", str(launcher.parent) + os.pathsep + os.environ["PATH"])
-    monkeypatch.setattr(uninstall_commit, "dispatch", lambda *a, **_k: {"value": "main"})
     bundle = make_bundle(
         contract=[
             *DEFAULT_CONTRACT_FILES,

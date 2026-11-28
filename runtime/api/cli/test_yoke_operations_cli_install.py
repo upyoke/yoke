@@ -9,7 +9,7 @@ import pytest
 from yoke_cli import main as yoke_operations_cli
 from yoke_cli.project_install import transport as project_install_transport
 from yoke_cli.project_install import runner as project_install
-from runtime.api.cli.project_install_publication_test_support import (
+from runtime.api.cli.project_install_git_test_support import (
     git,
     local_only_checkout,
 )

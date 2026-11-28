@@ -83,9 +83,7 @@ def install(
     )
 
     clear_staging_leftovers(root)
-    tracked, writable, prior, _ = git_boundary.writable_inputs(
-        root, bundle, files_layer.load_manifest(root) or {}
-    )
+    tracked, writable, prior, _ = git_boundary.writable_inputs(root, bundle)
     preflight_apply(root, writable, prior, {}, tracked=tracked)
     # Register between bundle resolution and apply: the fetch has already
     # validated the project id against the env (a 404 aborts before any
