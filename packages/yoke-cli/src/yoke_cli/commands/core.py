@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from yoke_cli.transport.human_values import write_local
 from typing import Any, Callable, Dict, List, Tuple
+
+from yoke_contracts.first_admin_name import ADMIN_NAME_ENV
 
 from yoke_cli.commands._helpers import parse_or_usage_error
 from yoke_cli.local_core.launcher import (
@@ -22,13 +25,17 @@ CORE_USAGE = {
         "Build a local Yoke core image from an explicit source checkout."
     ),
     "yoke core start": (
-        "Start local Postgres + Yoke API containers and configure local-core env."
+        "Start local Postgres + Yoke API containers and configure local-core env. "
+        f"A first start needs {ADMIN_NAME_ENV}=<your name> in its environment to "
+        "name the first admin; later starts reuse the kept name."
     ),
     "yoke core status": (
         "Report installed/running/healthy state and typed setup guidance."
     ),
     "yoke core logs": "Print local-core API and Postgres container logs.",
-    "yoke core stop": "Stop local-core containers without deleting volumes.",
+    "yoke core stop": (
+        "Remove the local-core containers yoke core owns; the database volume is kept."
+    ),
     "yoke core upgrade": (
         "Run server-side bootstrap and restart API with an explicit "
         "local/private image."
@@ -95,6 +102,7 @@ def core_start(args: List[str]) -> int:
         from_checkout=parsed.from_checkout,
         build=parsed.build,
         start_colima=parsed.start_colima,
+        admin_name=os.environ.get(ADMIN_NAME_ENV),
         dry_run=parsed.dry_run,
     )
     return _emit(payload, parsed.json_mode)
@@ -157,6 +165,7 @@ def core_upgrade(args: List[str]) -> int:
         from_checkout=parsed.from_checkout,
         build=parsed.build,
         config_path=parsed.config,
+        admin_name=os.environ.get(ADMIN_NAME_ENV),
         dry_run=parsed.dry_run,
     )
     return _emit(payload, parsed.json_mode)

@@ -90,9 +90,15 @@ Docker must be available. The local core launcher can build directly from
 your fork checkout and start that image:
 
 ```bash
-yoke core start --from-checkout /path/to/yoke-fork --build
+YOKE_ADMIN_NAME="Your Name" yoke core start --from-checkout /path/to/yoke-fork --build
 yoke core status
 ```
+
+The first start names the new universe's first admin from `YOKE_ADMIN_NAME`
+and refuses without it; later starts reuse the kept name. Start waits for its
+Postgres and API containers to be ready, and a repeat start replaces only the
+containers `yoke core` labeled as its own. `yoke core stop` removes those
+containers and keeps the database volume.
 
 After updating the checkout, rebuild with
 `yoke core upgrade --from-checkout /path/to/yoke-fork --build`.

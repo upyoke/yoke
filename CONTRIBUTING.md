@@ -96,13 +96,15 @@ registered command rather than internal Python admin modules. For a local source
 
 ```bash
 yoke core build --checkout /absolute/path/to/yoke --dry-run
-yoke core start --from-checkout /absolute/path/to/yoke --build
+YOKE_ADMIN_NAME="Your Name" yoke core start --from-checkout /absolute/path/to/yoke --build
 yoke core status --json
 yoke core logs
 yoke core stop
 yoke core upgrade --from-checkout /absolute/path/to/yoke --build --dry-run
 ```
 
+The first start needs `YOKE_ADMIN_NAME` to name the first admin; later starts
+reuse it. `yoke core stop` keeps the database volume.
 Core state lives under `~/.yoke/local-core`; `--image IMAGE` selects an
 already-built private image. This source-dev/admin launcher does not pull a
 public default image or grant normal operators direct database authority.

@@ -14,6 +14,11 @@ from __future__ import annotations
 #: Bundle ``.env`` key naming the first administrator for server first boot.
 ADMIN_NAME_ENV = "YOKE_ADMIN_NAME"
 
+#: Env var naming the human actor a no-argument bootstrap chain seeds. The
+#: environment-bootstrap init chain takes no parameters, so a birth that
+#: runs it outside the server's own birth pins this to the admin's name.
+LOCAL_HUMAN_NAME_ENV = "YOKE_LOCAL_HUMAN_NAME"
+
 #: Named refusal when a server birth has no first-administrator name.
 ADMIN_NAME_MISSING = "first_admin_name_missing"
 
@@ -52,6 +57,7 @@ __all__ = [
     "ADMIN_NAME_ENV",
     "ADMIN_NAME_MISSING",
     "AdminNameError",
+    "LOCAL_HUMAN_NAME_ENV",
     "MAX_ADMIN_NAME_LENGTH",
     "validate_admin_name",
 ]

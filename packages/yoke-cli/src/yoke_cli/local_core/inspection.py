@@ -1,7 +1,12 @@
 """Status, logs, and shutdown operations for the local-core launcher."""
 
 from typing import Any
-from yoke_cli.local_core import docker_plan as dp, runtime as lc_runtime, state
+from yoke_cli.local_core import (
+    docker_plan as dp,
+    ownership,
+    runtime as lc_runtime,
+    state,
+)
 
 Issue = dp.Issue
 
@@ -13,11 +18,7 @@ class LocalCoreInspection:
         payload = self._base("status", selected)
         payload["installed"] = bool(current.get("installed"))
         payload["state_path"] = str(state.state_path(self.machine_home))
-        issues, runtime = lc_runtime.preflight(
-            self.runner,
-            system=self.system,
-            check_ports=(),
-        )
+        issues, runtime = lc_runtime.preflight(self.runner, system=self.system)
         payload["runtime"] = runtime
         if current.get("state_unreadable"):
             issues.append(
@@ -61,23 +62,17 @@ class LocalCoreInspection:
         return payload
 
     def stop(self, *, dry_run: bool = False) -> dict[str, Any]:
-        plan = [["docker", "rm", "-f", dp.API_CONTAINER, dp.DB_CONTAINER]]
+        """Remove owned containers only; the database volume is kept."""
         selected = dp.settings(state.load_state(self.machine_home), None, None, None)
         base = self._base("stop", selected)
-        issues, runtime = lc_runtime.preflight(
-            self.runner,
-            system=self.system,
-            check_ports=(),
-        )
+        issues, runtime = lc_runtime.preflight(self.runner, system=self.system)
         base["runtime"] = runtime
+        owned = ownership.Ownership() if issues else ownership.survey(self.runner)
+        issues = [*issues, *owned.issues]
+        plan = dp.removal_plan(owned.owned)
         if dry_run or issues:
             return dp.planned_payload(base, plan, dry_run, issues)
-        ran = lc_runtime.run_plan(
-            self.runner,
-            plan,
-            timeout=60,
-            allow_missing=True,
-        )
+        ran = lc_runtime.run_plan(self.runner, plan, timeout=60, allow_missing=True)
         issues = lc_runtime.issues_from_results(ran, allow_missing=True)
         self._mark_last_action("stop" if not issues else "stop_failed")
         return dp.planned_payload(base, plan, False, issues, ran, ok=not issues)
@@ -85,11 +80,7 @@ class LocalCoreInspection:
     def logs(self, *, tail: int = 120) -> dict[str, Any]:
         selected = dp.settings(state.load_state(self.machine_home), None, None, None)
         base = self._base("logs", selected)
-        issues, runtime = lc_runtime.preflight(
-            self.runner,
-            system=self.system,
-            check_ports=(),
-        )
+        issues, runtime = lc_runtime.preflight(self.runner, system=self.system)
         base["runtime"] = runtime
         if issues:
             return dp.planned_payload(base, [], False, issues)
