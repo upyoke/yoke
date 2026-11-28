@@ -34,6 +34,8 @@ MISSING_EXIT = 66
 TOO_LARGE_EXIT = 67
 REFUSED_ROOT_EXIT = 68
 UNREADABLE_EXIT = 69
+LINKED_EXIT = 70
+LOCKED_EXIT = 71
 
 # Reader scripts take TARGET, MAX_BYTES and REFUSED_ROOT as $1, $2 and $3.
 # Both resolve symlinks and refuse anything under the refused root before any
@@ -121,6 +123,20 @@ def exit_refusal(
             "host_copy_file_unreadable",
             f"the Test Machine user cannot read {path}",
             "Make the file readable with host-command, or copy a readable copy of it",
+        )
+    if returncode == LINKED_EXIT:
+        return _refusal(
+            "host_copy_path_has_link",
+            f"{path} or one of its folders is a link or junction on the Test Machine",
+            "Copy the link's real target path, or copy the file to a plain "
+            "folder with host-command first, then copy that file",
+        )
+    if returncode == LOCKED_EXIT:
+        return _refusal(
+            "host_copy_file_locked",
+            f"another process holds {path} open and refuses readers",
+            "Close the program that holds the file, or copy it to a temporary "
+            "folder with host-command first, then copy that file",
         )
     detail = f" ({stderr})" if stderr else ""
     return _refusal(
@@ -237,6 +253,14 @@ __all__ = [
     "BASH_READER",
     "COPY_TIMEOUT_SECONDS",
     "HostCopyRefused",
+    "LINKED_EXIT",
+    "LOCKED_EXIT",
+    "MISSING_EXIT",
+    "NOT_ABSOLUTE_EXIT",
+    "NOT_REGULAR_EXIT",
+    "REFUSED_ROOT_EXIT",
+    "TOO_LARGE_EXIT",
+    "UNREADABLE_EXIT",
     "ZSH_READER",
     "exit_refusal",
     "stream_remote_file",

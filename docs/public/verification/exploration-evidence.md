@@ -39,8 +39,16 @@ yoke --env <connection> qa mission host-copy ... --from REMOTE_PATH --to LOCAL_F
 
 It writes the file's exact bytes to `LOCAL_FILE` and prints its byte count and
 `sha256`. It refuses a file over the QA artifact limit (20 MB), a missing
-path, and any path inside the mission scratch directory, which holds staged
-secrets; each refusal names its recovery.
+path, a directory, an unreadable file, and any path inside the mission scratch
+directory, which holds staged secrets; each refusal names its recovery. On
+native Windows it also refuses a path through a link or junction
+(`host_copy_path_has_link`) and a file another program holds open against
+readers (`host_copy_file_locked`). A log a program is still writing copies.
+
+On native Windows, host-command argv starts the named executable directly
+without a shell, so a bare `yoke` does not find the installed `yoke.cmd`
+shim. Pass the shim by its full path, such as
+`-- C:\Users\USER\.local\bin\yoke.cmd --version`.
 
 For session-start receiving proof, read the delivered marker on the receiving
 host through the same `host-command` template with `-- cat MARKER_PATH`.

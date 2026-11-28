@@ -1,6 +1,5 @@
 """PowerShell framing and literal paths for Windows OpenSSH."""
 
-import base64
 import json
 import subprocess
 import time
@@ -302,31 +301,10 @@ $version=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
             )
         return result.stdout or None
 
-    def read_remote_bytes(self, path, max_bytes):
-        selected = PureWindowsPath(path)
-        if not selected.is_absolute() or ".." in selected.parts:
-            raise ValueError(
-                "windows_host_file_unsafe: choose an absolute regular file without parent traversal"
-            )
-        result = self._run(f"""
-$p={quote(path)}
-$entry=Get-Item -LiteralPath $p
-$current=$entry
-while($null -ne $current){{
- if($current.Attributes -band [IO.FileAttributes]::ReparsePoint){{throw 'windows_host_file_unsafe: remove links from the file path'}}
- $current=if($current.PSIsContainer){{$current.Parent}}else{{$current.Directory}}
-}}
-if($entry.PSIsContainer -or $entry.Length -gt {int(max_bytes)}){{throw 'windows_host_file_size_refused: choose a bounded regular file'}}
-[Convert]::ToBase64String([IO.File]::ReadAllBytes($p))
-""")
-        if result.returncode:
-            raise ValueError(
-                "windows_host_file_read_failed: repair the bounded regular file and retry; "
-                + result.stderr[-500:]
-            )
-        content = base64.b64decode(result.stdout.strip(), validate=True)
-        if len(content) > max_bytes:
-            raise ValueError(
-                "windows_host_file_size_refused: reduce the file size and retry"
-            )
-        return content
+    def copy_file_to(self, path, destination, *, max_bytes, refused_root):
+        """Stream one file to ``destination``, or raise a named HostCopyRefused."""
+        from yoke_harness.native_windows.file_copy import copy_windows_file
+
+        return copy_windows_file(
+            self, path, destination, max_bytes=max_bytes, refused_root=refused_root
+        )
