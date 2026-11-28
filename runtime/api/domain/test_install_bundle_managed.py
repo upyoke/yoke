@@ -8,7 +8,6 @@ import pytest
 
 from runtime.api.fixtures import pg_testdb
 from yoke_contracts.field_note_text import FOOTER as FIELD_NOTE_FOOTER
-from yoke_contracts.project_contract.managed_block import extract_block_body
 from yoke_core.domain import (
     install_bundle,
 )
