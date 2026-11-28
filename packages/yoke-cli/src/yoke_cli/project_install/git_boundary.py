@@ -58,7 +58,8 @@ class TrackedPaths:
         return writable, tracked
 
 
-CLAUDE_SETTINGS_REL = ".claude/settings.json"
+# The Claude permissions and status-line seed lives in the excluded local file.
+CLAUDE_LOCAL_SETTINGS_REL = ".claude/settings.local.json"
 
 
 def writable_bundle(bundle: dict[str, Any], tracked: TrackedPaths) -> tuple[dict[str, Any], list[str]]:
@@ -91,7 +92,8 @@ def writable_bundle(bundle: dict[str, Any], tracked: TrackedPaths) -> tuple[dict
             **markdown,
             "targets": [t for t in markdown["targets"] if t.get("path") not in blocked],
         }
-    if tracked.covers(CLAUDE_SETTINGS_REL):
+    if tracked.covers(CLAUDE_LOCAL_SETTINGS_REL):
+        kept.append(CLAUDE_LOCAL_SETTINGS_REL)
         for key in ("claude_settings_permissions", settings_status_line.MANAGED_STATUS_LINE_KEY):
             if view.get(key):
                 view[key] = None
@@ -147,7 +149,7 @@ def writable_manifest(manifest: dict[str, Any], tracked: TrackedPaths) -> dict[s
     created = manifest.get("created_settings_files")
     if isinstance(created, list):
         view["created_settings_files"] = [rel for rel in created if not tracked.covers(rel)]
-    if tracked.covers(CLAUDE_SETTINGS_REL):
+    if tracked.covers(CLAUDE_LOCAL_SETTINGS_REL):
         view.pop("settings_permissions", None)
         view.pop(settings_status_line.STATUS_LINE_MANIFEST_KEY, None)
     return view
