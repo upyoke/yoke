@@ -1,22 +1,24 @@
 """Where each harness reads user-level hooks, and which events Yoke puts there.
 
-Yoke's machine-wide hooks live in each harness's user config so a session
-opened outside any Yoke project still registers, receives messages and runs
-the machine-scope shell guards. Inside a project the project's own hooks own
-the event, and the user-level invocation steps aside (``yoke hook evaluate``
-reads ``project_configs`` before evaluating anything).
+Yoke installs its hooks once per machine, in each harness's user config, so
+every session on the machine registers, receives messages and runs the full
+hook chains: in a project checkout, in its linked lanes (which carry no
+untracked project files), and outside any project. Outside a project only
+machine-scope guards apply (``yoke hook evaluate`` resolves the folder first).
+A project config that still holds Yoke entries owns those events, and the
+user-level invocation steps aside (``yoke hook evaluate`` reads
+``project_configs`` before evaluating anything), so one evaluation runs per
+native event.
 
 This module is the single source for those facts. The renderer copies each
 entry into ``runtime/harness/<dir>/manifest.json`` under ``machine_hooks``
 (documented in ``runtime/harness/manifest-machine-hooks.md``); the installer,
 the step-aside rule, uninstall and doctor read it from here.
 
-The event set is light on purpose: session lifecycle, prompt delivery, the
-PreToolUse Bash chain that carries the machine guards, and one mid-turn
-message channel. Claude and Codex inject messages on that PreToolUse Bash
-hook; Cursor's pre-tool hooks answer allow or deny only, so Cursor adds its
-matcherless ``postToolUse``. Every other event carries only project or lane
-guards, per-tool heartbeat or telemetry, so it stays project-only.
+Each set equals the harness's project hook set (measured in the STEALTH
+native trials YOK-5675, YOK-5676 and YOK-5677: every machine hook fired once
+per logical occurrence in checkouts and lanes), so moving a project from
+project hooks to machine hooks changes no chain.
 """
 
 from __future__ import annotations
@@ -44,6 +46,12 @@ TrustKind = Literal["none", "codex_trusted_hash"]
 #: ``$LASTEXITCODE`` itself (Git Bash expands that to nothing and ``exit``
 #: keeps the last status).
 WindowsHookShell = Literal["cmd", "powershell"]
+
+#: Codex's edit tools share one matcher in every Yoke hooks file.
+CODEX_EDIT_MATCHER = "apply_patch|Write|Edit"
+#: Cursor's shell gate is ``beforeShellExecution``; every other tool reaches
+#: ``preToolUse`` through this JavaScript regex.
+CURSOR_NON_SHELL_TOOL_MATCHER = "^(?!Shell$).+$"
 
 #: Retired machine-hook markers. Install and uninstall delete entries that
 #: carry one; nothing reads them for any other purpose.
@@ -146,13 +154,17 @@ HARNESS_MACHINE_HOOKS: Mapping[str, HarnessMachineHooks] = {
         config_owner=CLAUDE_USER_CONFIG_OWNER,
         project_configs=(".claude/settings.json", ".claude/settings.local.json"),
         project_config_in_ancestors=False,
+        # Matcherless like the project render: tool payloads carry the tool
+        # name, so the runner selects each tool's chain.
         events=(
+            MachineHookEvent("PreToolUse", "PreToolUse"),
+            MachineHookEvent("PostToolUse", "PostToolUse"),
+            MachineHookEvent("PostToolUseFailure", "PostToolUseFailure"),
+            MachineHookEvent("PermissionRequest", "PermissionRequest"),
             MachineHookEvent("SessionStart", "SessionStart"),
-            MachineHookEvent("UserPromptSubmit", "UserPromptSubmit"),
-            # Both shell tools (harness_shell_tools) carry the machine guards.
-            MachineHookEvent("PreToolUse", "PreToolUse", "Bash|PowerShell"),
-            MachineHookEvent("Stop", "Stop"),
             MachineHookEvent("SessionEnd", "SessionEnd"),
+            MachineHookEvent("UserPromptSubmit", "UserPromptSubmit"),
+            MachineHookEvent("Stop", "Stop"),
         ),
         trust="none",
         # Claude Code's 600 s default; SessionEnd 1.5 s unless the entry sets
@@ -173,6 +185,10 @@ HARNESS_MACHINE_HOOKS: Mapping[str, HarnessMachineHooks] = {
             MachineHookEvent("SessionStart", "SessionStart"),
             MachineHookEvent("UserPromptSubmit", "UserPromptSubmit"),
             MachineHookEvent("PreToolUse", "PreToolUse", "Bash"),
+            MachineHookEvent("PreToolUse", "PreToolUse", CODEX_EDIT_MATCHER),
+            MachineHookEvent("PermissionRequest", "PreToolUse", CODEX_EDIT_MATCHER),
+            MachineHookEvent("PostToolUse", "PostToolUse", "Bash"),
+            MachineHookEvent("PostToolUse", "PostToolUse", CODEX_EDIT_MATCHER),
             MachineHookEvent("Stop", "Stop"),
         ),
         trust="codex_trusted_hash",
@@ -198,7 +214,9 @@ HARNESS_MACHINE_HOOKS: Mapping[str, HarnessMachineHooks] = {
             MachineHookEvent("sessionStart", "SessionStart"),
             MachineHookEvent("beforeSubmitPrompt", "UserPromptSubmit"),
             MachineHookEvent("beforeShellExecution", "PreToolUse"),
+            MachineHookEvent("preToolUse", "PreToolUse", CURSOR_NON_SHELL_TOOL_MATCHER),
             MachineHookEvent("postToolUse", "PostToolUse"),
+            MachineHookEvent("postToolUseFailure", "PostToolUseFailure"),
             MachineHookEvent("preCompact", "PreCompact"),
             MachineHookEvent("stop", "Stop"),
             MachineHookEvent("sessionEnd", "SessionEnd"),
@@ -256,6 +274,8 @@ def machine_hooks_for_harness(harness_id: str) -> HarnessMachineHooks:
 
 
 __all__ = [
+    "CODEX_EDIT_MATCHER",
+    "CURSOR_NON_SHELL_TOOL_MATCHER",
     "HARNESS_BY_USER_OWNER",
     "HARNESS_MACHINE_HOOKS",
     "HarnessMachineHooks",

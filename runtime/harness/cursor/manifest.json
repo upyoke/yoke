@@ -217,8 +217,17 @@
         "verb": "PreToolUse"
       },
       {
+        "native_event": "preToolUse",
+        "verb": "PreToolUse",
+        "matcher": "^(?!Shell$).+$"
+      },
+      {
         "native_event": "postToolUse",
         "verb": "PostToolUse"
+      },
+      {
+        "native_event": "postToolUseFailure",
+        "verb": "PostToolUseFailure"
       },
       {
         "native_event": "preCompact",

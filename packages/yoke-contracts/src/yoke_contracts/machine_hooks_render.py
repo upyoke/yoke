@@ -156,7 +156,10 @@ def _user_command(spec: HarnessMachineHooks, event: MachineHookEvent) -> str:
 def _user_entry(spec: HarnessMachineHooks, event: MachineHookEvent) -> dict[str, Any]:
     command = _user_command(spec, event)
     if spec.harness_id == "cursor":
-        return {"command": command, "timeout": CURSOR_HOOK_TIMEOUT_S}
+        flat: dict[str, Any] = {"command": command, "timeout": CURSOR_HOOK_TIMEOUT_S}
+        if event.matcher is not None:
+            flat["matcher"] = event.matcher
+        return flat
     entry: dict[str, Any] = {}
     if event.matcher is not None:
         entry["matcher"] = event.matcher
