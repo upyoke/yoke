@@ -4,5 +4,6 @@
  "status": "draft-copy",
  "page": "merging",
  "position": 0,
- "summary": "The merge command marks a draft landing pull request ready for review before arming, enqueueing or merging it. The read-only readiness check reports that action in merge_will without blocking on the draft."
+ "summary": "The merge command marks a draft landing pull request ready for review before arming, enqueueing or merging it. The read-only readiness check reports that action in merge_will without blocking on the draft. A direct REST pull-request merge is pinned to the commit Yoke pushed: CI is read only against that commit, and the merge and its single retry send it as GitHub's sha field. A missing candidate or a moved PR head is refused without merging and the worktree is kept.",
+ "sources": ["packages/yoke-core/src/yoke_core/engines/merge_worktree_pr_merge.py", "packages/yoke-core/src/yoke_core/engines/merge_worktree_ci_rest.py", "runtime/api/domain/test_merge_github_rest_head_pin.py"]
 }

@@ -79,7 +79,7 @@ it before any merge work rather than discovering it afterwards:
 | Merge route | Authority | Why |
 | --- | --- | --- |
 | **Direct merge** — land in the checkout, publish the base branch, prove the pushed commit's checks | Installation | Nothing is attributed to a person; the machine's stored GitHub credential carries the push and Checks: read carries the proof |
-| **Pull-request merge** — open a PR, wait on its checks, merge it | User | The pull request is opened as *you* |
+| **Pull-request merge** — open a PR, wait on its checks, merge it pinned to the checked commit | User | The pull request is opened as *you* |
 
 A merge whose checkout has no remote never reaches GitHub and needs no
 authority at all. Classifying up front is what keeps an unavailable

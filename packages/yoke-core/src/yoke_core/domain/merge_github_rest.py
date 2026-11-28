@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from typing import Mapping, Optional, Tuple
 
 from yoke_contracts.github_app_installation_permissions import (
-    GITHUB_CONTENTS_WRITE_PERMISSION_LEVELS as CONTENTS_WRITE,
     GITHUB_PULL_REQUESTS_READ_PERMISSION_LEVELS as PR_READ,
     GITHUB_PULL_REQUESTS_WRITE_PERMISSION_LEVELS as PR_WRITE,
 )
@@ -67,7 +66,7 @@ class PrMergeStateResult:
 
 @dataclass(frozen=True)
 class PrMergeResult:
-    """Outcome of ``PUT /repos/{o}/{r}/pulls/{n}/merge``."""
+    """Outcome of ``PUT /repos/{o}/{r}/pulls/{n}/merge`` (see merge_worktree_pr_merge)."""
 
     success: bool
     error_detail: Optional[str] = None
@@ -274,59 +273,6 @@ def get_pr_merge_state(
     ), None
 
 
-def merge_pr(ctx: MergeContext, pr_num: str) -> PrMergeResult:
-    """Merge the PR via ``PUT /pulls/{n}/merge`` with the shared retry policy.
-
-    Returns :class:`PrMergeResult`. ``success=True`` for a merged PR,
-    ``success=False`` with ``error_detail`` for terminal failures.
-    """
-    # Landing is the approval-bearing act, and a repository ruleset may count
-    # the App differently from the operator for the approvals it requires.
-    try:
-        auth = resolve_auth(
-            ctx, required_permissions=CONTENTS_WRITE,
-            required_authority=GITHUB_AUTHORITY_USER,
-        )
-    except AuthResolutionFailed as exc:
-        return PrMergeResult(
-            success=False, error_detail=f"auth resolution failed: {exc}"
-        )
-    owner, repo = gh_rest_transport.split_repo(auth.repo)
-    req = RestRequest(
-        method="PUT",
-        path=f"/repos/{owner}/{repo}/pulls/{pr_num}/merge",
-        body={"merge_method": "merge"},
-    )
-    try:
-        resp = request_with_retry(req, token=auth.token)
-    except RestUnprocessableError as exc:
-        body_text = (exc.body or "") + " " + str(exc)
-        signature = (
-            "graphql-base-branch-modified"
-            if "base branch was modified" in body_text.lower()
-            else None
-        )
-        return PrMergeResult(
-            success=False,
-            error_detail=f"merge rejected (HTTP {exc.status}): {exc}",
-            retryable_signature=signature,
-        )
-    except RestTransportError as exc:
-        return PrMergeResult(
-            success=False, error_detail=f"merge failed: {exc}"
-        )
-    payload = resp.body if isinstance(resp.body, dict) else {}
-    if bool(payload.get("merged")):
-        return PrMergeResult(success=True)
-    return PrMergeResult(
-        success=False,
-        error_detail=(
-            f"merge call returned 2xx but merged=False "
-            f"(message={payload.get('message')!r})"
-        ),
-    )
-
-
 # Re-export typed error classes so callers can import them without
 # reaching into the transport module.
 __all__ = (
@@ -341,7 +287,6 @@ __all__ = (
     "RestUnprocessableError",
     "create_pr",
     "get_pr_merge_state",
-    "merge_pr",
     "resolve_auth",
     "validate_github_auth_for_merge",
 )
