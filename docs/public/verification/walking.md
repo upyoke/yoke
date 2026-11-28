@@ -43,7 +43,9 @@ INSTRUCTIONS. Tell item and member walkers to use delegated QA access.
 The work claim stays with the launcher. Launch only the exact free key and
 leave held partitions and their host queues in place. For an item, include
 the lane branch and SHA from the partition
-read. Record the subject, partition, launch ID and attempt in the item's Progress
+read. When that read prints `No checkout lane`, the item owns no lane: tell
+the walker to omit both pins, or to pass only `--expected-sha` with the
+evidence commit the read prints. Record the subject, partition, launch ID and attempt in the item's Progress
 Log for each launch. For a run-scoped plan or plan group, keep those receipts in
 the launcher's session. Standalone walks can start and resume in an existing
 registered session, including a desktop. See [standalone plans](standalone-plans.md).
@@ -58,7 +60,9 @@ yoke watch qa-plan --print-streaming-pair -- <subject flags> --partition KEY
 ```
 
 For item QA include `--expected-branch B --expected-sha SHA` from the frozen
-lane. For standalone QA include those source flags and
+lane. For an item with no checkout lane, omit `--expected-branch`; pass
+`--expected-sha` only with its evidence commit. An item with a lane, even a
+retired one, refuses `qa_lane_moved` without both pins. For standalone QA include those source flags and
 `--checkout-path <scratch>/src`. Use a run or group stage's pinned target for
 deployed QA.
 
