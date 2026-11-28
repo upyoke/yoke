@@ -25,6 +25,24 @@ def state_path() -> Path:
     return relay_state_dir() / STATE_FILE
 
 
+def connected_state_path() -> Path | None:
+    """The relay's reconcile state file, or ``None`` with no connection selected.
+
+    The relay is per connection, so an unconnected machine has no relay state;
+    its local harness setup still reconciles and keeps its own verdict.
+    """
+    from yoke_contracts.machine_config import runtime
+    from yoke_contracts.machine_config.schema_connections import (
+        MachineConfigContractError,
+    )
+
+    try:
+        runtime.active_connection()
+    except MachineConfigContractError:
+        return None
+    return state_path()
+
+
 def read_reconcile_state(path: Path | None = None) -> dict:
     selected = path or state_path()
     if not selected.exists():
