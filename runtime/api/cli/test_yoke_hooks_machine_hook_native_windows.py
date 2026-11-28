@@ -65,10 +65,15 @@ def test_encoded_windows_hook_ownership(
 
 
 _PROJECT_OWNER = {"claude-code": "claude", "cursor": "cursor-project"}
+#: The events each desktop app fires, as measured on native Windows: Claude
+#: desktop fires SessionStart, UserPromptSubmit and Stop (and no machine
+#: PostToolUse is installed for it); Cursor 3.30.14 registers through
+#: beforeSubmitPrompt and fires postToolUse, and never fires sessionStart.
 _NATIVE = {
     ("claude-code", "SessionStart"): "SessionStart",
-    ("claude-code", "PostToolUse"): "PostToolUse",
-    ("cursor", "SessionStart"): "sessionStart",
+    ("claude-code", "UserPromptSubmit"): "UserPromptSubmit",
+    ("claude-code", "Stop"): "Stop",
+    ("cursor", "UserPromptSubmit"): "beforeSubmitPrompt",
     ("cursor", "PostToolUse"): "postToolUse",
 }
 
@@ -94,8 +99,7 @@ def _write_windows_project(root: Path, harness_id: str, verb: str) -> None:
     path.write_text(json.dumps(document), encoding="utf-8")
 
 
-@pytest.mark.parametrize("harness_id", ("claude-code", "cursor"))
-@pytest.mark.parametrize("verb", ("SessionStart", "PostToolUse"))
+@pytest.mark.parametrize(("harness_id", "verb"), sorted(_NATIVE))
 @pytest.mark.parametrize("render", ("tracked", "native"))
 @pytest.mark.parametrize("git_bash", (False, True))
 def test_native_windows_runs_one_hook_for_each_event(
@@ -143,8 +147,8 @@ def test_native_windows_runs_one_hook_for_each_event(
     if project_starts:
         assert runs == ["project"]
     else:
-        # Claude installs no machine PostToolUse, so nothing else owns it.
-        assert runs == (["machine"] if machine_installed else [])
+        assert machine_installed
+        assert runs == ["machine"]
 
 
 @pytest.mark.parametrize("git_bash", (False, True))
