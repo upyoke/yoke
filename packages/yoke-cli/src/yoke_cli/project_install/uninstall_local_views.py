@@ -1,10 +1,8 @@
 """Local ``.yoke`` views a complete project uninstall removes or names.
 
-The seeded ``.yoke/.gitignore`` and the clone excludes hide generated views.
-A complete uninstall deletes both, so it first removes the regenerable board
-views (strategy views still matching their render go with the manifest
-files), then names every ``.yoke`` path still left untracked so nothing
-appears silently.
+The seeded ``.yoke/.gitignore`` hides generated views. A complete uninstall
+deletes that policy, so it first removes the regenerable board views, then
+names every ``.yoke`` path still left untracked so nothing appears silently.
 """
 
 from __future__ import annotations
@@ -43,8 +41,8 @@ def kept_warnings(root: Path) -> list[str]:
         warnings.append(
             "project_uninstall_strategy_views_kept: "
             + ", ".join(strategy)
-            + " carry your local edits and stay on disk untracked; ingest them "
-            "with `yoke strategy ingest`, commit or delete them."
+            + " stay on disk untracked as your planning content; commit or "
+            "delete them."
         )
     if other:
         warnings.append(
@@ -77,7 +75,7 @@ def _untracked(root: Path) -> list[str]:
         detail = listed.stderr.strip() or listed.stdout.strip() or "git ls-files failed"
         raise ProjectInstallError(
             f"project_uninstall_untracked_paths_unread: {detail}. The Yoke layer "
-            f"was removed and nothing was committed; run git status in {root} "
-            "to see the .yoke paths left untracked."
+            f"was removed and committed; run git status in {root} to see the "
+            ".yoke paths left untracked."
         )
     return sorted(path for path in listed.stdout.split("\0") if path)

@@ -157,15 +157,14 @@ class TestTolerance:
 
 
 class TestUninstall:
-    def test_uninstall_removes_an_unedited_strategy_view(self, repo) -> None:
+    def test_uninstall_preserves_strategy_files_entirely(self, repo) -> None:
         apply_bundle(
             repo, make_bundle(strategy=[strategy_entry("MISSION", "# M\n\nv1\n")]),
         )
         report = project_install.uninstall(repo)
-        # An installer-written view byte-identical to its render is install
-        # output: the server keeps the document, so the view goes.
-        assert report["strategy_files_removed"] == [MISSION_REL]
-        assert report["strategy_files_preserved"] == []
-        assert not (repo / MISSION_REL).exists()
+        assert report["strategy_files_preserved"] == [MISSION_REL]
+        # The rendered view survives even though it was installer-written
+        # and byte-identical to the recorded render.
+        assert (repo / MISSION_REL).is_file()
         # Managed files were removed as usual.
         assert report["manifest_removed"] is True

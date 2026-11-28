@@ -86,20 +86,13 @@ def test_removal_commits_nothing_and_tracks_no_ignored_path(checkout):
     assert not git(checkout, "ls-files", "--", *IGNORED, *strategy)
 
 
-def test_unedited_strategy_views_go_and_an_edited_one_stays_untracked(checkout):
+def test_strategy_documents_stay_on_disk_and_untracked(checkout):
     strategy = _strategy_paths(checkout)
-    edited, *unedited = strategy
-    (checkout / edited).write_text("# my plan\n")
     report = uninstall(checkout)
-    # Unedited renders were install's output; the server keeps their content.
-    assert report["strategy_files_removed"] == unedited
-    assert report["strategy_files_preserved"] == [edited]
-    assert _strategy_paths(checkout) == [edited]
-    assert (checkout / edited).read_text() == "# my plan\n"
+    assert report["strategy_files_preserved"] == strategy
+    assert _strategy_paths(checkout) == strategy
     assert not git(checkout, "ls-files", "--", *strategy)
-    assert git(
-        checkout, "status", "--porcelain", "--untracked-files=all", "--", ".yoke/strategy"
-    ) == f"?? {edited}"
+    assert not git(checkout, "ls-tree", "-r", "--name-only", "HEAD", ".yoke/strategy")
 
 
 def test_install_appended_project_config_is_removed_without_warning(checkout):
