@@ -15,6 +15,7 @@ class SessionRelayHarnessReconcile(Protocol):
     Path: Any
     RETRY_SECONDS: Any
     STATE_FILE: Any
+    connected_state_path: Callable[..., Any]
     format_instant: Any
     installed_machine_hooks: Any
     json: Any

@@ -2,11 +2,19 @@
 
 from yoke_contracts.testing.real_home_isolation import set_home
 
+from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from yoke_core.engines import doctor_hc_harness_setup as doctor
 from yoke_core.engines.doctor_report import DoctorArgs, RecordCollector
 from yoke_harness.harness_setup_reconcile import HarnessSetupResult, HarnessSetupRow
+
+
+@pytest.fixture(autouse=True)
+def _connected(monkeypatch):
+    monkeypatch.setattr(doctor, "connected_state_path", lambda: Path("relay-state.json"))
 
 
 def test_inspect_fix_and_relay_failure(monkeypatch):
@@ -26,7 +34,7 @@ def test_inspect_fix_and_relay_failure(monkeypatch):
     monkeypatch.setattr(
         doctor, "installed_machine_hooks", lambda: [SimpleNamespace(harness_id="codex")]
     )
-    monkeypatch.setattr(doctor, "read_reconcile_state", lambda: {})
+    monkeypatch.setattr(doctor, "read_reconcile_state", lambda *_: {})
     monkeypatch.setattr(doctor, "remember_reconcile_result", lambda result: None)
     rec = RecordCollector()
     doctor.hc_harness_setup(None, DoctorArgs(), rec)
@@ -35,7 +43,7 @@ def test_inspect_fix_and_relay_failure(monkeypatch):
     doctor.hc_harness_setup(None, DoctorArgs(fix=True), rec)
     assert rec.results[-1].result == "PASS"
     monkeypatch.setattr(
-        doctor, "read_reconcile_state", lambda: {"failure": "previous refusal"}
+        doctor, "read_reconcile_state", lambda *_: {"failure": "previous refusal"}
     )
     doctor.hc_harness_setup(None, DoctorArgs(), rec)
     assert rec.results[-1].result == "FAIL"
@@ -46,7 +54,7 @@ def test_inspect_fix_and_relay_failure(monkeypatch):
 def test_no_homes_is_not_applicable(monkeypatch):
     monkeypatch.setattr(doctor, "inspect_harness_setup", lambda: HarnessSetupResult(()))
     monkeypatch.setattr(doctor, "installed_machine_hooks", lambda: [])
-    monkeypatch.setattr(doctor, "read_reconcile_state", lambda: {})
+    monkeypatch.setattr(doctor, "read_reconcile_state", lambda *_: {})
     rec = RecordCollector()
     doctor.hc_harness_setup(None, DoctorArgs(), rec)
     assert rec.results[0].result == "N/A"
@@ -86,7 +94,7 @@ def test_prompting_harness_names_shared_setup_repair(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(setup, "all_registered_checkouts", lambda **kw: [])
     monkeypatch.setattr(doctor, "codex_home_without_codex", lambda: "")
-    monkeypatch.setattr(doctor, "read_reconcile_state", lambda: {})
+    monkeypatch.setattr(doctor, "read_reconcile_state", lambda *_: {})
     rec = RecordCollector()
     doctor.hc_harness_setup(None, DoctorArgs(), rec)
     assert rec.results[0].result == "FAIL"
@@ -157,3 +165,59 @@ def test_setup_apply_reports_ready_after_relay_ran_before_scaffold(
     doctor.hc_harness_setup(None, DoctorArgs(), rec)
     assert rec.results[-1].result == "PASS", rec.results[-1].detail
     assert relay.read_reconcile_state()["failure"] == early["failure"]
+
+
+def _ready(monkeypatch, recorded: list) -> None:
+    ready = HarnessSetupResult(
+        (HarnessSetupRow("repo", "codex", "folder_trust", "already_set"),)
+    )
+    monkeypatch.setattr(doctor, "reconcile_harness_setup", lambda: ready)
+    monkeypatch.setattr(doctor, "codex_home_without_codex", lambda: "")
+    monkeypatch.setattr(
+        doctor, "installed_machine_hooks", lambda: [SimpleNamespace(harness_id="codex")]
+    )
+    monkeypatch.setattr(
+        doctor, "read_reconcile_state", lambda path: recorded.append(("read", path)) or {}
+    )
+    monkeypatch.setattr(
+        doctor, "remember_reconcile_result", lambda result: recorded.append(("remember", result))
+    )
+
+
+def test_configured_fix_records_and_reads_relay_standing(monkeypatch):
+    recorded: list = []
+    _ready(monkeypatch, recorded)
+    rec = RecordCollector()
+    doctor.hc_harness_setup(None, DoctorArgs(fix=True), rec)
+    assert rec.results[-1].result == "PASS"
+    assert [kind for kind, _ in recorded] == ["remember", "read"]
+    assert recorded[-1][1] == Path("relay-state.json")
+    assert "no Yoke connection" not in rec.results[-1].detail
+
+
+def test_unconnected_fix_keeps_the_local_verdict_and_skips_relay_state(monkeypatch):
+    recorded: list = []
+    _ready(monkeypatch, recorded)
+    monkeypatch.setattr(doctor, "connected_state_path", lambda: None)
+    rec = RecordCollector()
+    doctor.hc_harness_setup(None, DoctorArgs(fix=True), rec)
+    assert rec.results[-1].result == "PASS"
+    assert recorded == []
+    assert "no Yoke connection is selected, so relay standing was not recorded" in (
+        rec.results[-1].detail
+    )
+
+
+def test_connected_state_path_is_none_only_without_a_selected_connection(monkeypatch, tmp_path):
+    from yoke_contracts.machine_config import runtime
+    from yoke_contracts.machine_config.schema_connections import MachineConfigContractError
+    from yoke_harness import session_relay_harness_reconcile as relay
+
+    def unconfigured(*_a, **_k):
+        raise MachineConfigContractError("active env is not configured")
+
+    monkeypatch.setattr(runtime, "active_connection", unconfigured)
+    assert relay.connected_state_path() is None
+    monkeypatch.setattr(runtime, "active_connection", lambda *_a, **_k: {"name": "prod"})
+    monkeypatch.setattr(relay, "relay_state_dir", lambda: tmp_path)
+    assert relay.connected_state_path() == tmp_path / relay.STATE_FILE

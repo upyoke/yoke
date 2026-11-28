@@ -122,6 +122,7 @@ def test_start_builds_from_checkout_and_writes_config_without_leaking_token(
         api_port=19001,
         postgres_port=19032,
         config_path=str(config_path),
+        admin_name="Ada Lovelace",
     )
 
     assert payload["ok"] is True

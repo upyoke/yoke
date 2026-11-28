@@ -131,6 +131,7 @@ def test_same_host_self_host_stops_bundle_then_builds_checkout_server(
         self_host_directory=str(tmp_path / "self-host"),
         config_path=str(tmp_path / "config.json"),
         apply=True,
+        admin_name="Ada Lovelace",
     )
     assert stopped == [str(tmp_path / "self-host")]
     assert started == [
@@ -138,6 +139,7 @@ def test_same_host_self_host_stops_bundle_then_builds_checkout_server(
             "from_checkout": str(root),
             "build": True,
             "config_path": str(tmp_path / "config.json"),
+            "admin_name": "Ada Lovelace",
         }
     ]
     assert report["server_effect"] == "checkout-built server on this machine"

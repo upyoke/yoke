@@ -69,13 +69,36 @@ if(!$fr.Count -or @($fr|Where-Object {$_.AccessControlType -ne 'Allow' -or $_.Id
     }
 
 
+def staging_administrator(control):
+    """Stage under the role the verified SSH token holds.
+
+    The WSL Windows-host route stages as whatever its facts probe recorded.
+    Native Windows stages as an administrator only under ``--elevated`` with a
+    verified administrator token; any other pairing refuses.
+    """
+    admin = control.windows_facts["admin"]
+    if control.os == "wsl" or admin is bool(control.elevated):
+        return admin
+    raise HostControlLocalError(
+        code="native_windows_staging_role_mismatch", phase="script_staging",
+        detail=(
+            "Native Windows staging refused: the verified SSH token is "
+            + ("an administrator" if admin else "standard")
+            + " but the command was "
+            + ("" if control.elevated else "not ")
+            + "sent with --elevated."
+        ),
+        recovery_hint=(
+            "Rerun with --elevated only under `yoke qa mission host-command --fixture grant-admin`; "
+            "otherwise undo the grant with `--fixture grant-admin --undo` and rerun without --elevated."
+        ),
+    )
+
+
 @contextmanager
 def verified_payload(control, payload):
     root = control.home + "\\.yoke-stage-" + uuid4().hex
-    # Native Windows remains standard-user-only. Only the WSL Windows-host
-    # route may stage as the administrator recorded by its SSH facts probe.
-    administrator = control.os == "wsl" and control.windows_facts["admin"]
-    policy = profile_policy(control.home, administrator=administrator)
+    policy = profile_policy(control.home, administrator=staging_administrator(control))
     diagnostics = {
         "path": root, "total_bytes": len(payload),
         "sha256": hashlib.sha256(payload).hexdigest(),

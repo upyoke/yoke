@@ -25,6 +25,7 @@ def build_report(
     self_host_directory: str | None,
     config_path: str,
     apply: bool,
+    admin_name: str | None = None,
     progress: onboard_apply_progress.ProgressCallback | None = None,
 ) -> dict[str, Any]:
     root = Path(checkout).expanduser().resolve()
@@ -86,6 +87,7 @@ def build_report(
                 from_checkout=str(root),
                 build=True,
                 config_path=config_path,
+                admin_name=admin_name,
             )
             report["local_core"] = core
             if not core.get("ok"):

@@ -20,7 +20,9 @@ NETWORK = "yoke-local-core"
 API_CONTAINER = "yoke-local-core-api"
 DB_CONTAINER = "yoke-local-core-postgres"
 DB_VOLUME = "yoke-local-core-postgres-data"
-LABEL = "com.yoke.local-core=1"
+LABEL_KEY = "com.yoke.local-core"
+LABEL_VALUE = "1"
+LABEL = f"{LABEL_KEY}={LABEL_VALUE}"
 API_PORT_IN_CONTAINER = 8765
 DB_NAME = "yoke"
 DB_USER = "yoke"
@@ -99,14 +101,55 @@ def start_plan(
     env_file: str,
     api_port: int,
     postgres_port: int,
+    owned_containers: Sequence[str],
+    admin_name: str,
 ) -> list[list[str]]:
+    """The full start sequence, in the order the launcher runs it."""
+    return [
+        *prepare_plan(env_file, postgres_port, owned_containers),
+        postgres_ready_cmd(),
+        *bootstrap_plan(image, env_file),
+        token_plan(image, env_file, admin_name),
+        *api_plan(image, env_file, api_port),
+    ]
+
+
+def prepare_plan(
+    env_file: str,
+    postgres_port: int,
+    owned_containers: Sequence[str],
+) -> list[list[str]]:
+    """Network, volume, owned-container replacement and the Postgres container."""
     return [
         ["docker", "network", "create", NETWORK],
         ["docker", "volume", "create", DB_VOLUME],
-        ["docker", "rm", "-f", API_CONTAINER, DB_CONTAINER],
+        *removal_plan(owned_containers),
         db_run_cmd(env_file, postgres_port),
-        *bootstrap_plan(image, env_file),
-        *api_plan(image, env_file, api_port),
+    ]
+
+
+def removal_plan(owned_containers: Sequence[str]) -> list[list[str]]:
+    """Remove only positively owned containers; volumes are never touched."""
+    if not owned_containers:
+        return []
+    return [["docker", "rm", "-f", *owned_containers]]
+
+
+def postgres_ready_cmd() -> list[str]:
+    """Probe Postgres over TCP: initdb's temporary server listens on no TCP port."""
+    return [
+        "docker",
+        "exec",
+        DB_CONTAINER,
+        "pg_isready",
+        "-h",
+        "127.0.0.1",
+        "-p",
+        "5432",
+        "-U",
+        DB_USER,
+        "-d",
+        DB_NAME,
     ]
 
 
@@ -173,7 +216,7 @@ def api_plan(image: str, env_file: str, api_port: int) -> list[list[str]]:
     ]
 
 
-def token_plan(image: str, env_file: str) -> list[str]:
+def token_plan(image: str, env_file: str, admin_name: str) -> list[str]:
     return [
         "docker",
         "run",
@@ -188,9 +231,7 @@ def token_plan(image: str, env_file: str) -> list[str]:
         "yoke_core.domain.api_tokens_cli",
         "bootstrap-admin",
         "--actor-name",
-        "local-core",
-        "--project",
-        "yoke",
+        admin_name,
         "--name",
         "local-core-admin",
     ]
@@ -273,6 +314,9 @@ __all__ = [
     "DEFAULT_POSTGRES_PORT",
     "ENV_NAME",
     "Issue",
+    "LABEL",
+    "LABEL_KEY",
+    "LABEL_VALUE",
     "LOCAL_IMAGE_REPOSITORY",
     "NETWORK",
     "api_plan",
@@ -283,7 +327,10 @@ __all__ = [
     "local_image_for_checkout",
     "planned_payload",
     "port_free",
+    "postgres_ready_cmd",
+    "prepare_plan",
     "redact",
+    "removal_plan",
     "settings",
     "start_plan",
     "token_plan",

@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from yoke_contracts import first_admin_name as admin
+
 from yoke_cli.config import writer as config_writer
 from yoke_cli.local_core import docker_plan as dp
 from yoke_cli.local_core import state
@@ -90,7 +92,29 @@ def checkout_issues(checkout_path: str) -> list[Issue]:
     return []
 
 
-def write_env(machine_home: str | None, image: str) -> Any:
+def resolve_admin_name(
+    machine_home: str | None,
+    offered: str | None,
+) -> tuple[str | None, Issue | None]:
+    """The first admin's name: the offered input, else the one already kept.
+
+    The same validator every birth path uses decides; there is no default,
+    because the name becomes the universe's first human actor.
+    """
+    if offered is None:
+        offered = state.read_env_file(machine_home).get(admin.ADMIN_NAME_ENV)
+    try:
+        return admin.validate_admin_name(offered), None
+    except admin.AdminNameError as exc:
+        return None, dp.issue(
+            admin.ADMIN_NAME_MISSING,
+            f"local-core needs your name for its first admin ({exc})",
+            f"Set {admin.ADMIN_NAME_ENV}=<your name> in the environment of "
+            "`yoke core start`; later starts reuse the kept name.",
+        )
+
+
+def write_env(machine_home: str | None, image: str, admin_name: str) -> Any:
     existing = state.read_env_file(machine_home)
     password = existing.get("POSTGRES_PASSWORD") or secrets.token_urlsafe(24)
     dsn = (
@@ -99,6 +123,8 @@ def write_env(machine_home: str | None, image: str) -> Any:
     )
     return state.write_env_file(
         {
+            admin.ADMIN_NAME_ENV: admin_name,
+            admin.LOCAL_HUMAN_NAME_ENV: admin_name,
             "POSTGRES_DB": dp.DB_NAME,
             "POSTGRES_PASSWORD": password,
             "POSTGRES_USER": dp.DB_USER,
@@ -115,9 +141,24 @@ def mint_token(
     runner: CommandRunner,
     machine_home: str | None,
     image: str,
+    admin_name: str,
 ) -> CommandResult:
     return runner.run(
-        dp.token_plan(image, str(state.env_path(machine_home))), timeout=60
+        dp.token_plan(image, str(state.env_path(machine_home)), admin_name),
+        timeout=60,
+    )
+
+
+def token_issue(result: CommandResult, step: str) -> Issue:
+    """Name the failed admin-token step with the container's own reason."""
+    reason = (result.stderr or result.stdout).strip()[-500:] or (
+        f"exit {result.returncode}"
+    )
+    return dp.issue(
+        "token_bootstrap_failed",
+        f"local-core API token {step} failed inside the core container: {reason}",
+        "Inspect `yoke core logs`; rebuild with `yoke core build --checkout PATH` "
+        "if the local image is stale, then rerun the command.",
     )
 
 
@@ -153,6 +194,8 @@ __all__ = [
     "checkout_issues",
     "configure_env",
     "mint_token",
+    "resolve_admin_name",
     "select_image",
+    "token_issue",
     "write_env",
 ]
