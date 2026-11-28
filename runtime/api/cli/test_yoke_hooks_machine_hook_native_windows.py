@@ -145,3 +145,17 @@ def test_native_windows_runs_one_hook_for_each_event(
     else:
         # Claude installs no machine PostToolUse, so nothing else owns it.
         assert runs == (["machine"] if machine_installed else [])
+
+
+@pytest.mark.parametrize("git_bash", (False, True))
+def test_posix_hook_starts_only_under_a_git_bash_harness(monkeypatch, git_bash):
+    """Claude Code runs a ``/bin/sh`` hook through Git Bash; Cursor cannot."""
+    from yoke_contracts.hook_shell_command import hook_command_start_problem
+
+    _native_windows(monkeypatch, git_bash=git_bash)
+    handler = {"command": "/bin/sh -c 'yoke hook evaluate SessionStart'"}
+    claude = hook_command_start_problem(handler, harness_id="claude-code")
+    assert (claude == "") is git_bash
+    assert "hook_command_unstartable" in hook_command_start_problem(
+        handler, harness_id="cursor"
+    )
