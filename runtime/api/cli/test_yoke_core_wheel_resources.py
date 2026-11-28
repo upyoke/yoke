@@ -41,6 +41,7 @@ RESOURCES = (
 _PROBE = """
 import hashlib, json, sys
 from importlib.resources import files
+from yoke_contracts.execution_provenance import collect_execution_provenance
 from yoke_contracts.install_binding import source_checkout_root
 from yoke_core.domain import install_bundle, pack_catalog
 from yoke_core.domain.install_bundle_managed import managed_bundle_keys
@@ -51,11 +52,14 @@ root = install_bundle.server_tree_root()
 packaged = install_bundle.packaged_tree_root()
 tree = files("yoke_core.install_bundle_tree")
 doctrine = managed_bundle_keys(root)["managed_markdown"]["blocks"]["doctrine"]
-bundle = verify_project_bundle()
+loaded = collect_execution_provenance()
+# The installed wheel attributes its bundle to the commit it was built from.
+bundle = verify_project_bundle(build_sha=loaded.get("source_sha", ""))
 print(json.dumps({
     "root": str(root.resolve()),
     "packaged": str(packaged.resolve()),
     "checkout": str(source_checkout_root(install_bundle.__file__)),
+    "install_kind": loaded.get("install_kind"),
     "agents_md": (root / "AGENTS.md").exists(),
     "digests": {
         rel: hashlib.sha256((root / rel).read_bytes()).hexdigest()
@@ -97,6 +101,7 @@ def test_installed_wheel_serves_shipped_resources_without_a_checkout(
 
     assert probe["root"] == probe["packaged"]
     assert probe["checkout"] == "None"
+    assert probe["install_kind"] == "installed_wheel"
     assert not Path(probe["root"]).is_relative_to(REPO_ROOT.resolve())
     assert probe["agents_md"] is False
     expected = {rel: _digest(rel) for rel in RESOURCES}

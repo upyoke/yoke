@@ -58,7 +58,7 @@ def test_command_help_stays_within_its_fixed_fixture_budget(
 @pytest.mark.parametrize(
     "path",
     [
-        "AGENTS.md",
+        "runtime/harness/project-rules.md",
         "runtime/agents/engineer/large-output.md",
     ],
 )

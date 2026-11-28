@@ -178,7 +178,8 @@ def test_receipt_accepts_missing_or_empty_source_build(tmp_path, build) -> None:
 def _committed_checkout(root):
     (root / "runtime/harness").mkdir(parents=True)
     (root / "pyproject.toml").write_text('[project]\nname = "yoke"\n')
-    (root / "AGENTS.md").write_text("teaching\n")
+    (root / "AGENTS.md").write_text("repo rules\n")
+    (root / "runtime/harness/project-rules.md").write_text("teaching\n")
 
     def git(*args):
         return subprocess.run(
@@ -209,12 +210,18 @@ def test_proven_source_build_preserves_dirty_checkout_head(tmp_path) -> None:
     assert (
         install_bundle_project.proven_source_build(tmp_path, require_clean=True) == head
     )
-    (tmp_path / "AGENTS.md").write_text("changed teaching\n")
+    # Root AGENTS.md is not a shipped source; only shipped teaching gates.
+    (tmp_path / "AGENTS.md").write_text("changed repo rules\n")
+    assert (
+        install_bundle_project.proven_source_build(tmp_path, require_clean=True) == head
+    )
+    rules = "runtime/harness/project-rules.md"
+    (tmp_path / rules).write_text("changed teaching\n")
     assert install_bundle_project.proven_source_build(tmp_path) == head
     with pytest.raises(install_bundle_project.CandidateIdentityError) as error:
         install_bundle_project.proven_source_build(tmp_path, require_clean=True)
-    assert error.value.paths == ("AGENTS.md",)
-    assert "CANDIDATE_TREE_DIRTY AGENTS.md" in str(error.value)
+    assert error.value.paths == (rules,)
+    assert f"CANDIDATE_TREE_DIRTY {rules}" in str(error.value)
     assert "commit or discard" in str(error.value)
 
 
