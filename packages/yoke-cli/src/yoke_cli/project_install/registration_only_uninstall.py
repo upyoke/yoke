@@ -11,17 +11,15 @@ from yoke_cli.config.machine_config_mutation import load_payload, serialized_mut
 from yoke_cli.project_install import git_boundary, owned_cleanup, retired_git_hooks
 from yoke_cli.project_install.files import MODE_COPY, MODE_KEY
 from yoke_contracts.project_contract.install_error import ProjectInstallError
-from yoke_cli.project_install.source_dev import (
-    is_yoke_source_checkout,
-    source_link_uninstall_refusal,
-)
 
 
 @serialized_mutation
 def uninstall_registration(root: Path, *, path=None) -> dict:
-    """Explicit uninstall owns only the exact selected registration, never unrecorded files."""
-    if is_yoke_source_checkout(root):
-        raise source_link_uninstall_refusal(root)
+    """Explicit uninstall owns only the exact selected registration, never unrecorded files.
+
+    :func:`yoke_cli.project_install.uninstall.uninstall` has already refused
+    the Yoke source checkout.
+    """
     payload, cfg = load_payload(path)
     connection = owned_cleanup.registration_connection(
         payload, owned_cleanup.owning_connections(payload, root)

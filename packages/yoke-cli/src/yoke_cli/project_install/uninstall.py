@@ -67,6 +67,10 @@ def uninstall(
     from yoke_cli.project_install.install_recovery import PENDING_REL
 
     root = files_layer.resolve_repo_root(repo_root)
+    # The source checkout refuses before any manifest branch, so --check and
+    # a manifestless real run name the same refusal.
+    if is_yoke_source_checkout(root):
+        raise source_link_uninstall_refusal(root)
     tracked = git_boundary.TrackedPaths.read(root)
     git_boundary.refuse_tracked_manifest(tracked)
     recorded = files_layer.load_manifest(root)
@@ -82,7 +86,7 @@ def uninstall(
 
         return uninstall_registration(root, path=config_path)
     manifest_mode = manifest.get(MODE_KEY, MODE_COPY)
-    if manifest_mode == MODE_SOURCE_LINK or is_yoke_source_checkout(root):
+    if manifest_mode == MODE_SOURCE_LINK:
         raise source_link_uninstall_refusal(root)
     files_layer.assert_resolved_targets_within(
         root,
