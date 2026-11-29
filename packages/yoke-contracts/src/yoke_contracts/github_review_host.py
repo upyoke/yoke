@@ -50,6 +50,7 @@ class GitHubApi(Protocol):
 _PULL_FIELDS = """
       number url state isDraft headRefName headRefOid baseRefName
       mergeStateStatus reviewDecision mergeCommit { oid }
+      comments { totalCount } reviews { totalCount }
       latestOpinionatedReviews(last: 100, writersOnly: true) {
         nodes { state author { login } commit { oid } } }
       commits(last: 1) { nodes { commit { statusCheckRollup { contexts(last: 100) { nodes {
@@ -161,7 +162,17 @@ def parse_pull_request(
         blocker=merge_state.lower() if merge_state == "BLOCKED" else "",
         merge_sha=str((pull.get("mergeCommit") or {}).get("oid") or ""),
         squash=squash,
+        comments=_total(pull.get("comments")) + _total(pull.get("reviews")),
     )
+
+
+def _total(connection: Any) -> int:
+    if not isinstance(connection, dict):
+        return 0
+    try:
+        return max(0, int(connection.get("totalCount") or 0))
+    except (TypeError, ValueError):
+        return 0
 
 
 def merge_method(repository: dict[str, Any]) -> str:

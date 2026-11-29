@@ -30,6 +30,7 @@ from yoke_harness.session_relay_build_compatibility import (
     refusal_from_health,
 )
 from yoke_harness.session_relay_health import observe_relay_health
+from yoke_harness.session_relay_review_checks import run_review_checks
 from yoke_harness.session_relay_inventory import RelayInventory, collect_inventory
 from yoke_harness.session_relay_launch_settlement import (
     report_unregistered_launch_deaths,
@@ -204,6 +205,8 @@ def _poll(
     report_unregistered_launch_deaths(dispatcher, inventory, state_dir=state_dir)
     report_verified_dead_sessions(dispatcher, inventory, diagnostic_state_dir=state_dir)
     reclaim_idle_claude_hosts(dispatcher, inventory)
+    if not broker_only:
+        run_review_checks(dispatcher, inventory)
     response = dispatcher(
         function_id=RELAY_CLAIM_FUNCTION_ID,
         target=TargetRef(kind="global"),

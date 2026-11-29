@@ -205,6 +205,7 @@ class GitLabReviewHost:
                 or (head if state == MERGED else "")
             ),
             squash=squash,
+            comments=int(detail.get("user_notes_count") or 0),
         )
 
     def merge(self, number: str, head_sha: str, *, squash: bool) -> MergeAnswer:
