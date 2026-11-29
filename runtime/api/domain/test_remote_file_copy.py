@@ -7,6 +7,7 @@ needs zsh; the Linux and Windows (WSL) reader needs GNU ``realpath``.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -198,7 +199,8 @@ def test_timeout_names_reader_input_that_never_arrived(tmp_path, monkeypatch):
             refused_root="/tmp/yoke-qa-mission", stdin_payload=b"in" * 70000,
         )
     assert caught.value.code == "host_copy_timed_out"
-    assert "reader input write failed (BrokenPipeError" in str(caught.value)
+    # Buffering decides whether the write or its flush meets the closed pipe.
+    assert re.search(r"reader input (write|flush) failed \(BrokenPipeError", str(caught.value))
 
 
 def test_unusable_destination_is_refused_before_connecting(tmp_path):
