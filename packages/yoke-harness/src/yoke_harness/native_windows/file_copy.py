@@ -19,6 +19,7 @@ junction. The reader travels as a stdin frame behind a small bootstrap, which
 keeps the encoded command line within Windows limits.
 """
 
+import gzip
 import ntpath
 from pathlib import PureWindowsPath
 
@@ -46,10 +47,20 @@ _UNTRUSTED_MOUNT_POINT = 448
 _CHUNK_BYTES = 48 * 1024
 _REPARSE_POINT = 0x400
 
+# The reader travels gzip-compressed, which keeps its frame small.
 BOOTSTRAP = READ_FRAME_SCRIPT + (
-    "$reader=[Text.Encoding]::UTF8.GetString((Read-YokeFrame)); "
+    "$z=[IO.Compression.GZipStream]::new([IO.MemoryStream]::new((Read-YokeFrame)),"
+    "[IO.Compression.CompressionMode]::Decompress); "
+    "$reader=[IO.StreamReader]::new($z,[Text.Encoding]::UTF8).ReadToEnd(); "
     "& ([scriptblock]::Create($reader))"
 )
+
+
+def reader_frame(script: str) -> bytes:
+    """The stdin frame that carries one reader script to ``BOOTSTRAP``."""
+    packed = gzip.compress(script.encode("utf-8"), mtime=0)
+    return frame_bytes(packed).encode("ascii")
+
 
 _READER = f"""
 Add-Type -Namespace YokeCopy -Name Native -MemberDefinition @'
@@ -289,9 +300,9 @@ def copy_windows_file(transport, path, destination, *, max_bytes, refused_root):
         max_bytes=max_bytes,
         refused_root=refused_root,
         secret_values=secret_values,
-        stdin_payload=frame_bytes(script.encode("utf-8")).encode("ascii"),
+        stdin_payload=reader_frame(script),
         preflight=preflight,
     )
 
 
-__all__ = ["BOOTSTRAP", "copy_windows_file", "reader_script", "validate_report"]
+__all__ = ["BOOTSTRAP", "copy_windows_file", "reader_frame", "reader_script", "validate_report"]

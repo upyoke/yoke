@@ -8,6 +8,7 @@ SSH and PowerShell, so it exercises the same stream code a Test Machine uses.
 from __future__ import annotations
 
 import base64
+import gzip
 import json
 import shlex
 
@@ -171,6 +172,14 @@ def test_bootstrap_fits_the_encoded_command_limit():
     assert len(encoded(file_copy.BOOTSTRAP)) < 6000
 
 
+def test_reader_frame_carries_the_script_compressed():
+    script = file_copy.reader_script(LOG, SCRATCH, MAX)
+    frame = file_copy.reader_frame(script)
+    header, body = frame.split(b":", 1)
+    assert int(header, 16) == len(body) < len(script)
+    assert gzip.decompress(base64.b64decode(body)).decode("utf-8") == script
+
+
 def test_reader_checks_the_open_file_before_any_byte_and_takes_no_late_input():
     script = file_copy.reader_script(LOG, SCRATCH, MAX)
     assert script.startswith(f"$p='{LOG}'; $root='{SCRATCH}'; $max={MAX}")
@@ -192,9 +201,7 @@ def _sh_host(tmp_path, report, payload: bytes, max_bytes: int):
     line = shlex.quote(json.dumps(report))
     # Like portable OpenSSH, the session ends only once the reader's stdin does.
     command = f"printf '%s\\n' {line}; cat {stream}; cat > {seen}"
-    frame = file_copy.frame_bytes(
-        file_copy.reader_script(LOG, SCRATCH, max_bytes).encode()
-    ).encode()
+    frame = file_copy.reader_frame(file_copy.reader_script(LOG, SCRATCH, max_bytes))
 
     def ssh_argv(script):
         assert script == file_copy.BOOTSTRAP

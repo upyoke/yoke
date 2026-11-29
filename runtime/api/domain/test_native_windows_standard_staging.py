@@ -270,7 +270,7 @@ def read_back(c, path):
             c.copy_file_to(path, copy, max_bytes=8192, refused_root=c.home + r"\yoke-qa-unused")
         except remote_file_copy.HostCopyRefused as refused:
             assert not copy.exists() and list(Path(local).iterdir()) == []
-            return refused.code
+            return str(refused)
         return copy.read_bytes()
 
 
@@ -284,7 +284,7 @@ def verify_real_standard_sftp(c):
             assert c._upload_bytes(destination, payload)
             assert read_back(c, destination) == payload
         # Over the bound: the host refuses before any byte and nothing lands.
-        assert c._upload_bytes(destination, bytes(8193)) and read_back(c, destination) == "host_copy_file_too_large"
+        assert c._upload_bytes(destination, bytes(8193)) and read_back(c, destination).startswith("host_copy_file_too_large")
         large = c._run("# public padding\n" * 500 + "Write-Output 'LARGE_SFTP_EXECUTED'")
         assert large.returncode == 0 and "LARGE_SFTP_EXECUTED" in large.stdout
         assert large.staging_diagnostics["cleanup"] == "verified_absent"

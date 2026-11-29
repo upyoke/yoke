@@ -17,7 +17,6 @@ import pytest
 from yoke_contracts.machine_qa_failures import HostControlLocalError
 from yoke_core.domain import agent_mission_host_copy_cli
 from yoke_harness.native_windows import file_copy
-from yoke_harness.native_windows.stdin_frame import frame_bytes
 from yoke_harness.native_windows.transport import WindowsTransport
 from yoke_harness.remote_file_copy import HostCopyRefused
 
@@ -114,9 +113,9 @@ def _powershell_transport() -> WindowsTransport:
 
 def _raw_reader(transport, path, *, max_bytes):
     """Run the real reader once and return its raw stdout and stderr."""
-    frame = frame_bytes(file_copy.reader_script(path, SCRATCH, max_bytes).encode())
+    frame = file_copy.reader_frame(file_copy.reader_script(path, SCRATCH, max_bytes))
     completed = subprocess.run(
-        transport._ssh_argv(file_copy.BOOTSTRAP), input=frame.encode("ascii"),
+        transport._ssh_argv(file_copy.BOOTSTRAP), input=frame,
         capture_output=True, timeout=120,
     )
     return completed.stdout.decode("utf-8"), completed.stderr.decode("utf-8", "replace")
