@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -166,23 +165,20 @@ def test_ordinary_machine_follows_unattended(machine) -> None:
     assert machine.state.actions == ["probe", "install", "probe", "refresh"]
 
 
-@pytest.mark.skipif(
-    os.name == "nt" or os.geteuid() == 0, reason="needs an unreadable directory"
-)
-def test_an_unlistable_scratch_root_holds_and_names_it(machine) -> None:
-    machine.scratch.parent.mkdir()
-    machine.scratch.parent.chmod(0)
-    try:
-        record = _follow(machine)
-    finally:
-        machine.scratch.parent.chmod(0o700)
+def test_an_unlistable_scratch_root_holds_and_names_it(machine, monkeypatch) -> None:
+    def unreadable(_root):
+        raise PermissionError("Permission denied")
+
+    monkeypatch.setattr(operator_cli_release_follow, "local_mission_walks", unreadable)
+
+    record = _follow(machine)
 
     assert record["outcome"] == "deferred_qa_walk_active"
     assert str(machine.scratch.parent) in record["qa_walk_error"]
     assert machine.state.actions == []
 
 
-@pytest.mark.skipif(os.name == "nt", reason="POSIX host scratch layout")
+@pytest.mark.posix_only(reason="POSIX host scratch layout")
 def test_the_guard_reads_where_walk_start_writes() -> None:
     walk_scratch = Path(posix_mission_scratch_path(EXECUTION_ID))
     assert walk_scratch.parent == qa_mission_scratch.local_mission_scratch_root()
