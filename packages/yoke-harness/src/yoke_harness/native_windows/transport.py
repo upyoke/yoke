@@ -68,7 +68,7 @@ class WindowsTransport(SshTestMachineTransport):
 
     def __init__(self, *, elevated=False, login_user=None, **kwargs):
         # An elevated control requires an administrator token; the second
-        # user logs in through connection_prefix, never as a `user@host` string.
+        # user logs in through connection_prefix, never as the base `user@host`.
         self.elevated = elevated
         self.login_user = login_user
         self.admin_refusal = None
@@ -127,8 +127,11 @@ class WindowsTransport(SshTestMachineTransport):
 
         Commands, verified staging and its SFTP upload all share this prefix,
         so a second-user control never touches the primary user's session.
-        `-o User=` is read by both ssh and sftp (sftp's `-l` is a bandwidth
-        limit); OpenSSH's quoted value keeps spaces and non-ASCII literal.
+        The login travels in the `login@host` destination, which ssh and sftp
+        both read as one argv value (sftp's `-l` is a bandwidth limit). It is
+        never an `-o User=` config line: Git for Windows' MSYS argv parser
+        keeps the backslashes Python adds around quotes, so OpenSSH refuses
+        the quoted value with "invalid quotes".
         """
         login = self.login_user or self._user
         if not login or any(c in login for c in '"\\') or not login.isprintable():
@@ -138,7 +141,7 @@ class WindowsTransport(SshTestMachineTransport):
                 recovery_hint="Register the test machine's Windows user by its plain account name, then retry.",
             )
         base = SshTestMachineTransport._ssh_argv(self, "")[:-2]
-        return [*base, "-o", f'User="{login}"', self._host]
+        return [*base, f"{login}@{self._host}"]
 
     def _run(self, command, *, input_text=None, timeout=60, debug_log=None):
         # Windows OpenSSH commonly launches through cmd.exe's 8191-character

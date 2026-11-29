@@ -43,22 +43,22 @@ def test_staging_execution_and_cleanup_share_the_selected_login(monkeypatch, log
     login = login_user or "qa"
     # ordinary, prepare, sftp, verify, staged execution, cleanup
     assert [argv[0] for argv in calls] == ["ssh", "ssh", "sftp", "ssh", "ssh", "ssh"]
+    destination = f"{login}@lab.example.ts.net"
     for argv in calls:
-        at = argv.index(f'User="{login}"')
-        assert argv[at - 1] == "-o"
-        assert "-l" not in argv and not any("@" in value for value in argv)
+        assert "-l" not in argv and not any(value.startswith("User=") for value in argv)
+        assert [value for value in argv if "@" in value] == [destination]
     sftp = calls[2]
-    assert sftp[-1] == "lab.example.ts.net" and sftp[-3:-1] == ["-b", "-"]
+    assert sftp[-1] == destination and sftp[-3:-1] == ["-b", "-"]
     for argv in calls[:2] + calls[3:]:
-        assert argv[-2] == "lab.example.ts.net"
+        assert argv[-2] == destination
     assert "Remove-Item" in decoded(calls[-1])
 
 
-def test_ssh_reads_the_quoted_login_literally():
+def test_ssh_reads_the_selected_login_literally():
+    # The exact prefix argv, through the controller's own argv parser and ssh.
     argv = control("Zoë Tester").connection_prefix()
-    at = argv.index("-o", argv.index("ControlPath=none"))
     resolved = subprocess.run(
-        ["ssh", "-G", "-F", "none", argv[at], argv[at + 1], "qa@" + argv[-1]],
+        ["ssh", "-G", "-F", "none", *argv[1:]],
         capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert resolved.returncode == 0, resolved.stderr

@@ -93,7 +93,7 @@ def test_staging_cleans_terminal_work_and_preserves_ambiguous_execution(monkeypa
     c, calls = control(), []
 
     def stage(ssh, payload, root, diagnostic, **kwargs):
-        assert ssh[-3:] == ["-o", 'User="qa"', "host"] and "EncodedCommand" not in " ".join(ssh)
+        assert ssh[-1] == "qa@host" and "EncodedCommand" not in " ".join(ssh)
         assert all(option in ssh for option in ("ControlMaster=no", "ControlPersist=no", "ControlPath=none"))
         diagnostic["remote_directory_owned"] = True
         diagnostic["last_verified_offset"] = len(payload)
