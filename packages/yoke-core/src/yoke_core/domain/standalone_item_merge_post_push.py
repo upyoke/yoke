@@ -227,13 +227,10 @@ def complete(
     )
 
     notes = list(warnings)
-    pushed, push_warning = git.publish(repo_root, target)
-    if push_warning and not pushed:
-        notes.append(push_warning)
+    # The engine pushed the landing itself; a lane that had already landed
+    # pushed nothing. Either way the proof below reads the published target.
+    pushed = not already and git.has_remote(repo_root)
     try:
-        if not pushed and push_warning:
-            command = resume_command or f"yoke merge item {branch}"
-            raise LandingUnverified(f"{push_warning}; repair publication, then retry `{command}`")
         merge_sha = verified_target_sha(repo_root, target, commit_sha)
         merge_sha = verified_landing_identity(repo_root, merge_sha, commit_sha)
         disconnected = (
@@ -316,13 +313,7 @@ def complete(
                 warnings=tuple(notes),
             )
 
-    narration = publication_narration(
-        pushed=pushed,
-        push_warning=push_warning if not pushed else "",
-        verdict=observed,
-    )
-    if pushed and push_warning:
-        narration = f"{push_warning} {narration}".strip()
+    narration = publication_narration(pushed=pushed, push_warning="", verdict=observed)
     if narration:
         output = f"{output}\n{narration}".strip() if output else narration
     if not disconnected and git.has_remote(repo_root):

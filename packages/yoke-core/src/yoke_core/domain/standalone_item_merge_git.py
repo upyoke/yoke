@@ -26,11 +26,9 @@ from typing import Optional
 def _git(repo_root: str, *args: str) -> subprocess.CompletedProcess:
     """Run one read or publish with the credential its target requires.
 
-    ``ls-remote`` and ``push`` here are the standalone merge's only contact
-    with the remote, and the push is what publishes a landed base branch. A
-    refusal comes back as a failed result carrying its own recovery, so the
-    soft-failure reading above stays true and :func:`publish` still surfaces
-    the reason.
+    ``fetch``, ``ls-remote`` and direct delivery's ``push`` are the standalone
+    merge's contact with the remote. A refusal comes back as a failed result
+    carrying its own recovery, so the soft-failure reading above stays true.
     """
     credentialed_git = get_credentialed_git()
 
@@ -272,23 +270,6 @@ def has_remote(repo_root: str) -> bool:
     return bool(git_out(repo_root, "remote"))
 
 
-def publish(repo_root: str, target: str) -> tuple[bool, str]:
-    """Push the merged base branch. A failure never unwinds the merge."""
-    if not has_remote(repo_root):
-        return False, ""
-    pushed = _git(repo_root, "push", "origin", target)
-    if pushed.returncode == 0:
-        source = getattr(pushed, "credential_source", "")
-        return True, f"Publication: {source}." if source else ""
-    detail = (pushed.stderr or pushed.stdout or "").strip()
-    if any(reason in detail.lower() for reason in ("non-fast-forward", "fetch first")):
-        return False, (
-            "merge_target_moved: the target moved during CI; refresh the lane "
-            "and re-verify. Local commits are retained. Push warning: " + detail
-        )
-    return False, (f"merge landed locally but publishing '{target}' failed: {detail}")
-
-
 __all__ = [
     "branch_exists",
     "changed_files",
@@ -301,7 +282,6 @@ __all__ = [
     "has_remote",
     "is_ancestor",
     "is_landed",
-    "publish",
     "remote_branch_exists",
     "remote_head_of",
     "unlanded_commits",
