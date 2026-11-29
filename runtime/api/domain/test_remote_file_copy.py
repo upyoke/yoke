@@ -169,6 +169,7 @@ def test_timeout_stops_the_copy(tmp_path, monkeypatch):
     with pytest.raises(HostCopyRefused) as caught:
         _stream("exec sleep 5", tmp_path / "out.bin")
     assert caught.value.code == "host_copy_timed_out"
+    assert "the controller reached reader started with 0 bytes received" in str(caught.value)
     assert list(tmp_path.iterdir()) == []
 
 
