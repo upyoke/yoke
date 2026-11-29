@@ -89,6 +89,15 @@ def _recorded(ctx: MergeContext, host: ReviewHost):
     )
 
 
+def _queue_lands_it(ctx: MergeContext) -> bool:
+    # A project that declares the merge queue lands lanes only through it; the
+    # queue path owns the review wait and refuses a failed probe by name.
+    from yoke_core.domain.merge_queue_route_selection import project_declares_merge_queue
+
+    declared, probe_error = project_declares_merge_queue(ctx.project or "")
+    return bool(declared or probe_error)
+
+
 def resume_review(ctx: MergeContext) -> Optional[int]:
     """Continue a request already submitted for the current lane head.
 
@@ -96,7 +105,7 @@ def resume_review(ctx: MergeContext) -> Optional[int]:
     target to be integrated first: the caller integrates and submits anew.
     """
     lane = git.head_of(ctx.repo_root, ctx.args.branch)
-    if not lane:
+    if not lane or _queue_lands_it(ctx):
         return None
     try:
         host = review.host_for(ctx)
