@@ -7,6 +7,7 @@ needs zsh; the Linux and Windows (WSL) reader needs GNU ``realpath``.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -185,6 +186,21 @@ def test_deadline_holds_until_the_reader_exits(tmp_path, monkeypatch):
     assert "the controller reached stream end with 4 bytes received" in str(caught.value)
     assert destination.read_bytes() == b"earlier copy"
     assert [p.name for p in tmp_path.iterdir()] == ["out.bin"]
+
+
+@pytest.mark.posix_only(reason="runs /bin/sh to emulate an SSH file stream")
+def test_timeout_names_reader_input_that_never_arrived(tmp_path, monkeypatch):
+    # The reader closes its stdin and goes quiet before taking its input.
+    monkeypatch.setattr(remote_file_copy, "COPY_TIMEOUT_SECONDS", 1)
+    with pytest.raises(HostCopyRefused) as caught:
+        stream_remote_file(
+            _local("exec 0<&-; sleep 5"), tmp_path / "out.bin",
+            path="/remote/file", max_bytes=MAX_BYTES,
+            refused_root="/tmp/yoke-qa-mission", stdin_payload=b"in" * 70000,
+        )
+    assert caught.value.code == "host_copy_timed_out"
+    # Buffering decides whether the write or its flush meets the closed pipe.
+    assert re.search(r"reader input (write|flush) failed \(BrokenPipeError", str(caught.value))
 
 
 def test_unusable_destination_is_refused_before_connecting(tmp_path):

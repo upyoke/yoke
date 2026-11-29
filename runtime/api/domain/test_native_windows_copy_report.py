@@ -1,4 +1,4 @@
-"""Windows host-copy validates the host's report on the opened file, then streams.
+"""Windows host-copy checks the opened file on the host and again on its report.
 
 Every case stubs the host report: no test stages a payload in a scratch root
 or builds a bypass fixture. The handshake runs through /bin/sh in place of
@@ -8,6 +8,7 @@ SSH and PowerShell, so it exercises the same stream code a Test Machine uses.
 from __future__ import annotations
 
 import base64
+import gzip
 import json
 import shlex
 
@@ -34,6 +35,7 @@ def _report(**changes):
         "links": 1,
         "attributes": 0x20,
         "length": 10,
+        "allowed": True,
     }
     report.update(changes)
     return {key: value for key, value in report.items() if value is not None}
@@ -71,6 +73,19 @@ def test_a_plain_bounded_file_passes():
 )
 def test_scratch_containment_runs_first_on_resolved_paths(report):
     assert _refusal(report).code == "host_copy_path_in_mission_scratch"
+
+
+def test_paths_compare_ordinally_ignoring_case_like_the_reader():
+    inside = "\\\\?\\" + SCRATCH.lower() + r"\exec\token.txt"
+    assert _refusal(_report(final=inside)).code == "host_copy_path_in_mission_scratch"
+    # A sibling sharing the root's prefix is not inside it.
+    _validate(_report(final="\\\\?\\" + SCRATCH + r"2\token.txt", long=SCRATCH + r"2\token.txt"))
+    assert file_copy._same(LOG.lower(), LOG) and not file_copy._same(LOG, LOG + ".x")
+    script = file_copy.reader_script(LOG, SCRATCH, MAX)
+    assert "-ieq" not in script and "-ine" not in script
+    assert script.count("[StringComparison]::OrdinalIgnoreCase") == 2
+    # The fixed Win32 prefixes compare exactly.
+    assert script.count("[StringComparison]::Ordinal)") == 2
 
 
 @pytest.mark.parametrize(
@@ -125,6 +140,13 @@ def test_each_reported_ambiguity_names_its_refusal(changes, code):
     assert _refusal(_report(**changes)).code == code
 
 
+@pytest.mark.parametrize("allowed", [False, None, "true"])
+def test_a_host_that_declined_to_stream_is_refused(allowed):
+    refused = _refusal(_report(allowed=allowed))
+    assert refused.code == "host_copy_transfer_failed"
+    assert "declined to stream" in str(refused)
+
+
 def test_missing_file_recovery_uses_windows_tooling():
     refused = _refusal(_report(error="missing", final=None))
     assert refused.code == "host_copy_file_missing"
@@ -150,29 +172,36 @@ def test_bootstrap_fits_the_encoded_command_limit():
     assert len(encoded(file_copy.BOOTSTRAP)) < 6000
 
 
-def test_reader_reads_links_before_lookup_and_streams_after_the_go_ahead():
-    script = file_copy.reader_script(LOG, SCRATCH)
-    assert script.startswith(f"$p='{LOG}'; $root='{SCRATCH}'")
+def test_reader_frame_carries_the_script_compressed():
+    script = file_copy.reader_script(LOG, SCRATCH, MAX)
+    frame = file_copy.reader_frame(script)
+    header, body = frame.split(b":", 1)
+    assert int(header, 16) == len(body) < len(script)
+    assert gzip.decompress(base64.b64decode(body)).decode("utf-8") == script
+
+
+def test_reader_checks_the_open_file_before_any_byte_and_takes_no_late_input():
+    script = file_copy.reader_script(LOG, SCRATCH, MAX)
+    assert script.startswith(f"$p='{LOG}'; $root='{SCRATCH}'; $max={MAX}")
     opened = script.index("[IO.File]::Open($p")
     assert script.index("[IO.File]::GetAttributes($step)") < opened
     assert script.index("GetFinalPathNameByHandleW($handle") < opened
-    assert opened < script.index("ConvertTo-Json") < script.index("Read-YokeFrame")
-    assert script.index("Read-YokeFrame") < script.index("$s.Read($buffer")
+    gate = script.index("$report.allowed=")
+    assert opened < gate < script.index("ConvertTo-Json") < script.index("if($refused)")
+    assert script.index("if($refused)") < script.index("$s.Read($buffer")
+    # All input arrives before the command starts: nothing reads stdin later.
+    assert "Read-YokeFrame" not in script and "OpenStandardInput" not in script
 
 
-def _sh_host(tmp_path, report, payload: bytes):
+def _sh_host(tmp_path, report, payload: bytes, max_bytes: int):
     """A /bin/sh stand-in that answers like the PowerShell reader."""
     stream = tmp_path / "stream.b64"
     stream.write_bytes(base64.b64encode(payload))
     seen = tmp_path / "stdin.bin"
     line = shlex.quote(json.dumps(report))
-    # The reader frame arrives first; the go-ahead frame only after the report.
     # Like portable OpenSSH, the session ends only once the reader's stdin does.
-    script_frame = len(file_copy.frame_bytes(file_copy.reader_script(LOG, SCRATCH).encode()))
-    command = (
-        f"head -c {script_frame} > {seen}; printf '%s\\n' {line}; "
-        f"head -c {len(file_copy.GO_AHEAD)} >> {seen}; cat {stream}; cat >> {seen}"
-    )
+    command = f"printf '%s\\n' {line}; cat {stream}; cat > {seen}"
+    frame = file_copy.reader_frame(file_copy.reader_script(LOG, SCRATCH, max_bytes))
 
     def ssh_argv(script):
         assert script == file_copy.BOOTSTRAP
@@ -181,32 +210,35 @@ def _sh_host(tmp_path, report, payload: bytes):
     transport = WindowsTransport.__new__(WindowsTransport)
     transport.secret_values = ()
     transport._ssh_argv = ssh_argv
-    return transport, seen
+    return transport, seen, frame
 
 
 @pytest.mark.posix_only(reason="runs /bin/sh in place of the SSH reader")
 def test_accepted_report_streams_the_opened_file(tmp_path, monkeypatch):
-    # Stdin left open after the go-ahead would hold the session to this bound.
+    # Stdin left open after the report would hold the session to this bound.
     monkeypatch.setattr(remote_file_copy, "COPY_TIMEOUT_SECONDS", 20)
     payload = bytes(range(256)) * 300
-    transport, seen = _sh_host(tmp_path, _report(length=len(payload)), payload)
+    transport, seen, frame = _sh_host(
+        tmp_path, _report(length=len(payload)), payload, len(payload)
+    )
     destination = tmp_path / "copy.log"
     written = transport.copy_file_to(
         LOG, destination, max_bytes=len(payload), refused_root=SCRATCH
     )
     assert written == len(payload) and destination.read_bytes() == payload
-    assert seen.read_bytes().endswith(file_copy.GO_AHEAD)
+    # The reader frame is the whole input: nothing follows the report.
+    assert seen.read_bytes() == frame
 
 
 @pytest.mark.posix_only(reason="runs /bin/sh in place of the SSH reader")
-def test_refused_report_sends_no_go_ahead_and_keeps_the_destination(tmp_path):
+def test_a_report_the_controller_refuses_keeps_the_destination(tmp_path):
+    # Even a host that streamed anyway publishes nothing.
     report = _report(final="\\\\?\\" + SCRATCH + r"\exec\token.txt")
-    transport, seen = _sh_host(tmp_path, report, b"never copied")
+    transport, _, _ = _sh_host(tmp_path, report, b"never copied", MAX)
     destination = tmp_path / "kept.log"
     destination.write_bytes(b"earlier copy")
     with pytest.raises(HostCopyRefused) as caught:
         transport.copy_file_to(LOG, destination, max_bytes=MAX, refused_root=SCRATCH)
     assert caught.value.code == "host_copy_path_in_mission_scratch"
     assert destination.read_bytes() == b"earlier copy"
-    assert not seen.read_bytes().endswith(file_copy.GO_AHEAD)
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["kept.log", "stdin.bin", "stream.b64"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["kept.log", "stream.b64"]

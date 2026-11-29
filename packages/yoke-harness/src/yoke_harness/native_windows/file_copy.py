@@ -1,12 +1,16 @@
 """Copy one native Windows Test Machine file with the shared host-copy refusals.
 
-The host opens the file first and reports what that open handle names: its
-final path, its 8.3-expanded requested path, its hard-link count and
-attributes, and the final path of the mission scratch root. This module
-validates that report, and only then tells the host to stream base64 from the
-same open handle, so the checked file is the file read. ``stream_remote_file``
-decodes the stream straight into the destination and keeps any existing
-destination on refusal.
+The host opens the file, then checks what that open handle names: its final
+path, its 8.3-expanded requested path, its hard-link count and attributes,
+its size, and the final path of the mission scratch root. It reports those
+facts and streams base64 from the same open handle only when every check
+passes, so the checked file is the file read. This module repeats the same
+checks on the report before it accepts a byte, and ``stream_remote_file``
+decodes the stream into a temporary file that replaces the destination only
+once the whole file arrived.
+
+Every input reaches the host before its command starts: input written later
+never reached the reader on a macOS controller's route to a Test Machine.
 
 The reader opens with read and write sharing, so a log another program is
 still writing copies. Link and junction components are read from the path
@@ -15,6 +19,7 @@ junction. The reader travels as a stdin frame behind a small bootstrap, which
 keeps the encoded command line within Windows limits.
 """
 
+import gzip
 import ntpath
 from pathlib import PureWindowsPath
 
@@ -41,12 +46,21 @@ _UNTRUSTED_MOUNT_POINT = 448
 # A multiple of 3, so only the last chunk carries base64 padding.
 _CHUNK_BYTES = 48 * 1024
 _REPARSE_POINT = 0x400
-GO_AHEAD = frame_bytes(b"copy").encode("ascii")
 
+# The reader travels gzip-compressed, which keeps its frame small.
 BOOTSTRAP = READ_FRAME_SCRIPT + (
-    "$reader=[Text.Encoding]::UTF8.GetString((Read-YokeFrame)); "
+    "$z=[IO.Compression.GZipStream]::new([IO.MemoryStream]::new((Read-YokeFrame)),"
+    "[IO.Compression.CompressionMode]::Decompress); "
+    "$reader=[IO.StreamReader]::new($z,[Text.Encoding]::UTF8).ReadToEnd(); "
     "& ([scriptblock]::Create($reader))"
 )
+
+
+def reader_frame(script: str) -> bytes:
+    """The stdin frame that carries one reader script to ``BOOTSTRAP``."""
+    packed = gzip.compress(script.encode("utf-8"), mtime=0)
+    return frame_bytes(packed).encode("ascii")
+
 
 _READER = f"""
 Add-Type -Namespace YokeCopy -Name Native -MemberDefinition @'
@@ -104,12 +118,24 @@ if($s){{
  if($native::GetLongPathNameW($p,$long,32768)){{$report.long=$long.ToString()}}
  $report.length=$s.Length
 }}
+# The controller repeats these checks on the report; they gate every byte.
+# Paths compare ordinally, ignoring case, on both sides.
+function Test-YokeSame($a,$b){{[string]::Equals($a,$b,[StringComparison]::OrdinalIgnoreCase)}}
+function Get-YokePlain($v){{if(-not $v){{return $null}}; if($v.StartsWith('\\\\?\\UNC\\',[StringComparison]::Ordinal)){{return '\\\\'+$v.Substring(8)}}; if($v.StartsWith('\\\\?\\',[StringComparison]::Ordinal)){{return $v.Substring(4)}}; $v}}
+function Test-YokeInside($c,$r){{if(-not $c -or -not $r){{return $false}}; $c=$c.TrimEnd('\\'); $r=$r.TrimEnd('\\'); (Test-YokeSame $c $r) -or $c.StartsWith($r+'\\',[StringComparison]::OrdinalIgnoreCase)}}
+$rootPlain=Get-YokePlain $report.root
+$refused=if($root -and -not ($report.root_state -eq 'absent' -or ($report.root_state -eq 'present' -and $rootPlain))){{'root unconfirmed'}}
+ elseif((Test-YokeInside (Get-YokePlain $report.ancestor) $rootPlain) -or (Test-YokeInside (Get-YokePlain $report.final) $rootPlain)){{'in scratch'}}
+ elseif($report.error){{'host error'}}
+ elseif(-not $report.final -or -not $report.long -or -not (Test-YokeSame (Get-YokePlain $report.final) (Get-YokePlain $report.long)) -or $report.links -ne 1 -or $null -eq $report.attributes -or ($report.attributes -band {_REPARSE_POINT})){{'link or second name'}}
+ elseif($null -eq $report.length -or $report.length -gt $max){{'too large'}}
+ else{{$null}}
+$report.allowed=($null -eq $refused)
 [Console]::Out.WriteLine(($report | ConvertTo-Json -Compress)); [Console]::Out.Flush()
 [Console]::Error.WriteLine('reader stage: report sent')
-if(-not $s){{exit 0}}
+if($refused){{[Console]::Error.WriteLine("reader stage: refused ($refused)"); if($s){{$s.Dispose()}}; exit 0}}
 try{{
- if([Text.Encoding]::ASCII.GetString((Read-YokeFrame)) -cne 'copy'){{exit 0}}
- [Console]::Error.WriteLine('reader stage: go-ahead received')
+ [Console]::Error.WriteLine('reader stage: streaming')
  $out=[Console]::OpenStandardOutput(); $buffer=[byte[]]::new({_CHUNK_BYTES})
  while($true){{
   $n=0; while($n -lt $buffer.Length){{$read=$s.Read($buffer,$n,$buffer.Length-$n); if($read -le 0){{break}}; $n+=$read}}
@@ -134,10 +160,11 @@ _REPORTED_ERRORS = {
 }
 
 
-def reader_script(path: str, refused_root: str) -> str:
-    """The PowerShell reader for one literal Windows path."""
+def reader_script(path: str, refused_root: str, max_bytes: int) -> str:
+    """The PowerShell reader for one literal Windows path and byte bound."""
     return (
-        f"$p={quote(path)}; $root={quote(refused_root)}" + _READER
+        f"$p={quote(path)}; $root={quote(refused_root)}; $max={int(max_bytes)}"
+        + _READER
     )
 
 
@@ -152,9 +179,24 @@ def _plain(value):
     return value
 
 
+def _fold(path: str) -> str:
+    """Fold a path per character, like the reader's OrdinalIgnoreCase.
+
+    This matches ordinary letter case; it does not claim full Unicode parity
+    with .NET's invariant upper-casing table.
+    """
+    return "".join(c.upper() if len(c.upper()) == 1 else c for c in path)
+
+
+def _same(first: str, second: str) -> bool:
+    """Ordinal case-insensitive equality: the reader's Test-YokeSame."""
+    return _fold(first) == _fold(second)
+
+
 def _inside(candidate: str, root: str) -> bool:
-    selected, refused = PureWindowsPath(candidate), PureWindowsPath(root)
-    return selected == refused or refused in selected.parents
+    """``candidate`` is ``root`` or under it: the reader's Test-YokeInside."""
+    selected, refused = _fold(candidate).rstrip("\\"), _fold(root).rstrip("\\")
+    return selected == refused or selected.startswith(refused + "\\")
 
 
 def _count(report: dict, key: str) -> int | None:
@@ -205,7 +247,7 @@ def validate_report(report, *, path, max_bytes, refused_root, secret_values=()):
     if (
         not final
         or not long
-        or PureWindowsPath(final) != PureWindowsPath(long)
+        or not _same(final, long)
         or links != 1
         or attributes is None
         or attributes & _REPARSE_POINT
@@ -214,13 +256,22 @@ def validate_report(report, *, path, max_bytes, refused_root, secret_values=()):
     length = _count(report, "length")
     if length is None or length > max_bytes:
         raise refuse(TOO_LARGE_EXIT)
+    if report.get("allowed") is not True:
+        # The host gates the stream with these same checks; disagreeing
+        # verdicts mean the two diverged, so refuse rather than guess.
+        raise refusal(
+            "host_copy_transfer_failed",
+            f"the Test Machine declined to stream {path} although its report "
+            "passed the controller's checks",
+            "Check the host with `yoke test-machine verify`, then retry the copy",
+        )
 
 
 def copy_windows_file(transport, path, destination, *, max_bytes, refused_root):
     """Stream ``path`` from the Windows host into ``destination``.
 
-    ``..`` resolves before the lexical scratch guard; the host report then
-    repeats the guard on resolved final paths before any byte is sent.
+    ``..`` resolves before the lexical scratch guard; the host then repeats
+    the guard on resolved final paths before it sends any byte.
     """
     def refuse(code):
         return exit_refusal(code, path, max_bytes, refused_root, "")
@@ -240,9 +291,8 @@ def copy_windows_file(transport, path, destination, *, max_bytes, refused_root):
             refused_root=refused_root,
             secret_values=secret_values,
         )
-        return GO_AHEAD
 
-    script = reader_script(resolved, refused_root)
+    script = reader_script(resolved, refused_root, max_bytes)
     return stream_remote_file(
         transport._ssh_argv(BOOTSTRAP),
         destination,
@@ -250,9 +300,9 @@ def copy_windows_file(transport, path, destination, *, max_bytes, refused_root):
         max_bytes=max_bytes,
         refused_root=refused_root,
         secret_values=secret_values,
-        stdin_payload=frame_bytes(script.encode("utf-8")).encode("ascii"),
+        stdin_payload=reader_frame(script),
         preflight=preflight,
     )
 
 
-__all__ = ["BOOTSTRAP", "copy_windows_file", "reader_script", "validate_report"]
+__all__ = ["BOOTSTRAP", "copy_windows_file", "reader_frame", "reader_script", "validate_report"]

@@ -53,8 +53,7 @@ def test_sftp_profile_staging_enforces_the_windows_route_identity(
     monkeypatch.setattr(SshTestMachineTransport, "_run", lambda *args, **kwargs: completed())
     with standard_staging.verified_payload(c, b"public test payload"):
         pass
-    assert len(policies) == 1
-    policy = policies[0]
+    (policy,) = policies
     role_check = f"if({negation}([Security.Principal.WindowsPrincipal]::new($id)).IsInRole("
     assert role_check in policy["prepare"]
     assert role_check in policy["directory"]
@@ -109,15 +108,8 @@ def test_staging_cleans_terminal_work_and_preserves_ambiguous_execution(monkeypa
 def test_failed_staging_never_yields_and_retains_original_and_cleanup(monkeypatch):
     primary = FileNotFoundError("private primary")
     cleanup = OSError("private cleanup")
-
-    def fail(*args, **kwargs):
-        raise primary
-
-    def fail_cleanup(*args, **kwargs):
-        raise cleanup
-
-    monkeypatch.setattr(admin_staging, "stage_script", fail)
-    monkeypatch.setattr(SshTestMachineTransport, "_run", fail_cleanup)
+    monkeypatch.setattr(admin_staging, "stage_script", mock.Mock(side_effect=primary))
+    monkeypatch.setattr(SshTestMachineTransport, "_run", mock.Mock(side_effect=cleanup))
     with pytest.raises(FileNotFoundError) as error:
         with standard_staging.verified_payload(control(), b"bytes"):
             pytest.fail("unverified bytes reached execution")
@@ -274,7 +266,11 @@ def read_back(c, path):
     from yoke_harness import remote_file_copy
     with tempfile.TemporaryDirectory() as local, mock.patch.object(remote_file_copy, "COPY_TIMEOUT_SECONDS", 90):
         copy = Path(local) / "copy.bin"
-        c.copy_file_to(path, copy, max_bytes=8192, refused_root=c.home + r"\yoke-qa-unused")
+        try:
+            c.copy_file_to(path, copy, max_bytes=8192, refused_root=c.home + r"\yoke-qa-unused")
+        except remote_file_copy.HostCopyRefused as refused:
+            assert not copy.exists() and list(Path(local).iterdir()) == []
+            return str(refused)
         return copy.read_bytes()
 
 
@@ -287,6 +283,8 @@ def verify_real_standard_sftp(c):
         for payload in (b"", b"small\x00\xff", bytes(range(256)) * 20):
             assert c._upload_bytes(destination, payload)
             assert read_back(c, destination) == payload
+        # Over the bound: the host refuses before any byte and nothing lands.
+        assert c._upload_bytes(destination, bytes(8193)) and read_back(c, destination).startswith("host_copy_file_too_large")
         large = c._run("# public padding\n" * 500 + "Write-Output 'LARGE_SFTP_EXECUTED'")
         assert large.returncode == 0 and "LARGE_SFTP_EXECUTED" in large.stdout
         assert large.staging_diagnostics["cleanup"] == "verified_absent"

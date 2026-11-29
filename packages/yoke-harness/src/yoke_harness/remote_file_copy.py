@@ -169,28 +169,32 @@ def _decode_into(stream, sink, *, path: str, max_bytes: int, received=None) -> i
     return written
 
 
-def _send(process, payload: bytes | None, *, last: bool = False) -> None:
+def _send(process, payload: bytes | None, *, last: bool = False) -> str | None:
     """Write ``payload`` to the reader; ``last`` then closes its stdin.
 
-    A reader's stdin must close as soon as it has its last input: some SSH
-    clients (portable OpenSSH, as on macOS or in Git for Windows) keep the
-    session open until stdin ends, so the stream never reaches its end.
+    Stdin closes once the reader has its last input: portable OpenSSH (macOS,
+    Git for Windows) keeps a session open until stdin ends. Returns None, or
+    the step that failed and its error, so a stage names what happened; a
+    reader that already exited still reports through its exit status.
     """
     if process.stdin is None:
-        return
+        return None
+    step = "write"
     try:
         if payload is not None:
             process.stdin.write(payload)
+            step = "flush"
             process.stdin.flush()
         if last:
+            step = "close"
             process.stdin.close()
-    except OSError:
-        # A reader that already exited reports through its exit status.
-        pass
+    except OSError as exc:
+        return f"{step} failed ({type(exc).__name__}: {exc.strerror or exc})"
+    return None
 
 
-def _preflight(process, preflight: Callable[[dict], bytes], stage: list) -> bool:
-    """Send the go-ahead for a report ``preflight`` accepts; False without one."""
+def _preflight(process, preflight: Callable[[dict], None], stage: list) -> bool:
+    """Check the reader's report with ``preflight``; False without a report."""
     line = process.stdout.readline(_REPORT_BYTES)
     stage.append("host report read")
     try:
@@ -199,8 +203,8 @@ def _preflight(process, preflight: Callable[[dict], bytes], stage: list) -> bool
         return False
     if not isinstance(report, dict):
         return False
-    _send(process, preflight(report), last=True)
-    stage.append("go-ahead sent")
+    preflight(report)
+    stage.append("report accepted")
     return True
 
 
@@ -213,17 +217,18 @@ def stream_remote_file(
     refused_root: str,
     secret_values: tuple[str, ...] = (),
     stdin_payload: bytes | None = None,
-    preflight: Callable[[dict], bytes] | None = None,
+    preflight: Callable[[dict], None] | None = None,
 ) -> int:
     """Run a reader argv and write the decoded bytes to ``destination``.
 
     The bytes land in a temporary file beside the destination, which replaces
     the destination only after the whole file arrived. Returns the byte count.
 
-    ``stdin_payload`` is written to the reader first. With ``preflight``, the
-    reader's first stdout line is a JSON report on the file it opened;
-    ``preflight`` refuses by raising, or returns the bytes that tell the
-    reader to stream that same open file.
+    ``stdin_payload`` is the reader's whole input, written before anything
+    is read back. With ``preflight``, the reader's first stdout line is a
+    JSON report on the file it opened and checked, followed by that file's
+    stream; ``preflight`` refuses the report by raising, and no byte of the
+    stream is accepted before it passes.
     """
     destination = Path(destination)
     if not destination.parent.is_dir():
@@ -266,9 +271,13 @@ def stream_remote_file(
             timer = threading.Timer(COPY_TIMEOUT_SECONDS, expire)
             timer.start()
             try:
-                _send(process, stdin_payload, last=preflight is None)
+                # The reader's whole input, after which its stdin ends.
+                failure = _send(process, stdin_payload, last=True)
                 if stdin_payload is not None:
-                    stage.append("reader input sent")
+                    stage.append(
+                        f"reader input {failure}" if failure
+                        else "reader input sent and stdin closed"
+                    )
                 written = None
                 if preflight is None or _preflight(process, preflight, stage):
                     written = _decode_into(
