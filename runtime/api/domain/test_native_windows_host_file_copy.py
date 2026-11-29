@@ -104,6 +104,8 @@ def _powershell_transport() -> WindowsTransport:
     transport.secret_values = ()
     transport.admin_refusal = None
     transport.connection_prefix = lambda: []
+    # The real wrapper's command line, run locally as argv in place of SSH.
+    transport._ssh_argv = lambda script: WindowsTransport._ssh_argv(transport, script)[-1].split()
     return transport
 
 
