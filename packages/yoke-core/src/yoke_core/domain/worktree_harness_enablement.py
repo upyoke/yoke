@@ -50,7 +50,10 @@ def load_hook_enablement_contributions(
     root = Path(adapter_root).expanduser() if adapter_root else _default_adapter_root()
     manifest_root = root / "runtime" / "harness"
     if not manifest_root.is_dir():
-        return ()
+        raise FileNotFoundError(
+            f"harness manifests are missing: {manifest_root}; reinstall Yoke "
+            "so its install bundle carries runtime/harness, then re-prepare the lane."
+        )
 
     contributions: List[HookEnablementContribution] = []
     for manifest_path in sorted(manifest_root.glob("*/manifest.json")):
@@ -195,11 +198,15 @@ def _run_operation(
 
 
 def _default_adapter_root() -> Path:
-    """Find the checkout that owns this installed Yoke source."""
-    for parent in Path(__file__).resolve().parents:
-        if (parent / "runtime" / "harness").is_dir():
-            return parent
-    return Path(__file__).resolve().parents[5]
+    """The tree that ships the harness manifests.
+
+    A source checkout serves its own ``runtime/harness``; an installed Yoke
+    carries them in the yoke-core wheel's packaged install-bundle tree,
+    which is not an ancestor of this module.
+    """
+    from yoke_core.domain.install_bundle import server_tree_root
+
+    return server_tree_root()
 
 
 __all__ = [
