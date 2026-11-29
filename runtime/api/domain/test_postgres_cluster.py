@@ -204,6 +204,27 @@ def test_stop_uses_spec_stop_mode(monkeypatch, tmp_path):
     assert calls[0][calls[0].index("-m") + 1] == "immediate"
 
 
+@pytest.mark.parametrize(("stop_rc", "alive", "expected"), [(0, True, 0), (1, False, 0), (1, True, 1)])
+def test_stop_succeeds_only_once_the_postmaster_exits(monkeypatch, tmp_path, stop_rc, alive, expected):
+    spec = _spec(tmp_path)
+    spec.data_dir.mkdir(parents=True)
+    monkeypatch.setattr(postgres_cluster, "_run", lambda argv, **kw: _completed(returncode=stop_rc))
+    # A live postmaster that no longer answers must not count as stopped.
+    monkeypatch.setattr(postgres_cluster, "is_ready", lambda s: False)
+    monkeypatch.setattr(postgres_cluster, "is_running", lambda s: alive)
+    assert postgres_cluster.stop(spec) == expected
+
+
+def test_running_is_pg_ctl_status(monkeypatch, tmp_path):
+    spec = _spec(tmp_path)
+    assert not postgres_cluster.is_running(spec)
+    spec.data_dir.mkdir(parents=True)
+    calls = []
+    monkeypatch.setattr(postgres_cluster, "_run", lambda argv, **kw: calls.append(argv) or _completed(returncode=3))
+    assert not postgres_cluster.is_running(spec)
+    assert calls[0][-1] == "status" and calls[0][calls[0].index("-D") + 1] == str(spec.data_dir)
+
+
 def test_ensure_started_skips_start_when_ready(monkeypatch, tmp_path):
     spec = _spec(tmp_path)
     calls = []
@@ -260,6 +281,7 @@ def test_live_lifecycle_on_scratch_root():
     try:
         assert postgres_cluster.ensure_started(spec) == 0
         assert postgres_cluster.is_ready(spec)
+        assert postgres_cluster.is_running(spec)
         # Idempotent re-entry: no error, still ready.
         assert postgres_cluster.ensure_started(spec) == 0
         probe = postgres_cluster.psql(spec, "SELECT 1")
@@ -267,6 +289,7 @@ def test_live_lifecycle_on_scratch_root():
         assert probe.stdout.strip() == "1"
         assert postgres_cluster.stop(spec) == 0
         assert not postgres_cluster.is_ready(spec)
+        assert not postgres_cluster.is_running(spec)
     finally:
         postgres_cluster.destroy(spec)
         shutil.rmtree(scratch, ignore_errors=True)

@@ -128,16 +128,19 @@ def stop(spec: Optional[ClusterSpec] = None) -> Dict[str, Any]:
 def status(spec: Optional[ClusterSpec] = None) -> Dict[str, Any]:
     resolved = _spec_or_default(spec)
     try:
-        running = postgres_cluster.is_ready(resolved)
+        # Running is postmaster liveness; a live server may not accept connections yet.
+        running = postgres_cluster.is_running(resolved)
+        ready = running and postgres_cluster.is_ready(resolved)
     except FileNotFoundError as exc:
         raise _missing_binaries_error(exc) from exc
     payload: Dict[str, Any] = {
         "root": str(resolved.root),
         "initialized": (resolved.data_dir / "PG_VERSION").exists(),
         "running": running,
+        "ready": ready,
         "binaries": str(postgres_binaries.installed_bin_dir() or ""),
     }
-    if running:
+    if ready:
         payload["dsn"] = local_dsn(resolved)
     return payload
 
