@@ -119,7 +119,7 @@ def _raw_reader(transport, path, *, max_bytes):
         transport._ssh_argv(file_copy.BOOTSTRAP), input=frame.encode("ascii"),
         capture_output=True, timeout=120,
     )
-    return completed.stdout.decode("ascii"), completed.stderr.decode("utf-8", "replace")
+    return completed.stdout.decode("utf-8"), completed.stderr.decode("utf-8", "replace")
 
 
 @pytest.mark.windows

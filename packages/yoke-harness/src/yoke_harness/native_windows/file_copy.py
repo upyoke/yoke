@@ -110,7 +110,7 @@ if($s){{
 # The controller repeats these checks on the report; they gate every byte.
 # Paths compare ordinally, ignoring case, on both sides.
 function Test-YokeSame($a,$b){{[string]::Equals($a,$b,[StringComparison]::OrdinalIgnoreCase)}}
-function Get-YokePlain($v){{if(-not $v){{return $null}}; if($v.StartsWith('\\\\?\\UNC\\')){{return '\\\\'+$v.Substring(8)}}; if($v.StartsWith('\\\\?\\')){{return $v.Substring(4)}}; $v}}
+function Get-YokePlain($v){{if(-not $v){{return $null}}; if($v.StartsWith('\\\\?\\UNC\\',[StringComparison]::Ordinal)){{return '\\\\'+$v.Substring(8)}}; if($v.StartsWith('\\\\?\\',[StringComparison]::Ordinal)){{return $v.Substring(4)}}; $v}}
 function Test-YokeInside($c,$r){{if(-not $c -or -not $r){{return $false}}; $c=$c.TrimEnd('\\'); $r=$r.TrimEnd('\\'); (Test-YokeSame $c $r) -or $c.StartsWith($r+'\\',[StringComparison]::OrdinalIgnoreCase)}}
 $rootPlain=Get-YokePlain $report.root
 $refused=if($root -and -not ($report.root_state -eq 'absent' -or ($report.root_state -eq 'present' -and $rootPlain))){{'root unconfirmed'}}
@@ -169,7 +169,11 @@ def _plain(value):
 
 
 def _fold(path: str) -> str:
-    """Fold a path one character at a time, as .NET OrdinalIgnoreCase does."""
+    """Fold a path per character, like the reader's OrdinalIgnoreCase.
+
+    This matches ordinary letter case; it does not claim full Unicode parity
+    with .NET's invariant upper-casing table.
+    """
     return "".join(c.upper() if len(c.upper()) == 1 else c for c in path)
 
 

@@ -83,6 +83,8 @@ def test_paths_compare_ordinally_ignoring_case_like_the_reader():
     script = file_copy.reader_script(LOG, SCRATCH, MAX)
     assert "-ieq" not in script and "-ine" not in script
     assert script.count("[StringComparison]::OrdinalIgnoreCase") == 2
+    # The fixed Win32 prefixes compare exactly.
+    assert script.count("[StringComparison]::Ordinal)") == 2
 
 
 @pytest.mark.parametrize(
