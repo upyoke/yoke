@@ -74,8 +74,11 @@ def staging_administrator(control):
 
     The WSL Windows-host route stages as whatever its facts probe recorded.
     Native Windows stages as an administrator only under ``--elevated`` with a
-    verified administrator token; any other pairing refuses.
+    verified administrator token; any other pairing refuses. An administrator
+    token without ``--elevated`` refuses exactly as a short command does.
     """
+    if control.admin_refusal is not None:
+        raise control.admin_refusal
     admin = control.windows_facts["admin"]
     if control.os == "wsl" or admin is bool(control.elevated):
         return admin

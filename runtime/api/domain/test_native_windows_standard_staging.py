@@ -75,6 +75,18 @@ def test_native_staging_refuses_when_elevated_intent_and_token_differ(monkeypatc
     assert "--elevated" in error.value.recovery_hint and not touched
 
 
+def test_long_command_under_unrequested_grant_refuses_like_a_short_one(monkeypatch):
+    c, refusal = control(), HostControlLocalError(
+        code="native_windows_test_user_required", phase="host_facts_ssh",
+        detail="administrator token", recovery_hint="undo the grant",
+    )
+    c.windows_facts, c.admin_refusal = {"admin": True}, refusal
+    monkeypatch.setattr(admin_staging, "stage_script", lambda *a, **kw: pytest.fail("staged"))
+    with pytest.raises(HostControlLocalError) as error:
+        c._run("Write-Output 'public';" * 1000)
+    assert error.value is refusal
+
+
 @pytest.mark.parametrize("pending", [False, True])
 def test_staging_cleans_terminal_work_and_preserves_ambiguous_execution(monkeypatch, pending):
     c, calls = control(), []
