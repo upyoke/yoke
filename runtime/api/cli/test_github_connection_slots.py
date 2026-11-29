@@ -1,4 +1,4 @@
-"""Connection-isolated GitHub authorization, migration and helper selection."""
+"""Connection-isolated GitHub authorization and migration."""
 
 from runtime.api.cli.github_connection_slots_test_support import (
     configured as configured,
@@ -8,11 +8,9 @@ from runtime.api.cli.github_connection_slots_test_support import (
 
 import copy
 import json
-from pathlib import Path
 
 import pytest
 
-from yoke_cli.config import github_git_credential_helper as helper
 from yoke_cli.config import github_git_credential_store as store
 from yoke_cli.config import github_machine_profile, writer
 from yoke_contracts.machine_config import reader as machine_config
@@ -167,47 +165,6 @@ def test_new_connection_needs_no_profile_replacement(configured, monkeypatch):
     assert existing == {}
 
 
-@pytest.mark.parametrize(
-    "env,expected", [("stage", "stage"), ("prod-db-admin", "prod")]
-)
-def test_git_helper_reads_selected_credential(configured, monkeypatch, env, expected):
-    config, payload, a, b, a_path, b_path = configured
-    payload["connection_github"] = {"prod": a, "stage": b}
-    save(config, payload)
-    monkeypatch.setenv("YOKE_ENV", env)
-    paths = []
-    original = store.read_credential_document
-
-    def read(path):
-        paths.append(Path(path))
-        return original(path)
-
-    monkeypatch.setattr(store, "read_credential_document", read)
-    result = helper.access_token_for_git_request(
-        config,
-        {"protocol": "https", "host": "github.com"},
-        opener=lambda *args, **kwargs: pytest.fail("valid cache must not refresh"),
-    )
-    assert result["access_token"] == f"access-{expected}"
-    assert paths == [b_path if expected == "stage" else a_path]
-
-
-def test_helper_selects_registered_checkout(configured, tmp_path, monkeypatch):
-    config, payload, a, b, *_ = configured
-    checkout = tmp_path / "checkout"
-    checkout.mkdir()
-    payload["connection_github"] = {"prod": a, "stage": b}
-    payload["connection_projects"] = {
-        "stage": [{"checkout": str(checkout), "project_id": 1}]
-    }
-    save(config, payload)
-    monkeypatch.chdir(checkout)
-    result = helper.access_token_for_git_request(
-        config, {"protocol": "https", "host": "github.com"}
-    )
-    assert result["access_token"] == "access-stage"
-
-
 def test_validation_and_unknown_key_paths_are_slot_scoped(configured):
     _, payload, a, b, *_ = configured
     b = copy.deepcopy(b)
@@ -237,34 +194,6 @@ def test_network_permissions_include_every_slot_and_legacy(configured):
         "two.test",
         "legacy.test",
     }
-
-
-@pytest.mark.parametrize("override", [None, "prod"])
-def test_helper_checks_external_worktrees_primary_registration(
-    configured, tmp_path, monkeypatch, override
-):
-    config, payload, a, b, *_ = configured
-    primary = tmp_path / "primary"
-    gitdir = primary / ".git" / "worktrees" / "external"
-    gitdir.mkdir(parents=True)
-    (gitdir / "commondir").write_text("../..")
-    external = tmp_path / "external"
-    external.mkdir()
-    (external / ".git").write_text(f"gitdir: {gitdir}")
-    payload["connection_github"] = {"prod": a, "stage": b}
-    payload["connection_projects"] = {"stage": [{"checkout": str(primary), "project_id": 1}]}
-    save(config, payload)
-    monkeypatch.chdir(external)
-    fields = {"protocol": "https", "host": "github.com"}
-    if override:
-        monkeypatch.setenv("YOKE_ENV", override)
-        with pytest.raises(
-            store.GitHubCredentialStoreError,
-            match="checkout connection mismatch:.*connection 'stage'",
-        ):
-            helper.access_token_for_git_request(config, fields)
-    else:
-        assert helper.access_token_for_git_request(config, fields)["access_token"] == "access-stage"
 
 
 def test_cli_user_token_uses_checkout_connection(configured, tmp_path, monkeypatch):

@@ -24,7 +24,6 @@ def _installer(monkeypatch, runner, *, resolve_bin=True):
         )
     monkeypatch.setattr(installer, "_smoke_yoke", lambda _: "1.2.3")
     monkeypatch.setattr(installer, "_product_boundary_audit", lambda **_: None)
-    monkeypatch.setattr(installer, "_repair_credential_helper", lambda _: None)
     return module, installer
 
 

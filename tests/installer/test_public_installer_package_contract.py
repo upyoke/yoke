@@ -122,12 +122,6 @@ class _InstallPyRunner:
             return subprocess.CompletedProcess(
                 command, 0, json.dumps({"ok": True, "restarted": False}), ""
             )
-        if command[1:] == ["github", "credential-helper", "refresh", "--json"]:
-            # Every install.py completion calls this unconditionally; nothing
-            # is configured to repair on this fixture machine.
-            return subprocess.CompletedProcess(
-                command, 0, json.dumps({"configured": False, "repaired": False}), ""
-            )
         if command[1:] == ["status", "--json"]:
             status = {
                 "runtime": {

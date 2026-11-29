@@ -15,15 +15,7 @@ from runtime.api.cli.github_app_machine_security_test_support import (
     _refresh_opener,
 )
 from yoke_cli.config import github_git_credential_file as credential_file
-from yoke_cli.config import github_git_credentials, github_machine
-
-
-def _fail_helper_refresh(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        github_git_credentials,
-        "refresh_installed_helper",
-        lambda: (_ for _ in ()).throw(OSError("read-only package site")),
-    )
+from yoke_cli.config import github_machine
 
 
 def test_status_marks_live_failure_as_cached_and_not_ready(
@@ -33,7 +25,6 @@ def test_status_marks_live_failure_as_cached_and_not_ready(
     config, _credential = _configured_machine(tmp_path, monkeypatch)
     # A config other users can read cannot back a token read on any OS.
     share_with_other_users(config)
-    _fail_helper_refresh(monkeypatch)
 
     def unavailable(request, timeout):
         raise urllib.error.HTTPError(
@@ -63,17 +54,13 @@ def test_status_marks_live_failure_as_cached_and_not_ready(
     assert report["access"]["snapshot_source"] == "cached"
     assert report["access"]["repo_listing_ok"] is False
     assert report["access"]["org_listing_ok"] is False
-    assert "github_git_helper_upgrade_pending" in {
-        item["code"] for item in report["issues"]
-    }
 
 
-def test_status_keeps_helper_warning_when_token_refresh_fails(
+def test_status_reports_token_unavailable_when_token_refresh_fails(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     config, _credential = _configured_machine(tmp_path, monkeypatch)
-    _fail_helper_refresh(monkeypatch)
 
     def refused(request, timeout):
         raise urllib.error.HTTPError(
@@ -91,9 +78,8 @@ def test_status_keeps_helper_warning_when_token_refresh_fails(
         token_opener=refused,
     )
 
-    assert {item["code"] for item in report["issues"]} >= {
-        "github_user_token_unavailable",
-        "github_git_helper_upgrade_pending",
+    assert "github_user_token_unavailable" in {
+        item["code"] for item in report["issues"]
     }
 
 
@@ -141,24 +127,6 @@ def test_offline_status_does_not_take_a_contended_machine_lock(
     report = github_machine.status(config_path=config, check=False)
 
     assert report["configured"] is True
-
-
-def test_offline_status_does_not_republish_the_helper_bundle(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    config, _credential = _configured_machine(tmp_path, monkeypatch)
-    calls: list[str] = []
-    monkeypatch.setattr(
-        github_git_credentials,
-        "refresh_installed_helper",
-        lambda: calls.append("refresh") or True,
-    )
-
-    report = github_machine.status(config_path=config, check=False)
-
-    assert report["identity"]["checked"] is False
-    assert calls == []
 
 
 def test_suspended_installation_is_not_misreported_as_missing_permissions(

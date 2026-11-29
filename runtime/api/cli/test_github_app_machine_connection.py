@@ -157,7 +157,6 @@ def test_status_uses_cached_access_and_disconnect_removes_only_local_auth(
         "config_path": str(config),
         "credential_removed": True,
         "credential_cleanup_pending": False,
-        "repo_helpers_removed": 0,
         "github_app_uninstalled": False,
         "issues": [],
     }

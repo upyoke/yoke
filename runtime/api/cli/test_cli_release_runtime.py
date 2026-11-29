@@ -215,8 +215,8 @@ def test_installer_activates_candidate_with_the_candidates_own_runtime(
     monkeypatch.setattr(installer.subprocess, "run", run)
     monkeypatch.setattr(
         installer,
-        "_install_qualified_candidate",
-        lambda command, env, generation: subprocess.CompletedProcess(command, 0, "", ""),
+        "_run_candidate_uv",
+        lambda command, env: subprocess.CompletedProcess(command, 0, "", ""),
     )
     command = ["uv", "tool", "install", "yoke-cli==2.0"]
     result = installer._install_candidate(command, {}, root, generation, "2.0")
@@ -250,8 +250,6 @@ def test_real_installer_runner_isolates_uv_and_activates_candidate(
             output = str(tmp_path / "tools")
         elif command == ["uv", "tool", "dir", "--bin"]:
             output = str(tmp_path / "bin")
-        elif command[3:4] == [installer.HELPER_SOURCE_CHECK]:
-            output = '{"checked": 19, "unsafe_permissions": [], "refusal": null}'
         return subprocess.CompletedProcess(command, 0, output, "")
 
     monkeypatch.setattr(installer.subprocess, "run", run)

@@ -11,7 +11,6 @@ from types import SimpleNamespace
 import pytest
 
 from yoke_cli.config import github_git_credential_file as credential_file
-from yoke_cli.config import github_git_credential_helper as git_helper
 from yoke_cli.config import github_git_credential_store as store
 from yoke_cli.config import github_local_user_access, github_machine_operation
 from yoke_contracts.machine_config import reader as machine_config
@@ -66,9 +65,8 @@ def test_concurrent_valid_git_and_local_reads_ignore_held_locks(tmp_path, monkey
             for _ in range(2):
                 futures.append(
                     pool.submit(
-                        git_helper.access_token_for_git_request,
+                        store.access_token_from_machine_config,
                         config,
-                        {"protocol": "https", "host": "github.com"},
                         opener=refuse,
                     )
                 )
