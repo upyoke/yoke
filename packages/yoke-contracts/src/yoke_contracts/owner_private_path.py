@@ -1,10 +1,12 @@
 """Cross-platform owner-private local path validation and atomic writes."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import stat
 import tempfile
+from typing import Iterable, Iterator
 
 if __package__:
     from yoke_contracts import windows_private_directory, windows_others_unwritable_directory
@@ -141,6 +143,33 @@ def write_owner_private(path: str | Path, data: str | bytes) -> None:
         temporary.unlink(missing_ok=True)
 
 
+@contextmanager
+def keep_owner_private(paths: Iterable[str | Path]) -> Iterator[None]:
+    """Keep files that are owner-private now owner-private after the block.
+
+    For a child process that replaces its own private file with default
+    permissions on every run. Permissions are restored in place, so the
+    content the child wrote is kept. A file that was not private stays as it
+    was; one that cannot be made private again raises a named OSError.
+    """
+    private = [Path(path) for path in paths if is_owner_private_file(path)]
+    try:
+        yield
+    finally:
+        for selected in private:
+            if not selected.is_file() or selected.is_symlink() or is_owner_private_file(selected):
+                continue
+            try:
+                if _WINDOWS_PERMISSIONS:
+                    windows_private_directory.make_private_file(selected)
+                else:
+                    os.chmod(selected, 0o600)
+            except OSError as exc:
+                raise OSError(f"owner_private_restore_failed: {selected} lost its owner-only permissions and could not be made private again ({exc}); restrict it to your account, then rerun") from exc
+            if not is_owner_private_file(selected):
+                raise OSError(f"owner_private_restore_failed: {selected} lost its owner-only permissions and is still readable by others; restrict it to your account, then rerun")
+
+
 def create_owner_private_temporary(
     *, prefix: str, suffix: str, directory: str | Path | None = None,
 ) -> tuple[int, Path]:
@@ -168,4 +197,4 @@ def create_owner_private_temporary(
 __all__ = ["posix_uid", "is_current_user_owned_path", "is_others_unwritable_directory", "is_others_unwritable_file",
            "is_owner_private_file", "is_owner_private_directory",
            "create_owner_private_directory", "create_owner_private_temporary",
-           "write_owner_private"]
+           "keep_owner_private", "write_owner_private"]

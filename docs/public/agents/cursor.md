@@ -74,6 +74,8 @@ Cursor decides whether an agent command runs unprompted at three layers. Two are
 | Network sandbox | `.cursor/sandbox.json` → `networkPolicy` | Yoke installs and merges its region |
 | Approval / execution mode | `~/.cursor/cli-config.json` → `approvalMode`, `sandbox.mode` | Yoke setup always sets unattended values |
 
+`cursor-agent` rewrites `~/.cursor/cli-config.json` with default permissions every time it runs, even for `--version`. Cursor also keeps its sign-in cache in that file, so Yoke writes it owner-only. When Yoke runs `cursor-agent` itself (the sign-in check in setup and doctor, and the relay's version probe), it restores owner-only permissions afterwards if the file had them before. If it cannot, the check reports `owner_private_restore_failed`. Your own Cursor chats rewrite the file outside Yoke, and Yoke does not change their permissions.
+
 **Recommended posture: zero prompts.** Set Execution mode to **Run Everything**. That matches how Yoke machines already run every other harness, and the rationale is the same: Yoke owns enforcement through its `PreToolUse` hook chain and lint fleet, so a harness approval prompt is redundant friction rather than a safety layer. Hooks keep firing in this mode — a hook deny holds even under `--force`.
 
 Confirm your chosen mode on the first session of a new machine: run one network-touching `yoke` read and check that it completes with no prompt **and** that hook telemetry recorded the call. `yoke doctor` reports the machine-level posture it can see (`HC-harness-unattended-posture`) and names the missing setting. The session check reads config for `cursor-cli`.

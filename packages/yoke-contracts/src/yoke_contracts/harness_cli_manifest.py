@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import os
+from pathlib import Path
 import shlex
 
 from yoke_contracts.executor_labels import CANONICAL_HARNESS_IDS
+from yoke_contracts.harness_unattended_posture import CURSOR_CLI_CONFIG_PATH
 from yoke_contracts.watch_cli_forms import WATCHER_MAX_DURATION_SECONDS
 
 CLAUDE_AGENTS_MINIMUM_VERSION = "2.1.281"
@@ -49,6 +51,12 @@ class HarnessCliManifest:
     vscode_surface_id: str = ""
     vscode_binary_patterns: tuple[str, ...] = ()
     windows_vscode_binary_patterns: tuple[str, ...] = ()
+    #: Private files the CLI replaces with default permissions on every run,
+    #: even for ``--version``; Yoke's own probes keep them private.
+    private_config_files: tuple[str, ...] = ()
+
+    def private_config_paths(self) -> tuple[Path, ...]:
+        return tuple(Path(path).expanduser() for path in self.private_config_files)
 
     def vscode_binaries_for_platform(self, *, windows: bool | None = None) -> tuple[str, ...]:
         native = os.name == "nt" if windows is None else windows
@@ -194,6 +202,7 @@ HARNESS_CLI_MANIFESTS = (
         ),
         auth_args=("status", "--format", "json"),
         auth_signed_in_key="isAuthenticated",
+        private_config_files=(CURSOR_CLI_CONFIG_PATH,),
         background_time_limit=(
             "Designed deferral: no equivalent unattended background time limit "
             "is documented for Cursor CLI print mode. No Claude timeout "

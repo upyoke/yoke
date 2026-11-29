@@ -46,7 +46,7 @@ def test_owner_private_path_exports_only_file_validator() -> None:
     assert {"posix_uid", "is_current_user_owned_path", "is_others_unwritable_directory", "is_others_unwritable_file",
             "is_owner_private_file", "is_owner_private_directory",
             "create_owner_private_directory", "create_owner_private_temporary",
-            "write_owner_private"} == set(owner_private_path.__all__)
+            "keep_owner_private", "write_owner_private"} == set(owner_private_path.__all__)
 
 
 @pytest.mark.windows
@@ -189,3 +189,60 @@ def test_private_temporary_refusal_removes_the_file(
             prefix="log-", suffix=".log", directory=tmp_path,
         )
     assert list(tmp_path.iterdir()) == []
+
+
+def _rewrite_with_default_permissions(path: Path, content: str) -> None:
+    """Replace a file the way Cursor does: a new file, default permissions."""
+    replacement = path.with_name(path.name + ".new")
+    replacement.write_text(content, encoding="utf-8")
+    replacement.chmod(0o644)
+    os.replace(replacement, path)
+
+
+@pytest.mark.posix_only(reason='POSIX mode bits do not model DACLs')
+def test_keep_owner_private_restores_a_rewritten_private_file(tmp_path: Path) -> None:
+    private = tmp_path / "cli-config.json"
+    private.write_text("{}", encoding="utf-8")
+    private.chmod(0o600)
+    shared = tmp_path / "shared.json"
+    shared.write_text("{}", encoding="utf-8")
+    shared.chmod(0o644)
+
+    with owner_private_path.keep_owner_private([private, shared, tmp_path / "absent.json"]):
+        _rewrite_with_default_permissions(private, '{"written": "by child"}')
+
+    assert owner_private_path.is_owner_private_file(private)
+    assert private.read_text(encoding="utf-8") == '{"written": "by child"}'
+    assert not owner_private_path.is_owner_private_file(shared)
+
+
+@pytest.mark.posix_only(reason='POSIX mode bits do not model DACLs')
+def test_keep_owner_private_names_a_failed_restore(monkeypatch, tmp_path: Path) -> None:
+    private = tmp_path / "cli-config.json"
+    private.write_text("{}", encoding="utf-8")
+    private.chmod(0o600)
+
+    def refuse(*_args, **_kwargs):
+        raise PermissionError("denied")
+
+    with pytest.raises(OSError, match="owner_private_restore_failed: .*cli-config.json"):
+        with owner_private_path.keep_owner_private([private]):
+            _rewrite_with_default_permissions(private, "{}")
+            monkeypatch.setattr(os, "chmod", refuse)
+
+
+@pytest.mark.windows
+def test_windows_keep_owner_private_restores_the_dacl(monkeypatch, tmp_path: Path) -> None:
+    path = tmp_path / "cli-config.json"
+    path.write_text("{}", encoding="utf-8")
+    state = {"private": True}
+    monkeypatch.setattr(owner_private_path, "_WINDOWS_PERMISSIONS", True)
+    monkeypatch.setattr(owner_private_path.windows_private_directory, "is_private_file",
+                        lambda selected: state["private"])
+    monkeypatch.setattr(owner_private_path.windows_private_directory, "make_private_file",
+                        lambda selected: state.update(private=True))
+
+    with owner_private_path.keep_owner_private([path]):
+        state["private"] = False
+
+    assert state["private"] is True

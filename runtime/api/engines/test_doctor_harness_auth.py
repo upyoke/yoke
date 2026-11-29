@@ -7,16 +7,21 @@ WARN names the command and how it failed instead of prescribing re-login.
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import os
+from pathlib import Path
 import subprocess
 
 import pytest
 
+from yoke_contracts import owner_private_path
 from yoke_contracts.harness_cli_manifest import harness_cli_manifest
 from yoke_core.engines import doctor_install
 
 CLAUDE = harness_cli_manifest("claude-code")
 CODEX = harness_cli_manifest("codex")
+CURSOR = harness_cli_manifest("cursor")
 ACCOUNT = {"loggedIn": True, "email": "person@example.com"}
 
 
@@ -117,3 +122,28 @@ def test_a_status_without_a_document_answers_by_exit_code(monkeypatch):
     assert "`/bin/codex login`" in detail and "exited 1" in detail
     probe(monkeypatch, 124, "", "timeout after 5s")
     assert "timed out" in doctor_install.harness_auth(CODEX, "/bin/codex")[1]
+
+
+@pytest.mark.posix_only(reason="POSIX mode bits do not model DACLs")
+def test_the_cursor_probe_keeps_a_private_config_private(monkeypatch, tmp_path):
+    config = tmp_path / "cli-config.json"
+    config.write_text('{"approvalMode": "unrestricted"}', encoding="utf-8")
+    config.chmod(0o600)
+    cursor = dataclasses.replace(CURSOR, private_config_files=(str(config),))
+
+    def cursor_status(argv, **_kwargs):
+        # cursor-agent replaces its config with default permissions on every run.
+        replacement = tmp_path / "cli-config.json.new"
+        replacement.write_text('{"approvalMode": "unrestricted", "hints": true}', encoding="utf-8")
+        replacement.chmod(0o644)
+        os.replace(replacement, config)
+        return subprocess.CompletedProcess(argv, 0, json.dumps({"isAuthenticated": True}), "")
+
+    monkeypatch.setattr(doctor_install, "_run", cursor_status)
+    assert doctor_install.harness_auth(cursor, "/bin/cursor-agent") == (True, "cursor-agent is signed in.")
+    assert owner_private_path.is_owner_private_file(config)
+    assert json.loads(config.read_text(encoding="utf-8"))["hints"] is True
+
+
+def test_cursor_names_its_private_config():
+    assert CURSOR.private_config_paths() == (Path("~/.cursor/cli-config.json").expanduser(),)

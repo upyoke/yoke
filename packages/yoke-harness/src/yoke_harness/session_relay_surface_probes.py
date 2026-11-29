@@ -13,8 +13,9 @@ import time
 from typing import Callable, Sequence
 
 from yoke_contracts.harness_cli_manifest import (
-    VSCODE_CLI_BY_SURFACE, harness_cli_probe_commands, harness_vscode_surfaces,
+    HARNESS_CLI_MANIFESTS, VSCODE_CLI_BY_SURFACE, harness_cli_probe_commands, harness_vscode_surfaces,
 )
+from yoke_contracts.owner_private_path import keep_owner_private
 from yoke_contracts.path_harness_clis import (
     ResolvedNativeCli, resolve_native_cli_source, resolve_vscode_extension_cli,
 )
@@ -100,15 +101,13 @@ def probe_cli_surface(
             f"executable {command[0]!r} was not found",
             observed_at,
         )
+    private = next((m.private_config_paths() for m in HARNESS_CLI_MANIFESTS if m.surface_id == surface), ())
     try:
-        completed = runner(
-            [executable, *command[1:]],
-            env=strip_relay_owned_python_state(),
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
+        with keep_owner_private(private):
+            completed = runner(
+                [executable, *command[1:]], env=strip_relay_owned_python_state(),
+                capture_output=True, text=True, timeout=timeout, check=False,
+            )
     except subprocess.TimeoutExpired:
         return SurfaceProbeResult(
             surface,
