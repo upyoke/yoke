@@ -166,3 +166,29 @@ def test_other_platforms_read_the_checkout_settings_in_place(tmp_path: Path) -> 
     (source / ".claude/settings.local.json").write_text("{}", encoding="utf-8")
     assert prepare_worktree_harnesses(str(source), str(target), adapter_root=str(adapter_root)) == ()
     assert not (target / ".claude/settings.local.json").exists()
+
+
+def test_an_installed_yoke_finds_the_packaged_manifests(tmp_path: Path, monkeypatch) -> None:
+    """A wheel install keeps runtime/harness inside its packaged bundle tree."""
+    import sys
+
+    from yoke_core.domain import install_bundle, worktree_harness_enablement
+
+    packaged = tmp_path / "site-packages" / "yoke_core" / "install_bundle_tree"
+    _claude_manifest(packaged, [sys.platform])
+    monkeypatch.delenv("YOKE_SERVER_TREE_ROOT", raising=False)
+    monkeypatch.setattr(install_bundle, "source_checkout_root", lambda _file: None)
+    monkeypatch.setattr(install_bundle, "packaged_tree_root", lambda: packaged)
+    source, target = tmp_path / "checkout", tmp_path / "lane"
+    (source / ".claude").mkdir(parents=True)
+    (source / ".claude" / "settings.local.json").write_text('{"permissions": {}}\n')
+    target.mkdir()
+
+    [report] = worktree_harness_enablement.prepare_worktree_harnesses(str(source), str(target))
+
+    assert report.harness_id == "claude-code"
+    assert (target / ".claude" / "settings.local.json").read_text() == '{"permissions": {}}\n'
+
+
+def test_a_root_without_adapters_contributes_nothing(tmp_path: Path) -> None:
+    assert prepare_worktree_harnesses(str(tmp_path), str(tmp_path), adapter_root=str(tmp_path)) == ()

@@ -8,12 +8,14 @@ alone, and one that is already gone needs nothing. Run twice, it is a no-op.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.filesystem_safety import atomic_replace_bytes
+from yoke_contracts.owner_private_path import write_owner_private
 from yoke_contracts.platform_links import is_link, remove_link
 from yoke_contracts.codex_config_posture import (
     remove_top_level_key,
@@ -26,6 +28,7 @@ from yoke_contracts.harness_unattended_posture import (
     CODEX_PROJECTS_TABLE,
     CODEX_TRUST_LEVEL,
     CODEX_TRUST_LEVEL_KEY,
+    cursor_config_path,
 )
 
 _MISSING = object()
@@ -255,9 +258,29 @@ def _left_alone(target: Path, dotted: str, current: Any) -> str:
 
 
 def _replace(target: Path, text: str) -> None:
-    # Keeps the file's own mode and, on Windows, its owner-only access list:
-    # these files can hold a person's auth cache (Cursor's cli-config.json).
+    # Cursor's cli-config.json holds its auth cache: revert it through the
+    # owner-private writer, as the posture install writes it. Other settings
+    # files keep their own mode and Windows access list.
+    if _is_cursor_config(target):
+        write_owner_private(target, text)
+        return
     atomic_replace_bytes(target, text.encode("utf-8"))
+
+
+def _is_cursor_config(target: Path) -> bool:
+    # The canonical path decides first, so an alias inspection that fails
+    # cannot send Cursor's auth cache to the generic writer.
+    canonical = cursor_config_path()
+    if _normalized(target) == _normalized(canonical):
+        return True
+    try:
+        return os.path.samefile(target, canonical)
+    except OSError:
+        return False
+
+
+def _normalized(path: Path) -> str:
+    return os.path.normcase(os.path.abspath(path))
 
 
 __all__ = ["revert_recorded", "revert_entry"]

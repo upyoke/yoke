@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from yoke_contracts import harness_settings_ledger as ledger
-from yoke_contracts.filesystem_safety import atomic_replace_bytes
+from yoke_contracts.owner_private_path import write_owner_private
 from yoke_contracts.harness_unattended_posture import (
     CURSOR_APPROVAL_MODE,
     CURSOR_APPROVAL_MODE_KEY,
@@ -75,11 +75,11 @@ def configure_cursor_unattended_posture(
     actions: List[str] = []
     if record["set_keys"]:
         try:
-            # Keeps the file's own mode and Windows owner-only access list:
-            # Cursor keeps its auth cache in this file.
-            atomic_replace_bytes(
-                target, (json.dumps(updated, indent=2) + "\n").encode("utf-8")
-            )
+            # Cursor keeps its auth cache in this file, so it is written
+            # owner-private (0600, or a protected owner-only DACL) whatever
+            # the existing permissions read as; a write that cannot be made
+            # private is refused and the file is left as it was.
+            write_owner_private(target, json.dumps(updated, indent=2) + "\n")
         except OSError as exc:
             return [f"cursor: {target} could not be updated ({exc})"]
         actions.append(
