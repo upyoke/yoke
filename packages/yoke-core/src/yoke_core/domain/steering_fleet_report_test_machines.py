@@ -51,7 +51,12 @@ class QueuedWalk(NamedTuple):
 
 
 def read_queue(conn: Any) -> list[QueuedWalk]:
-    """The one Test Machine queue, oldest waiter first."""
+    """The one Test Machine queue, oldest waiter first.
+
+    A session's hold-over (``qa_host_holdover``) keeps its host for a short
+    while and is no wait, so it is left out.
+    """
+    from yoke_core.domain.qa_host_holdover import holdover_view
     from yoke_core.domain.qa_host_queue import (
         position_text,
         queue_entries,
@@ -69,6 +74,11 @@ def read_queue(conn: Any) -> list[QueuedWalk]:
             str(entry["queued_at"]),
         )
         for entry in queue_entries(conn)
+        if entry["execution_id"]
+        or not all(
+            holdover_view(conn, machine, str(entry["session_id"]))
+            for machine in entry["test_machines"]
+        )
     ]
 
 
