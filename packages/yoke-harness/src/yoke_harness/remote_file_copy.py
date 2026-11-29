@@ -282,19 +282,20 @@ def stream_remote_file(
                 process.kill()
                 raise
             finally:
-                timer.cancel()
                 if process.stdin is not None:
                     try:
                         process.stdin.close()
                     except OSError:
                         pass
+                # The deadline covers the reader's exit, not only its stream.
                 returncode = process.wait()
+                timer.cancel()
             stderr.seek(0)
             diagnostic = bounded_machine_qa_diagnostic(
                 stderr.read().decode("utf-8", errors="backslashreplace"),
                 secret_values,
             )
-        if returncode == 0 and written is not None:
+        if returncode == 0 and written is not None and not expired:
             os.replace(temporary, destination)
             return written
     finally:

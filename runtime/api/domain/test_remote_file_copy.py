@@ -173,6 +173,20 @@ def test_timeout_stops_the_copy(tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == []
 
 
+@pytest.mark.posix_only(reason="runs /bin/sh to emulate an SSH file stream")
+def test_deadline_holds_until_the_reader_exits(tmp_path, monkeypatch):
+    # The whole stream arrives, but the reader outlives the deadline.
+    monkeypatch.setattr(remote_file_copy, "COPY_TIMEOUT_SECONDS", 0.5)
+    destination = tmp_path / "out.bin"
+    destination.write_bytes(b"earlier copy")
+    with pytest.raises(HostCopyRefused) as caught:
+        _stream("printf eW9rZQ==; exec >&-; sleep 5", destination)
+    assert caught.value.code == "host_copy_timed_out"
+    assert "the controller reached stream end with 4 bytes received" in str(caught.value)
+    assert destination.read_bytes() == b"earlier copy"
+    assert [p.name for p in tmp_path.iterdir()] == ["out.bin"]
+
+
 def test_unusable_destination_is_refused_before_connecting(tmp_path):
     for destination in (tmp_path / "missing" / "out.bin", tmp_path):
         with pytest.raises(HostCopyRefused) as caught:
