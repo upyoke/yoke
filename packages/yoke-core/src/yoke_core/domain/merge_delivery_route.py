@@ -66,11 +66,11 @@ def resolve(
     route = str(policy.get("route") or "unreadable")
     reason = str(policy.get("reason") or "")
     if per_item_review:
-        review, why = True, "review was requested with --pr"
+        why = "review was requested with --pr"
     elif always:
-        review, why = True, f"{REVIEW_SETTING}=true in .yoke/project.config"
+        why = f"{REVIEW_SETTING}=true in .yoke/project.config"
     elif route == "review":
-        review, why = True, reason
+        why = reason
     else:
         return DeliveryRoute(False, f"direct push: {reason}")
     if policy.get("sign_in") == _APP_SIGN_IN:

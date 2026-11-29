@@ -323,7 +323,7 @@ def test_delayed_pr_close_outs_do_not_share_the_last_items_merge(
     monkeypatch.setattr(queue, "repoint_to_landing_carrier", lambda *_a, **_kw: "")
     monkeypatch.setattr(queue, "stamp_merged_at", lambda *_a, **_kw: None)
     monkeypatch.setattr(queue, "fast_forward_main_checkout", lambda *_a: "")
-    for pr_num, (head, merge) in list(landings.items())[:3]:
+    for pr_num, (head, landed_merge) in list(landings.items())[:3]:
         result = queue.record_landing(
             MergeContext(
                 args=MergeArgs(branch=f"feature-{pr_num}", target="main"),
@@ -335,7 +335,7 @@ def test_delayed_pr_close_outs_do_not_share_the_last_items_merge(
             resolve_landed_head=lambda _item, head=head: (head, ""),
         )
         assert not result.ci_evidence_refusal(pr_num)
-        assert result.merge_sha == records[-1].merge_sha == merge
+        assert result.merge_sha == records[-1].merge_sha == landed_merge
         assert result.receipt_commit_sha == head
         assert result.merge_sha != final_merge
     assert len({receipt.merge_sha for receipt in records}) == 3

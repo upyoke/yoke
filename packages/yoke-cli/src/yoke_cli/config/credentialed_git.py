@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import subprocess
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from typing import Any, Iterator, Mapping, Sequence
 
 from yoke_cli.config import credentialed_git_attribution as attribution
