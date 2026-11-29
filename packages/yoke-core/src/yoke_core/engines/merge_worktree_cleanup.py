@@ -66,7 +66,11 @@ def _post_merge_cleanup(
         candidate.stdout.strip() if candidate.returncode == 0 else ctx.args.source_sha
     )
     try:
-        remote_sha = verified_target_sha(ctx.repo_root, ctx.args.target, candidate_sha)
+        # A review landing is proven by the commit the host landed, which a
+        # squash or rebase merge does not make a descendant of the lane.
+        remote_sha = verified_target_sha(
+            ctx.repo_root, ctx.args.target, ctx.review_landed_sha or candidate_sha
+        )
     except LandingUnverified as exc:
         _print(str(exc), err=True)
         _emit_merge_event(

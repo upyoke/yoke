@@ -111,14 +111,19 @@ def merge_reaches_github(
 ) -> bool:
     """Whether this merge needs GitHub at all, and so needs admitting.
 
-    A pull-request merge always does. A direct merge does once it is a
-    standalone landing in a checkout that has a remote, because that boundary
-    publishes the base branch and then proves the pushed commit's checks; with
-    no remote or no active App binding the merge needs no App admission.
-    Issue-mirroring mode is independent of this repository connectivity.
+    A review landing does when the Yoke GitHub App opens its request; one
+    opened with the developer's ``gh`` or ``glab`` never touches the App. A
+    direct merge does once it is a standalone landing in a checkout that has
+    a remote, because that boundary publishes the base branch and then
+    proves the pushed commit's checks; with no remote or no active App
+    binding the merge needs no App admission. Issue-mirroring mode is
+    independent of this repository connectivity.
     """
     if not local_merge:
-        return True
+        from yoke_contracts.runtime_ports.credentialed_git import get_credentialed_git
+
+        kind = get_credentialed_git().review_sign_in(repo_root).get("kind")
+        return git.has_remote(repo_root) and kind == "yoke-app"
     if not standalone:
         return False
     return git.has_remote(repo_root) and github_merge_enabled(project)

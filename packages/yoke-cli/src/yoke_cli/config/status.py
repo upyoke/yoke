@@ -118,6 +118,11 @@ def build_status(
         check_reachability=check_reachability,
     )
     issues.extend(server.pop("issues"))
+    from yoke_cli.config.status_repository import repository_status
+
+    repository = repository_status(selected_repo, check_reachability=check_reachability)
+    if set_up:
+        issues.extend(repository.pop("issues"))
     env = ambient_env_status()
     ok = not any(issue["severity"] == "error" for issue in issues)
     owner_only = is_owner_private_file(selected_path)
@@ -135,6 +140,7 @@ def build_status(
             "runtime": runtime,
             "db": db,
             "server": server,
+            "repository": {k: v for k, v in repository.items() if k != "issues"},
             "ambient_env": env,
             "native_preflight": native_facts,
         }

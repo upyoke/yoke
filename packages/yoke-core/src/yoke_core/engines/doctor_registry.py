@@ -31,6 +31,7 @@ from yoke_core.engines.doctor_hc_branch_protection import (
     hc_branch_protection_required_check,
 )  # noqa: F401
 from yoke_core.engines.doctor_hc_merge_queue import hc_merge_queue_binding  # noqa: F401
+from yoke_core.engines.doctor_hc_repository_review import hc_repository_review_access  # noqa: F401
 from yoke_core.engines.doctor_hc_projects_ci import hc_projects_ci_workflow_configured  # noqa: F401
 from yoke_core.engines.doctor_hc_ci_workflow_resolves import (
     hc_ci_workflow_declaration_resolves,
@@ -323,6 +324,7 @@ HEALTH_CHECKS: list[HealthCheck] = [
     HealthCheck("wrong-repo-issues", "Wrong-repo GitHub issues", hc_wrong_repo_issues, github_dependent=True),
     HealthCheck("branch-protection-required-check", "Branch protection required check", hc_branch_protection_required_check, github_dependent=True),
     HealthCheck("merge-queue-binding", "Merge queue binding", hc_merge_queue_binding, github_dependent=True),
+    HealthCheck("repository-review-access", "Repository review access", hc_repository_review_access),
     HealthCheck("projects-ci-workflow-configured", "Per-project CI workflow capability", hc_projects_ci_workflow_configured),
     HealthCheck("projects-ci-workflow-resolves", "Declared CI workflow resolves in checkout", hc_ci_workflow_declaration_resolves),  # noqa: E501
     HealthCheck("project-verification-configured", "Project has a test command or merge policy", hc_project_verification_configured),  # noqa: E501

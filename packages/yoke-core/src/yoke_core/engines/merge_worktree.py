@@ -58,11 +58,7 @@ from yoke_core.engines.merge_worktree_execute import (  # noqa: F401
 )
 from yoke_core.engines.merge_worktree_post import (  # noqa: F401
     do_local_merge,
-    _current_origin_target_sha,
-    _ensure_target_pushed,
-    _discover_existing_pr,
-    do_pr_merge,
-    _wait_for_ci,
+    do_review_landing,
     _post_merge_cleanup,
     _sync_local_target,
     _schema_refresh,

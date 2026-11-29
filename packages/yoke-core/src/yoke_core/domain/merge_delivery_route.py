@@ -14,8 +14,10 @@ guess either way: the push is safe because a host refusal changes nothing
 locally and names the ways forward. Yoke never switches a refused push to
 review on its own.
 
-Review opens a pull request through the Yoke GitHub App, so a review the
-App cannot reach is refused with the person's options instead.
+Review opens a pull or merge request on the sign-in the repository
+selects: the Yoke GitHub App, the developer's ``gh``, or the developer's
+``glab``. A review none of them reaches is refused with the person's
+options instead, and nothing changes.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ from yoke_contracts.project_contract.file_line_policy import read_project_config
 from yoke_contracts.runtime_ports.credentialed_git import get_credentialed_git
 
 REVIEW_SETTING = "always_send_to_review"
-_APP_SIGN_IN = "yoke-app"
+_REVIEW_SIGN_INS = ("yoke-app", "gh", "glab")
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,11 @@ def _always_review(repo_root: str) -> tuple[bool, str]:
     )
 
 
+def always_send_to_review(repo_root: str) -> bool:
+    """Whether the checkout's private settings send every landing to review."""
+    return _always_review(repo_root)[0]
+
+
 def resolve(
     repo_root: str,
     target: str,
@@ -73,19 +80,19 @@ def resolve(
         why = reason
     else:
         return DeliveryRoute(False, f"direct push: {reason}")
-    if policy.get("sign_in") == _APP_SIGN_IN:
-        return DeliveryRoute(True, f"review: {why}")
+    if policy.get("sign_in") in _REVIEW_SIGN_INS:
+        return DeliveryRoute(True, f"review: {why} (through {policy['sign_in']})")
     return DeliveryRoute(
         True,
         f"review: {why}",
         refusal=(
             f"review_route_unavailable: landing on {target} goes to review ({why}), "
-            "and Yoke opens reviews through its GitHub App, which does not reach "
-            "this repository. Nothing changed. Open a pull or merge request with "
-            "`gh pr create` or `glab mr create`, or merge it on the host yourself, "
-            f"then rerun `{resume_command}`."
+            "and no Yoke GitHub App, `gh` or `glab` sign-in here reaches this "
+            "repository. Nothing changed. Install `gh` (GitHub) or `glab` (GitLab) "
+            "and sign in, or merge it on the host yourself, then rerun "
+            f"`{resume_command}`."
         ),
     )
 
 
-__all__ = ["DeliveryRoute", "REVIEW_SETTING", "resolve"]
+__all__ = ["DeliveryRoute", "REVIEW_SETTING", "always_send_to_review", "resolve"]

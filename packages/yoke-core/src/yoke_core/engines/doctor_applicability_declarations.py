@@ -76,7 +76,7 @@ _EXT_VPS = CheckApplicability(
 
 
 _SHAPES = (
-    (_LOCAL_SRC, ("windows-mount-checkout",)),
+    (_LOCAL_SRC, ("repository-review-access", "windows-mount-checkout")),
     (_LOCAL, ("wsl-systemd",)),
     (
         _DB,

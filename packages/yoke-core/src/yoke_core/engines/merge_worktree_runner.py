@@ -13,6 +13,7 @@ from yoke_core.domain.standalone_item_merge_git import has_remote
 from yoke_core.engines.merge_worktree_base import target_ref
 from yoke_core.domain.merge_github_rest import validate_github_auth_for_merge
 from yoke_core.domain.merge_context import MergeArgs
+from yoke_core.domain.review_landing import REVIEW_WAITING_EXIT_CODE
 
 # Exit 6 means the full merge-lock TTL wait timed out, with its holder named.
 RECOVERABLE_MERGE_LOCK_EXIT_CODE = 6
@@ -40,13 +41,12 @@ def run(args: MergeArgs) -> int:
     prune_agent_worktrees = mw.prune_agent_worktrees
     extract_generated_files = mw.extract_generated_files
     _pre_merge_integration = mw._pre_merge_integration
-    _ensure_target_pushed = mw._ensure_target_pushed
     _stash_classify_gate = mw._stash_classify_gate
     trial_merge = mw.trial_merge
     do_rebase_or_merge = mw.do_rebase_or_merge
     run_tests = mw.run_tests
     do_local_merge = mw.do_local_merge
-    do_pr_merge = mw.do_pr_merge
+    do_review_landing = mw.do_review_landing
 
     err = validate_args(args)
     if err:
@@ -212,17 +212,21 @@ def run(args: MergeArgs) -> int:
                 ["fetch", "origin", args.target], cwd=ctx.worktree_path, capture=True
             )
 
+        # A lane already under review resumes its request without being
+        # rebuilt, so the commit a reviewer approved stays the one that lands.
+        if not args.local_merge:
+            from yoke_core.engines.merge_worktree_review import resume_review
+
+            resumed = resume_review(ctx)
+            if resumed is not None:
+                exit_code = resumed
+                return exit_code
+
         # Pre-merge main integration
         integration_result = _pre_merge_integration(ctx)
         if integration_result:
             exit_code = integration_result[0]
             return exit_code
-
-        if not args.local_merge:
-            push_target_exit = _ensure_target_pushed(ctx)
-            if push_target_exit is not None:
-                exit_code = push_target_exit
-                return exit_code
 
         # Stash-classify-gate
         stash_result = _stash_classify_gate(ctx)
@@ -276,7 +280,7 @@ def run(args: MergeArgs) -> int:
         if args.local_merge:
             exit_code = do_local_merge(ctx)
         else:
-            exit_code = do_pr_merge(ctx)
+            exit_code = do_review_landing(ctx)
         return exit_code
 
     finally:
@@ -298,8 +302,8 @@ def run(args: MergeArgs) -> int:
                     "epic_id": ctx.epic_id,
                 },
             )
-        elif exit_code == 5:
-            # Committed-merge cleanup already emitted its precise failure.
+        elif exit_code in (5, REVIEW_WAITING_EXIT_CODE):
+            # Cleanup already emitted its precise failure; a review wait is none.
             pass
         else:
             _emit_merge_event(

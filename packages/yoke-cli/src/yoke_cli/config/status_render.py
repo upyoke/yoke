@@ -117,6 +117,10 @@ def render_human(report: Mapping[str, Any]) -> str:
             f"ok={db.get('ok')} "
             f"action={db.get('action') or '<none>'}"
         )
+    from yoke_cli.config.status_repository import describe
+
+    if line := describe(dict(report.get("repository") or {})):
+        lines.append(line)
     doctor = report.get("doctor")
     if isinstance(doctor, Mapping) and doctor.get("summary"):
         lines.append(f"  doctor: {doctor.get('summary')}")

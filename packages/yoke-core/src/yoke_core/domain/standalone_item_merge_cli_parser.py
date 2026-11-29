@@ -150,7 +150,14 @@ def build_parser() -> argparse.ArgumentParser:
             "of multi-step work as its own item. An item one edge before "
             "review still enters review first; an item further back is refused.",
         ),
-        ("--pr", "Merge through a pull request."),
+        (
+            "--pr",
+            "Send this landing to review: publish only the lane branch, open or "
+            "reuse its pull or merge request (Yoke GitHub App, gh or glab), and "
+            "merge it once the submitted commit is approved and its required "
+            "checks pass. Until then it returns landing_pending with the item in "
+            "review and its claims held; rerun to resume the same request.",
+        ),
         (
             "--wait",
             "Wait for queue landing inline instead of returning "

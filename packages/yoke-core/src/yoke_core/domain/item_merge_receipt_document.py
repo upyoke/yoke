@@ -120,6 +120,7 @@ def record_entry(
     contributed_commits: Sequence[str] = (),
     failure: Optional[Mapping[str, Any]] = None,
     settled: bool = False,
+    review_request: Optional[Mapping[str, Any]] = None,
 ) -> dict[str, Any]:
     """Fold one merge's facts into its entry and return the stored entry.
 
@@ -151,6 +152,8 @@ def record_entry(
     entry["contributed_commits"] = _clean_paths(contributed_commits) or _clean_paths(
         entry.get("contributed_commits")
     )
+    if review_request:
+        entry["review_request"] = {str(k): str(v or "").strip() for k, v in review_request.items()}
     if settled or entry["merge_sha"]:
         entry.pop("failure", None)
     elif failure is not None:
@@ -297,10 +300,7 @@ def merge_shas_for_items(
     return by_item
 
 
-def merge_identities(
-    conn: Any,
-    project_id: int,
-) -> Iterable[tuple[int, str]]:
+def merge_identities(conn: Any, project_id: int) -> Iterable[tuple[int, str]]:
     """Every ``(item_id, sha)`` this project's receipts recorded.
 
     The merge commit, the implementation commit, every commit the landing

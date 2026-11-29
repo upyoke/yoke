@@ -50,6 +50,8 @@ class RecordMergeReceiptRequest(BaseModel):
     contributed_commits: List[str] = Field(default_factory=list)
     failure: Optional[MergeFailure] = None
     settled: bool = False
+    # The pull or merge request this identity was submitted to for review.
+    review_request: Optional[dict] = None
 
 
 class RecordMergeReceiptResponse(BaseModel):
@@ -136,6 +138,7 @@ def handle_record_merge_receipt(request: FunctionCallRequest) -> HandlerOutcome:
                 contributed_commits=body.contributed_commits,
                 failure=failure,
                 settled=body.settled,
+                review_request=body.review_request,
             )
             conn.commit()
     except Exception as exc:  # noqa: BLE001 - surfaced as an advisory refusal

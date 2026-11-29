@@ -22,6 +22,9 @@ class CredentialedGit(Protocol):
     git_environment: Callable[..., Any]
     is_configured_github: Callable[..., Any]
     resolve_token: Callable[..., Any]
+    review_access: Callable[..., Any]
+    review_host: Callable[..., Any]
+    review_sign_in: Callable[..., Any]
     run: Callable[..., Any]
 
 
