@@ -180,21 +180,6 @@ what stays attached, stored credentials (secret names only) first, with the
 command that removes each kind or a note that no command does. Unretire does not
 re-enable flows, sync or the binding; it prints the command for each.
 
-## Checkout GitHub sign-in
-
-`yoke project install ~/path/to/checkout` also converges GitHub sign-in on
-both new and previously registered projects. Install and refresh select the
-verified Yoke credential helper and convert the configured GitHub origin,
-including SSH origins, to clean HTTPS. A same-repository explicit push URL
-also becomes HTTPS. The report's `git_credentials.changes` names helper,
-origin, and push URL changes; a second run reports no changes.
-
-Run `yoke github connect` first when the report names missing machine
-GitHub authorization. Other hosts and checkouts without an origin are
-reported as skipped. A different push repository or unverified local helper
-refuses with a reason and recovery instead of overwriting it. Source checkout
-setup uses the same sign-in convergence through `yoke dev setup`.
-
 <!-- yoke:contents -->
 - [Capabilities](capabilities.md) — Inspect project providers, models and test resources.
 - [Architecture model](architecture-model.md) — Declare which code may depend on which, and check the map.

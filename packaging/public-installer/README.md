@@ -18,10 +18,9 @@ atomically publishes the stable launcher. Its `main` takes exactly
 interface, so keep it unchanged. Serving a release before the matching installer
 is therefore harmless. The readiness step likewise asks the installed release:
 `yoke hook resident verify`, or that release's own `restart` when it predates
-`verify` (an update to an older version). Before activation, `helper_sources` runs uv with
-umask `022`, checks every credential-helper source with the candidate's own
-bundle guard, and on group- or other-writable files cleans only the
-`yoke-cli` and `yoke-contracts` cache entries and reinstalls once. Commands lease their selected environment before
+`verify` (an update to an older version). The candidate install runs uv with
+umask `022`, so its cache entries and tool environment are never group- or
+other-writable. Commands lease their selected environment before
 importing its code; retirement checks leases and process snapshots. The relay
 and manual update both reuse this path. No service or public download is added.
 

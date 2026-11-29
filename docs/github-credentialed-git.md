@@ -150,22 +150,6 @@ shape. A timeout is named the same way: the command cannot be waiting on a
 prompt, so the message says the remote is unreachable, slow, or refusing this
 machine's credential.
 
-## Relationship to the repo-local credential helper
-
-`yoke setup` still installs a URL-scoped credential helper into checkouts it
-onboards (see [github-connections.md](github-connections.md)), and
-`yoke github disconnect` still removes it. That helper serves git commands run
-by *people* in their own shells. Stored Yoke authorization ignores ambient
-helpers. Without stored authorization, the optional path may use the user's
-existing helper, without installing a new credential or substituting it for
-GitHub API authorization.
-
-For released CLI installs, newly configured helpers name the install's
-`yoke-cli-releases/python` shim, which runs the current release's Python, and
-the helper script in `yoke-cli-releases/github-credential-helper/`, which every
-release shares. Neither path names a release, so the checkout's helper stays
-usable after the previous release is pruned.
-
 ## Adding a remote operation
 
 Call `credentialed_git.run(args, cwd=..., timeout=...)` with git's arguments
@@ -176,22 +160,8 @@ command yourself, retaining that runner's network deadline and process cleanup.
 Do not build a git environment by hand: credential selection and prompt
 suppression belong to this shared runner.
 
-## Release refresh safety
+## Release publication
 
-`yoke github credential-helper refresh` refuses with
-`github_helper_interpreter_unavailable` before writing a helper command when
-its interpreter is missing or not executable. Rerun the public installer or
-`yoke update` to repair the CLI; no substitute interpreter is selected.
-
-Prior-runtime recognition permits shared reads but refuses foreign writes to
-the launcher or a prior interpreter. Windows uses file ACLs; POSIX uses mode
-bits. The active interpreter retains its existing trust exception. Recognition
-verifies the adjacent bundle's hash without executing the old launcher.
-
-Before publication, `yoke github credential-helper refresh --check-only --json`
-validates the candidate release interpreter, builds and executes an isolated
-helper bundle, and checks registered checkout references without changing git
-config or the installed helper. The installer refreshes the real helper after
-activation. A failed probe or publication preserves the prior release pointer,
+A failed candidate probe or publication preserves the prior release pointer,
 launcher and shims. A relay records an installer error as `update_failed` even
 when the installed version already matches the requested version.

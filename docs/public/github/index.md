@@ -35,13 +35,6 @@ your own git credentials” or “pushed with Yoke GitHub access”. A broken st
 authorization never falls back to your own credentials; GitHub API features
 still require the App connection.
 
-For ordinary Git commands in registered checkouts, run
-`yoke project install /path/to/checkout` after connecting. Install and refresh
-converge GitHub origins to HTTPS and attach the verified Yoke helper, including
-projects originally onboarded with SSH or before helper wiring existed.
-Changes and skipped or refused setup are reported by the command. See
-[projects/index.md](../projects/index.md#checkout-github-sign-in).
-
 Git and local GitHub API calls reuse a valid stored access token without taking
 credential locks or requesting service health. Before refresh, Yoke proves the
 selected service's App identity, then takes the machine and credential locks

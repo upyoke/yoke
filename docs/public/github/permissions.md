@@ -160,9 +160,7 @@ repository files (e.g. checking a deploy workflow file during setup) rides the
 same grant. Git talks to GitHub over HTTPS using a short-lived token
 (`x-access-token`), and the token is never written to your `.git/config` or the
 stored remote URL. Yoke's own remote operations carry it as a URL-scoped
-`http.extraheader` supplied per command; a URL-scoped credential helper
-installed into onboarded checkouts serves the git commands people run in their
-own shells. See [GitHub connection setup](index.md#typical-first-connect).
+`http.extraheader` supplied per command. See [GitHub connection setup](index.md#typical-first-connect).
 
 **Workflows: write** — So the App may manage the GitHub Actions workflow files
 Yoke ships into `.github/workflows/` (a CI workflow plus deploy/hotfix/smoke
