@@ -52,6 +52,7 @@ _MANIFEST_OWNED_KEYS = frozenset(
         "contract_files",
         "strategy_files",
         "created_settings_files",
+        strategy_layer.CREATED_KEY,
         "hook_entries",
         clone_excludes.KEY,
         "managed_markdown",
@@ -161,6 +162,7 @@ def apply_bundle(
         contract_map[PROJECT_CONFIG_REL] = files_layer.sha256_text(
             (repo_root / PROJECT_CONFIG_REL).read_text(encoding="utf-8")
         )
+    strategy_absent = strategy_layer.absent_views(repo_root, strategy_files)
     (
         strategy_map,
         strategy_written,
@@ -173,7 +175,9 @@ def apply_bundle(
         dict(old_manifest.get("strategy_files") or {}),
     )
     warnings.extend(strategy_warnings)
-
+    strategy_created = strategy_layer.created_views(
+        strategy_absent, strategy_written, old_manifest.get(strategy_layer.CREATED_KEY) or [], strategy_map
+    )
     created_settings = set(old_manifest.get("created_settings_files") or [])
     prior_hook_entries: Dict[str, List[Dict[str, Any]]] = {
         rel: list(records or [])
@@ -268,6 +272,7 @@ def apply_bundle(
             "files": hashes,
             "contract_files": contract_map,
             "strategy_files": strategy_map,
+            strategy_layer.CREATED_KEY: strategy_created,
             "created_settings_files": sorted(created_settings),
             "hook_entries": hook_entries,
             clone_excludes.KEY: excludes["owned"],

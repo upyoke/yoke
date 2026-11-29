@@ -115,20 +115,31 @@ def uninstall(
     )
     shared_scope = owned_cleanup.scope_reason(root, manifest, config_path)
     owned_excludes = manifest.get(clone_excludes.KEY, [])
-    if not shared_scope or (
+    clears_excludes = not shared_scope or (
         remove_lanes and shared_scope == "registration_covers_git_worktrees"
-    ):
+    )
+    if clears_excludes:
         clone_excludes.remove(root, owned_excludes, check=True)
     # Lanes settle before anything changes: an open lane refuses here.
     lanes = uninstall_lanes.settle(
         root, remove=remove_lanes, check=check
     )
     if check:
+        # A complete cleanup drops the excludes, so the kept strategy views
+        # surface; the check names them as the real run will.
+        removable = uninstall_local_views.removable_strategy_views(root, manifest)
+        kept = [
+            rel for rel in uninstall_local_views.strategy_views_to_keep(root)
+            if rel not in removable
+        ] if clears_excludes else []
         return {
             "operation": "uninstall-check",
             "repo_root": str(root),
-            "warnings": [],
+            "strategy_files_removed": removable if clears_excludes else [],
+            "strategy_files_preserved": kept,
+            "warnings": [uninstall_local_views.strategy_kept_warning(kept)] if kept else [],
         }
+    # Removing lanes can settle the worktree sharing reason; read it again.
     shared_scope = owned_cleanup.scope_reason(root, manifest, config_path)
     hook_warnings: List[str] = []
     git_hooks_removed = retired_git_hooks.remove(root, manifest=manifest, warnings=hook_warnings)
@@ -192,9 +203,10 @@ def uninstall(
             hooks_removed[settings_rel] = result["removed"]
         if result["deleted_file"]:
             settings_deleted.append(settings_rel)
-    # Strategy files are planning content that outlives the tooling —
-    # uninstall never removes them, tracked or not.
-    strategy_preserved = sorted(dict(manifest.get("strategy_files") or {}))
+    # Strategy views are planning content: only a view this install recorded
+    # creating and that still matches its render leaves, with a complete cleanup.
+    strategy_records = dict(manifest.get("strategy_files") or {})
+    strategy_removed: List[str] = []
     # Older installs added discovery lines to an untracked root .gitignore.
     discovery_unignored = (
         []
@@ -223,6 +235,10 @@ def uninstall(
         excludes_removed = clone_excludes.remove(root, owned_excludes)
         # Deleting the ignore policy would expose the generated board views.
         board_views_removed = uninstall_local_views.remove_board_views(root)
+        strategy_removed = remove_manifest_files(root, {
+            rel: strategy_records[rel]
+            for rel in uninstall_local_views.removable_strategy_views(root, manifest)
+        })[0]
         ignore_removed, ignore_skipped, ignore_absent, ignore_warnings = (
             remove_manifest_files(root, ignore_record)
         )
@@ -251,7 +267,8 @@ def uninstall(
         "prior_strategy_records_discarded": list(
             manifest.get(DISCARDED_PRIOR_STRATEGY_RECORDS_KEY) or []
         ),
-        "strategy_files_preserved": strategy_preserved,
+        "strategy_files_removed": strategy_removed,
+        "strategy_files_preserved": sorted(set(strategy_records) - set(strategy_removed)),
         "board_views_removed": board_views_removed,
         "hooks_removed": hooks_removed,
         "git_hooks_removed": git_hooks_removed,

@@ -210,6 +210,13 @@ def validate_manifest(manifest: Any, *, source: str = "install manifest") -> Non
     assert_safe_bundle_paths(files)
     _assert_safe_prior_contract_paths(contracts)
     _assert_safe_prior_strategy_paths(strategies)
+    created_views = manifest.get("created_strategy_files", [])
+    if not isinstance(created_views, list) or any(
+        not isinstance(path, str) or path not in strategies for path in created_views
+    ):
+        raise ProjectInstallError(
+            f"{source} created_strategy_files must name only recorded strategy_files"
+        )
     created = manifest.get("created_settings_files", [])
     if (
         not isinstance(created, list)

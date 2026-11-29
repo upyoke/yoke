@@ -162,14 +162,15 @@ def smoke(
         # Only the operator's kept files surface once Yoke's excludes go.
         assert _run(
             ["git", "status", "--porcelain", "--untracked-files=all"], cwd=checkout
-        ).stdout.splitlines() == ["?? .yoke/lint-config", "?? .yoke/strategy/MISSION.md"]
+        ).stdout.splitlines() == ["?? .yoke/lint-config"]
         assert payload["files_removed"] == [".agents/skills/yoke/onboard/SKILL.md"]
         assert payload["contract_files_preserved_modified"] == [".yoke/lint-config"]
-        assert payload["strategy_files_preserved"] == [".yoke/strategy/MISSION.md"]
+        assert payload["strategy_files_removed"] == [".yoke/strategy/MISSION.md"]
+        assert payload["strategy_files_preserved"] == []
         assert payload["git_hooks_removed"] == []
         assert all(hook.name.endswith(".sample") for hook in (checkout / ".git/hooks").glob("*"))
         assert not (checkout / ".yoke/install-manifest.json").exists()
         assert not (checkout / ".codex/hooks.json").exists()
         assert not (checkout / ".claude/settings.json").exists()
         assert (checkout / ".yoke/lint-config").is_file()
-        assert (checkout / ".yoke/strategy/MISSION.md").is_file()
+        assert not (checkout / ".yoke/strategy/MISSION.md").exists()
