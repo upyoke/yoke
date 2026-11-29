@@ -178,7 +178,6 @@ class TestRunnerStaleLockRetry:
         monkeypatch.setattr(merge_worktree, "prune_agent_worktrees", lambda *args: None)
         monkeypatch.setattr(merge_worktree, "extract_generated_files", lambda c: [])
         monkeypatch.setattr(merge_worktree, "_pre_merge_integration", lambda c: None)
-        monkeypatch.setattr(merge_worktree, "_ensure_target_pushed", lambda c: None)
         monkeypatch.setattr(merge_worktree, "_stash_classify_gate", lambda c: None)
         monkeypatch.setattr(merge_worktree, "trial_merge", lambda c: None)
         monkeypatch.setattr(merge_worktree, "do_rebase_or_merge", lambda c: None)
@@ -188,7 +187,10 @@ class TestRunnerStaleLockRetry:
             lambda c: None,
         )
         monkeypatch.setattr(merge_worktree, "run_tests", lambda c: None)
-        monkeypatch.setattr(merge_worktree, "do_pr_merge", lambda c: 0)
+        monkeypatch.setattr(merge_worktree, "do_review_landing", lambda c: 0)
+        monkeypatch.setattr(
+            "yoke_core.engines.merge_worktree_review.resume_review", lambda c: None
+        )
 
         rc = merge_worktree_runner.run(MergeArgs(branch="STALE-LOCK-BRANCH"))
         assert rc == 0

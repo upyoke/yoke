@@ -16,6 +16,7 @@ target after a fresh fetch.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 from yoke_contracts.review_request import (
@@ -32,6 +33,7 @@ from yoke_contracts.review_request import (
 )
 from yoke_contracts.runtime_ports.credentialed_git import get_credentialed_git
 
+from yoke_core.domain.gh_rest_transport_fakes import FAKE_DIR_ENV
 from yoke_core.domain.merge_context import MergeContext
 from yoke_core.domain.merge_landing_proof import LandingUnverified, verified_target_sha
 
@@ -54,18 +56,28 @@ class Verdict:
     message: str = ""
 
 
+def sign_in_kind(repo_root: str) -> tuple[str, str]:
+    """``(kind, note)``: the review sign-in ``origin`` selects.
+
+    Under the REST fake seam (:mod:`yoke_core.domain.gh_rest_transport_fakes`)
+    the only GitHub there is answers through the App, so the App is chosen.
+    """
+    if os.environ.get(FAKE_DIR_ENV, "").strip():
+        return PROVIDER_APP, ""
+    selected = get_credentialed_git().review_sign_in(repo_root)
+    return str(selected.get("kind") or ""), str(selected.get("note") or "")
+
+
 def host_for(ctx: MergeContext) -> ReviewHost:
     """The review host on the sign-in ``origin`` selects; refuses ``own``."""
-    port = get_credentialed_git()
-    selected = port.review_sign_in(str(ctx.repo_root))
-    kind = str(selected.get("kind") or "")
+    kind, note = sign_in_kind(str(ctx.repo_root))
     if kind == PROVIDER_APP:
         from yoke_core.domain.review_landing_app_api import app_review_host
 
         return app_review_host(ctx)
     if kind in PROVIDERS:
-        return port.review_host(str(ctx.repo_root), kind)
-    why = str(selected.get("note") or "no Yoke App, gh or glab sign-in reaches it")
+        return get_credentialed_git().review_host(str(ctx.repo_root), kind)
+    why = note or "no Yoke App, gh or glab sign-in reaches it"
     raise ReviewHostError(
         "review_route_unavailable",
         f"landing on {ctx.args.target} goes to review, but nothing here can open a "
@@ -181,5 +193,5 @@ def prove(repo_root: str, request: ReviewRequest, submitted: str, target: str) -
 __all__ = [
     "INTEGRATE", "LANDED", "LANDED_MARKER", "MERGE", "REFUSE", "REQUEST_MARKER",
     "REVIEW_WAITING_EXIT_CODE", "Verdict", "WAIT", "as_recorded", "evaluate",
-    "host_for", "maintainer_must_merge", "prove", "recorded",
+    "host_for", "maintainer_must_merge", "prove", "recorded", "sign_in_kind",
 ]

@@ -1,8 +1,9 @@
-"""Merge fail-fast + existing-PR reuse + freshness coverage via REST seam.
+"""The review route end to end through the merge engine and the REST seam.
 
-These tests cover the production regressions surfaced during the
-harness-hook usher incident on 2026-04-10, and the REST migration in
-YOK-1839 (bearer-token REST instead of ``gh`` CLI). Each test seeds:
+The engine publishes only the lane branch, opens or reuses its pull
+request, and merges only once the submitted commit is approved and green,
+naming that commit; anything else waits with exit 9 or refuses, and
+nothing lands. Each test seeds:
 
 - a ``yoke`` project with ``github_repo='anthropics/yoke'``
 - a verified GitHub App installation and project repo binding
@@ -65,120 +66,96 @@ def _branch():
     return TEST_BRANCH
 
 
-class TestYOK1362MergeFailFast:
-    """Merge engine fail-fast + existing-PR reuse + freshness race."""
+class TestReviewLanding:
+    """Submit, wait, merge pinned, and prove the landing on a fresh fetch."""
 
-    def test_yok1362_pr_create_hard_fail_no_merge(self, rest_env) -> None:
-        """POST /pulls returns 422 (non-already-exists) → exit 1, no merge call."""
+    def test_approved_request_merges_and_is_proven(self, rest_env) -> None:
         env, fake_dir = rest_env
-        rest_fakes.write_pr_create_hard_fail(fake_dir)
+        rest_fakes.write_happy_path(fake_dir, branch=_branch(), origin_path=str(env.origin))
         result = _run(rest_env)
-        assert result.exit_code == 1
-        assert "Successfully merged" not in result.stdout
-        # The merge-call fake file is intentionally absent — a 422 on create
-        # short-circuits before the merge call is ever issued.
-        assert not (fake_dir / rest_fakes.pulls_merge_filename("9999")).exists()
-        # Operator-facing stderr identifies the pr-create phase.
-        assert "pr-create" in result.stderr.lower()
+        assert result.exit_code == 0, result.stdout + result.stderr
+        out = result.stdout
+        assert "Review request: https://github.com/anthropics/yoke/pull/9999" in out
+        assert out.find("YOKE_REVIEW_LANDED=") < out.find("Successfully merged")
+        landed = out.split("YOKE_REVIEW_LANDED=", 1)[1].split()[0]
+        origin_main = _git(env.repo, "rev-parse", "origin/main").stdout.strip()
+        assert landed == origin_main
 
-    def test_yok1362_empty_pr_url_never_merges(self, rest_env) -> None:
-        """201 with empty body → identifier-validation failure, no merge."""
-        env, fake_dir = rest_env
-        rest_fakes.write_pr_create_empty_url(fake_dir)
-        result = _run(rest_env)
-        assert result.exit_code == 1
-        assert "Successfully merged" not in result.stdout
-
-    def test_yok1362_existing_pr_reused(self, rest_env) -> None:
-        """422 already-exists → discover via list → reuse → merge proceeds."""
-        env, fake_dir = rest_env
-        rest_fakes.write_pr_exists_reuse(
-            fake_dir, branch=_branch(), origin_path=str(env.origin)
-        )
-        result = _run(rest_env)
-        assert result.exit_code == 0, (
-            f"reuse path must succeed; stdout=\n{result.stdout}\n"
-            f"stderr=\n{result.stderr}"
-        )
-        assert "Reusing existing PR" in result.stdout
-        assert "Successfully merged" in result.stdout
-
-    def test_yok1362_existing_pr_unresolvable(self, rest_env) -> None:
-        """422 already-exists + empty list → hard failure, no merge."""
-        env, fake_dir = rest_env
-        rest_fakes.write_pr_exists_unresolvable(fake_dir, branch=_branch())
-        result = _run(rest_env)
-        assert result.exit_code == 1
-        assert "Successfully merged" not in result.stdout
-
-    def test_yok1362_pr_merge_failure_no_false_success(self, rest_env) -> None:
-        """REST /merge returns 409 → exit 1, no false success line."""
-        env, fake_dir = rest_env
-        rest_fakes.write_pr_merge_fail(
-            fake_dir, branch=_branch(), origin_path=str(env.origin)
-        )
-        result = _run(rest_env)
-        assert result.exit_code == 1
-        assert "Successfully merged" not in result.stdout
-        # Operator stderr identifies the pr-merge phase.
-        assert "pr-merge" in result.stderr.lower()
-        # Worktree preserved.
-        listed = _listed_worktrees(env.repo)
-        assert normalize_repo_path(str(env.worktree)) in listed
-
-    def test_yok1362_target_pushed_before_trial_merge(self, rest_env) -> None:
-        """Local main ahead of origin is pushed before trial-merge runs."""
-        env, fake_dir = rest_env
-        rest_fakes.write_happy_path(
-            fake_dir, branch=_branch(), origin_path=str(env.origin)
-        )
-        repo = env.repo
-        _write_file(repo / "main-only.txt", "main-ahead commit\n")
-        _git(repo, "add", "main-only.txt")
-        _git(repo, "commit", "-m", "local main ahead of origin")
-
-        origin_head_before = _git(
-            repo, "rev-parse", "origin/main", check=False
-        ).stdout.strip()
-        local_head_before = _git(repo, "rev-parse", "main", check=False).stdout.strip()
-        assert origin_head_before != local_head_before
-
-        result = _run(rest_env)
-        assert result.exit_code == 0, result.stderr
-        assert "pushing before validation" in result.stdout
-        origin_log = _git(
-            repo, "log", "origin/main", "--oneline", "--all", check=False
-        ).stdout
-        assert "local main ahead of origin" in origin_log
-
-    def test_success_follows_verified_remote_ancestry(self, rest_env) -> None:
-        """Success line appears only after the in-origin verification block."""
-        env, fake_dir = rest_env
-        rest_fakes.write_happy_path(
-            fake_dir, branch=_branch(), origin_path=str(env.origin)
-        )
-        result = _run(rest_env)
-        assert result.exit_code == 0, result.stderr
-        stdout = result.stdout
-        success_idx = stdout.find("Successfully merged")
-        verify_idx = stdout.find("Verified: candidate")
-        assert success_idx >= 0, "success line missing on happy path"
-        assert verify_idx >= 0, "verification line missing on happy path"
-        assert verify_idx < success_idx
-
-    def test_yok1362_no_checks_treated_as_no_ci(self, rest_env) -> None:
-        """check-runs returning empty list → SKIPPED_NO_CHECKS path."""
-        from runtime.api.merge_worktree_full_test_support import TEST_ITEM_ID
-        from runtime.api.merge_worktree_test_db import stamp_seeded_verdict
-
+    def test_unapproved_request_waits_and_lands_nothing(self, rest_env) -> None:
         env, fake_dir = rest_env
         rest_fakes.write_happy_path(
             fake_dir, branch=_branch(), origin_path=str(env.origin),
-            checks=rest_fakes.CHECKS_NONE,
+            review=rest_fakes.UNAPPROVED,
         )
-        lane_head = _git(env.worktree, "rev-parse", "HEAD").stdout.strip()
-        stamp_seeded_verdict(TEST_ITEM_ID, lane_head)
+        before = _git(env.origin, "rev-parse", "main").stdout.strip()
         result = _run(rest_env)
-        assert result.exit_code == 0, result.stderr
-        assert "(No CI checks configured" in result.stdout
-        assert "Successfully merged" in result.stdout
+        assert result.exit_code == 9, result.stdout + result.stderr
+        assert "review_waiting:" in result.stdout
+        assert "YOKE_REVIEW_REQUEST=yoke-app 9999 " in result.stdout
+        assert _git(env.origin, "rev-parse", "main").stdout.strip() == before
+        assert normalize_repo_path(str(env.worktree)) in _listed_worktrees(env.repo)
+
+    def test_requested_changes_wait_for_a_new_commit(self, rest_env) -> None:
+        env, fake_dir = rest_env
+        rest_fakes.write_happy_path(
+            fake_dir, branch=_branch(), origin_path=str(env.origin),
+            review=rest_fakes.CHANGES_REQUESTED,
+        )
+        result = _run(rest_env)
+        assert result.exit_code == 9
+        assert "review_changes_requested: reviewer requested changes" in result.stdout
+
+    def test_head_moved_refusal_names_the_approved_commit(self, rest_env) -> None:
+        env, fake_dir = rest_env
+        rest_fakes.write_happy_path(
+            fake_dir, branch=_branch(), origin_path=str(env.origin), merge_status=409,
+        )
+        before = _git(env.origin, "rev-parse", "main").stdout.strip()
+        result = _run(rest_env)
+        assert result.exit_code == 1
+        assert "review_head_moved: the host refused merging" in result.stdout
+        assert "Successfully merged" not in result.stdout
+        assert _git(env.origin, "rev-parse", "main").stdout.strip() == before
+
+    def test_merge_not_allowed_waits_for_a_maintainer(self, rest_env) -> None:
+        env, fake_dir = rest_env
+        rest_fakes.write_happy_path(
+            fake_dir, branch=_branch(), origin_path=str(env.origin), merge_status=405,
+        )
+        result = _run(rest_env)
+        assert result.exit_code == 9
+        assert "review_maintainer_must_merge:" in result.stdout
+
+    def test_open_request_is_reused_not_reopened(self, rest_env) -> None:
+        env, fake_dir = rest_env
+        _git(env.worktree, "push", "origin", f"HEAD:refs/heads/{_branch()}")
+        rest_fakes.write_open_request(
+            fake_dir, branch=_branch(), origin_path=str(env.origin), pr_num="42"
+        )
+        result = _run(rest_env)
+        assert result.exit_code == 0, result.stdout + result.stderr
+        assert "pull/42" in result.stdout
+        assert not (fake_dir / rest_fakes.pulls_create_filename()).exists()
+
+    def test_open_refusal_lands_nothing(self, rest_env) -> None:
+        env, fake_dir = rest_env
+        rest_fakes.write_pr_create_hard_fail(fake_dir)
+        before = _git(env.origin, "rev-parse", "main").stdout.strip()
+        result = _run(rest_env)
+        assert result.exit_code == 1
+        assert "review_request_open_failed:" in result.stdout
+        assert _git(env.origin, "rev-parse", "main").stdout.strip() == before
+
+    def test_local_target_ahead_is_never_pushed(self, rest_env) -> None:
+        env, fake_dir = rest_env
+        rest_fakes.write_happy_path(
+            fake_dir, branch=_branch(), origin_path=str(env.origin),
+            review=rest_fakes.UNAPPROVED,
+        )
+        _write_file(env.repo / "main-only.txt", "local only\n")
+        _git(env.repo, "add", "main-only.txt")
+        _git(env.repo, "commit", "-m", "local main ahead of origin")
+        result = _run(rest_env)
+        assert result.exit_code == 9
+        log = _git(env.origin, "log", "main", "--oneline").stdout
+        assert "local main ahead of origin" not in log

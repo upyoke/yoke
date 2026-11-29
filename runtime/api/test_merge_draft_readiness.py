@@ -1,4 +1,4 @@
-"""Draft landing promotion, refusal safety, and read-only readiness."""
+"""Draft handling: the queue promotes a draft; review waits for its person."""
 
 from dataclasses import replace
 from types import SimpleNamespace
@@ -14,11 +14,14 @@ from yoke_core.domain.merge_github_queue import QueueEntryResult
 from runtime.api.merge_queue_landing_test_helpers import (
     UNARMED, ARMED, MERGED, land, wire_happy_path,
 )
-from runtime.api.merge_worktree_pr_checks_test_support import (
-    _arm_pr_merge_environment, _stub_ctx,
-)
 
 DRAFT = replace(UNARMED, draft=True, merge_state_status="unknown")
+
+
+def _stub_ctx():
+    from yoke_core.domain.merge_context import MergeArgs, MergeContext
+
+    return MergeContext(args=MergeArgs(branch="YOK-1385", target="main"), item_id="1385")
 
 
 @pytest.mark.parametrize("draft", [True, False])
@@ -84,46 +87,12 @@ def test_queue_prepares_before_arming_and_stops_on_refusal(monkeypatch, draft, r
         assert "marked PR 42 ready for review" in emitted
 
 
-@pytest.mark.parametrize("draft,refuse", [(True, False), (True, True), (False, False)])
-def test_standalone_prepares_before_merge_and_stops_on_refusal(monkeypatch, draft, refuse):
-    from yoke_core.engines import merge_worktree_pr as engine
-    from yoke_core.domain.merge_github_rest import PrMergeResult
-
-    _arm_pr_merge_environment(
-        monkeypatch, ci_outcome=SimpleNamespace(outcome="passed"), test_results="",
-    )
-    monkeypatch.setattr(engine, "prepare_pull_request", ready.prepare_pull_request)
-    monkeypatch.setattr(ready, "read_pr_landing_state", lambda *a: (DRAFT if draft else UNARMED, None))
-    calls = []
-
-    def promote(*a):
-        calls.append("ready")
-        return QueueEntryResult(success=not refuse, error_detail="pr_ready_for_review_failed: denied")
-
-    def merge(*a):
-        calls.append("merge")
-        return PrMergeResult(success=True)
-
-    monkeypatch.setattr(ready, "mark_ready_for_review", promote)
-    monkeypatch.setattr(engine, "run_pr_merge_with_retry_guard", merge)
-    result = engine.do_pr_merge(_stub_ctx())
-    assert calls == (["ready"] if refuse else ["ready", "merge"] if draft else ["merge"])
-    assert result == (1 if refuse else 0)
-
-
-def test_standalone_unreadable_pr_refuses_before_mutation(monkeypatch):
-    monkeypatch.setattr(ready, "read_pr_landing_state", lambda *a: (None, "read denied"))
-    monkeypatch.setattr(ready, "mark_ready_for_review", lambda *a: pytest.fail("must not mutate"))
-    error = ready.prepare_pull_request(_stub_ctx(), "42", emit=lambda s: None)
-    assert "pr_ready_for_review_failed: read denied" in error
-
-
 @pytest.mark.parametrize("draft", [True, False])
 @pytest.mark.parametrize("queue", [True, False])
 def test_check_reports_promotion_without_mutation(monkeypatch, draft, queue):
     readiness = LandingReadiness(public_ref=f"APP-{1}", branch="lane", repo_root="/tmp/repo", target="main")
     state = DRAFT if draft else UNARMED
-    for module in (github, ready, route):
+    for module in (github, route):
         monkeypatch.setattr(module, "mark_ready_for_review", lambda *a: pytest.fail("check must not mutate"))
     if queue:
         monkeypatch.setattr(gates, "queue_admission_refusals", lambda *a, **k: gates.QueueGate())
@@ -138,4 +107,9 @@ def test_check_reports_promotion_without_mutation(monkeypatch, draft, queue):
         monkeypatch.setattr(ready, "read_pr_landing_state", lambda *a: (state, None))
         ready.check_standalone_draft(readiness, item={})
     assert readiness.ready
-    assert readiness.merge_will == (["mark PR 42 ready for review"] if draft else [])
+    promised = (
+        "mark PR 42 ready for review"
+        if queue
+        else "wait: PR 42 is a draft; mark it ready for review on GitHub"
+    )
+    assert readiness.merge_will == ([promised] if draft else [])

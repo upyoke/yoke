@@ -109,7 +109,7 @@ def test_unresolved_lane_head_refuses(monkeypatch, printed):
     land.assert_not_called()
 
 
-def test_queue_landing_skips_direct_merge_and_stale_target_check(monkeypatch):
+def test_queue_landing_skips_review(monkeypatch):
     from subprocess import CompletedProcess
 
     monkeypatch.setattr(
@@ -122,15 +122,12 @@ def test_queue_landing_skips_direct_merge_and_stale_target_check(monkeypatch):
     )
     cleanup = Mock(return_value=0)
     monkeypatch.setattr(merge_worktree_pr, "_post_merge_cleanup", cleanup)
-    create = Mock()
-    stale = Mock()
-    monkeypatch.setattr(merge_worktree_pr, "create_pr", create)
-    monkeypatch.setattr(merge_worktree_pr, "_current_origin_target_sha", stale)
+    review = Mock()
+    monkeypatch.setattr(merge_worktree_pr, "submit_review", review)
     ctx = _ctx()
-    assert merge_worktree_pr.do_pr_merge(ctx) == 0
+    assert merge_worktree_pr.do_review_landing(ctx) == 0
     cleanup.assert_called_once_with(ctx, no_changes=False, pr_num="41")
-    create.assert_not_called()
-    stale.assert_not_called()
+    review.assert_not_called()
 
 
 def test_unlanded_queue_lane_keeps_its_worktree(monkeypatch):
@@ -146,7 +143,7 @@ def test_unlanded_queue_lane_keeps_its_worktree(monkeypatch):
     )
     cleanup = Mock()
     monkeypatch.setattr(merge_worktree_pr, "_post_merge_cleanup", cleanup)
-    assert merge_worktree_pr.do_pr_merge(_ctx()) == 9
+    assert merge_worktree_pr.do_review_landing(_ctx()) == 9
     cleanup.assert_not_called()
 
 

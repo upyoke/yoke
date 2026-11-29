@@ -86,8 +86,8 @@ class TestPostMergeDirty:
         # Overlay the merge fake with a side-effect that runs the merge
         # AND dirties the file (chained after the happy-path merge that
         # the fixture seeded).
-        merge_origin = rest_fakes._merge_side_effect_command(
-            str(merge_env.origin), TEST_BRANCH
+        merge_origin = rest_fakes.merged_side_effect(
+            merge_env.rest_fake_dir, origin_path=str(merge_env.origin), branch=TEST_BRANCH
         )
         dirty_cmd = (
             "echo 'modified during merge' > "

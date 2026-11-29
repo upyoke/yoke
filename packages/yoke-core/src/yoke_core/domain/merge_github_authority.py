@@ -120,10 +120,9 @@ def merge_reaches_github(
     independent of this repository connectivity.
     """
     if not local_merge:
-        from yoke_contracts.runtime_ports.credentialed_git import get_credentialed_git
+        from yoke_core.domain.review_landing import sign_in_kind
 
-        kind = get_credentialed_git().review_sign_in(repo_root).get("kind")
-        return git.has_remote(repo_root) and kind == "yoke-app"
+        return git.has_remote(repo_root) and sign_in_kind(repo_root)[0] == "yoke-app"
     if not standalone:
         return False
     return git.has_remote(repo_root) and github_merge_enabled(project)

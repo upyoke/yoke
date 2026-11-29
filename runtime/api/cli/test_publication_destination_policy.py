@@ -190,11 +190,6 @@ def test_read_only_local_merge_preserves_remote_and_prints_refusals(
         "preflight_checks",
         (lambda _ctx: (4, message)) if refusal else preflight.preflight_checks,
     )
-    monkeypatch.setattr(
-        engine,
-        "_ensure_target_pushed",
-        lambda *_a: pytest.fail("local merge must not publish target"),
-    )
     assert runner.run(ctx.args) == (4 if refusal else 0)
     if refusal:
         assert message in capsys.readouterr().err
