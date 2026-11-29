@@ -220,6 +220,7 @@ def complete(
     output: str = "",
     warnings: Sequence[str] = (),
     resume_command: str = "",
+    review_landed_sha: str = "",
 ):
     from yoke_core.domain.standalone_item_merge import (
         StandaloneMergeOutcome,
@@ -231,8 +232,14 @@ def complete(
     # pushed nothing. Either way the proof below reads the published target.
     pushed = not already and git.has_remote(repo_root)
     try:
-        merge_sha = verified_target_sha(repo_root, target, commit_sha)
-        merge_sha = verified_landing_identity(repo_root, merge_sha, commit_sha)
+        if review_landed_sha:
+            # The host matched its merged request to this commit; a squash or
+            # rebase landing is proven by the commit it put on the target.
+            verified_target_sha(repo_root, target, review_landed_sha)
+            merge_sha = review_landed_sha
+        else:
+            merge_sha = verified_target_sha(repo_root, target, commit_sha)
+            merge_sha = verified_landing_identity(repo_root, merge_sha, commit_sha)
         disconnected = (
             not github_merge_enabled(project) if git.has_remote(repo_root) else True
         )
@@ -288,7 +295,8 @@ def complete(
 
     record()
     observed: Optional[PostPushVerdict] = None
-    if pushed and not disconnected and merge_sha:
+    # A reviewed landing merged only once the host's required checks passed.
+    if pushed and not disconnected and merge_sha and not review_landed_sha:
         observed, required = observe_post_push_checks(
             project, merge_sha, authority, notes
         )

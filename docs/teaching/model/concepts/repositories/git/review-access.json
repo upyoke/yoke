@@ -1,0 +1,10 @@
+{
+ "id": "review-access",
+ "title": "Review access",
+ "status": "observed",
+ "page": "repositories",
+ "position": 6,
+ "current": "yoke status prints a repository line for the checkout's origin: the sign-in reviews open through (yoke-app, gh, glab or none) and, for the developer's own tool (gh for GitHub, glab otherwise), whether it is installed, signed in to the host and can read the project. With none, status warns review_route_unavailable with the sign-in command. Doctor's repository-review-access check reports the same facts as PASS or WARN. Yoke stores no site token and adds no gh or glab configuration.",
+ "commands": ["yoke status", "yoke doctor run"],
+ "sources": ["packages/yoke-cli/src/yoke_cli/config/status_repository.py", "packages/yoke-core/src/yoke_core/engines/doctor_hc_repository_review.py"]
+}

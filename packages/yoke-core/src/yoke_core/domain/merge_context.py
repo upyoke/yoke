@@ -51,13 +51,12 @@ class MergeContext:
     branch_changed_files: list[str] = field(default_factory=list)
     used_merge_fallback: bool = False
     conn: Optional[Any] = None
-    # SHA that origin/{target} pointed at immediately after we
-    # pushed local target forward (before trial merge). Used to detect a
-    # race where the target moves underfoot between validation and PR merge.
-    target_sha_at_validation: Optional[str] = None
-    # Lane commit pushed for the PR. CI is read against it and the REST merge
-    # sends it as ``sha`` so GitHub refuses a head that moved after checks.
-    candidate_head_sha: Optional[str] = None
+    # The commit a review landing put on the target (merge, squash or
+    # rebase), as the host reported it and a fresh fetch proved it.
+    review_landed_sha: str = ""
+    #: A queue lane whose open request already carries an approval of the lane
+    #: head: the target is not merged in again, which would lose the approval.
+    keep_approved_head: bool = False
 
     # File classification patterns.
     doc_files: list[str] = field(

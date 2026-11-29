@@ -33,6 +33,8 @@ class MergeReceipt:
     #: The item's own first-parent commits this landing put on ``target``
     #: (:mod:`yoke_core.domain.item_merge_contributed_commits`).
     contributed_commits: tuple[str, ...] = field(default=())
+    #: The pull or merge request this identity was submitted to for review.
+    review_request: dict[str, str] = field(default_factory=dict)
 
 
 def _call(function_id: str, item_id: int, payload: dict[str, Any]) -> Any:
@@ -135,6 +137,34 @@ def record_failure(
     )
 
 
+def record_review_request(
+    item_id: int, *, branch: str, target: str, request: dict[str, str]
+) -> str:
+    """Record the request this identity waits on; a note when it did not stick.
+
+    A control plane older than this field drops it without refusing, so the
+    stored entry is read back: a retry then finds the open request by its
+    branch instead, and the note says why.
+    """
+    try:
+        response = _call(
+            RECORD_FUNCTION_ID, item_id,
+            {"branch": branch, "target": target, "review_request": request},
+        )
+    except Exception as exc:  # noqa: BLE001 - advisory, never fatal
+        return f"review request not recorded: {exc}"
+    if not response.success:
+        return f"review request not recorded: {getattr(response.error, 'message', 'write failed')}"
+    entry = (response.result or {}).get("entry") or {}
+    if not entry.get("review_request"):
+        return (
+            "review request not recorded: the control plane predates review "
+            "request records (they ship in the next release); a rerun finds the "
+            "open request by its branch instead"
+        )
+    return ""
+
+
 def record_settlement(item_id: int, *, branch: str, target: str) -> str:
     """Clear a recorded failure because this merge identity succeeded."""
     return _advisory(
@@ -173,6 +203,7 @@ def load(
         touched_files=_clean(entry.get("touched_files")),
         check_runs=_clean_check_runs(entry.get("check_runs")),
         contributed_commits=_clean(entry.get("contributed_commits")),
+        review_request=dict(entry.get("review_request") or {}),
     )
 
 
@@ -312,7 +343,7 @@ __all__ = [
     "record",
     "record_before_landing",
     "record_failure",
-    "record_settlement",
+    "record_review_request", "record_settlement",
     "resolve_touched_files",
     "touched_files_from_merge_commit",
 ]

@@ -242,6 +242,8 @@ def wire_happy_path(
         "red_entry_checks_refusal",
         lambda *_a, **_k: "",
     )
+    # Review has approved the head unless a test says otherwise.
+    monkeypatch.setattr(route_mod, "review_wait", lambda *_a: ("", ""))
     monkeypatch.setattr(
         landing_pr_mod,
         "find_landable_pull_request",

@@ -34,6 +34,13 @@ WSL it also warns when systemd is not PID 1. See
 [Yoke on Windows (WSL)](../start/windows-wsl.md) for the recovery steps. These machine
 checks report N/A on other operating systems.
 
+In a project checkout, `repository-review-access` reports whether reviews can
+open for `origin`: the sign-in Yoke selects (its GitHub App, `gh` or `glab`)
+and whether your tool is installed, signed in and can read the project. It
+warns with the sign-in command when none reaches the repository; `yoke status`
+prints the same facts on its `repository` line. See
+[Merge an item](../github/merge-item.md#deliver-through-review).
+
 On native Windows, the launcher-authority check compares the current and
 fresh Windows PATH resolutions with the installed `yoke.cmd` launcher.
 Run `yoke path fix --yes` and open a new terminal to repair stale PATH.

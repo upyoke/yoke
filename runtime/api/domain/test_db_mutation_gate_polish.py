@@ -74,13 +74,11 @@ class TestPolishGate:
 
 
 class TestPolishGateTestResults:
-    """The symmetric upstream half of merge_worktree_pr's CI-evidence gate.
+    """Polish captures passing pytest output before advancing.
 
     Polish doctrine requires polish to capture passing pytest output
-    into items.test_results before advancing. Without this check items
-    can reach implemented with an empty field and the merge engine
-    blocks them hours later at usher time (the
-    MergeBlockedNoVerificationEvidence path).
+    into items.test_results before advancing, so an item never reaches
+    implemented with an empty verdict field.
 
     The filter is a migrated quick Command plan
     (project-agnostic), not a hardcoded project allowlist. Projects with

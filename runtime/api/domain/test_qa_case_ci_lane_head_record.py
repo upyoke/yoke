@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import subprocess
 from pathlib import Path
 
@@ -69,8 +71,8 @@ def test_selection_names_publish_race_recovery(monkeypatch, capsys, detail):
     assert "credential" not in output
 
 
-def test_direct_merge_uses_lane_publisher_and_stops_on_refusal(monkeypatch):
-    from yoke_core.engines import merge_worktree, merge_worktree_pr as engine
+def test_review_submit_uses_lane_publisher_and_stops_on_refusal(monkeypatch, capsys):
+    from yoke_core.engines import merge_worktree_review as review
     from yoke_core.domain.merge_context import MergeArgs, MergeContext
 
     ctx = MergeContext(
@@ -84,21 +86,14 @@ def test_direct_merge_uses_lane_publisher_and_stops_on_refusal(monkeypatch):
         calls.append((a, k))
         raise QaCaseExecutionError("pushing lane branch failed: cannot lock ref")
 
+    host = SimpleNamespace(find_open=lambda *a: pytest.fail("published no head"))
     monkeypatch.setattr(lane, "push_lane", refused)
-    monkeypatch.setattr(engine, "queue_lane_landing", lambda c: None)
-    monkeypatch.setattr(
-        merge_worktree,
-        "_run_git",
-        lambda *a, **k: subprocess.CompletedProcess([], 0, "commit", ""),
-    )
-    monkeypatch.setattr(merge_worktree, "_fail_merge_rest", lambda *a, **k: 1)
-    monkeypatch.setattr(
-        engine, "create_pr", lambda *a, **k: pytest.fail("published no head")
-    )
-    assert engine.do_pr_merge(ctx) == 1
+    monkeypatch.setattr(review.review, "host_for", lambda c: host)
+    assert review.submit_review(ctx) == 1
     assert calls == [
         ((Path("/lane"), "topic"), {"project": "widgets", "target": "trunk"})
     ]
+    assert "review_publish_failed: pushing lane branch failed" in capsys.readouterr().out
 
 
 def _repo(tmp_path: Path, *, remote: str) -> Path:

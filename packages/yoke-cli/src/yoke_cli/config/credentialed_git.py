@@ -14,6 +14,7 @@ from yoke_cli.config.credentialed_git_command import (
 )
 from yoke_contracts.github_auth_transience import GITHUB_AUTH_RETRY_RECIPE
 from yoke_contracts import terminal_detached_process
+from yoke_cli.config.review_hosts import review_access, review_host, review_sign_in  # noqa: F401
 
 # Return refusals in Git's existing failed-command shape.
 REFUSAL_EXIT_CODE = 128
@@ -334,6 +335,7 @@ def _run(
 __all__ = [
     "CredentialedGitError",
     "branch_policy",
+    "review_access", "review_host", "review_sign_in",
     "RECONNECT_RECOVERY",
     "TRANSIENT_RECOVERY",
     "REFUSAL_EXIT_CODE",

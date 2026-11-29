@@ -36,6 +36,7 @@ from yoke_core.domain.merge_queue_landing_wait import (
     wait_for_queue_landing,
 )
 from yoke_core.domain.merge_queue_drift_gate import drift_check_before_landing
+from yoke_core.domain.merge_queue_review_gate import review_wait
 from yoke_core.domain.session_liveness_pump import SessionLivenessPump
 from yoke_core.domain.merge_github_queue import (
     READY_TO_ENQUEUE,
@@ -192,6 +193,15 @@ def land_item_through_merge_queue(
                     pr_num, entry.error_detail or "queue entry refused", tuple(warnings)
                 )
     if pre_state is None or not (already_merged or already_armed):
+        waiting, unreadable = review_wait(ctx, pr_num, commit_sha)
+        if unreadable:
+            return fail_landing(pr_num, unreadable, tuple(warnings))
+        if waiting:
+            emit(waiting)
+            return QueueLandingOutcome(
+                ok=True, exit_code=0, pr_num=pr_num, commit_sha=commit_sha,
+                landing_pending=True, warnings=(*warnings, waiting),
+            )
         red_checks = red_entry_checks_refusal(
             ctx, pr_num, sleep=sleep, lane_head=commit_sha
         )

@@ -86,8 +86,8 @@ class TestPostMergeDirty:
         # Overlay the merge fake with a side-effect that runs the merge
         # AND dirties the file (chained after the happy-path merge that
         # the fixture seeded).
-        merge_origin = rest_fakes._merge_side_effect_command(
-            str(merge_env.origin), TEST_BRANCH
+        merge_origin = rest_fakes.merged_side_effect(
+            merge_env.rest_fake_dir, origin_path=str(merge_env.origin), branch=TEST_BRANCH
         )
         dirty_cmd = (
             "echo 'modified during merge' > "
@@ -118,26 +118,20 @@ class TestPostMergeDirty:
 class TestPostMergeOps:
     """Post-merge sync, agent worktree pruning."""
 
-    def test_yok443_post_merge_sync_pull_rebase(self, merge_env: MergeEnv) -> None:
-        """Post-merge sync uses pull --rebase."""
+    def test_a_local_only_target_commit_is_never_published(self, merge_env: MergeEnv) -> None:
+        """Review publishes only the lane; a local main commit stays local."""
         repo = merge_env.repo
 
-        # Local bookkeeping commit not pushed
         _write_file(repo / ".yoke" / "BOARD.md", "bookkeeping update\n")
         _git(repo, "add", "-f", ".yoke/BOARD.md")
         _git(repo, "commit", "-m", "bookkeeping: board update")
-        # Do NOT push
 
         result = run_merge(merge_env)
-        assert result.exit_code == 0
-        assert "Syncing" in result.stdout or "up to date" in result.stdout
-
-        # Local main includes origin/main
-        _git(repo, "fetch", "origin", "main", check=False)
-        anc = _git(
-            repo, "merge-base", "--is-ancestor", "origin/main", "main", check=False
-        )
-        assert anc.returncode == 0
+        assert result.exit_code == 0, result.stdout + result.stderr
+        assert "Successfully merged" in result.stdout
+        assert "were not published" in result.stderr
+        log = _git(merge_env.origin, "log", "main", "--oneline").stdout
+        assert "bookkeeping: board update" not in log
 
     def test_sync_failure_preserves_landed_lane_for_retry(
         self, cleanup_context, monkeypatch, capsys,

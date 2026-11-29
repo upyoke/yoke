@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from typing import Mapping, Optional, Tuple
 
 from yoke_contracts.github_app_installation_permissions import (
-    GITHUB_PULL_REQUESTS_READ_PERMISSION_LEVELS as PR_READ,
     GITHUB_PULL_REQUESTS_WRITE_PERMISSION_LEVELS as PR_WRITE,
 )
 
@@ -54,23 +53,6 @@ class PrCreateResult:
     # reporting the refusal as a failed merge.
     no_commits: bool = False
     error_detail: Optional[str] = None  # populated on hard failure only
-
-
-@dataclass(frozen=True)
-class PrMergeStateResult:
-    """Outcome of ``GET /repos/{o}/{r}/pulls/{n}`` mergeability fields."""
-
-    merge_state_status: str  # "clean" | "blocked" | ...
-    mergeable: str  # "true" | "false" | "unknown" (lowercased strings)
-
-
-@dataclass(frozen=True)
-class PrMergeResult:
-    """Outcome of ``PUT /repos/{o}/{r}/pulls/{n}/merge`` (see merge_worktree_pr_merge)."""
-
-    success: bool
-    error_detail: Optional[str] = None
-    retryable_signature: Optional[str] = None
 
 
 # Auth wiring (shared per-helper)
@@ -226,67 +208,17 @@ def create_pr(
     return PrCreateResult(pr_url=url, pr_num=pr_num)
 
 
-# Merge-state + merge call
-
-
-def get_pr_merge_state(
-    ctx: MergeContext, pr_num: str
-) -> Tuple[Optional[PrMergeStateResult], Optional[str]]:
-    """Read the PR's merge-state fields via ``GET /pulls/{n}``.
-
-    Returns ``(state, None)`` on success, ``(None, error_detail)`` on
-    failure. The ``mergeStateStatus`` and ``mergeable`` REST fields are
-    lowercased strings; callers compare against the lowercase canonical
-    forms.
-    """
-    try:
-        auth = resolve_auth(ctx, required_permissions=PR_READ)
-    except AuthResolutionFailed as exc:
-        return None, f"auth resolution failed: {exc}"
-    owner, repo = gh_rest_transport.split_repo(auth.repo)
-    req = RestRequest(
-        method="GET",
-        path=f"/repos/{owner}/{repo}/pulls/{pr_num}",
-    )
-    try:
-        resp = request_with_retry(req, token=auth.token)
-    except RestTransportError as exc:
-        return None, f"pulls/{pr_num} REST read failed: {exc}"
-    payload = resp.body if isinstance(resp.body, dict) else {}
-    merge_state = str(payload.get("mergeable_state") or "")
-    mergeable_raw = payload.get("mergeable")
-    if mergeable_raw is True:
-        mergeable = "true"
-    elif mergeable_raw is False:
-        mergeable = "false"
-    elif mergeable_raw is None:
-        mergeable = "unknown"
-    else:
-        mergeable = str(mergeable_raw).lower()
-    if not merge_state or not mergeable:
-        return None, (
-            f"pulls/{pr_num} returned incomplete merge state: "
-            f"mergeable_state={merge_state!r} mergeable={mergeable!r}"
-        )
-    return PrMergeStateResult(
-        merge_state_status=merge_state, mergeable=mergeable
-    ), None
-
-
 # Re-export typed error classes so callers can import them without
 # reaching into the transport module.
 __all__ = (
     "AuthResolutionFailed",
     "PrCreateResult",
-    "PrMergeResult",
-    "PrMergeStateResult",
     "RestAuthError",
     "RestNotFoundError",
     "RestServerError",
     "RestTransportError",
     "RestUnprocessableError",
     "create_pr",
-    "get_pr_merge_state",
     "resolve_auth",
     "validate_github_auth_for_merge",
 )

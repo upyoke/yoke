@@ -25,6 +25,7 @@ published branch, so the candidate is applied there by fast-forward.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from yoke_core.domain import standalone_item_merge_git as git
@@ -164,10 +165,15 @@ REFUSAL_LABELS = (
 )
 
 
+# A review landing's refusals all carry a ``review_*`` label.
+_REVIEW_LABEL = re.compile(r"(?m)^review_[a-z_]+:")
+
+
 def delivery_refusal(output: str) -> str:
     """The engine's last delivery refusal block, server lines included; empty if none."""
     text = output or ""
-    start = max(text.rfind(label) for label in REFUSAL_LABELS)
+    reviewed = [match.start() for match in _REVIEW_LABEL.finditer(text)]
+    start = max([text.rfind(label) for label in REFUSAL_LABELS] + reviewed[-1:])
     if start < 0:
         return ""
     return text[start:].split("\nYOKE_REPO_ROOT=", 1)[0].strip()

@@ -1,11 +1,13 @@
 """REST fake-response builders for merge-worktree tests.
 
-The failfast / orchestration tests in
-:mod:`runtime.api.test_merge_worktree_failfast` invoke the merge engine
-as a subprocess. The engine no longer shells out to ``gh``; it issues REST calls through
-:mod:`yoke_core.domain.gh_rest_transport`. This module produces the
-canned JSON response files that satisfy each merge scenario, mirroring
-the role the ``MOCK_GH_*`` shell-script constants used to play.
+The review-route tests in :mod:`runtime.api.test_merge_worktree_failfast`
+and the engine mechanics tests invoke the merge engine as a subprocess.
+Under the REST fake seam the review host is the Yoke GitHub App, whose
+GraphQL reads and REST writes go through
+:mod:`yoke_core.domain.gh_rest_transport`. This module produces the canned
+JSON response files that satisfy each review scenario: GitHub's answers
+follow the branch head origin really holds, and a merge really lands on
+the bare origin.
 
 Each ``write_*`` function lays down the per-endpoint JSON file the
 transport's fake-dir loader reads. Tests choose which set of fakes the
@@ -28,15 +30,13 @@ from yoke_core.domain.gh_rest_transport_fakes import fake_response_filename
 TEST_REPO = "anthropics/yoke"
 TEST_OWNER, TEST_NAME = TEST_REPO.split("/", 1)
 
-# Stamp on the verdict ``merge_worktree_test_db`` seeds. It names no pushed
-# commit, so a merge that reaches the no-CI local substitute refuses it as
-# stale; a test exercising that path restamps the verdict with its lane head.
+# Stamp on the verdict ``merge_worktree_test_db`` seeds.
 DEFAULT_HEAD_SHA = "abc123def"
 
-# GitHub reports the commit the engine pushed as the PR head; these fakes do
-# the same by reading the branch from origin when the PR is created or found.
-CHECKS_PASSING = "passing"
-CHECKS_NONE = "none"
+# Review states the GraphQL fake can project for the pull request.
+APPROVED = "approved"
+UNAPPROVED = "unapproved"
+CHANGES_REQUESTED = "changes_requested"
 
 
 def _write(
@@ -81,60 +81,58 @@ def _merge_side_effect_command(origin_path: str, branch: str) -> str:
     )
 
 
-def _head_projection_side_effect(
-    fake_dir: Path, *, origin_path: str, branch: str, pr_num: str, checks: str,
+
+_STATE_SCRIPT = r"""
+import json, subprocess, sys
+graphql, origin, branch, number, state, review = sys.argv[1:7]
+def sha(ref):
+    return subprocess.run(["git", "-C", origin, "rev-parse", ref], capture_output=True,
+                          text=True, check=True).stdout.strip()
+head = sha("refs/heads/" + branch)
+reviews = [] if review == "unapproved" else [{
+    "state": "APPROVED" if review == "approved" else "CHANGES_REQUESTED",
+    "author": {"login": "reviewer"}, "commit": {"oid": head}}]
+check = {"__typename": "CheckRun", "name": "check", "status": "COMPLETED",
+         "conclusion": "SUCCESS", "isRequired": True}
+pull = {"number": int(number), "url": "https://github.com/anthropics/yoke/pull/" + number,
+        "state": state.upper(), "isDraft": False, "headRefName": branch,
+        "headRefOid": head, "baseRefName": "main", "mergeStateStatus": "CLEAN",
+        "reviewDecision": {"approved": "APPROVED", "unapproved": "REVIEW_REQUIRED",
+                           "changes_requested": "CHANGES_REQUESTED"}[review],
+        "mergeCommit": {"oid": sha("refs/heads/main")} if state == "merged" else None,
+        "latestOpinionatedReviews": {"nodes": reviews},
+        "commits": {"nodes": [{"commit": {"statusCheckRollup": {
+            "contexts": {"nodes": [check]}}}}]}}
+nodes = [{"number": int(number)}] if state == "open" else []
+body = {"data": {"repository": {"mergeCommitAllowed": True, "squashMergeAllowed": True,
+        "rebaseMergeAllowed": True, "pullRequests": {"nodes": nodes}, "pullRequest": pull}}}
+with open(graphql, "w") as handle:
+    json.dump({"status": 200, "headers": {}, "body": body}, handle)
+"""
+
+
+def graphql_filename() -> str:
+    return fake_response_filename(RestRequest(method="POST", path="/graphql"))
+
+
+def _project_state(
+    fake_dir: Path, *, origin_path: str, branch: str, pr_num: str, state: str, review: str
 ) -> str:
-    """POSIX sh snippet that writes ``pulls/{n}`` and its check-runs for the
-    branch head origin now holds, as GitHub would after the push."""
-    pulls_get = {
-        "status": 200, "headers": {},
-        "body": {
-            "number": int(pr_num), "head": {"sha": "HEADSHAPLACEHOLDER"},
-            "mergeable_state": "clean", "mergeable": True,
-        },
-    }
-    runs = (
-        [{"status": "completed", "conclusion": "success"}]
-        if checks == CHECKS_PASSING else []
-    )
-    check_runs = {"status": 200, "headers": {}, "body": {"check_runs": runs}}
-    fake = Path(fake_dir).as_posix()
-    get_path = shlex.quote(f"{fake}/{pulls_get_filename(pr_num)}")
-    runs_path = '"' + f"{fake}/{check_runs_filename('HEADSHAPLACEHOLDER')}".replace(
-        "HEADSHAPLACEHOLDER", "${sha}"
-    ) + '"'
-    origin = shlex.quote(Path(origin_path).as_posix())
-    return (
-        "set -e; "
-        f"sha=$(git -C {origin} rev-parse refs/heads/{shlex.quote(branch)}); "
-        f"printf '%s' {shlex.quote(json.dumps(pulls_get))} "
-        f"| sed \"s/HEADSHAPLACEHOLDER/$sha/\" > {get_path}; "
-        f"printf '%s' {shlex.quote(json.dumps(check_runs))} > {runs_path}"
-    )
+    """POSIX sh running the state script: GitHub's view after this request."""
+    import sys
+
+    script = Path(fake_dir) / "review_state.py"
+    script.write_text(_STATE_SCRIPT)
+    return " ".join(shlex.quote(part) for part in (
+        Path(sys.executable).as_posix(), script.as_posix(),
+        (Path(fake_dir) / graphql_filename()).as_posix(),
+        Path(origin_path).as_posix(), branch, pr_num, state, review,
+    ))
 
 
 def pulls_create_filename() -> str:
     return fake_response_filename(
         RestRequest(method="POST", path=f"/repos/{TEST_OWNER}/{TEST_NAME}/pulls")
-    )
-
-
-def pulls_list_filename(branch: str) -> str:
-    return fake_response_filename(
-        RestRequest(
-            method="GET",
-            path=f"/repos/{TEST_OWNER}/{TEST_NAME}/pulls",
-            query={"head": f"{TEST_OWNER}:{branch}", "state": "open"},
-        )
-    )
-
-
-def pulls_get_filename(pr_num: str) -> str:
-    return fake_response_filename(
-        RestRequest(
-            method="GET",
-            path=f"/repos/{TEST_OWNER}/{TEST_NAME}/pulls/{pr_num}",
-        )
     )
 
 
@@ -147,159 +145,78 @@ def pulls_merge_filename(pr_num: str) -> str:
     )
 
 
-def check_runs_filename(sha: str) -> str:
-    return fake_response_filename(
-        RestRequest(
-            method="GET",
-            path=f"/repos/{TEST_OWNER}/{TEST_NAME}/commits/{sha}/check-runs",
-        )
-    )
-
-
-# ---------------------------------------------------------------------------
-# Scenario writers
-# ---------------------------------------------------------------------------
-
-
 def write_happy_path(
     fake_dir: Path,
     *,
     branch: str,
     origin_path: str,
     pr_num: str = "9999",
-    checks: str = CHECKS_PASSING,
-    merges: bool = True,
+    review: str = APPROVED,
+    merge_status: int = 200,
 ) -> None:
-    """Successful PR create, checks on the pushed head, then merge.
+    """No open PR yet; creating one projects it with ``review``; merge lands.
 
-    Creating the PR projects ``pulls/{n}`` and its check-runs from the branch
-    head origin holds. With ``merges`` the merge fake pushes the branch into
-    ``origin/main`` so the engine's ancestry verification finds the merge.
+    The created PR's head is the branch head origin holds. A 200 merge
+    pushes the branch into ``origin/main`` and projects the PR merged with
+    that merge commit, so the engine's fresh-fetch proof finds it.
     """
     fake_dir = Path(fake_dir)
+    _write(fake_dir, graphql_filename(), body={
+        "data": {"repository": {"pullRequests": {"nodes": []}}}
+    })
     _write(
-        fake_dir,
-        pulls_create_filename(),
-        status=201,
-        body={
-            "number": int(pr_num),
-            "html_url": f"https://github.com/{TEST_REPO}/pull/{pr_num}",
-        },
-        side_effect=_head_projection_side_effect(
-            fake_dir, origin_path=origin_path, branch=branch,
-            pr_num=pr_num, checks=checks,
+        fake_dir, pulls_create_filename(), status=201,
+        body={"number": int(pr_num), "html_url": f"https://github.com/{TEST_REPO}/pull/{pr_num}"},
+        side_effect=_project_state(
+            fake_dir, origin_path=origin_path, branch=branch, pr_num=pr_num,
+            state="open", review=review,
         ),
     )
+    merged = merge_status == 200
     _write(
-        fake_dir,
-        pulls_merge_filename(pr_num),
-        body={"merged": True, "message": "Pull Request successfully merged"},
-        side_effect=(
-            _merge_side_effect_command(origin_path, branch) if merges else None
-        ),
+        fake_dir, pulls_merge_filename(pr_num), status=merge_status,
+        body={"merged": merged, "message": "merged" if merged else "Pull Request is not mergeable"},
+        side_effect=merged_side_effect(
+            fake_dir, origin_path=origin_path, branch=branch, pr_num=pr_num, review=review
+        ) if merged else None,
     )
+
+
+def merged_side_effect(
+    fake_dir: Path, *, origin_path: str, branch: str, pr_num: str = "9999",
+    review: str = APPROVED,
+) -> str:
+    """GitHub merging the PR: the branch lands on main and the PR reads merged."""
+    return _merge_side_effect_command(origin_path, branch) + "; " + _project_state(
+        fake_dir, origin_path=origin_path, branch=branch, pr_num=pr_num,
+        state="merged", review=review,
+    )
+
+
+def write_open_request(
+    fake_dir: Path, *, branch: str, origin_path: str, pr_num: str = "42",
+    review: str = APPROVED,
+) -> None:
+    """A PR is already open for ``branch``, which the test pushed to origin."""
+    import subprocess
+
+    write_happy_path(
+        fake_dir, branch=branch, origin_path=origin_path, pr_num=pr_num, review=review
+    )
+    (Path(fake_dir) / pulls_create_filename()).unlink()
+    command = _project_state(
+        fake_dir, origin_path=origin_path, branch=branch, pr_num=pr_num,
+        state="open", review=review,
+    )
+    subprocess.run(shlex.split(command), check=True)
 
 
 def write_pr_create_hard_fail(fake_dir: Path) -> None:
     """POST /pulls returns 422 with a non-already-exists error."""
-    fake_dir = Path(fake_dir)
+    _write(Path(fake_dir), graphql_filename(), body={
+        "data": {"repository": {"pullRequests": {"nodes": []}}}
+    })
     _write(
-        fake_dir,
-        pulls_create_filename(),
-        status=422,
+        Path(fake_dir), pulls_create_filename(), status=422,
         body={"message": "Validation Failed", "errors": []},
-    )
-    # pr_list is never reached, but writing for safety.
-
-
-def write_pr_create_empty_url(fake_dir: Path) -> None:
-    """POST /pulls returns 201 with no number/url (degenerate)."""
-    fake_dir = Path(fake_dir)
-    _write(
-        fake_dir,
-        pulls_create_filename(),
-        status=201,
-        body={},  # no number, no html_url
-    )
-
-
-def write_pr_exists_reuse(
-    fake_dir: Path,
-    *,
-    branch: str,
-    origin_path: str,
-    pr_num: str = "42",
-) -> None:
-    """POST /pulls returns 422 already-exists; GET /pulls?head=… returns a PR."""
-    fake_dir = Path(fake_dir)
-    _write(
-        fake_dir,
-        pulls_create_filename(),
-        status=422,
-        body={
-            "message": (
-                f"A pull request already exists for {TEST_OWNER}:{branch}"
-            ),
-            "errors": [
-                {
-                    "resource": "PullRequest",
-                    "code": "custom",
-                    "message": (
-                        f"A pull request already exists for {TEST_OWNER}:{branch}"
-                    ),
-                }
-            ],
-        },
-    )
-    _write(
-        fake_dir,
-        pulls_list_filename(branch),
-        body=[
-            {
-                "number": int(pr_num),
-                "html_url": f"https://github.com/{TEST_REPO}/pull/{pr_num}",
-            }
-        ],
-        side_effect=_head_projection_side_effect(
-            fake_dir, origin_path=origin_path, branch=branch,
-            pr_num=pr_num, checks=CHECKS_PASSING,
-        ),
-    )
-    _write(
-        fake_dir,
-        pulls_merge_filename(pr_num),
-        body={"merged": True, "message": "Pull Request successfully merged"},
-        side_effect=_merge_side_effect_command(origin_path, branch),
-    )
-
-
-def write_pr_exists_unresolvable(fake_dir: Path, *, branch: str) -> None:
-    """POST /pulls returns 422 already-exists; GET /pulls returns empty."""
-    fake_dir = Path(fake_dir)
-    _write(
-        fake_dir,
-        pulls_create_filename(),
-        status=422,
-        body={
-            "message": (
-                f"A pull request already exists for {TEST_OWNER}:{branch}"
-            )
-        },
-    )
-    _write(fake_dir, pulls_list_filename(branch), body=[])
-
-
-def write_pr_merge_fail(
-    fake_dir: Path, *, branch: str, origin_path: str, pr_num: str = "9999",
-) -> None:
-    """Happy path through PR create + CI, then PUT /merge returns 409."""
-    write_happy_path(
-        fake_dir, branch=branch, origin_path=origin_path, pr_num=pr_num,
-        merges=False,
-    )
-    _write(
-        Path(fake_dir),
-        pulls_merge_filename(pr_num),
-        status=409,
-        body={"message": "Pull Request is not mergeable"},
     )

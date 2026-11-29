@@ -86,12 +86,14 @@ _FIXTURE_COMMAND = re.compile(
 )
 
 # The developer's own gh sign-in is optional, never required: these modules
-# own reading it for one repository (its Git credential helper and its branch
-# policy read), and every caller falls back to Yoke's App or the developer's
-# Git config without it.
+# own using it for one repository (its Git credential helper, its branch
+# policy read, its review requests and its status), and every caller falls
+# back to Yoke's App or the developer's Git config without it.
 _SIGN_IN_OWNERS = {
     "packages/yoke-cli/src/yoke_cli/config/repository_sign_in.py",
     "packages/yoke-cli/src/yoke_cli/config/repository_branch_policy.py",
+    "packages/yoke-cli/src/yoke_cli/config/provider_cli_api.py",
+    "packages/yoke-cli/src/yoke_cli/config/status_repository.py",
 }
 # A recovery may name the command the person runs themselves; Yoke runs none.
 _PERSON_RECOVERY = re.compile(r"`gh pr create`")

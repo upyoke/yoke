@@ -18,7 +18,9 @@ def record_worktree_landing(
     from yoke_core.engines import merge_worktree as mw
 
     try:
-        merge_sha = landing_merge_commit(ctx.repo_root, target_sha, candidate_sha)
+        merge_sha = ctx.review_landed_sha or landing_merge_commit(
+            ctx.repo_root, target_sha, candidate_sha
+        )
         _, note = close_out_lane(
             item_id=ctx.epic_id,
             branch=ctx.args.branch,

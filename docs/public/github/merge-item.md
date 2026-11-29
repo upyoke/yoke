@@ -19,8 +19,10 @@ Readiness covers the workflow stage, work claim, committed lane, integration
 dependencies, required QA, post-deploy QA answer, candidate review, new
 [architecture edges](../projects/architecture-model.md#merge-gate-and-baseline),
 and merge policy. Fix each named blocker before retrying.
-A draft landing PR is ready to land: the report says `mark PR N ready for review`
-under `merge_will`, and changes nothing.
+For a queued landing, a draft PR is ready to land: the report says
+`mark PR N ready for review` under `merge_will`, and changes nothing. For a
+review landing it says `wait: PR N is a draft`, because the person who opened
+the draft marks it ready.
 
 ## Land and record evidence
 
@@ -28,9 +30,9 @@ under `merge_will`, and changes nothing.
 yoke merge item PREFIX-N --result "What changed" --verification "Passing evidence"
 ```
 
-The merge marks a draft landing PR ready for review before arming, enqueueing,
-or merging it. If GitHub refuses, `pr_ready_for_review_failed` names the reason
-and recovery; no arm, enqueue or merge follows that refusal.
+A queued landing marks its draft PR ready for review before arming or
+enqueueing it. If GitHub refuses, `pr_ready_for_review_failed` names the
+reason and recovery; nothing is armed or enqueued after that refusal.
 
 Provide concrete result and verification text. `--verification-status`
 accepts `approved`, `completed`, `passed`, or `satisfied`.
@@ -57,9 +59,9 @@ landing asks one resolver per repository, each time, and remembers nothing:
   `always_send_to_review=true`, or when the target's branch policy requires
   it: a GitHub ruleset with a pull-request rule, classic protection on the
   branch, or a GitLab protected branch nobody may push to. Yoke opens the
-  review through its GitHub App; where the App does not reach the repository,
-  `review_route_unavailable` changes nothing and names `gh pr create`,
-  `glab mr create` and a manual merge.
+  review with the repository's own sign-in (below). With no Yoke App, `gh`
+  or `glab` sign-in, `review_route_unavailable` changes nothing and names
+  installing `gh` or `glab` or merging on the host yourself.
 - Otherwise push directly: the policy allows it, the checkout has no remote,
   or no sign-in can read the policy.
 
@@ -83,7 +85,64 @@ when that tool is signed in to the host, else your own Git configuration.
 
 A queued landing can return `landing_pending=true`. Keep the lane and
 resume the same command when its landing notice arrives; see
-[Merge queue landings](merge-queue-landings.md).
+[Merge queue landings](merge-queue-landings.md). A declared queue enters a
+pull request only once review approved its head commit.
+
+## Deliver through review
+
+Review publishes only the lane branch; Yoke never pushes your local target.
+It opens the pull or merge request, or reuses the one already open for the
+branch, with the sign-in the repository selects: the Yoke GitHub App, your
+`gh`, or your `glab`. Yoke stores no site token and drives `gh` and `glab`
+through their own API commands with your existing sign-in. The request, its
+URL, source, target and the commit Yoke submitted are recorded on the item's
+merge receipt.
+
+Yoke merges only when an approval covers the submitted commit itself, the
+required checks on that commit passed, and the host lets your sign-in merge.
+The merge names the submitted commit, so the host refuses it if the head
+moved. Yoke never turns on auto-merge. Until then the command returns
+`landing_pending=true` with the item in reviewing implementation and its
+lane and claims held, and names what it waits on:
+
+- `review_waiting`: an approval of the submitted commit, a draft, required
+  checks still running, or a rule the host still enforces;
+- `review_changes_requested`: change the lane, commit, and rerun to submit
+  the new commit;
+- `review_maintainer_must_merge`: the request is ready but your sign-in may
+  not merge it; rerun after a maintainer merges it;
+- `review_head_pending`: the host does not show the commit just pushed as the
+  request's head yet; rerun in a minute.
+
+An approval counts only from someone who may approve on the host, and a
+change request from any of them holds the merge even where the branch
+requires no review. A later comment does not hide an approval.
+
+Rerun the same command to continue. While the lane head is still the
+submitted commit, the rerun resumes the request Yoke recorded without
+rebuilding the lane (a request opened by hand is reused only after the
+integration and tests run), so an approval is not lost; it brings the target in again only when the
+host says the request is behind or conflicts. These refuse with nothing
+merged: `review_head_moved` (the request's head is not the submitted commit),
+`review_merge_refused` (the host would not merge it yet, in its own words),
+`review_request_closed`, `review_checks_failed`, and `review_sign_in_expired`
+(sign in again with `gh auth login`, `glab auth login` or
+`yoke github connect`).
+
+Close-out matches the merged request to the submitted commit and the target,
+then proves the commit the host landed — a merge, squash or rebase commit —
+on a fresh fetch. A rerun after close-out closes once.
+
+GitLab ties approvals to the request rather than a commit, so Yoke counts an
+approval only when it was given after GitLab recorded the submitted commit.
+A merged-results pipeline counts as the submitted commit's checks.
+
+A project that declares the merge queue lands lanes only through it. The
+queue entry waits until an approval covers the lane head whenever the branch
+requires review, even if GitHub kept an earlier approval across a push, and
+a lane already approved at its head is not rebuilt before it enters.
+`yoke status` and Doctor's `repository-review-access` check report whether
+your tool is installed, signed in and can read the project.
 
 ## Read the outcome
 

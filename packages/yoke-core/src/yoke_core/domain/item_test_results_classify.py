@@ -147,65 +147,9 @@ def extract_verdict_head_sha(text: str) -> Optional[str]:
     return matches[-1].lower()
 
 
-def evaluate_ci_substitute(
-    verdict: str,
-    raw_results: str,
-    head_sha: str,
-    head_sha_err: Optional[str],
-) -> tuple[bool, str, str]:
-    """Decide whether a local verdict may substitute for skipped/absent CI.
-
-    Returns ``(accept, evidence_state, reason_phrase)``. ``accept`` is True
-    only when the verdict is a PASS provably bound to ``head_sha``.
-    Otherwise ``evidence_state`` names why the substitute is refused
-    (``empty`` / ``failed`` / ``head_sha_unresolved`` / ``stale_or_unbound``)
-    and ``reason_phrase`` is the operator-facing fragment for the block
-    message. The merge engine owns event emission; this owns the decision.
-    """
-    if (
-        verdict == "passed"
-        and head_sha_err is None
-        and verdict_is_fresh(raw_results, head_sha)
-    ):
-        return True, "fresh", ""
-    if verdict != "passed":
-        phrase = "empty" if verdict == "empty" else "a failure verdict"
-        return False, verdict, phrase
-    if head_sha_err is not None:
-        return (
-            False,
-            "head_sha_unresolved",
-            "a PASS verdict but the PR head SHA could not be read",
-        )
-    return (
-        False,
-        "stale_or_unbound",
-        f"a PASS verdict not bound to the PR head SHA ({head_sha[:12] or '?'})",
-    )
-
-
-def verdict_is_fresh(text: str, head_sha: str) -> bool:
-    """Return ``True`` when the verdict blob is provably bound to ``head_sha``.
-
-    Freshness requires a stamped sha that matches ``head_sha`` — exact, or
-    one a prefix of the other (>=7 chars) so abbreviated and full sha forms
-    compare equal. An unstamped verdict, an empty ``head_sha``, or a
-    mismatch is NOT fresh; the merge engine then refuses the CI substitute.
-    """
-    stamped = extract_verdict_head_sha(text)
-    head = (head_sha or "").strip().lower()
-    if not stamped or not head:
-        return False
-    if stamped == head:
-        return True
-    shorter, longer = sorted((stamped, head), key=len)
-    return len(shorter) >= 7 and longer.startswith(shorter)
-
-
 __all__ = [
     "classify_test_results",
     "read_item_test_results",
     "format_verdict_head_sha_trailer",
     "extract_verdict_head_sha",
-    "verdict_is_fresh",
 ]

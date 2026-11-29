@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Optional, Sequence
+from typing import Optional
 
 from yoke_contracts.refusal_recovery import compose_refusal
 
@@ -16,6 +16,8 @@ from yoke_core.domain import item_merge_receipts as receipts
 from yoke_core.domain.engine_runtime_ports import get_standalone_item_merge_engine
 from yoke_core.domain.standalone_item_merge_outcome import StandaloneMergeOutcome
 from yoke_core.domain.direct_delivery import BASE_MARKER, delivery_refusal, engine_line
+from yoke_core.domain import standalone_item_merge_review as review_answer
+from yoke_core.domain.review_landing import REVIEW_WAITING_EXIT_CODE
 
 _run_merge_engine = get_standalone_item_merge_engine().run
 
@@ -55,36 +57,9 @@ def stamp_merged_at(
     )
 
 
-def _complete(
-    *,
-    item_id: int,
-    branch: str,
-    target: str,
-    repo_root: str,
-    project: str,
-    authority: str,
-    commit_sha: str,
-    touched: tuple[str, ...],
-    already: bool,
-    output: str = "",
-    warnings: Sequence[str] = (),
-    resume_command: str = "",
-) -> StandaloneMergeOutcome:
+def _complete(**facts) -> StandaloneMergeOutcome:
     """Publish, stamp, and record the completed receipt for a landed merge."""
-    return post_push.complete(
-        item_id=item_id,
-        branch=branch,
-        target=target,
-        repo_root=repo_root,
-        project=project,
-        authority=authority,
-        commit_sha=commit_sha,
-        touched=touched,
-        already=already,
-        output=output,
-        warnings=warnings,
-        resume_command=resume_command,
-    )
+    return post_push.complete(**facts)
 
 
 def _converge_from_receipt(
@@ -276,6 +251,10 @@ def _merge_once(
                 f"merge landed; the engine then raised during cleanup: {exc}"
             )
         else:
+            if exit_code == REVIEW_WAITING_EXIT_CODE:
+                return review_answer.waiting_outcome(
+                    output=output, commit_sha=commit_sha, touched=observed, warnings=warnings
+                )
             if exit_code != 0:
                 refusal = delivery_refusal(output)
                 if refusal:
@@ -318,6 +297,7 @@ def _merge_once(
         output=output,
         warnings=warnings,
         resume_command=resume_command,
+        review_landed_sha=review_answer.landed_sha(output),
     )
 
 
