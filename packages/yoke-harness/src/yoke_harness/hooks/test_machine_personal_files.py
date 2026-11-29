@@ -123,3 +123,22 @@ def test_cursor_unreadable_list_file_names_the_manual_step(tmp_path, env):
 def test_codex_has_no_personal_rules_file(tmp_path, env):
     assert ensure_personal_files(HARNESS_MACHINE_HOOKS["codex"], env) == []
     assert sorted(p.name for p in (tmp_path / ".codex").iterdir()) == []
+
+
+@pytest.mark.posix_only(reason="POSIX file modes; Windows keeps the owner-only access list instead")
+def test_cursor_list_edit_keeps_an_owner_only_file_owner_only(tmp_path, env):
+    import os
+    import stat
+
+    permissions = tmp_path / ".cursor" / "permissions.json"
+    permissions.write_text(json.dumps({"terminalAllowlist": ["git"]}))
+    permissions.chmod(0o600)
+    previous = os.umask(0o022)
+    try:
+        assert ensure_personal_files(CURSOR, env) == []
+        assert stat.S_IMODE(permissions.stat().st_mode) == 0o600
+        harness_settings_revert.revert_recorded()
+        assert stat.S_IMODE(permissions.stat().st_mode) == 0o600
+        assert json.loads(permissions.read_text())["terminalAllowlist"] == ["git"]
+    finally:
+        os.umask(previous)
