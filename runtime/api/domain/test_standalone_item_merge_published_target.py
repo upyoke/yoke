@@ -61,51 +61,67 @@ def test_unpublished_local_merge_is_not_a_landing(checkout):
     assert reads.containing_ref(str(repo), candidate, "main") == "origin/main"
 
 
-def test_target_advance_refuses_then_refreshed_lane_lands(checkout, monkeypatch):
-    repo, remote = checkout
+def _clone_other(repo, remote):
     other = repo.parent / "other"
     git(repo, "clone", "--branch", "main", str(remote), str(other))
     git(other, "config", "user.email", "test@test.com")
     git(other, "config", "user.name", "Test")
+    return other
+
+
+def _advance(other, name, content, subject):
+    (other / name).write_text(content)
+    git(other, "add", name)
+    git(other, "commit", "-m", subject)
+    git(other, "push", "origin", "main")
+
+
+def _branches(repo):
+    return git(repo, "branch", "--format=%(refname:short)").splitlines()
+
+
+def test_target_advance_refuses_then_refreshed_lane_lands(checkout, monkeypatch):
+    repo, remote = checkout
+    other = _clone_other(repo, remote)
+    local_main = git(repo, "rev-parse", "main")
     attempts = []
 
     def engine(**kwargs):
         attempts.append(kwargs["source_sha"])
-        result = integrate_candidate(**kwargs)
-        if len(attempts) == 1:
-            (other / "other.txt").write_text("target advanced\n")
-            git(other, "add", "other.txt")
-            git(other, "commit", "-m", "Advance target during CI")
-            git(other, "push", "origin", "main")
-        return result
+        advance = (
+            (lambda: _advance(other, "other.txt", "advanced\n", "Advance target during CI"))
+            if len(attempts) == 1
+            else None
+        )
+        return integrate_candidate(after_fetch=advance, **kwargs)
 
     monkeypatch.setattr(boundary, "_run_merge_engine", engine)
     first = merge(repo)
-    local_merge = git(repo, "rev-parse", "main")
 
     assert not first.ok
-    assert "merge_target_moved:" in first.error
-    assert "the target moved during CI; refresh the lane and re-verify" in first.error
-    assert "Push warning:" in first.error
+    assert first.error.startswith("merge_target_moved:")
+    assert "Refresh the lane, re-verify, then rerun the merge" in first.error
     assert "[rejected]" in first.error
     assert not first.merge_sha
     assert first.touched_files == ("feature.txt",)
-    assert reads.is_ancestor(str(repo), first.commit_sha, local_merge)
+    # Nothing changed locally or on the host but the other landing.
+    assert git(repo, "rev-parse", "main") == local_main
+    assert not reads.is_ancestor(str(repo), first.commit_sha, "origin/main")
+    assert git(other, "rev-parse", "HEAD") == git(repo, "rev-parse", "origin/main")
 
-    # Retain the unpublished merge while refreshing the candidate on origin.
-    git(repo, "branch", "retained-integration", local_merge)
-    git(repo, "fetch", "origin", "main")
     git(repo, "checkout", "ITEM-1")
     git(repo, "rebase", "origin/main")
-    git(repo, "branch", "-f", "main", "origin/main")
+    git(repo, "checkout", "main")
     second = merge(repo)
 
-    assert second.ok
+    assert second.ok, second.error
     assert not second.already_merged
     assert len(attempts) == 2
     assert second.touched_files == ("feature.txt",)
     assert reads.is_ancestor(str(repo), second.commit_sha, "origin/main")
-    assert git(repo, "rev-parse", "retained-integration") == local_merge
+    # Local main moved only after the host accepted the landing.
+    assert git(repo, "rev-parse", "main") == git(repo, "rev-parse", "origin/main")
+    assert not any("-unpublished-" in name for name in _branches(repo))
 
 
 def test_unpublished_local_merge_does_not_skip_the_engine(checkout, monkeypatch):
@@ -126,52 +142,67 @@ def test_unpublished_local_merge_does_not_skip_the_engine(checkout, monkeypatch)
     assert outcome.touched_files == ("feature.txt",)
 
 
-def test_permission_failure_keeps_its_original_diagnostic(monkeypatch):
-    monkeypatch.setattr(reads, "has_remote", lambda *_a: True)
-    monkeypatch.setattr(
-        reads,
-        "_git",
-        lambda *_a: subprocess.CompletedProcess([], 1, "", "permission denied"),
+def test_permission_failure_keeps_its_original_diagnostic(checkout, monkeypatch):
+    repo, _ = checkout
+    local_main = git(repo, "rev-parse", "main")
+    plain = reads._git
+    denial = (
+        "remote: Permission to example/local.git denied to bot.\n"
+        "fatal: unable to access 'https://example/local.git/': "
+        "The requested URL returned error: 403"
     )
-    pushed, warning = reads.publish("/repo", "main")
-    assert not pushed
-    assert "permission denied" in warning
-    assert "merge_target_moved" not in warning
+
+    def denied(root, *args):
+        if args[:1] == ("push",):
+            return subprocess.CompletedProcess(args, 128, "", denial)
+        return plain(root, *args)
+
+    monkeypatch.setattr(reads, "_git", denied)
+    monkeypatch.setattr(boundary, "_run_merge_engine", integrate_candidate)
+    outcome = merge(repo)
+
+    assert not outcome.ok and not outcome.merge_sha and not outcome.pushed
+    assert "Permission to example/local.git denied" in outcome.error
+    assert "merge_target_moved" not in outcome.error
+    assert git(repo, "rev-parse", "main") == local_main
 
 
 @pytest.mark.parametrize("pin_advances", [1, 3])
 def test_pin_only_target_advance_self_recovers(checkout, monkeypatch, pin_advances):
     repo, remote = checkout
-    other = repo.parent / "other"
-    git(repo, "clone", "--branch", "main", str(remote), str(other))
-    git(other, "config", "user.email", "test@test.com")
-    git(other, "config", "user.name", "Test")
-    attempts, unpublished = [], []
+    other = _clone_other(repo, remote)
+    local_main = git(repo, "rev-parse", "main")
+    attempts = []
 
     def engine(**kwargs):
         attempts.append(kwargs["source_sha"])
-        # The real engine integrates origin before merging and testing again.
+        # The real engine integrates origin into the lane before its checks.
         git(repo, "fetch", "origin", "main")
         git(repo, "checkout", "ITEM-1")
         git(repo, "merge", "--no-edit", "origin/main")
-        result = integrate_candidate(**kwargs)
-        if len(attempts) <= pin_advances:
-            unpublished.append(git(repo, "rev-parse", "main"))
-            (other / "pin.txt").write_text(f"0.1.{len(attempts)}\n")
-            git(other, "add", "pin.txt")
-            git(other, "commit", "-m", f"Pin prod Yoke 0.1.{len(attempts)}")
-            git(other, "push", "origin", "main")
-        return result
+        git(repo, "checkout", "main")
+        number = len(attempts)
+        pin = (
+            (lambda: _advance(other, "pin.txt", f"0.1.{number}\n", f"Pin prod Yoke 0.1.{number}"))
+            if number <= pin_advances
+            else None
+        )
+        return integrate_candidate(after_fetch=pin, **kwargs)
 
     monkeypatch.setattr(boundary, "_run_merge_engine", engine)
     outcome = merge(repo)
     assert outcome.ok is (pin_advances == 1)
     assert len(attempts) == min(pin_advances + 1, 3)
+    landed = reads.is_ancestor(str(repo), git(repo, "rev-parse", "ITEM-1"), "origin/main")
+    assert landed is (pin_advances == 1)
     if pin_advances == 3:
         assert outcome.error.startswith("merge_target_moved:")
-    retained = "ITEM-1-unpublished-" + unpublished[0][:12]
-    assert git(repo, "rev-parse", retained) == unpublished[0]
+        assert git(repo, "rev-parse", "main") == local_main
+    else:
+        assert git(repo, "rev-parse", "main") == git(repo, "rev-parse", "origin/main")
+    # The rebuild resets nothing and retains no side branch.
+    assert sorted(_branches(repo)) == ["ITEM-1", "main"]
     assert any(
-        retained in warning and "Pin prod Yoke 0.1.1" in warning
+        "advanced only by release pins" in warning and "Pin prod Yoke 0.1.1" in warning
         for warning in outcome.warnings
     )

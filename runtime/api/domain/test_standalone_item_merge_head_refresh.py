@@ -44,7 +44,11 @@ def test_recording_refusal_never_reaches_readiness(monkeypatch):
 
 
 def test_unrecorded_correction_lands_and_publishes_after_red_post_push(tmp_path, monkeypatch):
-    from runtime.api.domain.standalone_merge_simulation_support import git, make_checkout
+    from runtime.api.domain.standalone_merge_simulation_support import (
+        git,
+        integrate_candidate,
+        make_checkout,
+    )
     from yoke_core.domain import lane_head_record
     from yoke_core.domain import standalone_item_merge as merging
     from yoke_core.domain import standalone_item_merge_lane as lane
@@ -73,11 +77,7 @@ def test_unrecorded_correction_lands_and_publishes_after_red_post_push(tmp_path,
         observed.append(sha)
         return post_push.PostPushVerdict(next(verdicts))
     monkeypatch.setattr(post_push, "await_post_push_checks", checks)
-    def engine(**kwargs):
-        git(root, "checkout", "main")
-        git(root, "merge", "--ff-only", kwargs["source_sha"])
-        return 0, ""
-    monkeypatch.setattr(merging, "_run_merge_engine", engine)
+    monkeypatch.setattr(merging, "_run_merge_engine", integrate_candidate)
     def merge(sha):
         return merging.merge_standalone_branch(
             item_id=7, branch="ITEM-1", target="main", repo_root=str(root),

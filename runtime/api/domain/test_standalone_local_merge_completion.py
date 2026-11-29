@@ -42,6 +42,7 @@ def test_local_merge_item_closes_only_with_target_ancestry_proof(
 ):
     repo, lane, _ctx = make_local_checkout(monkeypatch, tmp_path, layout)
     source = git(lane, "rev-parse", "HEAD")
+    main_before = git(repo, "rev-parse", "main")
     monkeypatch.setattr(
         cli.merge_domain.receipts, "record_failure", lambda *_a, **_kw: ""
     )
@@ -162,10 +163,14 @@ def test_local_merge_item_closes_only_with_target_ancestry_proof(
     if layout != "no-remote":
         assert exit_code == 1
         assert not transitions
-        refused = capsys.readouterr().out
-        assert "publishing 'main' failed" in refused
+        stdout = capsys.readouterr().out
+        refused = json.loads(stdout[stdout.index("{\n") :])["error"]
+        # The host never accepted the push: nothing local moved.
+        if layout == "tracking-ref":
+            assert "direct_push_failed:" in refused
         assert "No fixture credentials" in refused
         assert f"yoke merge item {ref}" in refused
+        assert git(repo, "rev-parse", "main") == main_before
         assert lane.is_dir()
         return
     assert exit_code == 0

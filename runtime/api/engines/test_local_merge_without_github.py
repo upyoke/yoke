@@ -27,6 +27,7 @@ def test_disconnected_merge_requires_remote_proof_for_standalone_close_out(
 ):
     repo, lane, ctx = make_local_checkout(monkeypatch, tmp_path, layout)
     source = git(lane, "rev-parse", "HEAD")
+    main_before = git(repo, "rev-parse", "main")
     monkeypatch.setattr(boundary.receipts, "record_failure", lambda *_a, **_kw: "")
     monkeypatch.setattr(
         runner,
@@ -52,10 +53,16 @@ def test_disconnected_merge_requires_remote_proof_for_standalone_close_out(
             local_merge=True,
         )
         if layout != "no-remote":
-            assert not outcome.ok and not outcome.merge_sha
-            assert "publishing 'main' failed" in outcome.error
+            # Direct delivery's push is refused by the host; nothing local moves.
+            assert not outcome.ok and not outcome.merge_sha and not outcome.pushed
+            # With a stale tracking ref the push itself fails; without one the
+            # fetch already did. Either way the credential failure is quoted.
+            if layout == "tracking-ref":
+                assert outcome.error.startswith("direct_push_failed:")
             assert "No fixture credentials" in outcome.error
             assert "yoke merge item finished" in outcome.error
+            assert git(repo, "rev-parse", "main") == main_before
+            assert not any(args[:1] == ["checkout"] for args in commands)
             assert lane.is_dir()
             return
         assert outcome.ok, outcome.error
