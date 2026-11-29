@@ -194,11 +194,7 @@ def _send(process, payload: bytes | None, *, last: bool = False) -> str | None:
 
 
 def _preflight(process, preflight: Callable[[dict], None], stage: list) -> bool:
-    """Check the reader's report with ``preflight``; False without a report.
-
-    The reader already holds all its input, so stdin closes here: some SSH
-    clients end a session only once its stdin ends.
-    """
+    """Check the reader's report with ``preflight``; False without a report."""
     line = process.stdout.readline(_REPORT_BYTES)
     stage.append("host report read")
     try:
@@ -208,8 +204,7 @@ def _preflight(process, preflight: Callable[[dict], None], stage: list) -> bool:
     if not isinstance(report, dict):
         return False
     preflight(report)
-    failure = _send(process, None, last=True)
-    stage.append(f"report accepted; stdin close {failure}" if failure else "report accepted")
+    stage.append("report accepted")
     return True
 
 
@@ -276,9 +271,13 @@ def stream_remote_file(
             timer = threading.Timer(COPY_TIMEOUT_SECONDS, expire)
             timer.start()
             try:
-                failure = _send(process, stdin_payload, last=preflight is None)
+                # The reader's whole input, after which its stdin ends.
+                failure = _send(process, stdin_payload, last=True)
                 if stdin_payload is not None:
-                    stage.append(f"reader input {failure}" if failure else "reader input sent")
+                    stage.append(
+                        f"reader input {failure}" if failure
+                        else "reader input sent and stdin closed"
+                    )
                 written = None
                 if preflight is None or _preflight(process, preflight, stage):
                     written = _decode_into(
