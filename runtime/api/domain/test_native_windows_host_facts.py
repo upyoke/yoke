@@ -179,6 +179,27 @@ def test_second_user_logs_in_through_the_destination():
     assert not any("@" in value or value.startswith("User=") for value in argv[:-2])
 
 
+@pytest.mark.parametrize("login_user, base_user", [("-Tester", "yokeqa"), (None, "-yokeqa")])
+def test_a_login_starting_with_a_dash_refuses_before_any_ssh_call(monkeypatch, login_user, base_user):
+    def no_call(*args, **kwargs):
+        raise AssertionError("ssh ran with a dash-led destination")
+
+    monkeypatch.setattr(subprocess, "run", no_call)
+    monkeypatch.setattr(subprocess, "Popen", no_call)
+    transport = object.__new__(WindowsTransport)
+    transport._key_path = "key"
+    transport._host = "lab.example.ts.net"
+    transport._user = base_user
+    transport._control_path = None
+    transport.os = "windows"
+    transport.login_user = login_user
+    transport.admin_refusal = None
+    with pytest.raises(HostControlLocalError) as error:
+        transport._ssh_argv("Write-Output ok")
+    assert error.value.code == "native_windows_login_user_invalid"
+    assert "starts with a dash" in error.value.detail
+
+
 def test_wsl_ssh_account_can_own_its_windows_desktop_even_if_administrator():
     facts = FACTS | {"admin": True}
     assert control(json.dumps(facts), os="wsl")._host_facts() == facts

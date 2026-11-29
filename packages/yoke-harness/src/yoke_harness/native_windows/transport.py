@@ -134,10 +134,17 @@ class WindowsTransport(SshTestMachineTransport):
         the quoted value with "invalid quotes".
         """
         login = self.login_user or self._user
-        if not login or any(c in login for c in '"\\') or not login.isprintable():
+        # A leading dash would turn the destination into an ssh/sftp option.
+        if (
+            not login or login.startswith("-")
+            or any(c in login for c in '"\\') or not login.isprintable()
+        ):
             raise HostControlLocalError(
                 code="native_windows_login_user_invalid", phase="ssh_connection",
-                detail="The Windows SSH login name is empty or holds a quote, backslash or control character.",
+                detail=(
+                    "The Windows SSH login name is empty, starts with a dash, "
+                    "or holds a quote, backslash or control character."
+                ),
                 recovery_hint="Register the test machine's Windows user by its plain account name, then retry.",
             )
         base = SshTestMachineTransport._ssh_argv(self, "")[:-2]
