@@ -93,22 +93,20 @@ def observe_execution(conn: Any, execution: Mapping[str, Any]) -> dict:
     )
 
 
-def bind_run_build(conn: Any, columns: dict, *, run_id: int | None = None) -> None:
-    """Record the observed build and any change since execution or run start."""
+def bind_run_build(conn: Any, columns: dict) -> None:
+    """Record a new run's observed build and any change since its execution began."""
     if not _table_exists(conn, "qa_requirements"):
         return
-    prior = _one(conn, "SELECT * FROM qa_runs WHERE id=%s", (run_id,)) if run_id else {}
-    if prior is None:
-        return
-    requirement_id = columns.get("qa_requirement_id") or prior.get("qa_requirement_id")
-    requirement = _one(conn, "SELECT * FROM qa_requirements WHERE id=%s", (requirement_id,))
+    requirement = _one(
+        conn, "SELECT * FROM qa_requirements WHERE id=%s", (columns.get("qa_requirement_id"),),
+    )
     if not requirement:
         return
     execution = None
     if _table_exists(conn, "qa_plan_executions"):
         from yoke_core.domain.qa_run_execution_evidence import _execution
 
-        execution = _execution(conn, requirement, run_id)
+        execution = _execution(conn, requirement, None)
     target = (execution or {}).get("execution_target")
     if target is None and requirement.get("execution_target_json"):
         target = json.loads(requirement["execution_target_json"])
@@ -119,31 +117,16 @@ def bind_run_build(conn: Any, columns: dict, *, run_id: int | None = None) -> No
                 "begin a case execution before recording its result"
             )
         return
-    expected = str((execution or {}).get("served_build_sha") or _run_begin_sha(prior))
+    expected = str((execution or {}).get("served_build_sha") or "")
     build = observe_build(conn, target, expected=expected)
     began = build.pop("began_build_sha", None)
     columns.update(build)
-    if began or prior.get("served_build_status") == "served_build_changed":
-        payload = _result_payload(columns.get("raw_result", prior.get("raw_result")))
-        if began:
-            payload["served_build_changed"] = {
-                "began_sha": began, "served_sha": build["served_build_sha"],
-            }
-        else:
-            payload.pop("served_build_changed", None)
+    if began:
+        payload = _result_payload(columns.get("raw_result"))
+        payload["served_build_changed"] = {
+            "began_sha": began, "served_sha": build["served_build_sha"],
+        }
         columns["raw_result"] = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-
-
-def _run_begin_sha(prior: Mapping[str, Any]) -> str:
-    """A capture can observe a redeploy before a later write sets the verdict."""
-    served = str(prior.get("served_build_sha") or "")
-    if prior.get("served_build_status") == "served_build_changed":
-        change = _result_payload(prior.get("raw_result")).get("served_build_changed")
-        if isinstance(change, dict) and change.get("served_sha") == served:
-            began = str(change.get("began_sha") or "")
-            if probe.is_full_revision(began):
-                return began
-    return served
 
 
 def _result_payload(raw: Any) -> dict:

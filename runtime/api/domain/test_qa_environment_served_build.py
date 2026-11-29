@@ -62,7 +62,7 @@ def test_bridge_probes_owner_by_id_and_records_begin_and_result(test_db, monkeyp
     update_qa_run(test_db, written.run_id, {"verdict": "pass"})
     row = test_db.execute("SELECT served_build_sha,served_build_status FROM qa_runs WHERE id=%s", (written.run_id,)).fetchone()
     assert tuple(row) == (SHA, "observed")
-    assert urls == ["https://api.upyoke.com/served-build"] * 3
+    assert urls == ["https://api.upyoke.com/served-build"] * 2
 
 
 def _assert_changed_build_pass(conn, run_id, *, served=OTHER):
@@ -74,20 +74,8 @@ def _assert_changed_build_pass(conn, run_id, *, served=OTHER):
     assert json.loads(row[3])["served_build_changed"] == {"began_sha": SHA, "served_sha": served}
 
 
-def test_changed_build_records_pass_on_completion(test_db, monkeypatch):
-    _setup(test_db, monkeypatch)
-    execution = _begin(test_db)
-    requirement = execution["roster"][0]["requirement_id"]
-    written = insert_qa_run(test_db, qa_requirement_id=requirement, qa_kind="command", performed_by="7", created_at=utc_now())
-    monkeypatch.setattr(probe, "fetch_served_revision", lambda _: probe.ServedRevisionRead(status=200, body=OTHER))
-    update_qa_run(test_db, written.run_id, {"verdict": "pass"})
-    _assert_changed_build_pass(test_db, written.run_id)
-
-
-@pytest.mark.parametrize(
-    ("capture_sha", "verdict_sha"), [(None, OTHER), (OTHER, OTHER), (OTHER, "c" * 40), (OTHER, SHA)],
-)
-def test_build_change_records_pass_without_an_execution(test_db, monkeypatch, capture_sha, verdict_sha):
+@pytest.mark.parametrize("capture", [False, True])
+def test_later_writes_keep_the_recorded_build_after_a_redeploy(test_db, monkeypatch, capture):
     _, plan, _ = _setup(test_db, monkeypatch)
     target = resolve_plan_execution_target(test_db, plan_id=plan["id"])
     insert_item(test_db, id=42, title="Remote QA")
@@ -98,33 +86,58 @@ def test_build_change_records_pass_without_an_execution(test_db, monkeypatch, ca
     written = insert_qa_run(
         test_db, qa_requirement_id=10, qa_kind="command", performed_by="7", created_at=utc_now(),
     )
-    row = test_db.execute(
-        "SELECT served_build_sha,served_build_status FROM qa_runs WHERE id=%s", (written.run_id,),
-    ).fetchone()
-    assert tuple(row) == (SHA, "observed")
     assert test_db.execute("SELECT COUNT(*) FROM qa_plan_executions").fetchone()[0] == 0
-
-    if capture_sha:
-        monkeypatch.setattr(
-            probe, "fetch_served_revision",
-            lambda _: probe.ServedRevisionRead(status=200, body=capture_sha),
-        )
-        update_qa_run(test_db, written.run_id, {"execution_status": "captured"})
-
     monkeypatch.setattr(
-        probe, "fetch_served_revision",
-        lambda _: probe.ServedRevisionRead(status=200, body=verdict_sha),
+        probe, "fetch_served_revision", lambda _: probe.ServedRevisionRead(status=200, body=OTHER),
     )
+    if capture:
+        update_qa_run(test_db, written.run_id, {"execution_status": "captured"})
     update_qa_run(test_db, written.run_id, {"verdict": "pass"})
-    if verdict_sha != SHA:
-        _assert_changed_build_pass(test_db, written.run_id, served=verdict_sha)
-    else:
-        row = test_db.execute(
-            "SELECT verdict,served_build_sha,served_build_status,raw_result "
-            "FROM qa_runs WHERE id=%s", (written.run_id,),
-        ).fetchone()
-        assert tuple(row[:3]) == ("pass", SHA, "observed")
-        assert "served_build_changed" not in json.loads(row[3])
+    row = test_db.execute(
+        "SELECT verdict,served_build_sha,served_build_status,raw_result FROM qa_runs WHERE id=%s",
+        (written.run_id,),
+    ).fetchone()
+    assert tuple(row[:3]) == ("pass", SHA, "observed")
+    assert "served_build_changed" not in json.loads(row[3] or "{}")
+
+
+def test_review_approval_keeps_a_changed_build_run_when_the_probe_fails(test_db, monkeypatch):
+    from runtime.api.domain.qa_review_seed import resolve_capture_review
+    from yoke_core.domain.qa_requirement_pass_currency import METHOD_CONFIG_FIELD
+
+    _setup(test_db, monkeypatch)
+    execution = _begin(test_db)
+    requirement = execution["roster"][0]["requirement_id"]
+    monkeypatch.setattr(
+        probe, "fetch_served_revision", lambda _: probe.ServedRevisionRead(status=200, body=OTHER),
+    )
+    written = insert_qa_run(
+        test_db, qa_requirement_id=requirement, qa_kind="command", performed_by="agent",
+        created_at=utc_now(), verdict="undetermined", verdict_reason="Needs a human look.",
+        raw_result=json.dumps({METHOD_CONFIG_FIELD: {"command": "true"}}),
+    )
+    before = test_db.execute(
+        "SELECT served_build_sha,served_build_status,raw_result FROM qa_runs WHERE id=%s",
+        (written.run_id,),
+    ).fetchone()
+    assert tuple(before[:2]) == (OTHER, "served_build_changed")
+    assert json.loads(before[2])["served_build_changed"] == {"began_sha": SHA, "served_sha": OTHER}
+
+    def fetch_down(_):
+        raise AssertionError("approval must not probe the served build")
+
+    monkeypatch.setattr(probe, "fetch_served_revision", fetch_down)
+    reviewer = test_db.execute("SELECT id FROM actors ORDER BY id LIMIT 1").fetchone()[0]
+    resolve_capture_review(
+        test_db, requirement_id=requirement, action="approve", actor_id=int(reviewer),
+        note="Evidence shows the outcome.", reviewed_run_id=written.run_id,
+    )
+    after = test_db.execute(
+        "SELECT verdict,served_build_sha,served_build_status,raw_result FROM qa_runs WHERE id=%s",
+        (written.run_id,),
+    ).fetchone()
+    assert after[0] == "pass"
+    assert tuple(after[1:]) == tuple(before)
 
 
 @pytest.mark.parametrize("read", [probe.ServedRevisionRead(error="offline"), probe.ServedRevisionRead(status=200, body="unknown")])

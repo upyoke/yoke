@@ -110,16 +110,18 @@ The control plane records QA against environments the plan project owns or
 is authorized to use through a same-organization hosted-runtime bridge.
 Execution rechecks the frozen environment's registered identity; cross-org
 targets refuse. A declared `qa.identity_path` is read from the owning
-environment by ID, using its registered origin. Begin and result writes
-observe the full served SHA. Owner resume, heartbeats, and host operations
+environment by ID, using its registered origin. Begin and the run's first
+record observe the full served SHA. Owner resume, heartbeats, and host operations
 recheck authorization; the execution keeps its begin SHA across a redeploy.
 Results store `served_build_sha` and `served_build_status`; environments
 without a path record `no_declared_path`. An unreadable answer refuses as
 `served_build_unobservable`. QA continues when the served build changes.
-Each result write, inside or outside a plan execution, records
-`served_build_changed` when the observed SHA differs from the begin SHA.
-The run's `raw_result.served_build_changed` records both `began_sha` and
-`served_sha` alongside the verdict.
+A run records its build once, at its first record, inside or outside a plan
+execution: `served_build_changed` when the observed SHA differs from the
+begin SHA, with both `began_sha` and `served_sha` in
+`raw_result.served_build_changed`. Later capture, verdict and review writes
+never re-probe, so a redeploy or a down environment cannot change or block
+them.
 Deployment and project targets retain their own identity proofs.
 
 
