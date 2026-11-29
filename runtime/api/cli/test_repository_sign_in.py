@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from yoke_contracts.testing.real_home_isolation import set_home
+
 from yoke_cli.config import credentialed_git as cg
 from yoke_cli.config import repository_sign_in as sign_in
 
@@ -22,7 +24,7 @@ def isolated(tmp_path, monkeypatch):
     sign_in.reset_cache()
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HOME", str(home))
+    set_home(monkeypatch, home)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(home))
     monkeypatch.setenv("YOKE_MACHINE_HOME", str(home / "yoke"))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
