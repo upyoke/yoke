@@ -70,7 +70,20 @@ class TestClassification:
         monkeypatch,
     ) -> None:
         monkeypatch.setattr(authority_module.git, "has_remote", lambda _root: True)
+        monkeypatch.setattr(
+            "yoke_core.domain.review_landing.sign_in_kind", lambda _root: ("yoke-app", "")
+        )
         assert merge_reaches_github(
+            local_merge=False,
+            standalone=False,
+            repo_root="/repo",
+            project="yoke",
+        )
+        # A review the developer's gh or glab opens never touches the App.
+        monkeypatch.setattr(
+            "yoke_core.domain.review_landing.sign_in_kind", lambda _root: ("gh", "")
+        )
+        assert not merge_reaches_github(
             local_merge=False,
             standalone=False,
             repo_root="/repo",

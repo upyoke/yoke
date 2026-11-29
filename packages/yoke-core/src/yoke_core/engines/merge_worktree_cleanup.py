@@ -108,7 +108,18 @@ def _post_merge_cleanup(
         return 5
     _print(f"Successfully merged {ctx.args.branch} → {ctx.args.target}")
     if ctx.args.standalone:
-        if not _sync_local_target(ctx):
+        synced = _sync_local_target(ctx)
+        if not synced and ctx.review_landed_sha:
+            # Review publishes only the lane, so commits that exist only on the
+            # local target stay local, exactly as after a direct delivery.
+            _print(
+                f"WARNING: local {ctx.args.target} did not fast-forward to origin "
+                f"after the review landed; commits only on your local "
+                f"{ctx.args.target} were not published. Move them onto a lane or "
+                f"reset {ctx.args.target} to origin/{ctx.args.target}.",
+                err=True,
+            )
+        elif not synced:
             _print(
                 (
                     "merge_target_sync_failed: landing is proven; preserve the lane and retry "
