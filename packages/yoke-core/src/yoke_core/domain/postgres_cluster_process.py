@@ -13,6 +13,8 @@ from yoke_contracts import terminal_detached_process
 from yoke_contracts.windows_preflight import launch_denial
 
 _WINDOWS = os.name == "nt"
+#: Win32 CREATE_BREAKAWAY_FROM_JOB; named here so non-Windows tests can see it.
+CREATE_BREAKAWAY_FROM_JOB = 0x01000000
 
 #: Windows loader status STATUS_DLL_NOT_FOUND.
 LOADER_STATUS = 0xC0000135
@@ -24,6 +26,15 @@ LOADER_HINT = (
     "`yoke local-postgres start` to repair it. If it still fails, check owner "
     "access to the engine bin directory and bundled DLLs and repair the "
     "downloaded engine installation."
+)
+#: A start helper whose session job forbids breakaway would leave a server
+#: that dies when the invoking command's session closes.
+BREAKAWAY_DENIED = (
+    "postgres_job_breakaway_denied: Windows refused to start pg_ctl outside "
+    "this command's job (WinError 5), so the server would stop when the "
+    "command's session closes. Run `yoke local-postgres start` from an "
+    "interactive terminal on this machine, or from a remote shell whose job "
+    "allows breakaway, before the command that needs the database."
 )
 
 
@@ -49,10 +60,18 @@ def _env() -> dict:
     return {**os.environ, "LC_ALL": "C", "LANG": "C"}
 
 
-def _run(argv, *, env: dict | None = None, **kw) -> subprocess.CompletedProcess:
+def _run(
+    argv, *, env: dict | None = None, server: bool = False, **kw,
+) -> subprocess.CompletedProcess:
     # initdb, pg_ctl and psql run while setup's wizard may own the terminal;
     # detached, they can neither read it nor take its foreground, and the
     # server pg_ctl starts is not tied to the terminal's session.
+    # ``server`` marks the pg_ctl start whose postmaster must outlive the
+    # caller. Windows OpenSSH runs each command in a job it terminates when the
+    # session closes, and the postmaster inherits pg_ctl's job, so on Windows
+    # pg_ctl leaves the job. The flag has no effect outside a job.
+    if server and _WINDOWS:
+        kw["creationflags"] = CREATE_BREAKAWAY_FROM_JOB
     selected_env = dict(env if env is not None else _env())
     if _WINDOWS:
         bin_dir = Path(argv[0]).parent
@@ -71,9 +90,11 @@ def _run(argv, *, env: dict | None = None, **kw) -> subprocess.CompletedProcess:
             )
         except OSError as exc:
             # A launch application control denies is a named refusal, not a traceback.
-            if (denied := launch_denial(exc, str(argv[0]))) is None:
-                raise
-            return subprocess.CompletedProcess(argv, 1, "", denied)
+            if (denied := launch_denial(exc, str(argv[0]))) is not None:
+                return subprocess.CompletedProcess(argv, 1, "", denied)
+            if "creationflags" in kw and getattr(exc, "winerror", None) == 5:
+                return subprocess.CompletedProcess(argv, 1, "", BREAKAWAY_DENIED)
+            raise
         except subprocess.TimeoutExpired:
             return subprocess.CompletedProcess(
                 argv, 1, "", "postgres_process_timeout: helper did not exit within "

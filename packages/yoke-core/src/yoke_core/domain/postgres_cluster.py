@@ -250,7 +250,7 @@ def start_server(spec: ClusterSpec, *, timeout_s: Optional[int] = None) -> subpr
             "start",
         ],
         # Start at the cluster root so the Windows pg_ctl wrapper cannot pin a lane.
-        cwd=str(spec.root),
+        cwd=str(spec.root), server=True,
         timeout=timeout_s if timeout_s is not None else 90,
     )
 

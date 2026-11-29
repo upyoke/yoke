@@ -31,3 +31,5 @@ def test_server_start_runs_from_the_cluster_root(monkeypatch, tmp_path):
     ((argv, kwargs),) = calls
     assert argv[-1] == "start"
     assert kwargs["cwd"] == str(spec.root)
+    # The postmaster must outlive the command's Windows job (an SSH session).
+    assert kwargs["server"] is True

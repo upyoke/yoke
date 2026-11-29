@@ -61,6 +61,37 @@ def test_helper_timeout_names_recovery(monkeypatch):
     assert "server.log" in result.stderr
 
 
+@pytest.mark.parametrize(("windows", "server", "flags"), [
+    (True, True, postgres_cluster_process.CREATE_BREAKAWAY_FROM_JOB),
+    (True, False, None),
+    (False, True, None),
+])
+def test_only_the_windows_server_start_leaves_the_callers_job(monkeypatch, windows, server, flags):
+    seen = {}
+
+    def run(argv, **kwargs):
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(argv, 0)
+    monkeypatch.setattr(postgres_cluster_process, "_WINDOWS", windows)
+    monkeypatch.setattr(postgres_cluster_process.terminal_detached_process, "run", run)
+    postgres_cluster_process._run(["pg_ctl", "start"], server=server)
+    assert seen.get("creationflags") == flags
+
+
+def test_denied_breakaway_is_a_named_refusal(monkeypatch):
+    def denied(*args, **kwargs):
+        error = PermissionError(13, "Access is denied")
+        error.winerror = 5
+        raise error
+    monkeypatch.setattr(postgres_cluster_process, "_WINDOWS", True)
+    monkeypatch.setattr(postgres_cluster_process.terminal_detached_process, "run", denied)
+    result = postgres_cluster_process._run(["pg_ctl", "start"], server=True)
+    assert result.returncode == 1
+    assert result.stderr.startswith("postgres_job_breakaway_denied:")
+    with pytest.raises(PermissionError):
+        postgres_cluster_process._run(["psql"])
+
+
 def test_missing_dll_hint_names_vc_runtime_first(monkeypatch):
     monkeypatch.setattr(
         postgres_cluster_process.terminal_detached_process,
