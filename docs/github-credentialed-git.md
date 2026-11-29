@@ -26,25 +26,34 @@ with `-C <path>` and a push behind `-C` must not read as local.
 **Which URL will it contact?** A named remote is resolved against the checkout,
 a URL operand is taken as written, and an omitted operand means `origin`.
 
-**Is that URL the machine's configured GitHub origin?** The answer is
-recorded, not re-derived: the decision travels with the environment, so a
-failed command's attribution line reports what the run actually did rather
-than what a later re-derivation would guess.
+**Which sign-in does this repository get?** `repository_sign_in.select`
+answers once per process per repository, and the decision travels with the
+environment, so a failed command's attribution line reports what the run
+actually did rather than what a later re-derivation would guess:
 
-- *No* — another host, a file remote, no remote at all: the command runs
-  non-interactively with no credential. A missing GitHub credential is not
-  what is wrong with a GitLab remote.
-- *Yes, with stored authorization* — the command runs in the hermetic environment
-  the clone path uses:
-  the stored token as a URL-scoped `http.extraheader`, injected through
-  `GIT_CONFIG_*` so it reaches neither argv, `.git/config`, nor the stored
-  remote; ambient credential helpers, system and global config, and `~/.netrc`
-  reset out of the way. Broken or revoked stored authorization refuses and never
-  consults ambient credentials.
-- *Yes, without stored authorization* — Git keeps the user's configuration and
-  may use an existing helper or SSH key. Prompts remain disabled, including
-  `GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=Never`, and SSH `BatchMode=yes`.
-  `run` bounds the child and its helpers by the existing network deadline.
+1. *Yoke's App access* — a configured-GitHub URL, stored App authorization,
+   and that authorization can read the repository (`GET /repos/{repo}`
+   answers 200; 403 or 404 means the installation does not cover it, any
+   other answer refuses rather than switching). The command runs in the
+   hermetic environment the clone path uses: the stored token as a
+   URL-scoped `http.extraheader`, injected through `GIT_CONFIG_*` so it
+   reaches neither argv, `.git/config`, nor the stored remote; ambient
+   helpers, system and global config, and `~/.netrc` reset out of the way.
+   Broken or revoked stored authorization refuses and never consults ambient
+   credentials.
+2. *`gh` or `glab`* — an HTTPS remote whose host `gh auth status --hostname`
+   (GitHub hosts) or `glab auth status --hostname` accepts. The command
+   carries `credential.<origin>.helper=` (which empties every helper Git
+   collected for that origin) followed by `!gh auth git-credential` or
+   `!glab auth git-credential`, again only through `GIT_CONFIG_*`.
+3. *The developer's own Git configuration* — everything else. Prompts stay
+   disabled (`GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=Never`, SSH
+   `BatchMode=yes`); on a GitHub remote and with a provider helper, `run`
+   bounds the child and its helpers by the network deadline.
+
+Nothing is written to any Git config file, and Yoke stores no site token. The
+same selection reads the branch policy the landing route uses
+(`branch_policy`, see [Merge an item](public/github/merge-item.md#choose-the-route)).
 
 ## SSH origins
 
@@ -64,9 +73,9 @@ behave identically from the engine's point of view.
 
 ## Which credential
 
-The token comes from the same credential store the installed git credential
-helper reads, keyed by the request's protocol and host — not from the
-API-side token reader.
+The token comes from the machine's Git credential store
+(`github_git_credential_store`), keyed by the request's protocol and host —
+not from the API-side token reader.
 
 That distinction is load-bearing. Refreshing a GitHub App user authorization
 rotates it and revokes the previous access token, so a git command that
