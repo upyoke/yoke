@@ -141,12 +141,15 @@ def _startup_block_lines() -> list[str]:
     return ["", block] if block else []
 
 
-def render_orientation(payload: dict[str, Any], root: Path) -> str:
+def render_orientation(
+    payload: dict[str, Any], root: Path, worktree: Optional[Path] = None
+) -> str:
     """Render the orientation block for one session, or ``""``.
 
-    ``payload`` is the raw hook payload; ``root`` is the project checkout
-    the hook fired in. Returns ``""`` when there is no session id to orient,
-    since every downstream instruction is keyed to that identity.
+    ``payload`` is the raw hook payload; ``root`` is the installed project
+    that owns setup and rules. Branch and commit come from ``worktree``, the
+    Git checkout the session runs in (default ``root``). Returns ``""``
+    without a session id, since every instruction is keyed to it.
     """
     session_id = _text(payload, "session_id")
     if not session_id or session_id == "unknown":
@@ -173,11 +176,12 @@ def render_orientation(payload: dict[str, Any], root: Path) -> str:
         ]
     )
     lines.extend(payload.get(REQUIRED_LINES_KEY) or [])
-    branch = _git_line(root, ["branch", "--show-current"])
+    checkout = worktree or root
+    branch = _git_line(checkout, ["branch", "--show-current"])
     branch_lines = [f"Current branch: {branch}"] if branch else []
     # One commit, not three: this block rides the inline hook channel (Codex
     # caps it at 2,500 bytes) behind the required teaching.
-    commits = _git_line(root, ["log", "--oneline", "-1"])
+    commits = _git_line(checkout, ["log", "--oneline", "-1"])
     commit_lines = ["", "Recent commit:", commits] if commits else []
     tail: list[str] = []
     tail.extend(_startup_block_lines())
@@ -283,31 +287,25 @@ def _orientation_for_hook(
 
 def render_scoped_orientation(payload: dict[str, Any], cwd: Path) -> str:
     """Select setup facts and teaching from the actual project boundary."""
-    root = _project_root(cwd)
+    try:
+        native = Path(native_client_path(str(cwd))) if os.name == "nt" else cwd
+        checkout: Optional[Path] = native.resolve()
+    except OSError:
+        checkout = None
+    root = _project_root(checkout) if checkout else None
     if root is None:
         return render_orientation({**payload, _GLOBAL_CONTEXT_KEY: True}, cwd)
-    orientation_lines = get_setup_facts_summary().orientation_lines
-    return render_orientation(
-        {
-            **payload,
-            _GLOBAL_CONTEXT_KEY: False,
-            SETUP_LINES_KEY: orientation_lines(root),
-        },
-        root,
-    )
+    setup = get_setup_facts_summary().orientation_lines(root)
+    context = {**payload, _GLOBAL_CONTEXT_KEY: False, SETUP_LINES_KEY: setup}
+    return render_orientation(context, root, checkout)
 
 
-def _project_root(start: Path) -> Optional[Path]:
-    """Walk up from *start* to the checkout that owns the Yoke install.
+def _project_root(current: Path) -> Optional[Path]:
+    """Walk up from resolved *current* to the checkout owning the Yoke install.
 
     Project installs have a local ``.yoke`` directory; the machine's own
     state directory must never turn its home and children into a project.
     """
-    try:
-        start = Path(native_client_path(str(start))) if os.name == "nt" else start
-        current = start.resolve()
-    except OSError:
-        return None
     from yoke_contracts.machine_config.paths import yoke_home
 
     machine_state = yoke_home().resolve()
