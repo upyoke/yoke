@@ -54,6 +54,7 @@ root:
       - {title: "Commands", summary: "Find operator commands and the delivery skill for the current binding.", path: "agents/commands.md"}
       - {title: "Maintenance commands", summary: "Inspect maintenance operations, internal helpers and project context.", path: "agents/maintenance-commands.md"}
       - {title: "Native discovery", summary: "Load shared instructions, discover skills and inspect installed capabilities.", path: "agents/harness-discovery.md"}
+      - {title: "Machine skills and agents", summary: "See where the yoke skills and named agents install once per machine.", path: "agents/machine-skills-and-agents.md"}
       - {title: "Claude Code", summary: "Use Claude Code discovery, session checks and shared Yoke skills.", path: "agents/claude.md"}
       - {title: "Codex", summary: "Install and verify Yoke’s Codex hooks and agent surfaces.", path: "agents/codex.md"}
       - {title: "Cursor", summary: "Install and verify Yoke’s Cursor hooks and agent surfaces.", path: "agents/cursor.md"}
