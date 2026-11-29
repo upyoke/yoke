@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from yoke_contracts.coordination_claim_recovery import holder_release_command
+
 
 ACQUIRE_HOST = (
     "Declare method_config.os or OS slots in method_config.test_machines on "
@@ -25,12 +27,18 @@ def conflicting_lease(lease: Any, test_machine: str, reason: str) -> str:
     )
 
 
-def held_host(lease: Any, test_machine: str) -> str:
-    return (
+def held_host(lease: Any, test_machine: str, session_id: str | None = None) -> str:
+    text = (
         f"Test Machine {test_machine} is in use by another execution: lease {lease.id} "
         f"is held by session {lease.session_id} and actor {lease.actor_id}. "
         "Wait for that execution to finish before retrying this operation"
     )
+    if session_id and str(lease.session_id) == str(session_id):
+        text += (
+            ". This session holds it; if no execution of yours is still running, "
+            f"release it: {holder_release_command(lease.id)}"
+        )
+    return text
 
 
 def released_without_receipt(lease: Any) -> str:

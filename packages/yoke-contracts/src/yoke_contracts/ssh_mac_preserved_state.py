@@ -95,6 +95,11 @@ def render_preserved_state_contract() -> str:
     # macOS deletes cache files while copying. Omit caches from capture only;
     # reset still clears them, and they never enter the preserved manifest.
     capture_exclusions = preserved + " -o -path ./Library/Caches"
+    # macOS analytics creates this empty folder as root:_analyticsusers; capture
+    # skips it and leaves it to the OS, like caches.
+    retired = "Library/Logs/DiagnosticReports/Retired"
+    ownership += ' ! -path "$home"/' + retired
+    capture_exclusions += " -o -path ./" + retired
     return "\n".join(
         (
             "os_managed_entries=(" + shlex.join(OS_MANAGED_HOME_ENTRIES) + ")",

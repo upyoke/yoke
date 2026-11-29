@@ -191,9 +191,9 @@ sign-in proof in the [baseline procedure](linux-baseline-recovery.md).
 
 ### Lab CLI sign-ins
 
-Install `gh` from [GitHub's Linux packages](https://github.com/cli/cli/blob/trunk/docs/install_linux.md)
-and `glab` from [GitLab's installation guide](https://gitlab.com/gitlab-org/cli#installation),
-so both run as the test user. Sign in each profile in the
+Unpack the vendor release archives for `gh` ([releases](https://github.com/cli/cli/releases))
+and `glab` ([releases](https://gitlab.com/gitlab-org/cli/-/releases)) into
+`~/.local/bin`, so both run as the test user without system packages. Sign in each profile in the
 [lab identity table](browser-identities.md#lab-identities) from the test
 user's terminal, approving each `gh` device code in a browser identity
 already signed in as that GitHub account ([Linux browser identities](linux-browser-identities.md)).

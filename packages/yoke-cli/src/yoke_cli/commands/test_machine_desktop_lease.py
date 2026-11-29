@@ -8,6 +8,7 @@ onto an empty line leaves this session a short hold-over of the host, which the
 command names on stderr; the session's next acquire of the host takes it.
 """
 
+import signal
 import sys
 from contextlib import contextmanager
 
@@ -74,6 +75,8 @@ def desktop_lease(
     borrowed = not operator_access and claim_id is None
     if borrowed:
         _heartbeat_walk(test_machine, actor)
+    # SIGTERM and SIGHUP unwind like Ctrl-C so the finally releases our lease.
+    previous = {} if claim_id is None else _exit_on_hangup()
     try:
         try:
             if not operator_access:
@@ -87,6 +90,8 @@ def desktop_lease(
         if borrowed:
             _heartbeat_walk(test_machine, actor)
     finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
         if claim_id is not None:
             _call(
                 "claims.coordination_claim.release",
@@ -94,6 +99,17 @@ def desktop_lease(
                 actor,
             )
             _report_holdover(test_machine, actor)
+
+
+def _exit_on_hangup():
+    """Make SIGTERM/SIGHUP raise SystemExit(128+signum); return the prior handlers."""
+
+    def stop(signum, _frame):
+        raise SystemExit(128 + signum)
+
+    return {
+        signum: signal.signal(signum, stop) for signum in (signal.SIGTERM, signal.SIGHUP)
+    }
 
 
 def _heartbeat_walk(test_machine, actor):
