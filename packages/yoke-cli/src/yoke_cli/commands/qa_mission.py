@@ -53,7 +53,12 @@ def qa_mission_host_command(args: List[str]) -> int:
         QA_MISSION_HOST_COMMAND_USAGE,
         "Requires the named immutable QA case or execution; item cases require the item work claim. "
         "Forwards ARGV only: the host command's stdin is closed, so input piped into this "
-        "command never reaches the host.",
+        "command never reaches the host.\n"
+        "Native Windows: ARGV starts the named executable directly without a shell, so a "
+        "bare `yoke` does not find the installed yoke.cmd shim and refuses "
+        "windows_process_start_failed. Pass the shim by its full path, for example "
+        "-- %USERPROFILE%\\.local\\bin\\yoke.cmd --version, with the test user's profile "
+        "folder written out.",
     ):
         return 0
     return run_execution_module(

@@ -100,6 +100,27 @@ def test_stream_writes_exact_bytes_and_resolves_the_path(tmp_path):
     resolved = r"C:\Users\yokeqa\AppData\Roaming\Cursor\logs\cursor.hooks.log"
     assert scripts[0].startswith(f"$p='{resolved}'; $max=1048576")
     assert "[IO.FileShare]'ReadWrite,Delete'" in scripts[0]
+    assert f"$root='{SCRATCH}'" in scripts[0]
+
+
+def test_reader_guards_scratch_and_links_before_any_lookup():
+    script = file_copy.reader_script(LOG, 10, SCRATCH)
+    lookup = script.index("Test-Path -LiteralPath $p")
+    # The scratch guard compares 8.3 short forms, so an alias cannot pass it.
+    assert script.index("ShortPath") < lookup
+    assert script.index(f"exit {file_copy.REFUSED_ROOT_EXIT}") < lookup
+    # Link components are read from the path itself: SSH cannot traverse them.
+    assert script.index("[IO.File]::GetAttributes($step)") < lookup
+    assert script.index(f"exit {file_copy.LINKED_EXIT}") < lookup
+
+
+def test_unstartable_executable_is_a_named_refusal():
+    from yoke_harness.native_windows.transport import process_script
+
+    script = process_script(["yoke", "--version"])
+    assert "windows_process_start_failed: '+$info.FileName+' did not start" in script
+    assert "Recovery: pass the executable by its full path" in script
+    assert "exit 127" in script
 
 
 @pytest.mark.posix_only(reason="runs /bin/sh to emulate the SSH stream")
@@ -189,3 +210,27 @@ def test_powershell_reader_copies_and_refuses_on_windows(tmp_path):
     linked = _refused(transport, str(junction / "app.log"), destination)
     assert linked.code == "host_copy_path_has_link"
     assert destination.read_bytes() == PAYLOAD
+
+
+@pytest.mark.windows
+@pytest.mark.windows_only(reason="runs the PowerShell reader with powershell.exe")
+def test_short_name_alias_cannot_reach_the_scratch_root(tmp_path):
+    import ctypes
+
+    scratch = tmp_path / "yoke-qa-mission-long-scratch-name"
+    (scratch / "exec").mkdir(parents=True)
+    (scratch / "exec" / "token.txt").write_text("staged secret")
+    buffer = ctypes.create_unicode_buffer(1024)
+    ctypes.windll.kernel32.GetShortPathNameW(str(scratch), buffer, 1024)
+    alias = buffer.value
+    if not alias or alias.casefold() == str(scratch).casefold():
+        pytest.skip("this volume generates no 8.3 short names")
+    transport = _powershell_transport()
+    destination = tmp_path / "copy.txt"
+    for source in (alias + r"\exec\token.txt", alias + r"\exec\absent.txt"):
+        with pytest.raises(HostCopyRefused) as caught:
+            transport.copy_file_to(
+                source, destination, max_bytes=1024, refused_root=str(scratch)
+            )
+        assert caught.value.code == "host_copy_path_in_mission_scratch"
+    assert not destination.exists()

@@ -38,7 +38,8 @@ $info.UseShellExecute=$false
 $info.RedirectStandardOutput=$true
 $info.RedirectStandardError=$true
 $p=[Diagnostics.Process]::new(); $p.StartInfo=$info
-if(!$p.Start()){{throw 'windows_process_start_failed: repair the native executable and retry'}}
+try{{$started=$p.Start()}}catch{{$started=$false; $why=$_.Exception.GetBaseException().Message}}
+if(!$started){{[Console]::Error.WriteLine('windows_process_start_failed: '+$info.FileName+' did not start ('+$why+'). Recovery: pass the executable by its full path; a .cmd shim such as yoke.cmd needs its full path'); exit 127}}
 $out=$p.StandardOutput.ReadToEndAsync(); $err=$p.StandardError.ReadToEndAsync()
 $p.WaitForExit()
 [Console]::Out.Write($out.Result); [Console]::Error.Write($err.Result)

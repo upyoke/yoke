@@ -219,12 +219,7 @@ def run(args: list[str]) -> int:
             "`yoke qa plan run ... --continue-mission` command that resumes "
             "the walk on the same host without re-running its baseline. Run "
             "the command the refusal names; do not start a fresh plan run, "
-            "which resets the host and destroys the state you walked into.\n\n"
-            "Native Windows: ARGV starts the named executable directly without "
-            "a shell, so a bare `yoke` does not find the installed yoke.cmd "
-            "shim. Pass the shim by its full path, for example "
-            "-- %USERPROFILE%\\.local\\bin\\yoke.cmd --version, with the "
-            "test user's profile folder written out."
+            "which resets the host and destroys the state you walked into."
         ),
     )
     add_mission_subject_arguments(parser)

@@ -99,8 +99,8 @@ def exit_refusal(
         return _refusal(
             "host_copy_file_missing",
             f"{path} does not exist on the Test Machine",
-            "List the directory with host-command -- /bin/ls -la DIR and pass "
-            "the file's exact path",
+            "List the folder with host-command (ls -la DIR, or Get-ChildItem "
+            "DIR on Windows) and pass the file's exact path",
         )
     if returncode == NOT_REGULAR_EXIT:
         return _refusal(

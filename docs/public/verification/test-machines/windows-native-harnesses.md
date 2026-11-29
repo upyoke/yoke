@@ -286,16 +286,15 @@ osascript, and Linux apps with `--gui-session` xdotool.
 ## Host commands and copies
 
 `yoke qa mission host-command` argv starts the named executable directly,
-without a shell, so a bare `yoke` does not find the installed `yoke.cmd` shim.
-Pass the shim by its full path:
+without a shell, so a bare `yoke` does not find the installed `yoke.cmd` shim
+and refuses `windows_process_start_failed`. Pass the shim by its full path:
 `-- %USERPROFILE%\.local\bin\yoke.cmd --version`, with the test user's
 profile folder written out.
 
-`yoke qa mission host-copy` names the same refusals as on macOS and Linux. On
-Windows it also refuses a path through a link or junction
-(`host_copy_path_has_link`) and a file another program holds open against all
-readers (`host_copy_file_locked`); for that, copy the file to a temporary
-folder with host-command first. A log a program is still writing copies.
+`yoke qa mission host-copy` names the macOS and Linux refusals, plus
+`host_copy_path_has_link` for a link or junction and `host_copy_file_locked`
+for a file held against readers (copy it to a temporary folder first). Live
+logs copy, and 8.3 short names such as `YOKEQA~1` cannot reach the scratch.
 
 ## Tray startup and autologon
 

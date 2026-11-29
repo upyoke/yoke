@@ -38,7 +38,10 @@ def test_mission_host_command_token_routes_to_detached_adapter() -> None:
 
 def test_mission_host_command_help_says_stdin_is_not_forwarded(capsys) -> None:
     assert qa_mission_host_command(["--help"]) == 0
-    assert "stdin is closed" in capsys.readouterr().out
+    help_text = capsys.readouterr().out
+    assert "stdin is closed" in help_text
+    assert "a bare `yoke` does not find the installed yoke.cmd" in help_text
+    assert "windows_process_start_failed" in help_text
     with pytest.raises(SystemExit):
         agent_mission_host_command_cli.run(["--help"])
     assert "stdin is closed" in capsys.readouterr().out
