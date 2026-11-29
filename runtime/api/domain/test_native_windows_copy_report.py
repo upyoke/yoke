@@ -26,6 +26,7 @@ MAX = 1024
 def _report(**changes):
     report = {
         "root": "\\\\?\\" + SCRATCH,
+        "root_state": "present",
         "ancestor": "\\\\?\\" + LOG,
         "final": "\\\\?\\" + LOG,
         "long": LOG,
@@ -69,6 +70,37 @@ def test_a_plain_bounded_file_passes():
 )
 def test_scratch_containment_runs_first_on_resolved_paths(report):
     assert _refusal(report).code == "host_copy_path_in_mission_scratch"
+
+
+@pytest.mark.parametrize(
+    "root_fields",
+    [
+        {"root_state": "unknown", "root": None},
+        {"root_state": None, "root": None},
+        {"root_state": None},
+        {"root_state": "present", "root": None},
+        {"root_state": "present", "root": ""},
+        {"root_state": "gone", "root": None},
+    ],
+)
+def test_uninspectable_protected_root_fails_closed_before_any_classification(root_fields):
+    # A report that would otherwise pass, or name another refusal, stops first.
+    for changes in ({}, {"error": "missing"}, {"links": 2}):
+        refused = _refusal(_report(**{**changes, **root_fields}))
+        assert refused.code == "host_copy_path_in_mission_scratch"
+        assert "could not confirm the identity" in str(refused)
+
+
+def test_confirmed_absent_protected_root_still_copies_and_classifies():
+    _validate(_report(root_state="absent", root=None))
+    refused = _refusal(_report(root_state="absent", root=None, links=2))
+    assert refused.code == "host_copy_path_has_link"
+
+
+def test_unprotected_copy_needs_no_root_identity():
+    file_copy.validate_report(
+        _report(root=None), path=LOG, max_bytes=MAX, refused_root=""
+    )
 
 
 @pytest.mark.parametrize(

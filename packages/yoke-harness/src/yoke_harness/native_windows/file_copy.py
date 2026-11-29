@@ -68,7 +68,12 @@ function Get-YokeOpenFinal($name){{
  try{{Get-YokeFinal $handle}}finally{{$handle.Dispose()}}
 }}
 $report=[ordered]@{{}}
-if($root){{$report.root=Get-YokeOpenFinal $root}}
+if($root){{
+ $handle=$native::CreateFileW($root,0x80,7,[IntPtr]::Zero,3,0x02000000,[IntPtr]::Zero)
+ $rootError=[Runtime.InteropServices.Marshal]::GetLastWin32Error()
+ if($handle.IsInvalid){{$report.root_state=if($rootError -in 2,3){{'absent'}}else{{'unknown'}}}}
+ else{{try{{$report.root=Get-YokeFinal $handle; $report.root_state=if($report.root){{'present'}}else{{'unknown'}}}}finally{{$handle.Dispose()}}}}
+}}
 $probe=$p
 while($probe){{$found=Get-YokeOpenFinal $probe; if($found){{$report.ancestor=$found; break}}; $probe=[IO.Path]::GetDirectoryName($probe)}}
 $chain=[Collections.Generic.List[string]]::new(); $step=$p
@@ -158,12 +163,24 @@ def validate_report(report, *, path, max_bytes, refused_root, secret_values=()):
     """Refuse unless the host's report names one plain, bounded file.
 
     Scratch containment runs first, on the final paths the host resolved, so
-    no other refusal reveals which names exist under the scratch root.
+    no other refusal reveals which names exist under the scratch root. A
+    protected root the host confirmed absent holds nothing; one it could not
+    inspect refuses before any other classification.
     """
     def refuse(code):
         return exit_refusal(code, path, max_bytes, refused_root, "")
 
     root = _plain(report.get("root"))
+    state = report.get("root_state")
+    if refused_root and not (state == "absent" or (state == "present" and root)):
+        # Fail closed: a root the host could not inspect may still hold the
+        # path. Only a confirmed-absent root holds nothing.
+        raise refusal(
+            "host_copy_path_in_mission_scratch",
+            f"the Test Machine could not confirm the identity of {refused_root}, "
+            f"so {path} cannot be proven outside the mission scratch directory",
+            "Check the host with `yoke test-machine verify`, then retry the copy",
+        )
     reached = [_plain(report.get(key)) for key in ("ancestor", "final")]
     if root and any(name and _inside(name, root) for name in reached):
         raise refuse(REFUSED_ROOT_EXIT)
