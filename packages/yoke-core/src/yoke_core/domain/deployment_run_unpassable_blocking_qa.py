@@ -108,12 +108,13 @@ class PinQaDiagnosis:
         )
 
     def supersede_recovery(self, run_id: str) -> str:
+        from yoke_contracts.deployment_member_removal_teaching import (
+            RED_MEMBER_RECOVERY,
+        )
+
         return (
-            f"Re-drive cannot help: it re-executes against the same pin. "
-            f"At independent item QA, use `yoke deployment-runs remove-item {run_id} "
-            "ITEM --reason R` to let the run finish while the red member rides "
-            "the next release (depth: `remove-item --help`); failed independent item QA and settlement automatically "
-            "release a member definitely outside its project's frozen lineage; unknown containment holds. For shared gates: "
+            "Re-drive cannot help: it re-executes against the same pin. "
+            f"At independent item QA: {RED_MEMBER_RECOVERY} For shared gates: "
             f"Supersede {run_id} with a run pinned above the remediation. "
             "Terminalizing stays an operator action."
         )

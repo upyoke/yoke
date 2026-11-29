@@ -159,6 +159,8 @@ def test_a_fail_whose_merge_is_outside_the_pin_names_superseding(test_db) -> Non
     assert f"Supersede {RUN_ID}" in recovery
     assert "Re-drive cannot help" in recovery
     assert "Terminalizing stays an operator action" in recovery
+    assert "cut the next release from a commit that contains it" in recovery
+    assert f"remove-item {RUN_ID}" not in recovery and "to let the run finish" not in recovery
 
 
 def test_unread_containment_is_named_unproven_not_unpassable(test_db) -> None:

@@ -41,7 +41,8 @@ def test_stages_complete_awaiting_qa_is_a_wait_naming_its_continuation(
     assert "terminal cause not diagnosed" not in outcome
     assert "blocking QA unresolved" in outcome
     assert f"yoke deployment-runs get {RUN_ID}" in outcome
-    assert "yoke deployment-runs remove-item --help" in outcome
+    assert "cut the next release from a commit that contains it" in outcome
+    assert "remove-item --help" not in outcome
 
 
 def test_a_final_stage_held_before_it_ran_is_the_same_wait(tmp_path: Path) -> None:
@@ -58,7 +59,8 @@ def test_a_final_stage_held_before_it_ran_is_the_same_wait(tmp_path: Path) -> No
     assert f"child_exit={EXIT_AWAITING_QA}" in outcome
     assert "final stage held" in outcome
     assert f"yoke deployment-runs get {RUN_ID}" in outcome
-    assert "yoke deployment-runs remove-item --help" in outcome
+    assert "cut the next release from a commit that contains it" in outcome
+    assert "remove-item --help" not in outcome
 
 
 def test_a_resume_refused_for_skipping_qa_stays_a_failure(tmp_path: Path) -> None:

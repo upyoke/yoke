@@ -176,9 +176,10 @@ retrying.
 
 A dependency-cleared notice cannot retarget an old frozen run. If the correction
 is absent from that run's lineage, have the driver arrange a later candidate
-that contains it and use that run's scoped command. Existing containment guards
-may release a corrected member from the old run; preserve its failure history.
-An unknown containment result is still a blocker. Never refresh a pin, edit an
+that contains it and use that run's scoped command. The corrected member stays
+in the old run until that release takes it over and carries the member and its
+QA executions; never remove it to let the old run finish. An unknown
+containment result is still a blocker. Never refresh a pin, edit an
 endpoint or override a checkout to turn old evidence into proof of new code.
 For unchanged code after setup repair or case correction, use the original
 qualifying target and the appropriate scoped rerun or replacement command.

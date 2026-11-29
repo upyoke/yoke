@@ -24,7 +24,8 @@ def test_driver_wait_counts_member_without_selected_cases(awaiting_driver, capsy
     assert "1 blocking QA obligation(s)" in report
     assert f"member {member}:" in report
     assert "Blocking QA remains:" in report
-    assert "remove-item" in report
+    assert "cut the next release from a commit that contains it" in report
+    assert "remove-item --help" not in report
     assert "Nothing is outstanding" not in report
 
 

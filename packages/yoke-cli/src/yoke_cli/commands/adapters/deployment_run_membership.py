@@ -13,7 +13,10 @@ from yoke_cli.commands._helpers import (
     parse_or_usage_error,
 )
 from yoke_contracts.api.function_call import TargetRef
-from yoke_contracts.deployment_member_removal_teaching import REMOVAL_EFFECT
+from yoke_contracts.deployment_member_removal_teaching import (
+    RED_MEMBER_RECOVERY,
+    REMOVAL_EFFECT,
+)
 
 
 ADD_ITEM_USAGE = (
@@ -131,14 +134,16 @@ def deployment_runs_remove_item(args: List[str]) -> int:
         prog="yoke deployment-runs remove-item",
         usage=REMOVE_ITEM_USAGE,
         description=(
-            "Take one member out of a created run, an executing item-QA stage, or a run failed at item-qa-failed, recording "
-            f"the reason on the run. {REMOVAL_EFFECT} "
+            "Take one member that is leaving scope out of a created run, an executing item-QA stage, or a run failed at item-qa-failed, recording "
+            f"the reason on the run: cancelled or abandoned work, an operator pull, a retired QA source, or a candidate the run does not contain. {REMOVAL_EFFECT} "
+            f"Never remove a red or blocked member to let a run finish. {RED_MEMBER_RECOVERY} "
             "To undo now, run `yoke deployment-runs add-item RUN-ID PREFIX-N` "
             "while this run is still created. "
             "Refused while another session is the run's live driver. "
             "Item-QA removal refuses shared run QA/approval, settled members, and "
             "any stage other than item QA; every unsettled run-bound requirement of the "
             "member is retracted whatever its verdicts, keeping its run history, while standing plans remain. "
+            "Removal aborts the member's live QA executions, so a later release starts its checks again. "
             "The holder receives a cancellation notice: QA was not passed and this "
             "run must not trigger its close-out. When a cancelled requirement's "
             "latest verdict is fail or error, the notice names those requirements "
@@ -148,9 +153,9 @@ def deployment_runs_remove_item(args: List[str]) -> int:
             "the holder re-parks. "
             "Resume a failed run with `yoke --env CONTROL-PLANE watch deploy -- RUN-ID`; every other failed stage refuses removal. "
             "A member never needs remove-item to leave a frozen run: resume and "
-            "settlement both release, for a later release, a member whose current "
-            "candidate is definitely outside the frozen lineage, settled QA "
-            "included; this covers a member reopened for rework after the run "
+            "settlement both set aside, for a later release, a member whose current "
+            "candidate is definitely outside the frozen lineage, keeping its QA for the "
+            "next run that enrolls it; this covers a member reopened for rework after the run "
             "deployed. A reopened member whose candidate is contained stays, and "
             "unknown containment still blocks by name."
         ),
