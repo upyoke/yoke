@@ -103,10 +103,15 @@ $definition.Settings.StopIfGoingOnBatteries=$false
 $definition.Principal.UserId='SYSTEM'
 $definition.Principal.LogonType=5
 $definition.Principal.RunLevel=1
-$trigger=$definition.Triggers.Create(11) # TASK_TRIGGER_SESSION_STATE_CHANGE
-$trigger.UserId="$env:COMPUTERNAME\$name"
-$trigger.StateChange=4 # TASK_REMOTE_DISCONNECT
-$trigger.Delay='PT2S'
+# A viewer that ends its RDP session raises a remote disconnect. A viewer closed
+# before its RDP session took over can leave only the console disconnect, so both
+# return the account; the script skips a session a viewer still holds Active.
+foreach ($change in 2,4) { # TASK_CONSOLE_DISCONNECT, TASK_REMOTE_DISCONNECT
+ $trigger=$definition.Triggers.Create(11) # TASK_TRIGGER_SESSION_STATE_CHANGE
+ $trigger.UserId="$env:COMPUTERNAME\$name"
+ $trigger.StateChange=$change
+ $trigger.Delay='PT2S'
+}
 $action=$definition.Actions.Create(0)
 $action.Path="$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $action.Arguments="-NoLogo -NoProfile -NonInteractive -EncodedCommand $encoded"
