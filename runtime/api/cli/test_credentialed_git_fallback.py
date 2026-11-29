@@ -68,8 +68,8 @@ def test_real_github_push_uses_optional_helper_or_fails_without_prompt(
             assert any(requests)
         else:
             assert result.returncode != 0
-            assert "No Yoke GitHub authorization is stored" in result.stderr
-            assert "your own git credentials did not work" in result.stderr
+            assert "Git used your own Git credentials" in result.stderr
+            assert "they did not work" in result.stderr
             assert "yoke github connect" in result.stderr
             assert not any(requests)
 
@@ -136,7 +136,7 @@ def test_check_failure_retains_optional_credential_diagnosis(
     )
     with pytest.raises(subprocess.CalledProcessError, match="128") as error:
         cg.run(["push", ORIGIN, "main"], check=True)
-    assert "your own git credentials did not work" in error.value.stderr
+    assert "they did not work" in error.value.stderr
 
 
 def test_connected_publication_labels_yoke_access_and_keeps_isolation(

@@ -312,3 +312,23 @@ def real_launchd_agent(request: pytest.FixtureRequest, monkeypatch: pytest.Monke
     marked = request.node.get_closest_marker("launchd_integration") is not None
     with launchctl_boundary.integration_domain(monkeypatch, marked=marked) as register:
         yield register
+
+
+@pytest.fixture(autouse=True)
+def _keep_git_sign_in_off_the_network(monkeypatch: pytest.MonkeyPatch):
+    """Keep Git sign-in selection off GitHub and the operator's gh/glab.
+
+    A stored App token is taken to reach its repository, as a fixture
+    checkout's remote cannot answer the App probe, and no provider CLI is
+    signed in, so the developer's own sign-ins never leak into a test.
+    Tests of the selection itself replace both.
+    """
+    from yoke_cli.config import repository_sign_in
+
+    repository_sign_in.reset_cache()
+    monkeypatch.setattr(repository_sign_in, "app_reaches", lambda *_args: True)
+    monkeypatch.setattr(
+        repository_sign_in,
+        "provider_signed_in",
+        lambda tool, host: (False, f"{tool} is not signed in to {host}"),
+    )

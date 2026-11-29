@@ -20,6 +20,20 @@ from typing import Sequence
 from yoke_contracts.github_auth_transience import GITHUB_AUTH_RETRY_RECIPE
 
 
+# Mirrors yoke_cli.config.repository_sign_in so this module stays import-light.
+SIGN_IN_YOKE_APP = "yoke-app"
+SIGN_IN_GH = "gh"
+SIGN_IN_GLAB = "glab"
+SIGN_IN_OWN = "own"
+
+_SOURCES = {
+    SIGN_IN_YOKE_APP: "pushed with Yoke GitHub access",
+    SIGN_IN_GH: "pushed with your GitHub CLI sign-in",
+    SIGN_IN_GLAB: "pushed with your GitLab CLI sign-in",
+    SIGN_IN_OWN: "pushed with your own git credentials",
+}
+
+
 @dataclass(frozen=True)
 class CredentialDecision:
     """What one git command was given, decided before the command ran."""
@@ -27,11 +41,19 @@ class CredentialDecision:
     network: bool
     url: str = ""
     web_url: str | None = None
-    token_applied: bool = False
-    own_credentials: bool = False
+    sign_in: str = ""
+    note: str = ""
+    # Run as one bounded process group: provider helpers and a GitHub remote's
+    # own credentials can start children that must not outlive the deadline.
+    bounded: bool = False
 
 
 LOCAL_COMMAND = CredentialDecision(network=False)
+
+
+def credential_source(decision: CredentialDecision) -> str:
+    """The short label a publication reports for the sign-in it used."""
+    return _SOURCES.get(decision.sign_in, "") if decision.network else ""
 
 
 def attribution(decision: CredentialDecision) -> str:
@@ -39,24 +61,26 @@ def attribution(decision: CredentialDecision) -> str:
 
     if not decision.network:
         return ""
-    if decision.own_credentials:
-        return (
-            f"No Yoke GitHub authorization is stored for {decision.url}; "
-            "your own git credentials did not work. Run `yoke github status`, "
-            "then `yoke github connect` to authorize this machine."
-        )
     if not decision.url:
         return (
             "No credential was applied: the remote this command would contact "
             "could not be resolved from the checkout, so there was nothing to "
             "authenticate against."
         )
-    if not decision.token_applied:
+    if decision.sign_in in (SIGN_IN_GH, SIGN_IN_GLAB):
+        tool = decision.sign_in
         return (
-            f"No credential was applied: {decision.url} is not this machine's "
-            f"configured GitHub origin "
-            f"({decision.web_url or 'https://github.com'}), so the command ran "
-            "with the ambient credentials for that remote."
+            f"Git signed in to {decision.url} only through `{tool} auth "
+            f"git-credential`, and that sign-in did not work. Run `{tool} auth "
+            f"status`, then `{tool} auth login`, and retry."
+        )
+    if decision.sign_in == SIGN_IN_OWN:
+        why = f" ({decision.note})" if decision.note else ""
+        return (
+            f"Git used your own Git credentials for {decision.url}{why}, and "
+            "they did not work. Fix your Git credentials for that remote, sign "
+            "in with `gh auth login` or `glab auth login`, or connect the Yoke "
+            "GitHub App to this repository with `yoke github connect`, then retry."
         )
     return (
         f"This machine's stored GitHub credential WAS applied, scoped to "
