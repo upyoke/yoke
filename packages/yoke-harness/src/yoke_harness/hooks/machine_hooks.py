@@ -29,6 +29,7 @@ from yoke_contracts.harness_machine_hooks import (
     HARNESS_MACHINE_HOOKS,
     HarnessMachineHooks,
 )
+from yoke_contracts.machine_skill_agents_install import ensure_skill_and_agents
 from yoke_contracts.refusal_recovery import compose_refusal
 
 from yoke_contracts.machine_hooks_render import (
@@ -68,8 +69,7 @@ class MachineHookResult:
         return f"{text} ({self.detail})" if self.detail else text
 
 
-# Removal outcomes say whether the file itself survived; "removed PATH" alone
-# reads as a deleted file when only Yoke's entries left it.
+# Removal outcomes say whether the file survived, not just that entries left it.
 _REMOVAL_TEXT = {
     REMOVED: "removed Yoke hooks from {} (file kept)",
     DELETED: "deleted {} (Yoke created it; nothing else was in it)",
@@ -262,7 +262,7 @@ def ensure_machine_hooks(
 
 
 def ensure_machine_hooks_for_executor(executor: str, *, hook: str) -> None:
-    """Per-hook self-heal: never blocks the hook, names any refusal."""
+    """Per-hook self-heal, plus skill and agents at session start; never blocks."""
     try:
         from yoke_contracts.executor_labels import canonical_harness_id
 
@@ -270,7 +270,9 @@ def ensure_machine_hooks_for_executor(executor: str, *, hook: str) -> None:
         if spec is None:
             return
         result = ensure_harness(spec, trust_when_unchanged=False)
-        detail = result.detail if result.failed else ""
+        start = hook.lower() == "sessionstart"  # skill and agents load at session start
+        skill = ensure_skill_and_agents(harnesses=[spec.harness_id]).warning if start else ""
+        detail = "; ".join(filter(None, [result.detail if result.failed else "", skill]))
     except Exception as exc:  # noqa: BLE001 — hook transport must stay open
         detail = f"machine-wide hooks were not checked: {exc}"
     if detail:

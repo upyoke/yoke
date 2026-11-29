@@ -28,6 +28,10 @@ from yoke_contracts.harness_folder_trust_grant import grant_folder_trust
 from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
 from yoke_contracts.harness_posture_install import configure_harness_unattended_posture
 from yoke_contracts.harness_posture_read import posture_findings
+from yoke_contracts.machine_skill_agents_install import (
+    ensure_skill_and_agents,
+    skill_and_agents_ready,
+)
 from yoke_contracts.machine_config.checkout import (
     main_checkout,
     registered_worktree_paths,
@@ -268,6 +272,7 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
                     "posture",
                     "machine_hooks",
                     "global_skill",
+                    "skill_agents",
                 ):
                     rows.append(
                         HarnessSetupRow(str(target), harness, facet, "skipped_no_home")
@@ -326,16 +331,12 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
                 apply,
             )
         )
-        rows.append(
-            _facet(
-                home,
-                harness,
-                "global_skill",
-                lambda: global_skill_ready(harness),
-                lambda: ensure_global_skill().warning,
-                apply,
-            )
-        )
+        for facet, ready, write in (
+            ("global_skill", global_skill_ready, lambda: ensure_global_skill().warning),
+            ("skill_agents", skill_and_agents_ready,
+             lambda: ensure_skill_and_agents(harnesses=[harness]).warning),
+        ):
+            rows.append(_facet(home, harness, facet, lambda r=ready: r(harness), write, apply))
     return HarnessSetupResult(tuple(rows))
 
 

@@ -177,6 +177,17 @@
     "verified_on_surface": "cursor-cli",
     "evidence": "Observed 2026-10-18: cursor-agent 2026.10.14 started outside every project listed yoke-global from $HOME/.agents/skills with the ~/.claude/skills link moved aside, and through the link otherwise."
   },
+  "personal_agents": {
+    "source": "yoke_contracts.harness_personal_agents.HARNESS_PERSONAL_AGENTS",
+    "agents_dir": "~/.cursor/agents",
+    "bundle_source": "runtime/harness/cursor/agents",
+    "suffix": ".md",
+    "format": "markdown",
+    "skill": "yoke",
+    "dispatch": "deferred",
+    "verified_on_surface": "",
+    "evidence": "Observed 2026-11-24 (run 73300): cursor-agent CLI did not dispatch personal named agents from ~/.cursor/agents. Yoke still installs them there; CLI dispatch of personal named agents stays deferred until a live session shows it."
+  },
   "turn_record": {
     "source": "yoke_contracts.harness_turn_record_capability.HARNESS_TURN_RECORD_CAPABILITIES",
     "turn_record": "none",

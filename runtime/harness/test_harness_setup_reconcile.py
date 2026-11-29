@@ -236,7 +236,7 @@ def test_machine_inventory_reconciles_every_registered_checkout(
     assert all(r.outcome == "written" for r in rows)
 
 
-def test_global_skill_converges_for_each_installed_harness(machine, monkeypatch):
+def test_skills_and_agents_converge_for_each_installed_harness(machine, monkeypatch):
     home, _root, _lanes = machine
     from yoke_contracts import global_skill_install
 
@@ -254,12 +254,16 @@ def test_global_skill_converges_for_each_installed_harness(machine, monkeypatch)
         "cursor": "skipped_no_home",
     }
     assert (home / ".claude/skills/yoke-global/SKILL.md").is_file()
+    skill_agents = {r.harness_id: r.outcome for r in first.rows if r.facet == "skill_agents"}
+    assert skill_agents == outcomes
+    assert (home / ".claude/skills/yoke/SKILL.md").is_file()
+    assert (home / ".claude/agents/yoke-engineer.md").is_file()
     again = setup.inspect_harness_setup(paths=[])
     assert [
         r.outcome
         for r in again.rows
-        if r.facet == "global_skill" and r.harness_id == "claude-code"
-    ] == ["already_set"]
+        if r.facet in ("global_skill", "skill_agents") and r.harness_id == "claude-code"
+    ] == ["already_set", "already_set"]
 
 
 @pytest.mark.parametrize("lane_differs", [False, True])

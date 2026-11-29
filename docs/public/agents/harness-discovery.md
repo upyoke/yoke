@@ -250,7 +250,7 @@ with `harness_lane_config_cleanup_failed` and the recovery command. Repair
 the named file or permissions and rerun; successful files need no repeat work.
 Project and machine uninstall keep their existing ownership boundaries.
 
-## Outside a project: yoke-global
+## Unattended posture
 
 Yoke must run before any project exists, so setup always configures every
 installed harness for unattended commands. It replaces prompting permission
@@ -258,21 +258,8 @@ modes and preserves unrelated settings. `HC-harness-unattended-posture`
 requires those unattended modes; a command allow entry does not satisfy it.
 Repair with `yoke doctor run --only harness-setup --fix`.
 
-Full Yoke skills stay per-project. The one user-level skill is `yoke-global`,
-for a session opened outside every Yoke project: it checks the machine, picks
-or adds the project and names the folder where a new session does the work.
-Its startup orientation names the skill as the next action. Setup places it
-in `~/.agents/skills/yoke-global`, which Codex and Cursor read natively,
-and writes the same skill file to `~/.claude/skills/yoke-global` for Claude
-Code; the harness setup reconcile above keeps both current. The Claude copy is
-a real folder, not a link, so Claude started over native Windows SSH, which
-does not follow a junction its user created, still finds it. A harness whose
-home folder is absent is skipped. Each manifest's
-`global_skill` field states its placement. `yoke uninstall` removes both
-paths, and any parent folder setup created for them once it is empty. An
-existing path Yoke did not create refuses as
-`global_skill_path_not_owned`; move it aside, then run
-`yoke doctor run --only harness-setup --fix`, which works outside a project.
+The `yoke` and `yoke-global` skills and the named agents install once per
+machine; see [Machine skills and agents](machine-skills-and-agents.md).
 
 ## Guard scope
 

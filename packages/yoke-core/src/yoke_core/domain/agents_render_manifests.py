@@ -25,6 +25,7 @@ from yoke_contracts.harness_session_transcripts import (
     session_transcripts_for_harness,
 )
 from yoke_contracts.harness_global_skill import global_skill_for_harness
+from yoke_contracts.harness_personal_agents import personal_agents_for_harness
 from yoke_contracts.harness_subagent_capability import (
     subagent_capability_for_harness,
 )
@@ -57,29 +58,24 @@ def _session_control(harness_id: str) -> dict:
 
 
 def _agent_wake(harness_id: str) -> dict:
-    payload: dict = {
-        "source": ("yoke_contracts.harness_wake_capability.HARNESS_WAKE_CAPABILITIES"),
-    }
-    payload.update(wake_capability_for_harness(harness_id).to_json())
-    return payload
+    fact = wake_capability_for_harness(harness_id).to_json()
+    return {"source": "yoke_contracts.harness_wake_capability.HARNESS_WAKE_CAPABILITIES", **fact}
 
 
 def _parallel_subagents(harness_id: str) -> dict:
-    payload: dict = {
-        "source": (
-            "yoke_contracts.harness_subagent_capability.HARNESS_SUBAGENT_CAPABILITIES"
-        ),
-    }
-    payload.update(subagent_capability_for_harness(harness_id).to_json())
-    return payload
+    fact = subagent_capability_for_harness(harness_id).to_json()
+    source = "yoke_contracts.harness_subagent_capability.HARNESS_SUBAGENT_CAPABILITIES"
+    return {"source": source, **fact}
 
 
 def _global_skill(harness_id: str) -> dict:
-    payload: dict = {
-        "source": "yoke_contracts.harness_global_skill.HARNESS_GLOBAL_SKILLS",
-    }
-    payload.update(global_skill_for_harness(harness_id).to_json())
-    return payload
+    fact = global_skill_for_harness(harness_id).to_json()
+    return {"source": "yoke_contracts.harness_global_skill.HARNESS_GLOBAL_SKILLS", **fact}
+
+
+def _personal_agents(harness_id: str) -> dict:
+    fact = personal_agents_for_harness(harness_id).to_json()
+    return {"source": "yoke_contracts.harness_personal_agents.HARNESS_PERSONAL_AGENTS", **fact}
 
 
 def _turn_record(harness_id: str) -> dict:
@@ -162,6 +158,7 @@ CLAUDE_MANIFEST: dict = {
     "agent_wake": _agent_wake(_CLAUDE_CLI.harness_id),
     "parallel_subagents": _parallel_subagents(_CLAUDE_CLI.harness_id),
     "global_skill": _global_skill(_CLAUDE_CLI.harness_id),
+    "personal_agents": _personal_agents(_CLAUDE_CLI.harness_id),
     "turn_record": _turn_record(_CLAUDE_CLI.harness_id),
     "session_transcripts": _session_transcripts(_CLAUDE_CLI.harness_id),
     "machine_hooks": _machine_hooks(_CLAUDE_CLI.harness_id),
@@ -234,6 +231,7 @@ CODEX_MANIFEST: dict = {
     "agent_wake": _agent_wake(_CODEX_CLI.harness_id),
     "parallel_subagents": _parallel_subagents(_CODEX_CLI.harness_id),
     "global_skill": _global_skill(_CODEX_CLI.harness_id),
+    "personal_agents": _personal_agents(_CODEX_CLI.harness_id),
     "turn_record": _turn_record(_CODEX_CLI.harness_id),
     "session_transcripts": _session_transcripts(_CODEX_CLI.harness_id),
     "machine_hooks": _machine_hooks(_CODEX_CLI.harness_id),
@@ -310,6 +308,7 @@ CURSOR_MANIFEST: dict = {
     "agent_wake": _agent_wake(_CURSOR_CLI.harness_id),
     "parallel_subagents": _parallel_subagents(_CURSOR_CLI.harness_id),
     "global_skill": _global_skill(_CURSOR_CLI.harness_id),
+    "personal_agents": _personal_agents(_CURSOR_CLI.harness_id),
     "turn_record": _turn_record(_CURSOR_CLI.harness_id),
     "session_transcripts": _session_transcripts(_CURSOR_CLI.harness_id),
     "machine_hooks": _machine_hooks(_CURSOR_CLI.harness_id),

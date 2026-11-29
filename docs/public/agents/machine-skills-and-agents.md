@@ -1,0 +1,45 @@
+# Machine skills and agents
+
+<!-- yoke:breadcrumbs -->
+[Getting started](../index.md) > [Command and technical reference](../guide/reference/index.md) > [Agents](index.md) > Machine skills and agents
+<!-- /yoke:breadcrumbs -->
+
+## The yoke skill and named agents
+
+The full `yoke` skill and the named agents (`yoke-engineer`, `yoke-tester` and
+the other roles) install once per machine from the Yoke package, so `/yoke`
+and named agents work in a checkout with no Yoke files. The skill goes to the
+same places as `yoke-global` below (`~/.agents/skills/yoke`, plus a real-folder
+copy in `~/.claude/skills/yoke`). Each harness gets its agents in `agents/`
+under its home: `~/.claude/agents`, `$CODEX_HOME/agents` (default
+`~/.codex/agents`) and `~/.cursor/agents`. Each agent carries the rules
+pointer, and its doc and reference paths point into the installed package.
+Setup, `yoke doctor run --only harness-setup --fix` and every session start
+keep them current, so a release update reaches them at the next session.
+Cursor CLI does not dispatch personal named agents; each manifest's
+`personal_agents` field records that. `yoke uninstall` removes them; a path
+Yoke did not write refuses as `skill_agents_path_not_owned`, with the same
+recovery as below.
+
+## Outside a project: yoke-global
+
+The other user-level skill is `yoke-global`, for a session opened outside
+every Yoke project: it checks the machine, picks
+or adds the project and names the folder where a new session does the work.
+Its startup orientation names the skill as the next action. Setup places it
+in `~/.agents/skills/yoke-global`, which Codex and Cursor read natively,
+and writes the same skill file to `~/.claude/skills/yoke-global` for Claude
+Code; the harness setup reconcile keeps both current. The Claude copy is
+a real folder, not a link, so Claude started over native Windows SSH, which
+does not follow a junction its user created, still finds it. A harness whose
+home folder is absent is skipped. Each manifest's
+`global_skill` field states its placement. `yoke uninstall` removes both
+paths, and any parent folder setup created for them once it is empty. An
+existing path Yoke did not create refuses as
+`global_skill_path_not_owned`; move it aside, then run
+`yoke doctor run --only harness-setup --fix`, which works outside a project.
+
+## Related
+
+- [Native discovery](harness-discovery.md)
+- [Doctor](../operations/doctor.md)

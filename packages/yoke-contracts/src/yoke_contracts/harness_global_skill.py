@@ -1,9 +1,9 @@
 """Where each harness discovers the user-level ``yoke-global`` skill.
 
-Full Yoke skills are per-project copies (``.agents/skills/yoke`` in each
-checkout). The one user-level skill is ``yoke-global``: it serves a session
-opened outside every project and leads it to a project folder. Its name
-differs from the project ``yoke`` skill, so it never shadows one.
+``yoke-global`` serves a session opened outside every project and leads it
+to a project folder. Its name differs from the full ``yoke`` skill, so it
+never shadows one. The full skill uses the same placement facts, installed by
+:mod:`yoke_contracts.machine_skill_agents_install`.
 
 The skill lives once, in the shared user skill folder
 ``~/.agents/skills/yoke-global``. Codex and Cursor read that folder natively;

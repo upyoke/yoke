@@ -22,6 +22,7 @@ from yoke_cli.config import onboard_hook_resident
 from yoke_cli.config import onboard_machine_registry
 from yoke_cli.config import onboard_project
 from yoke_cli.config import onboard_reuse_feedback
+from yoke_cli.config import onboard_skill_agents
 from yoke_cli.config.project_onboard_installed_layer import REMOVE_LAYER_ACTION
 from yoke_cli.config.onboard_plan_labels import friendly_line as _friendly_line
 from yoke_contracts.machine_config.schema import POSTGRES_TRANSPORTS
@@ -64,6 +65,7 @@ _MACHINE_ACTIONS = {
     "project-checkout-register",
     harness_machine_hooks.MACHINE_HOOKS_PLAN_ACTION,
     onboard_global_skill.INSTALL_ACTION,
+    onboard_skill_agents.INSTALL_ACTION,
     onboard_hook_resident.RESTART_ACTION,
     onboard_relay_supervisor.UNIT_INSTALL_ACTION,
     onboard_relay_supervisor.UNIT_ENABLE_ACTION,

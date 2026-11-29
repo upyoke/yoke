@@ -19,6 +19,7 @@ from yoke_contracts.harness_global_skill import (
     HARNESS_GLOBAL_SKILLS,
     SHARED_SKILLS_DIR,
 )
+from yoke_contracts.harness_personal_agents import YOKE_SKILL_NAME
 
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -86,11 +87,12 @@ YOKE_ABSENT_RELATIVE_DIRECTORIES = (
     "Library/Caches/uv",
     "Library/Application Support/uv",
     "Library/Application Support/yoke",
-    f"{SHARED_SKILLS_DIR}/{GLOBAL_SKILL_NAME}",
+    *(f"{SHARED_SKILLS_DIR}/{name}" for name in (GLOBAL_SKILL_NAME, YOKE_SKILL_NAME)),
     *(
-        f"{skill.user_skills_dir.removeprefix('~/')}/{GLOBAL_SKILL_NAME}"
+        f"{skill.user_skills_dir.removeprefix('~/')}/{name}"
         for skill in HARNESS_GLOBAL_SKILLS.values()
         if skill.placement == "copy"
+        for name in (GLOBAL_SKILL_NAME, YOKE_SKILL_NAME)
     ),
 )
 YOKE_ABSENT_TEMP_FILES = (INSTALLER_TEMP_PATH,)

@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Mapping
 
-from yoke_cli.config import onboard_session_relay
+from yoke_cli.config import onboard_session_relay, onboard_skill_agents
 from yoke_contracts import harness_machine_hooks
 from yoke_contracts.global_skill_install import global_skill_ready
 from yoke_contracts.harness_global_skill import HARNESS_GLOBAL_SKILLS
@@ -21,6 +21,7 @@ from yoke_contracts.harness_global_skill import HARNESS_GLOBAL_SKILLS
 MACHINE_HOOKS = "machine_hooks"
 SESSION_RELAY = "session_relay"
 GLOBAL_SKILL = "global_skill"
+SKILL_AGENTS = "skill_agents"
 
 
 def detect(*, cfg_path: Path, env_name: str) -> dict[str, Any]:
@@ -29,6 +30,7 @@ def detect(*, cfg_path: Path, env_name: str) -> dict[str, Any]:
         MACHINE_HOOKS: current_machine_hook_targets(),
         SESSION_RELAY: relay_satisfied(cfg_path=cfg_path, env_name=env_name),
         GLOBAL_SKILL: global_skill_current(),
+        SKILL_AGENTS: onboard_skill_agents.current(),
     }
 
 
@@ -97,6 +99,8 @@ def reuse_lines(reuse: Mapping[str, Any]) -> list[str]:
         lines.append("The machine relay is already installed and running.")
     if reuse.get(GLOBAL_SKILL):
         lines.append("The yoke-global skill is already installed.")
+    if reuse.get(SKILL_AGENTS):
+        lines.append("The yoke skill and named agents are already installed.")
     return lines
 
 
@@ -104,6 +108,7 @@ __all__ = [
     "GLOBAL_SKILL",
     "MACHINE_HOOKS",
     "SESSION_RELAY",
+    "SKILL_AGENTS",
     "current_machine_hook_targets",
     "detect",
     "global_skill_current",
