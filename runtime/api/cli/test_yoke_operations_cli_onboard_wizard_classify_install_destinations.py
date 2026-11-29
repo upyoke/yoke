@@ -21,6 +21,7 @@ from yoke_cli.config import onboard_hook_resident  # noqa: E402
 from yoke_cli.config import onboard_project  # noqa: E402
 from yoke_cli.config import onboard_report  # noqa: E402
 from yoke_cli.config import onboard_reuse_feedback  # noqa: E402
+from yoke_cli.config import onboard_skill_agents  # noqa: E402
 from yoke_cli.config import onboard_wizard_steps as steps  # noqa: E402
 from yoke_cli.config.project_clone_support import ClonePlan  # noqa: E402
 
@@ -143,6 +144,7 @@ def test_build_plan_reused_existing_project_lists_missing_art_write(
         harness_machine_hooks.MACHINE_HOOKS_PLAN_ACTION,
         "register-machine",
         "install-yoke-global-skill",
+        "install-yoke-skill-and-agents",
         onboard_hook_resident.RESTART_ACTION,
         "project-refresh-scaffold",
         "project-install-agent-rules",
@@ -150,7 +152,7 @@ def test_build_plan_reused_existing_project_lists_missing_art_write(
         "project-install-harness-hooks",
         "project-write-board-art",
     ]
-    # The posture, machine-wide hooks, yoke-global and evaluator steps are
+    # The posture, machine-wide hooks, both skill installs and evaluator steps are
     # machine-level writes, so they group together rather than with the
     # project's own writes.
     assert grouped["machine"] == [
@@ -160,6 +162,9 @@ def test_build_plan_reused_existing_project_lists_missing_art_write(
         ),
         friendly_line(
             onboard_global_skill.INSTALL_ACTION, onboard_global_skill.INSTALL_TARGET
+        ),
+        friendly_line(
+            onboard_skill_agents.INSTALL_ACTION, onboard_skill_agents.INSTALL_TARGET
         ),
         friendly_line(
             onboard_hook_resident.RESTART_ACTION, onboard_hook_resident.RESTART_TARGET
