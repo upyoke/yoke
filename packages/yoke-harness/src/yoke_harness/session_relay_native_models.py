@@ -23,6 +23,7 @@ import subprocess
 from typing import Any, Callable, Mapping, Sequence
 
 from yoke_contracts.harness_cli_manifest import harness_cli_manifest
+from yoke_contracts.owner_private_path import keep_owner_private
 from yoke_contracts.session_control.native_model_parsers import (
     CODEX_LIST_SOURCE,
     CURSOR_LIST_SOURCE,
@@ -120,14 +121,15 @@ def probe_cursor_cli_models(*, observed_at: str) -> dict[str, Any]:
             "cursor-cli", "unsupported", "cli_unavailable", source=CURSOR_LIST_SOURCE
         )
     try:
-        completed = subprocess.run(
-            [executable, "--list-models"],
-            env=strip_relay_owned_python_state(),
-            capture_output=True,
-            check=False,
-            text=True,
-            timeout=NATIVE_MODEL_PROBE_TIMEOUT_SECONDS,
-        )
+        with keep_owner_private(harness_cli_manifest("cursor").private_config_paths()):
+            completed = subprocess.run(
+                [executable, "--list-models"],
+                env=strip_relay_owned_python_state(),
+                capture_output=True,
+                check=False,
+                text=True,
+                timeout=NATIVE_MODEL_PROBE_TIMEOUT_SECONDS,
+            )
     except subprocess.TimeoutExpired:
         return _cursor_failure(
             "list_models_timeout",
