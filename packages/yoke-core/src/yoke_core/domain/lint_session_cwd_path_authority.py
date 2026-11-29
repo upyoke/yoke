@@ -19,6 +19,7 @@ from yoke_contracts.free_paths import (
     DEV_FAMILY_PREFIX,
     STATIC_FREE_PATH_PREFIXES as _STATIC_FREE_PATH_PREFIXES,
     free_path_prefixes as machine_free_path_prefixes,
+    resolved_free_roots,
 )
 from yoke_core.domain.lint_session_cwd_home import (
     expand_machine_home,
@@ -94,7 +95,7 @@ def is_dev_family_path(target: str) -> bool:
     if target.startswith("/dev/") or target == "/dev":
         normalized = posixpath.normpath(target)
         return normalized == "/dev" or normalized.startswith("/dev/")
-    return is_free_path(target, prefixes=(resolve_bash_path(DEV_FAMILY_PREFIX),))
+    return is_free_path(target, prefixes=resolved_free_roots((DEV_FAMILY_PREFIX,)))
 
 
 def is_free_path(

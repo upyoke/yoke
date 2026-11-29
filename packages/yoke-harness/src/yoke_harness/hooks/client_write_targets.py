@@ -23,6 +23,7 @@ from typing import Iterable, Mapping
 
 from yoke_contracts.hook_runner import client_facts as cf
 from yoke_contracts.hook_runner.bash_paths import (
+    BashPathResolutionError,
     resolve_bash_path,
     canonical_native_path,
 )
@@ -97,6 +98,13 @@ def execution_cwd(payload: Mapping[str, object], shell: ShellParse) -> str:
 
 def _resolve(raw: str, cwd: str, shell: str = "bash") -> str:
     return resolve_bash_path(raw, cwd, shell=shell)
+
+
+def _observe(found: dict, failed: dict, raw: str, cwd: str, shell: str) -> None:
+    try:
+        found[raw] = _resolve(raw, cwd, shell)
+    except BashPathResolutionError as exc:
+        failed[raw] = str(exc)
 
 
 def _repo_root(path: str) -> str:
@@ -249,17 +257,20 @@ def write_targets_fact(payload: Mapping[str, object], shell: ShellParse) -> dict
     )
     # No OS call can name a path containing NUL, and ``os.path.realpath``
     # raises ValueError on one, so such an operand gets no answer.
-    resolved = {
-        raw: _resolve(raw, cwd, shell.shell if shell.command else "powershell")
-        for raw in dict.fromkeys(operands)
-        if "\0" not in raw
-    }
+    # Each operand is a superset candidate, so one that does not resolve
+    # loses only its own answer: the guard refuses it only if it uses it.
+    resolved: dict[str, str] = {}
+    unresolved: dict[str, str] = {}
+    kind = shell.shell if shell.command else "powershell"
+    for raw in dict.fromkeys(operands):
+        if "\0" not in raw:
+            _observe(resolved, unresolved, raw, cwd, kind)
     mount_paths = {raw: path for raw, path in resolved.items() if raw.startswith("/")}
     if os.name == "nt":
         from yoke_contracts.free_paths import STATIC_FREE_PATH_PREFIXES
 
         for root in STATIC_FREE_PATH_PREFIXES:
-            mount_paths[root] = _resolve(root, cwd)
+            _observe(mount_paths, unresolved, root, cwd, "bash")
     canonical = {}
     data = tool_input(dict(payload))
     native_paths = [
@@ -311,6 +322,7 @@ def write_targets_fact(payload: Mapping[str, object], shell: ShellParse) -> dict
                 else "",
                 "home": canonical_native_path(str(Path.home())),
                 "mount_paths": mount_paths,
+                "unresolved": unresolved,
                 "canonical": canonical,
             },
         },

@@ -164,6 +164,17 @@ def git_cygpath() -> str:
     )
 
 
+def _converter_failure(exc: BaseException) -> str:
+    """Name why cygpath failed: its exit status and first stderr line."""
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return f"cygpath timed out after {exc.timeout:g}s"
+    if isinstance(exc, subprocess.CalledProcessError):
+        lines = str(exc.stderr or "").strip().splitlines()
+        detail = f": {lines[0][:200]}" if lines else ""
+        return f"cygpath exited {exc.returncode}{detail}"
+    return f"{type(exc).__name__}: {exc}"[:240]
+
+
 @lru_cache(maxsize=1024)
 def _mount_path(path: str) -> str:
     try:
@@ -178,7 +189,8 @@ def _mount_path(path: str) -> str:
     except (OSError, subprocess.SubprocessError) as exc:
         raise BashPathResolutionError(
             "git_bash_path_resolution_failed: Git for Windows could not resolve "
-            f"{path!r}; check its cygpath.exe installation and retry."
+            f"{path!r} ({_converter_failure(exc)}); check its cygpath.exe "
+            "installation and retry."
         ) from exc
     converted = result.stdout.strip()
     if not windows_path(converted):
@@ -257,6 +269,10 @@ def resolve_bash_path(
                     break
         if isinstance(observed, str):
             return canonical_native_path(observed) if canonical else observed
+        failed = (facts.get("unresolved") or {}) if facts else {}
+        for raw in sorted(failed, key=len, reverse=True):
+            if expanded == raw or expanded.startswith(raw.rstrip("/") + "/"):
+                raise BashPathResolutionError(str(failed[raw]))
         if facts or os.name != "nt":
             raise BashPathResolutionError(
                 "git_bash_client_path_required: the Windows client's mount resolution "

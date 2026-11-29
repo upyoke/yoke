@@ -13,6 +13,7 @@ import os
 import tempfile
 
 from yoke_contracts.hook_runner.bash_paths import (
+    BashPathResolutionError,
     resolve_bash_path,
     is_under,
     client_path_facts,
@@ -46,11 +47,27 @@ STATIC_FREE_PATH_PREFIXES = (
 )
 
 
+def resolved_free_roots(prefixes: tuple[str, ...]) -> tuple[str, ...]:
+    """Native free roots, without roots the executing client could not resolve.
+
+    A free root is an optional observation: a root that did not resolve
+    grants nothing, and it must not refuse a command that never names it.
+    An operand that names it still fails its own resolution.
+    """
+    roots = []
+    for prefix in prefixes:
+        try:
+            roots.append(resolve_bash_path(prefix))
+        except BashPathResolutionError:
+            continue
+    return tuple(roots)
+
+
 def free_path_prefixes(
     prefixes: tuple[str, ...] = STATIC_FREE_PATH_PREFIXES,
 ) -> tuple[str, ...]:
     """Include this machine's canonical TMPDIR only when explicitly absolute."""
-    prefixes = tuple(resolve_bash_path(prefix) for prefix in prefixes)
+    prefixes = resolved_free_roots(prefixes)
     facts = client_path_facts()
     raw = (
         str(facts.get("tmpdir") or "")
@@ -69,8 +86,10 @@ def is_under_free_path_prefix(
     """Return whether *target* resolves under one of *prefixes*."""
     resolved = resolve_bash_path(str(target))
     return any(
-        is_under(resolved, resolve_bash_path(prefix))
-        for prefix in (free_path_prefixes() if prefixes is None else prefixes)
+        is_under(resolved, root)
+        for root in (
+            free_path_prefixes() if prefixes is None else resolved_free_roots(prefixes)
+        )
     )
 
 
@@ -117,4 +136,5 @@ __all__ = [
     "free_temp_root",
     "is_under_free_path_prefix",
     "private_free_path",
+    "resolved_free_roots",
 ]
