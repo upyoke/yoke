@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from yoke_contracts.public_ref import parse_public_item_ref
 from yoke_contracts.process_ancestry import process_basename
+from yoke_contracts.windows_powershell import WINDOWS_DIRECT_ARGV_NOTE
 
 import argparse
 import json
@@ -219,7 +220,8 @@ def run(args: list[str]) -> int:
             "`yoke qa plan run ... --continue-mission` command that resumes "
             "the walk on the same host without re-running its baseline. Run "
             "the command the refusal names; do not start a fresh plan run, "
-            "which resets the host and destroys the state you walked into."
+            "which resets the host and destroys the state you walked into.\n\n"
+            + WINDOWS_DIRECT_ARGV_NOTE
         ),
     )
     add_mission_subject_arguments(parser)

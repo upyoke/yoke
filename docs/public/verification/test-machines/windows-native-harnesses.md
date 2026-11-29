@@ -292,9 +292,10 @@ and refuses `windows_process_start_failed`. Pass the shim by its full path:
 profile folder written out.
 
 `yoke qa mission host-copy` names the macOS and Linux refusals, plus
-`host_copy_path_has_link` for a link or junction and `host_copy_file_locked`
-for a file held against readers (copy it to a temporary folder first). Live
-logs copy, and 8.3 short names such as `YOKEQA~1` cannot reach the scratch.
+`host_copy_path_has_link` for a link, junction or hard link, and
+`host_copy_file_locked` for a file held against readers (copy it to a temporary
+folder first). Checks use the opened file's real path, so live logs copy and an
+8.3 short name such as `YOKEQA~1` cannot reach the scratch.
 
 ## Tray startup and autologon
 

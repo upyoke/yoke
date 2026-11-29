@@ -1,67 +1,108 @@
 """Copy one native Windows Test Machine file with the shared host-copy refusals.
 
-The PowerShell reader checks the target, then writes it as base64 on stdout,
-which ``stream_remote_file`` decodes straight into the destination. Each
-refusal exits with a ``remote_file_copy`` code, so Windows names the same
-reason and recovery as the macOS and Linux readers. The reader opens the file
-with read and write sharing, so a log another program is still writing copies;
-a program that refuses all readers gets the named locked refusal. Links and
-junctions are found from the path's own components before any lookup through
-them, because an SSH logon cannot traverse a junction.
+The host opens the file first and reports what that open handle names: its
+final path, its 8.3-expanded requested path, its hard-link count and
+attributes, and the final path of the mission scratch root. This module
+validates that report, and only then tells the host to stream base64 from the
+same open handle, so the checked file is the file read. ``stream_remote_file``
+decodes the stream straight into the destination and keeps any existing
+destination on refusal.
+
+The reader opens with read and write sharing, so a log another program is
+still writing copies. Link and junction components are read from the path
+itself before any lookup through them, because an SSH logon cannot traverse a
+junction. The reader travels as a stdin frame behind a small bootstrap, which
+keeps the encoded command line within Windows limits.
 """
 
 import ntpath
 from pathlib import PureWindowsPath
 
+from yoke_contracts.machine_qa_failures import bounded_machine_qa_diagnostic
 from yoke_contracts.windows_powershell import quote
+from yoke_harness.native_windows.stdin_frame import READ_FRAME_SCRIPT, frame_bytes
 from yoke_harness.remote_file_copy import (
     LINKED_EXIT,
     LOCKED_EXIT,
-    MISSING_EXIT,
     NOT_ABSOLUTE_EXIT,
     NOT_REGULAR_EXIT,
     REFUSED_ROOT_EXIT,
     TOO_LARGE_EXIT,
     UNREADABLE_EXIT,
     exit_refusal,
+    refusal,
     stream_remote_file,
 )
 
 # Win32 ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION.
 _LOCK_ERRORS = "32,33"
+# Win32 ERROR_UNTRUSTED_MOUNT_POINT: a junction an SSH logon may not traverse.
+_UNTRUSTED_MOUNT_POINT = 448
 # A multiple of 3, so only the last chunk carries base64 padding.
 _CHUNK_BYTES = 48 * 1024
+_REPARSE_POINT = 0x400
+GO_AHEAD = frame_bytes(b"copy").encode("ascii")
+
+BOOTSTRAP = READ_FRAME_SCRIPT + (
+    "$reader=[Text.Encoding]::UTF8.GetString((Read-YokeFrame)); "
+    "& ([scriptblock]::Create($reader))"
+)
 
 _READER = f"""
+Add-Type -Namespace YokeCopy -Name Native -MemberDefinition @'
+[DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+public static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string name,uint access,uint share,IntPtr security,uint disposition,uint flags,IntPtr template);
+[DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+public static extern uint GetFinalPathNameByHandleW(Microsoft.Win32.SafeHandles.SafeFileHandle handle,System.Text.StringBuilder buffer,uint size,uint flags);
+[DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+public static extern uint GetLongPathNameW(string name,System.Text.StringBuilder buffer,uint size);
+[DllImport("kernel32.dll",SetLastError=true)]
+public static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle handle,byte[] information);
+'@
+$native=[YokeCopy.Native]
 function Get-YokeCause($record){{$e=$record.Exception; while($e.InnerException){{$e=$e.InnerException}}; $e}}
-$fso=New-Object -ComObject Scripting.FileSystemObject
-function Get-YokeShort($path){{
- if($fso.FolderExists($path)){{return $fso.GetFolder($path).ShortPath.TrimEnd('\\')}}
- if($fso.FileExists($path)){{return $fso.GetFile($path).ShortPath}}
- $null
+function Get-YokeFinal($handle){{$buffer=[Text.StringBuilder]::new(32768); if($native::GetFinalPathNameByHandleW($handle,$buffer,32768,0) -eq 0){{return $null}}; $buffer.ToString()}}
+function Get-YokeOpenFinal($name){{
+ $handle=$native::CreateFileW($name,0x80,7,[IntPtr]::Zero,3,0x02000000,[IntPtr]::Zero)
+ if($handle.IsInvalid){{return $null}}
+ try{{Get-YokeFinal $handle}}finally{{$handle.Dispose()}}
 }}
-if($root -and ($rootShort=Get-YokeShort $root)){{
- $probe=$p
- while($probe -and -not ($fso.FolderExists($probe) -or $fso.FileExists($probe))){{$probe=[IO.Path]::GetDirectoryName($probe)}}
- if($probe){{
-  $short=Get-YokeShort $probe
-  if($short -ieq $rootShort -or $short.StartsWith($rootShort+'\\',[StringComparison]::OrdinalIgnoreCase)){{exit {REFUSED_ROOT_EXIT}}}
- }}
-}}
+$report=[ordered]@{{}}
+if($root){{$report.root=Get-YokeOpenFinal $root}}
+$probe=$p
+while($probe){{$found=Get-YokeOpenFinal $probe; if($found){{$report.ancestor=$found; break}}; $probe=[IO.Path]::GetDirectoryName($probe)}}
 $chain=[Collections.Generic.List[string]]::new(); $step=$p
 while($step){{$chain.Insert(0,$step); $step=[IO.Path]::GetDirectoryName($step)}}
 foreach($step in $chain){{
  try{{$attributes=[IO.File]::GetAttributes($step)}}catch{{break}}
- if($attributes -band [IO.FileAttributes]::ReparsePoint){{exit {LINKED_EXIT}}}
+ if($attributes -band [IO.FileAttributes]::ReparsePoint){{$report.error='linked'; break}}
 }}
-if(!(Test-Path -LiteralPath $p)){{exit {MISSING_EXIT}}}
-try{{$entry=Get-Item -Force -LiteralPath $p}}catch{{
- if((Get-YokeCause $_) -is [UnauthorizedAccessException]){{exit {UNREADABLE_EXIT}}}; throw}}
-if($entry.PSIsContainer){{exit {NOT_REGULAR_EXIT}}}
-if($entry.Length -gt $max){{exit {TOO_LARGE_EXIT}}}
 $s=$null
+if(-not $report.error){{
+ try{{$s=[IO.File]::Open($p,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]'ReadWrite,Delete')}}catch{{
+  $cause=Get-YokeCause $_; $win32=$cause.HResult -band 0xFFFF
+  $report.error=if($cause -is [IO.FileNotFoundException] -or $cause -is [IO.DirectoryNotFoundException]){{'missing'}}
+   elseif($cause -is [UnauthorizedAccessException]){{if([IO.Directory]::Exists($p)){{'directory'}}else{{'unreadable'}}}}
+   elseif($win32 -in {_LOCK_ERRORS}){{'locked'}}
+   elseif($win32 -eq {_UNTRUSTED_MOUNT_POINT}){{'linked'}}
+   else{{'failed: '+$cause.Message}}
+ }}
+}}
+if($s){{
+ $information=[byte[]]::new(52)
+ if($native::GetFileInformationByHandle($s.SafeFileHandle,$information)){{
+  $report.attributes=[BitConverter]::ToUInt32($information,0)
+  $report.links=[BitConverter]::ToUInt32($information,40)
+ }}
+ $report.final=Get-YokeFinal $s.SafeFileHandle
+ $long=[Text.StringBuilder]::new(32768)
+ if($native::GetLongPathNameW($p,$long,32768)){{$report.long=$long.ToString()}}
+ $report.length=$s.Length
+}}
+[Console]::Out.WriteLine(($report | ConvertTo-Json -Compress)); [Console]::Out.Flush()
+if(-not $s){{exit 0}}
 try{{
- $s=[IO.File]::Open($p,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]'ReadWrite,Delete')
+ if([Text.Encoding]::ASCII.GetString((Read-YokeFrame)) -cne 'copy'){{exit 0}}
  $out=[Console]::OpenStandardOutput(); $buffer=[byte[]]::new({_CHUNK_BYTES})
  while($true){{
   $n=0; while($n -lt $buffer.Length){{$read=$s.Read($buffer,$n,$buffer.Length-$n); if($read -le 0){{break}}; $n+=$read}}
@@ -74,22 +115,92 @@ try{{
  if($cause -is [UnauthorizedAccessException]){{exit {UNREADABLE_EXIT}}}
  if($cause -is [IO.IOException] -and ($cause.HResult -band 0xFFFF) -in {_LOCK_ERRORS}){{exit {LOCKED_EXIT}}}
  throw
-}}finally{{if($null -ne $s){{$s.Dispose()}}}}
+}}finally{{$s.Dispose()}}
 """
 
+_REPORTED_ERRORS = {
+    "directory": NOT_REGULAR_EXIT,
+    "unreadable": UNREADABLE_EXIT,
+    "locked": LOCKED_EXIT,
+    "linked": LINKED_EXIT,
+}
 
-def reader_script(path: str, max_bytes: int, refused_root: str) -> str:
+
+def reader_script(path: str, refused_root: str) -> str:
     """The PowerShell reader for one literal Windows path."""
-    return f"$p={quote(path)}; $max={int(max_bytes)}; $root={quote(refused_root)}" + _READER
+    return (
+        f"$p={quote(path)}; $root={quote(refused_root)}" + _READER
+    )
+
+
+def _plain(value):
+    """A final path without its ``\\\\?\\`` prefix, or None."""
+    if not isinstance(value, str) or not value:
+        return None
+    if value.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + value[len("\\\\?\\UNC\\"):]
+    if value.startswith("\\\\?\\"):
+        return value[len("\\\\?\\"):]
+    return value
+
+
+def _inside(candidate: str, root: str) -> bool:
+    selected, refused = PureWindowsPath(candidate), PureWindowsPath(root)
+    return selected == refused or refused in selected.parents
+
+
+def _count(report: dict, key: str) -> int | None:
+    value = report.get(key)
+    return value if type(value) is int else None
+
+
+def validate_report(report, *, path, max_bytes, refused_root, secret_values=()):
+    """Refuse unless the host's report names one plain, bounded file.
+
+    Scratch containment runs first, on the final paths the host resolved, so
+    no other refusal reveals which names exist under the scratch root.
+    """
+    def refuse(code):
+        return exit_refusal(code, path, max_bytes, refused_root, "")
+
+    root = _plain(report.get("root"))
+    reached = [_plain(report.get(key)) for key in ("ancestor", "final")]
+    if root and any(name and _inside(name, root) for name in reached):
+        raise refuse(REFUSED_ROOT_EXIT)
+    error = report.get("error")
+    if error == "missing":
+        raise refusal(
+            "host_copy_file_missing",
+            f"{path} does not exist on the Test Machine",
+            "List the folder with host-command -- powershell -NoProfile -Command "
+            "\"Get-ChildItem -Force -LiteralPath 'DIR'\" and pass the file's exact path",
+        )
+    if error in _REPORTED_ERRORS:
+        raise refuse(_REPORTED_ERRORS[error])
+    if error is not None:
+        detail = bounded_machine_qa_diagnostic(str(error), tuple(secret_values))
+        raise exit_refusal(1, path, max_bytes, refused_root, detail)
+    final, long = _plain(report.get("final")), _plain(report.get("long"))
+    links, attributes = _count(report, "links"), _count(report, "attributes")
+    if (
+        not final
+        or not long
+        or PureWindowsPath(final) != PureWindowsPath(long)
+        or links != 1
+        or attributes is None
+        or attributes & _REPARSE_POINT
+    ):
+        raise refuse(LINKED_EXIT)
+    length = _count(report, "length")
+    if length is None or length > max_bytes:
+        raise refuse(TOO_LARGE_EXIT)
 
 
 def copy_windows_file(transport, path, destination, *, max_bytes, refused_root):
     """Stream ``path`` from the Windows host into ``destination``.
 
-    ``..`` resolves before the mission scratch guard, so no traversal reaches
-    the scratch root and no refusal reveals which names exist there. The host
-    repeats the guard on 8.3 short forms, which name every alias of one path
-    the same way, before it checks for links or missing files.
+    ``..`` resolves before the lexical scratch guard; the host report then
+    repeats the guard on resolved final paths before any byte is sent.
     """
     def refuse(code):
         return exit_refusal(code, path, max_bytes, refused_root, "")
@@ -97,17 +208,31 @@ def copy_windows_file(transport, path, destination, *, max_bytes, refused_root):
     if not PureWindowsPath(path).is_absolute():
         raise refuse(NOT_ABSOLUTE_EXIT)
     resolved = ntpath.normpath(path)
-    selected, refused = PureWindowsPath(resolved), PureWindowsPath(refused_root)
-    if selected == refused or refused in selected.parents:
+    if _inside(resolved, refused_root):
         raise refuse(REFUSED_ROOT_EXIT)
+    secret_values = tuple(getattr(transport, "secret_values", ()))
+
+    def preflight(report):
+        validate_report(
+            report,
+            path=path,
+            max_bytes=max_bytes,
+            refused_root=refused_root,
+            secret_values=secret_values,
+        )
+        return GO_AHEAD
+
+    script = reader_script(resolved, refused_root)
     return stream_remote_file(
-        transport._ssh_argv(reader_script(resolved, max_bytes, refused_root)),
+        transport._ssh_argv(BOOTSTRAP),
         destination,
         path=path,
         max_bytes=max_bytes,
         refused_root=refused_root,
-        secret_values=tuple(getattr(transport, "secret_values", ())),
+        secret_values=secret_values,
+        stdin_payload=frame_bytes(script.encode("utf-8")).encode("ascii"),
+        preflight=preflight,
     )
 
 
-__all__ = ["copy_windows_file", "reader_script"]
+__all__ = ["BOOTSTRAP", "copy_windows_file", "reader_script", "validate_report"]
