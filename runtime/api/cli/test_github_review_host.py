@@ -129,15 +129,15 @@ def test_find_reuses_the_one_open_request_and_refuses_two():
 
 def test_open_creates_or_reuses_on_already_exists():
     created = Api(_pull(), rest={("POST", "repos/o/r/pulls"): (201, {"number": 7})})
-    assert _host(created).open("lane", "main", "t", "b").number == "7"
+    assert _host(created).open_request("lane", "main", "t", "b").number == "7"
     assert created.calls[0][2]["head"] == "lane" and created.calls[0][2]["base"] == "main"
     exists = Api(_pull(), found=[7], rest={
         ("POST", "repos/o/r/pulls"): (422, {"message": "A pull request already exists for o:lane"}),
     })
-    assert _host(exists).open("lane", "main", "t", "b").number == "7"
+    assert _host(exists).open_request("lane", "main", "t", "b").number == "7"
     refused = Api(_pull(), rest={("POST", "repos/o/r/pulls"): (403, {"message": "denied"})})
     with pytest.raises(ReviewHostError, match="review_request_open_failed|denied"):
-        _host(refused).open("lane", "main", "t", "b")
+        _host(refused).open_request("lane", "main", "t", "b")
 
 
 @pytest.mark.parametrize(

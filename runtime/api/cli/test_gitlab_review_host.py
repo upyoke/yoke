@@ -155,12 +155,12 @@ def test_the_merge_names_the_submitted_commit_and_never_auto_merges(status, body
 
 def test_open_posts_the_request_and_reuses_on_conflict():
     glab = Glab(answers={("POST", BASE): (201, {"iid": 3})})
-    assert _host(glab).open("lane", "main", "t", "b").number == "3"
+    assert _host(glab).open_request("lane", "main", "t", "b").number == "3"
     sent = json.loads([call for call in glab.calls if call[0] == "POST"][0][2])
     assert sent["source_branch"] == "lane" and sent["target_branch"] == "main"
     refused = Glab(answers={("POST", BASE): (403, {"message": "forbidden"})})
     with pytest.raises(ReviewHostError, match="forbidden"):
-        _host(refused).open("lane", "main", "t", "b")
+        _host(refused).open_request("lane", "main", "t", "b")
 
 
 def test_an_unreadable_request_refuses_by_name():

@@ -177,7 +177,7 @@ def submit_review(ctx: MergeContext) -> int:
             f"nothing else changed. Fix the cause, then rerun `{_command(ctx)}`."
         )
     try:
-        request = host.find_open(ctx.args.branch, ctx.args.target) or host.open(
+        request = host.find_open(ctx.args.branch, ctx.args.target) or host.open_request(
             ctx.args.branch, ctx.args.target,
             title=f"Merge {ctx.args.branch}",
             body=f"Opened by Yoke for {ctx.public_ref or ctx.args.branch}.",

@@ -33,7 +33,7 @@ class Host:
     def find_open(self, _source, _target):
         return self.found
 
-    def open(self, *_a, **_k):
+    def open_request(self, *_a, **_k):
         raise AssertionError("an open request is reused")
 
     def merge(self, number, head_sha, *, squash):

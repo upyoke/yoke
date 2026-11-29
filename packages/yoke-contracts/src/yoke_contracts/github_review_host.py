@@ -220,7 +220,7 @@ class GitHubReviewHost:
             )
         return self.read(str(nodes[0]["number"])) if nodes else None
 
-    def open(self, source: str, target: str, title: str, body: str) -> ReviewRequest:
+    def open_request(self, source: str, target: str, title: str, body: str) -> ReviewRequest:
         status, answer = self.api.rest(
             "POST",
             f"repos/{self.repository}/pulls",

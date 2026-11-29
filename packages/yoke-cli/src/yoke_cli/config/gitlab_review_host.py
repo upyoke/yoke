@@ -98,7 +98,7 @@ class GitLabReviewHost:
             raise ReviewHostError(exc.reason, str(exc)) from exc
         return self.read(str(found.iid))
 
-    def open(self, source: str, target: str, title: str, body: str) -> ReviewRequest:
+    def open_request(self, source: str, target: str, title: str, body: str) -> ReviewRequest:
         status, answer = self._call(
             "POST",
             self._base(),
