@@ -228,9 +228,9 @@ macOS Keychain checks do not apply to WSL.
 
 ### Lab CLI sign-ins
 
-Inside WSL, install `gh` from [GitHub's Linux packages](https://github.com/cli/cli/blob/trunk/docs/install_linux.md)
-and `glab` from [GitLab's installation guide](https://gitlab.com/gitlab-org/cli#installation),
-so both run as the Linux test user. Sign in each profile in the
+Inside WSL, unpack the Linux release archives for `gh` ([releases](https://github.com/cli/cli/releases))
+and `glab` ([releases](https://gitlab.com/gitlab-org/cli/-/releases)) into
+`~/.local/bin`, so both run as the Linux test user without system packages. Sign in each profile in the
 [lab identity table](browser-identities.md#lab-identities) from the WSL
 terminal, approving each `gh` device code in a browser identity already
 signed in as that GitHub account ([WSL browser identities](windows-wsl-browser-identities.md)).

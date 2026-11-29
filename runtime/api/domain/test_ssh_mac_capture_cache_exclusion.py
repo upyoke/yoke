@@ -80,3 +80,30 @@ def test_capture_succeeds_while_cache_files_appear_and_disappear(tmp_path):
     manifest = destination.with_suffix(".manifest").read_text()
     assert f"{PRESERVED_MANIFEST_KEY} {PRESERVED_MANIFEST_VALUE}" in manifest
     assert "Library/Caches" not in manifest
+
+
+@pytest.mark.macos_only(reason="executes a macOS capture program in /bin/zsh")
+def test_capture_skips_the_analytics_retired_folder(tmp_path):
+    require_zsh()
+    home = tmp_path / "home"
+    retired = home / "Library/Logs/DiagnosticReports/Retired"
+    retired.mkdir(parents=True)
+    (retired.parent / "Retired-neighbor").write_text("capture me")
+    result = run_functions(
+        (
+            render_preserved_state_contract(),
+            f"home={shlex.quote(str(home))}",
+            "capture_user=root",
+            f"cd -- {shlex.quote(str(home))}",
+            "list_capture_entries",
+            "print -r -- '<foreign>'",
+            "list_foreign_home_entries",
+        ),
+        shell_home=tmp_path / "shell",
+    )
+    assert result.returncode == 0, result.stderr
+    captured, foreign = result.stdout.split("<foreign>")
+    neighbor = "Library/Logs/DiagnosticReports/Retired-neighbor"
+    for listing in (captured, foreign):
+        assert not any(line.endswith("/Retired") for line in listing.replace("\0", "\n").split())
+        assert any(line.endswith(neighbor) for line in listing.replace("\0", "\n").split())

@@ -234,6 +234,7 @@ def require_host_set_turn(
             test_machine=name,
             contention=held_error(conn, claim).contention,
             test_machines=names,
+            session_id=execution.get("session_id"),
         )
 
 

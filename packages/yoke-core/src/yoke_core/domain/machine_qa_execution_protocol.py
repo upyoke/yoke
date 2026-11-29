@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-from yoke_core.domain.machine_qa_lease_messages import (
-    conflicting_lease,
-    held_host,
-    invalid_lease,
-)
+from yoke_core.domain.machine_qa_lease_messages import conflicting_lease, held_host, invalid_lease
 
 import hmac
 from typing import Any, Sequence
@@ -60,8 +56,9 @@ class MachineQaProtocolLeaseHeld(MachineQaProtocolError):
         contention: ClaimContention | None = None,
         test_machines: tuple[str, ...] = (),
         eligible: tuple[str, ...] = (),
+        session_id: str | None = None,
     ) -> None:
-        super().__init__(held_host(lease, test_machine))
+        super().__init__(held_host(lease, test_machine, session_id))
         self.lease, self.test_machine, self.contention = lease, test_machine, contention
         self.test_machines = test_machines
         self.eligible = eligible
@@ -195,6 +192,7 @@ def begin_host_control_execution(
             test_machine=held.test_machine,
             contention=held.contention,
             eligible=exc.eligible,
+            session_id=session_id,
         ) from None
     return _issue(
         conn,

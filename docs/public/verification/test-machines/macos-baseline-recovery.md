@@ -72,13 +72,17 @@ the host. Extra probes name absolute argv and optional
 
 Install `gh` ([macOS](https://github.com/cli/cli#macos)) and `glab`
 ([installation](https://gitlab.com/gitlab-org/cli#installation)) with
-Homebrew as the test user, then sign in each profile in the [lab identity table](browser-identities.md#lab-identities)
+Homebrew as the test user. When Homebrew belongs to another user, unpack each
+vendor's macOS release archive ([gh](https://github.com/cli/cli/releases),
+[glab](https://gitlab.com/gitlab-org/cli/-/releases)) into `~/.local/bin`
+instead. Then sign in each profile in the [lab identity table](browser-identities.md#lab-identities)
 from the test user's GUI Terminal. Approve each `gh` device code in a browser
 identity already signed in as that GitHub account
 ([macOS sign-in procedure](browser-identities.md#macos-sign-in-procedure));
-GitLab takes the pasted token. `gh` keeps its token in the login Keychain,
-which stays live outside the golden; `glab` keeps its token in its config
-inside the golden. Then run `yoke test-machine golden-capture --test-machine NAME`
+GitLab takes the pasted token. `gh` keeps its token in the login Keychain
+only when that Keychain is reachable; signed in over SSH, it writes the token
+in plain text to `~/.config/gh*/hosts.yml`, which the golden carries. `glab`
+keeps its token in its config inside the golden. Then run `yoke test-machine golden-capture --test-machine NAME`
 (section 9), reset, and prove `gh auth status` and `glab auth status` for both
 profiles. Never print or read tokens.
 
@@ -155,7 +159,7 @@ dedicated test home is captured.
 | Named refusal | Recovery |
 | --- | --- |
 | `golden_capture_yoke_residue` | Remove the named path as the test user, or reset to the registered golden when `yoke test-machine get` shows `golden_baseline_path`; then capture again |
-| `golden_capture_foreign_owner` | Diagnose the unexpected owner's writer; prove a product-owned restoration path before capture |
+| `golden_capture_foreign_owner` | Diagnose the unexpected owner's writer; prove a product-owned restoration path before capture. Capture skips `~/Library/Logs/DiagnosticReports/Retired`, the empty folder macOS analytics owns |
 | `golden_capture_preserved_state_invalid` | Inspect the named OS entry's owner/type or symlink ancestor; preserve content and do not change its owner |
 | `golden_capture_destination_occupied` | Choose a new destination |
 | `test_machine_sign_in_app_quit_not_proved` | An identity browser still runs 30 seconds after SIGTERM. Close its windows on the machine yourself, answering any prompt it shows, then retry; never force-quit it |

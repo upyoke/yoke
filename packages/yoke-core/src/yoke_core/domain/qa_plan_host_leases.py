@@ -230,6 +230,7 @@ def begin_case_host_contract(
                     raise MachineQaProtocolLeaseHeld(
                         lease=busy.lease, test_machine=busy.test_machine,
                         contention=busy.contention, test_machines=all_names,
+                        session_id=session_id,
                     ) from None
 
             contract = continue_plan_host_control_execution(
