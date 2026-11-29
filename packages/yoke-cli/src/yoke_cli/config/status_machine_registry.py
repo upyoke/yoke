@@ -13,6 +13,8 @@ from typing import Any, Mapping
 
 from yoke_cli.config.machine_registration import show_this_machine
 
+CONNECTION_LOST_CODE = "control_plane_connection_lost"
+
 
 def attach_machine_registry(
     report: dict[str, Any],
@@ -37,6 +39,18 @@ def attach_machine_registry(
         }
         return report
     report["machine"] = show_this_machine(config_path)
+    reason = str(report["machine"].get("reason") or "")
+    if reason.startswith(f"{CONNECTION_LOST_CODE}:"):
+        report["ok"] = False
+        report.setdefault("issues", []).append(
+            {
+                "severity": "error",
+                "code": CONNECTION_LOST_CODE,
+                "message": f"machine registry read lost the database: {reason}",
+                "hint": "Rerun `yoke status`; if it repeats, check the control "
+                "plane database with `yoke doctor run`.",
+            }
+        )
     return report
 
 

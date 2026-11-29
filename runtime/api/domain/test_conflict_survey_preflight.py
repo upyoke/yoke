@@ -64,3 +64,5 @@ def test_worktree_preflight_still_refuses_missing_survey(monkeypatch, capsys):
     )
     assert rc == 1 and prepared == []
     assert payload["block_kind"] == "conflict-survey-missing"
+    assert "yoke direct-workflow dash survey " in payload["narrative"]
+    assert payload["narrative"].endswith("--path PATH")

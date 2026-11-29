@@ -21,6 +21,7 @@ from yoke_core.domain.handlers.sessions_orchestration import (
     _connect_rw,
     _err,
     _session_id,
+    _session_required,
 )
 
 
@@ -93,7 +94,7 @@ def handle_begin(request: FunctionCallRequest) -> HandlerOutcome:
         )
     sid = _session_id(request)
     if not sid:
-        return _err("session_required", "session id is required")
+        return _session_required()
 
     from yoke_core.api.service_client_sessions_lifecycle_begin import begin_session
     from yoke_core.domain.sessions import SessionError

@@ -18,6 +18,7 @@ from yoke_core.domain.handlers.sessions_orchestration import (
     _connect_rw,
     _err,
     _session_id,
+    _session_required,
 )
 
 
@@ -90,7 +91,7 @@ def handle_identity(request: FunctionCallRequest) -> HandlerOutcome:
     """Return the calling session's stored identity and checkpoint budget."""
     sid = _session_id(request)
     if not sid:
-        return _err("session_required", "session id is required")
+        return _session_required()
 
     from yoke_core.domain.session_relay_launch_context import (
         session_was_relay_launched,
