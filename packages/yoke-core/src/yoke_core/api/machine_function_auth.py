@@ -12,6 +12,8 @@ MACHINE_CREDENTIAL_FUNCTIONS = frozenset(
         "session_control.relay.idle_hosts",
         "session_control.relay.liveness",
         "session_control.relay.report",
+        "session_control.relay.review_claim",
+        "session_control.relay.review_report",
         "session_control.relay.turn_end",
     }
 )

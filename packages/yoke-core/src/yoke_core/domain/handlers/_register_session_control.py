@@ -24,6 +24,12 @@ from yoke_core.domain.handlers._register_session_messages import (
 from yoke_core.domain.handlers import session_evidence as _evidence
 from yoke_core.domain.handlers import session_relay as _relay
 from yoke_core.domain.handlers import session_relay_idle_hosts as _idle_hosts
+from yoke_core.domain.handlers import session_relay_review_checks as _review_checks
+from yoke_contracts.session_control import review_watch as _review_watch
+from yoke_contracts.session_control.function_ids import (
+    RELAY_REVIEW_CHECKS_CLAIM_FUNCTION_ID,
+    RELAY_REVIEW_CHECKS_REPORT_FUNCTION_ID,
+)
 from yoke_contracts.session_control import native_turn_end as _turn_end
 from yoke_core.domain.session_idle_host_report import EVENT_NATIVE_HOST_RECLAIMED
 from yoke_core.domain.session_relay_health_events import (
@@ -58,7 +64,9 @@ def _register(
     guardrails=None,
     claim_required_kind=None,
     emitted_event_names=(),
+    minimum_serving_version=None,
 ) -> None:
+    floor = {"minimum_serving_version": minimum_serving_version} if minimum_serving_version else {}
     registry.register(
         function_id,
         handler,
@@ -74,6 +82,7 @@ def _register(
         adapter_status=adapter_status,
         claim_required_kind=claim_required_kind,
         ambient_session_required=False,
+        **floor,
     )
 
 
@@ -253,6 +262,28 @@ def register(registry) -> None:
         owner_module=_idle_hosts.__name__,
         adapter_status="internal",
         emitted_event_names=[EVENT_NATIVE_HOST_RECLAIMED],
+    )
+    _register(
+        registry,
+        RELAY_REVIEW_CHECKS_CLAIM_FUNCTION_ID,
+        _review_checks.handle_review_checks_claim,
+        _review_watch.ReviewChecksClaimRequest,
+        _review_watch.ReviewChecksClaimResponse,
+        side_effects=["item_sections_upsert"],
+        owner_module=_review_checks.__name__,
+        adapter_status="internal",
+        minimum_serving_version="next-release",
+    )
+    _register(
+        registry,
+        RELAY_REVIEW_CHECKS_REPORT_FUNCTION_ID,
+        _review_checks.handle_review_checks_report,
+        _review_watch.ReviewChecksReportRequest,
+        _review_watch.ReviewChecksReportResponse,
+        side_effects=["item_sections_upsert", "session_messages_insert"],
+        owner_module=_review_checks.__name__,
+        adapter_status="internal",
+        minimum_serving_version="next-release",
     )
     _register(
         registry,

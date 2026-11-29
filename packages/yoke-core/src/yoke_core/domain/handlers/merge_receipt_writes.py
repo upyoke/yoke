@@ -104,6 +104,21 @@ def _connect_rw() -> Any:
     return db_helpers.connect()
 
 
+def _watched_by_caller(
+    review_request: Optional[dict], request: FunctionCallRequest
+) -> Optional[dict]:
+    """Name the person whose sign-in opened the request: only their relay reads it.
+
+    A ``gh`` or ``glab`` request can be read only with the developer's own
+    sign-in, so the review watch hands it to that person's machine relay
+    (:mod:`yoke_core.domain.review_watch`).
+    """
+    if not review_request:
+        return review_request
+    actor = str(request.actor.actor_id or "").strip()
+    return {**review_request, "watcher_actor_id": actor} if actor else dict(review_request)
+
+
 def handle_record_merge_receipt(request: FunctionCallRequest) -> HandlerOutcome:
     """Fold one merge's facts into the item's receipt document."""
     item_id = _item_id(request)
@@ -138,7 +153,7 @@ def handle_record_merge_receipt(request: FunctionCallRequest) -> HandlerOutcome:
                 contributed_commits=body.contributed_commits,
                 failure=failure,
                 settled=body.settled,
-                review_request=body.review_request,
+                review_request=_watched_by_caller(body.review_request, request),
             )
             conn.commit()
     except Exception as exc:  # noqa: BLE001 - surfaced as an advisory refusal

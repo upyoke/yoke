@@ -57,6 +57,8 @@ class AcquireResponse(BaseModel):
     scope: Dict[str, Any]
     linked_path_claim_ids: List[int] = Field(default_factory=list)
     execution_instructions: List[Dict[str, Any]] | None = None
+    #: Review notices that waited on the item and were handed to this holder.
+    review_notices: Dict[str, Any] | None = None
 
 
 class ReleaseRequest(BaseModel):
@@ -104,6 +106,25 @@ _ACQUIRE_ERROR_CODES = {
     "ALREADY_CLAIMED": "already_claimed",
     "DOCUMENT_LOCKED": "document_locked",
 }
+
+
+def _hand_over_review_notices(conn: Any, item_id: int) -> dict[str, Any]:
+    """Give the new holder the review notices waiting on the item.
+
+    The claim already stands; a delivery failure is reported beside it and
+    the next review watch pass retries it.
+    """
+    from yoke_contracts.timestamps import utc_now
+    from yoke_core.domain.review_watch_delivery import deliver_review_notices
+
+    try:
+        counts = deliver_review_notices(conn, item_id, now=utc_now())
+        conn.commit()
+    except Exception as exc:  # noqa: BLE001 - advisory beside a held claim
+        conn.rollback()
+        return {"error": f"review notices not delivered yet: {exc}"}
+    sent = counts["delivered"] + counts["queued"]
+    return {"sent": sent} if sent else {}
 
 
 def handle_acquire(request: FunctionCallRequest) -> HandlerOutcome:
@@ -168,6 +189,11 @@ def handle_acquire(request: FunctionCallRequest) -> HandlerOutcome:
         except SessionError as exc:
             code = _ACQUIRE_ERROR_CODES.get(exc.code, "claim_failed")
             return _err(code, f"{exc.code}: {exc}")
+        review_notices = (
+            _hand_over_review_notices(conn, int(target_spec.item_id))
+            if target_spec.kind == "item"
+            else {}
+        )
 
     from yoke_core.domain.work_claim_targets import from_row as target_from_row
 
@@ -181,6 +207,7 @@ def handle_acquire(request: FunctionCallRequest) -> HandlerOutcome:
             "scope": acquired_target.scope,
             "linked_path_claim_ids": list(row.get("linked_path_claim_ids") or []),
             **({"execution_instructions": instructions} if instructions else {}),
+            **({"review_notices": review_notices} if review_notices else {}),
         },
     )
 

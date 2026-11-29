@@ -54,7 +54,8 @@ class ReviewRequest:
     maintainer must), ``None`` when the host does not say before trying.
     ``blocker`` is the host's own word for what still holds it, if any.
     ``review_rule`` is true when the target's own rules require a review,
-    whether or not one is still owed.
+    whether or not one is still owed. ``comments`` counts the conversation
+    the host shows (comments and reviews), so a rise means someone wrote.
     """
 
     provider: str
@@ -77,6 +78,7 @@ class ReviewRequest:
     blocker: str = ""
     merge_sha: str = ""
     squash: bool = False
+    comments: int = 0
 
     def describe(self) -> str:
         return f"{self.url or ('request ' + self.number)}"
@@ -115,6 +117,34 @@ class RecordedRequest:
         return cls(**values)
 
 
+def request_snapshot(request: ReviewRequest) -> dict[str, Any]:
+    """``request`` as plain JSON values, for a report or a stored state."""
+    snapshot = asdict(request)
+    snapshot["changes_requested"] = list(request.changes_requested)
+    snapshot["failed_checks"] = list(request.failed_checks)
+    return snapshot
+
+
+def request_from_snapshot(raw: Any) -> Optional[ReviewRequest]:
+    """The request a :func:`request_snapshot` describes; ``None`` if it cannot."""
+    if not isinstance(raw, Mapping):
+        return None
+    known = set(ReviewRequest.__dataclass_fields__)
+    values = {key: value for key, value in raw.items() if key in known}
+    for key in ("changes_requested", "failed_checks"):
+        values[key] = tuple(str(entry) for entry in values.get(key) or ())
+    try:
+        values["comments"] = max(0, int(values.get("comments") or 0))
+        request = ReviewRequest(**values)
+    except (TypeError, ValueError):
+        return None
+    if request.provider not in PROVIDERS or not request.number or request.state not in (
+        OPEN, MERGED, CLOSED
+    ):
+        return None
+    return request
+
+
 class ReviewHost(Protocol):
     """One repository's review site, reached with one sign-in."""
 
@@ -150,4 +180,6 @@ __all__ = [
     "ReviewHost",
     "ReviewHostError",
     "ReviewRequest",
+    "request_from_snapshot",
+    "request_snapshot",
 ]

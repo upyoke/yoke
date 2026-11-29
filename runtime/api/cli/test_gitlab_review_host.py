@@ -168,3 +168,8 @@ def test_an_unreadable_request_refuses_by_name():
     with pytest.raises(ReviewHostError) as refused:
         _host(glab).read("3")
     assert refused.value.reason == "review_request_unreadable"
+
+
+def test_comments_count_the_user_notes_the_watch_compares():
+    assert _host(Glab(_detail(user_notes_count=4))).read("3").comments == 4
+    assert _host(Glab()).read("3").comments == 0

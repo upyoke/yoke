@@ -7,7 +7,8 @@ hold to the line (``qa_host_idle_hold``), passing an away set-waiter's partial
 reservations to the next waiter (``qa_host_idle_waiters``).
 
 Merge-queue landings and session CI waits settle only when someone reads
-GitHub, and a QA waiver leaves its close-out replays owed in
+GitHub, review requests opened through the Yoke App report review events
+only when someone reads them (``review_watch_app``), and a QA waiver leaves its close-out replays owed in
 ``qa_settlement_followups``. A deployment run whose driver exited at an
 item-scoped QA wait leaves members it never woke.
 :func:`run_control_plane_upkeep` does all three once, then runs the
@@ -19,7 +20,8 @@ install mode has: the API server's health refresh (hosted and self-hosted),
 or each cycle of a machine-local universe's standing relay, which dispatches
 in-process and has no server. It starts no thread of its own.
 
-The landing cadence row and each CI wait's read stamp hold GitHub reads to
+The landing cadence row, each CI wait's read stamp and each review watch's
+read time hold GitHub reads to
 the shared poll floor however often upkeep runs, and a settlement row is
 claimed before its replay, so concurrent processes never repeat work. A
 failed step is logged and the next run re-derives the same work from the
@@ -46,6 +48,7 @@ from yoke_core.domain.qa_host_holdover import expire_holdovers
 from yoke_core.domain.qa_host_idle_hold import release_idle_host_holds
 from yoke_core.domain.qa_host_idle_waiters import hand_off_idle_waiter_reservations
 from yoke_core.domain.qa_settlement_followups import replay_settlement_followups
+from yoke_core.domain.review_watch_app import observe_review_requests
 from yoke_core.domain.session_ci_wait_observer import observe_pending_ci_runs
 from yoke_core.domain.universe_prune_schedule import run_scheduled_prune
 
@@ -56,7 +59,7 @@ _LOG = logging.getLogger(__name__)
 def observe_pending_github_work(
     conn: Any, *, now: datetime | None = None
 ) -> dict[str, Any]:
-    """Run both GitHub observers over every project; one failing spares the other."""
+    """Run the landing, CI and review observers over every project; one failing spares the rest."""
     current = utc_now() if now is None else now
     from yoke_core.domain.project_retirement import active_projects_where
 
@@ -85,6 +88,15 @@ def observe_pending_github_work(
         for error in ci_runs.get("errors") or ():
             _LOG.warning("pending CI run observation failed: %s", error)
     result["ci_runs"] = ci_runs
+    try:
+        reviews = observe_review_requests(conn, projects, now=current)
+    except Exception as exc:  # noqa: BLE001 - the next cycle reads it again
+        conn.rollback()
+        _LOG.warning("review request observation failed: %s", exc)
+        reviews = {"errors": [str(exc)]}
+    for error in reviews.get("errors") or ():
+        _LOG.warning("review request observation failed: %s", error)
+    result["reviews"] = reviews
     return result
 
 

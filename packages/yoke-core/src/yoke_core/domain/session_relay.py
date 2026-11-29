@@ -16,6 +16,7 @@ from yoke_contracts.session_control.relay_health import relay_refuses_jobs
 from yoke_core.domain.session_evidence_fetch import (
     expire_stale_evidence_requests,
 )
+from yoke_core.domain.review_watch_reads import relay_reads_reviews
 from yoke_core.domain.session_evidence_relay_job import (
     claim_evidence_fetch,
     report_evidence_fetch,
@@ -187,7 +188,9 @@ def claim_relay_job(
         )
     ):
         next_poll = RELAY_DRAIN_POLL_SECONDS
-    elif idle and not launch_capable:
+    elif idle and not launch_capable and not relay_reads_reviews(
+        conn, actor_id=heartbeat.actor_id, project_ids=heartbeat.project_ids
+    ):
         next_poll = policy.idle_poll_seconds
     else:
         next_poll = policy.poll_seconds

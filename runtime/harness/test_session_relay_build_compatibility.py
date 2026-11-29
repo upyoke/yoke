@@ -12,6 +12,7 @@ from yoke_cli.transport import control_plane_payload, source_build_skew
 from yoke_contracts.session_control.function_ids import (
     RELAY_LIST_FUNCTION_ID,
     RELAY_REPORT_FUNCTION_ID,
+    RELAY_REVIEW_CHECKS_CLAIM_FUNCTION_ID,
 )
 from yoke_contracts.session_control.relay_health import RELAY_NEWER_THAN_SERVER
 from yoke_harness import session_relay
@@ -138,7 +139,12 @@ def test_compatible_current_observation_clears_refusal_and_claims(
     )
 
     assert outcome.state == "active"
-    assert calls == [RELAY_LIST_FUNCTION_ID, session_relay.RELAY_CLAIM_FUNCTION_ID]
+    # The poll asks for due review reads before it claims jobs.
+    assert calls == [
+        RELAY_LIST_FUNCTION_ID,
+        RELAY_REVIEW_CHECKS_CLAIM_FUNCTION_ID,
+        session_relay.RELAY_CLAIM_FUNCTION_ID,
+    ]
     assert observe_relay_health(tmp_path)["state"] == "healthy"
 
 

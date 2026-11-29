@@ -221,3 +221,9 @@ def test_gh_graphql_errors_refuse():
     ))
     with pytest.raises(ReviewHostError, match="review_request_unreadable|Could not resolve"):
         api.graphql("query", {})
+
+
+def test_comments_count_the_conversation_and_reviews_the_watch_compares():
+    request = _host(Api(_pull(comments={"totalCount": 2}, reviews={"totalCount": 3}))).read("7")
+    assert request.comments == 5
+    assert _host(Api(_pull())).read("7").comments == 0

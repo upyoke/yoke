@@ -137,6 +137,29 @@ GitLab ties approvals to the request rather than a commit, so Yoke counts an
 approval only when it was given after GitLab recorded the submitted commit.
 A merged-results pipeline counts as the submitted commit's checks.
 
+### Review notices
+
+While the item waits, Yoke reads the request about once a minute and tells
+whoever holds the item what changed: an approval of the submitted commit,
+requested changes, new comments or reviews, and a merge or close on the
+host. Each notice names the command to rerun. A launched worker hears it
+through its usual wake; a session you opened reads it on its next prompt.
+Yoke starts no worker for a review notice, and the claim stays where it is.
+With nobody holding the item, the notices wait on its `Review Watch`
+section, and the next session to claim the item receives them (the claim
+reports `review notices: sent N`). A notice a holder never read before it
+ended goes to the next holder.
+
+The Yoke GitHub App's requests are read by the control plane. Requests
+opened with `gh` or `glab` can be read only with your sign-in, so your
+machine's relay reads them while an item of yours waits in review. Right
+after login the relay waits up to two minutes for the host to become
+reachable before it reports `review_network_unreachable`. Three failed
+reads in a row tell the holder the cause, and ten minutes without a read
+from any of your relays tell the holder that notices are paused
+(`yoke relay status` shows the relay). Either way the next good read reports
+whatever changed meanwhile.
+
 A project that declares the merge queue lands lanes only through it. The
 queue entry waits until an approval covers the lane head whenever the branch
 requires review, even if GitHub kept an earlier approval across a push, and

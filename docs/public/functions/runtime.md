@@ -192,6 +192,8 @@
 | `session_control.relay.list` | `none` |
 | `session_control.relay.liveness` | `none` |
 | `session_control.relay.report` | `none` |
+| `session_control.relay.review_claim` | `none` |
+| `session_control.relay.review_report` | `none` |
 | `session_control.relay.turn_end` | `none` |
 | `session_control.session.terminate` | `none` |
 | `session_control.session.wake` | `none` |
