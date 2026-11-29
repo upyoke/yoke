@@ -169,14 +169,23 @@ def _decode_into(stream, sink, *, path: str, max_bytes: int, received=None) -> i
     return written
 
 
-def _send(process, payload: bytes | None) -> None:
-    # A reader that already exited reports through its exit status.
-    if payload is None or process.stdin is None:
+def _send(process, payload: bytes | None, *, last: bool = False) -> None:
+    """Write ``payload`` to the reader; ``last`` then closes its stdin.
+
+    A reader's stdin must close as soon as it has its last input: some SSH
+    clients (portable OpenSSH, as on macOS or in Git for Windows) keep the
+    session open until stdin ends, so the stream never reaches its end.
+    """
+    if process.stdin is None:
         return
     try:
-        process.stdin.write(payload)
-        process.stdin.flush()
+        if payload is not None:
+            process.stdin.write(payload)
+            process.stdin.flush()
+        if last:
+            process.stdin.close()
     except OSError:
+        # A reader that already exited reports through its exit status.
         pass
 
 
@@ -190,7 +199,7 @@ def _preflight(process, preflight: Callable[[dict], bytes], stage: list) -> bool
         return False
     if not isinstance(report, dict):
         return False
-    _send(process, preflight(report))
+    _send(process, preflight(report), last=True)
     stage.append("go-ahead sent")
     return True
 
@@ -257,7 +266,7 @@ def stream_remote_file(
             timer = threading.Timer(COPY_TIMEOUT_SECONDS, expire)
             timer.start()
             try:
-                _send(process, stdin_payload)
+                _send(process, stdin_payload, last=preflight is None)
                 if stdin_payload is not None:
                     stage.append("reader input sent")
                 written = None
@@ -291,7 +300,8 @@ def stream_remote_file(
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
-    if returncode < 0:
+    # A killed process exits negative on POSIX but 1 on Windows.
+    if expired or returncode < 0:
         host = f"; the host reported: {diagnostic}" if diagnostic else ""
         raise refusal(
             "host_copy_timed_out",
