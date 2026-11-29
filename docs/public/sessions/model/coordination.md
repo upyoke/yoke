@@ -47,7 +47,7 @@ behind, it returns its partial reservations and keeps its place. Notices show
 positions by host, counting the reserved turn first. Steering commands:
 
 ```text
-yoke test-machine queue place --execution ID --host H --position <n> --reason TEXT
+yoke test-machine queue place --execution ID --host H --position 1 --reason TEXT
 yoke test-machine queue hand-over --from ID --to ID --host H --reason TEXT
 ```
 
