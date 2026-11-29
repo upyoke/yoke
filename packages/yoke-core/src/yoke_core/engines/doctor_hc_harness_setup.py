@@ -12,7 +12,6 @@ resolve_native_cli = get_session_relay_surface_probes().resolve_native_cli
 
 
 connected_state_path = get_session_relay_harness_reconcile().connected_state_path
-read_reconcile_state = get_session_relay_harness_reconcile().read_reconcile_state
 remember_reconcile_result = get_session_relay_harness_reconcile().remember_reconcile_result
 
 
@@ -53,12 +52,8 @@ def hc_harness_setup(conn, args: DoctorArgs, rec: RecordCollector) -> None:
             problems.append(
                 f"harness_reconcile_state_unwritable: {exc}; repair relay state permissions."
             )
-    # The relay reconciles on its own clock, so its recorded failure can predate
-    # files an installer wrote since; it counts only while this live pass still
-    # finds a problem.
-    state = read_reconcile_state(relay_state) if relay_state is not None else {}
-    if problems and state.get("failure"):
-        problems.append(f"relay_last_reconcile_failed: {state['failure']}")
+    # The relay's recorded failure is history from its own earlier pass; Doctor
+    # reports only this live pass so a stale reason never reads as current.
     orphan = codex_home_without_codex()
     if orphan:
         problems.append(orphan)

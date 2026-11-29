@@ -34,7 +34,6 @@ def test_inspect_fix_and_relay_failure(monkeypatch):
     monkeypatch.setattr(
         doctor, "installed_machine_hooks", lambda: [SimpleNamespace(harness_id="codex")]
     )
-    monkeypatch.setattr(doctor, "read_reconcile_state", lambda *_: {})
     monkeypatch.setattr(doctor, "remember_reconcile_result", lambda result: None)
     rec = RecordCollector()
     doctor.hc_harness_setup(None, DoctorArgs(), rec)
@@ -42,19 +41,36 @@ def test_inspect_fix_and_relay_failure(monkeypatch):
     assert "missing" in rec.results[-1].detail and "--fix" in rec.results[-1].detail
     doctor.hc_harness_setup(None, DoctorArgs(fix=True), rec)
     assert rec.results[-1].result == "PASS"
-    monkeypatch.setattr(
-        doctor, "read_reconcile_state", lambda *_: {"failure": "previous refusal"}
-    )
+
+
+def test_live_failure_is_reported_without_an_earlier_stored_failure(
+    monkeypatch, tmp_path
+):
+    """The relay stored one lane refusal; a later live pass fails for another
+    reason. Doctor names only the live row and its recovery; the record stays."""
+    from yoke_harness import session_relay_harness_reconcile as relay
+
+    lane = tmp_path / "lane"
+    root = _codex_machine(monkeypatch, tmp_path, [lane])
+    monkeypatch.setattr(doctor, "connected_state_path", lambda: tmp_path / "relay.json")
+    _write_hooks(lane)
+    stored = relay.reconcile_on_change(now=100)["failure"]
+    assert "source checkout exposes no Codex hooks file" in str(stored)
+
+    _write_hooks(root)  # the lane's stored reason is gone; trust is now missing
+    rec = RecordCollector()
     doctor.hc_harness_setup(None, DoctorArgs(), rec)
+    detail = rec.results[-1].detail
     assert rec.results[-1].result == "FAIL"
-    assert "missing" in rec.results[-1].detail
-    assert "relay_last_reconcile_failed: previous refusal" in rec.results[-1].detail
+    assert f"hook_trust refused {root}" in detail and "--fix" in detail
+    assert "relay_last_reconcile_failed" not in detail
+    assert "source checkout exposes no Codex hooks file" not in detail
+    assert relay.read_reconcile_state()["failure"] == stored
 
 
 def test_no_homes_is_not_applicable(monkeypatch):
     monkeypatch.setattr(doctor, "inspect_harness_setup", lambda: HarnessSetupResult(()))
     monkeypatch.setattr(doctor, "installed_machine_hooks", lambda: [])
-    monkeypatch.setattr(doctor, "read_reconcile_state", lambda *_: {})
     rec = RecordCollector()
     doctor.hc_harness_setup(None, DoctorArgs(), rec)
     assert rec.results[0].result == "N/A"
@@ -94,7 +110,6 @@ def test_prompting_harness_names_shared_setup_repair(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(setup, "all_registered_checkouts", lambda **kw: [])
     monkeypatch.setattr(doctor, "codex_home_without_codex", lambda: "")
-    monkeypatch.setattr(doctor, "read_reconcile_state", lambda *_: {})
     rec = RecordCollector()
     doctor.hc_harness_setup(None, DoctorArgs(), rec)
     assert rec.results[0].result == "FAIL"
@@ -226,6 +241,38 @@ def test_machine_only_checkout_and_lane_pass_without_project_hook_trust(
     assert set(rows) == {str(lane)} and rows[str(lane)].outcome in setup.FAILURES
 
 
+def test_main_only_project_hooks_skip_a_fresh_lane_without_the_file(
+    monkeypatch, tmp_path
+):
+    """A fresh lane runs machine-wide hooks only; the main checkout's own file
+    is still trusted and checked as its own target."""
+    from yoke_harness import harness_setup_reconcile as setup
+
+    lane = tmp_path / "lane"
+    root = _codex_machine(monkeypatch, tmp_path, [lane])
+    _write_hooks(root)
+
+    applied = setup.reconcile_harness_setup()
+    assert not applied.failed, applied.lines()
+    assert set(_codex_rows(applied, "hook_trust")) == {str(root)}
+    assert set(_codex_rows(applied, "folder_trust")) == {str(root), str(lane)}
+    rec = RecordCollector()
+    doctor.hc_harness_setup(None, DoctorArgs(), rec)
+    assert rec.results[-1].result == "PASS", rec.results[-1].detail
+
+    # A path lstat cannot confirm absent is not skipped.
+    real_lstat = Path.lstat
+
+    def unknown(self, *args, **kwargs):
+        if self == lane / ".codex/hooks.json":
+            raise PermissionError("denied")
+        return real_lstat(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "lstat", unknown)
+    assert not setup._no_project_hooks(lane)
+    assert setup._no_project_hooks(tmp_path / "elsewhere")
+
+
 def _ready(monkeypatch, recorded: list) -> None:
     ready = HarnessSetupResult(
         (HarnessSetupRow("repo", "codex", "folder_trust", "already_set"),)
@@ -236,21 +283,17 @@ def _ready(monkeypatch, recorded: list) -> None:
         doctor, "installed_machine_hooks", lambda: [SimpleNamespace(harness_id="codex")]
     )
     monkeypatch.setattr(
-        doctor, "read_reconcile_state", lambda path: recorded.append(("read", path)) or {}
-    )
-    monkeypatch.setattr(
         doctor, "remember_reconcile_result", lambda result: recorded.append(("remember", result))
     )
 
 
-def test_configured_fix_records_and_reads_relay_standing(monkeypatch):
+def test_configured_fix_records_relay_standing(monkeypatch):
     recorded: list = []
     _ready(monkeypatch, recorded)
     rec = RecordCollector()
     doctor.hc_harness_setup(None, DoctorArgs(fix=True), rec)
     assert rec.results[-1].result == "PASS"
-    assert [kind for kind, _ in recorded] == ["remember", "read"]
-    assert recorded[-1][1] == Path("relay-state.json")
+    assert [kind for kind, _ in recorded] == ["remember"]
     assert "no Yoke connection" not in rec.results[-1].detail
 
 

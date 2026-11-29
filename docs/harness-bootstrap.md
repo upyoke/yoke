@@ -283,8 +283,10 @@ preserve unrelated settings, and report each write or refusal. Inventory/Doctor 
 Folder trust is separate and path-specific. The shared
 `yoke_harness.harness_setup_reconcile` owns setup orchestration: folder trust,
 Codex hook trust, posture and machine-wide hooks through existing writers.
-Codex hook trust is checked only where a project hooks file exists in the
-checkout or its main checkout; a machine-only setup has none to trust.
+Codex hook trust is checked for each checkout or lane unless its own project
+hooks file is confirmed absent; a fresh lane without the file runs machine-wide
+hooks only, while its main checkout's file is checked as its own target.
+Present, dangling or unreadable files stay checked.
 Setup, project install/refresh, source launcher install and lane preparation
 call it; lane preparation scopes folder work to that lane. The relay detects
 installed-harness home changes and covers registered checkouts and Git lanes.
@@ -293,6 +295,7 @@ recovery while other facets continue. Repeated runs leave ready files intact.
 Run `yoke doctor run --only harness-setup --fix` for repair; omit `--fix` to
 inspect. The relay records failures in `harness-setup-reconcile.json`, retries
 after 15 minutes, and retries immediately on another harness-list change.
+Doctor reports only its own live pass, never that stored failure.
 Do not assume a parent covers a worktree.
 Command-prefix allowances cannot admit an enclosing shell loop/substitution.
 Repeat authorized calls plainly; do not weaken a gate to hide a prompt.

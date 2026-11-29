@@ -54,7 +54,6 @@ def bare_machine(monkeypatch, tmp_path):
     monkeypatch.setattr(setup, "all_registered_checkouts", lambda **kw: [])
     from yoke_core.engines import doctor_hc_harness_setup
 
-    monkeypatch.setattr(doctor_hc_harness_setup, "read_reconcile_state", lambda: {})
     monkeypatch.setattr(
         doctor_hc_harness_setup, "remember_reconcile_result", lambda result: None
     )
