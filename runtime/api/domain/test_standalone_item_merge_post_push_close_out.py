@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+from yoke_core.domain import direct_delivery
 from yoke_core.domain import standalone_item_merge as merge_boundary
 from yoke_core.domain import standalone_item_merge_landed as landed
 from yoke_core.domain import standalone_item_merge_cli as merge_cli
@@ -144,14 +145,13 @@ def test_refused_push_refuses_before_stamping_or_recording(monkeypatch) -> None:
         merge_boundary,
         "_run_merge_engine",
         lambda **_k: (
-            merge_boundary.PUSH_REFUSED_EXIT_CODE,
+            direct_delivery.PUSH_REFUSED_EXIT_CODE,
             f"YOKE_DELIVERY_BASE={MERGE_SHA}\n{refusal}\nYOKE_REPO_ROOT=/repo\n",
         ),
     )
-    for name in ("record", "record_failure"):
-        monkeypatch.setattr(
-            post_push.receipts, name, lambda *_a, **_k: pytest.fail("no landing receipt")
-        )
+    monkeypatch.setattr(post_push.receipts, "record", lambda *_a, **_k: pytest.fail("no landing receipt"))
+    failures = []
+    monkeypatch.setattr(merge_boundary.receipts, "record_failure", lambda *_a, **k: failures.append(k) or "")
     monkeypatch.setattr(
         merge_boundary, "stamp_merged_at", lambda *_a, **_k: pytest.fail("no stamp")
     )
@@ -163,9 +163,11 @@ def test_refused_push_refuses_before_stamping_or_recording(monkeypatch) -> None:
         repo_root="/repo", project="yoke", resume_command="yoke merge item ITEM-7",
     )
     assert not outcome.ok and not outcome.pushed and not outcome.merge_sha
-    assert outcome.exit_code == merge_boundary.PUSH_REFUSED_EXIT_CODE
+    assert outcome.exit_code == direct_delivery.PUSH_REFUSED_EXIT_CODE
     assert outcome.error == refusal
     assert "merge_candidate_not_landed" not in outcome.error
+    # The refusal is kept as durable failure evidence, never as a landing.
+    assert [(f["label"], f["phase"], f["reason"]) for f in failures] == [("direct_push_refused", "delivery", refusal)]
 
 
 def test_no_remote_publication_stays_local_only(monkeypatch) -> None:

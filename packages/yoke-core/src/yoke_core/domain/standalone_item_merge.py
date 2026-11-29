@@ -15,13 +15,7 @@ from yoke_core.domain import standalone_item_merge_post_push as post_push
 from yoke_core.domain import item_merge_receipts as receipts
 from yoke_core.domain.engine_runtime_ports import get_standalone_item_merge_engine
 from yoke_core.domain.standalone_item_merge_outcome import StandaloneMergeOutcome
-from yoke_core.domain.direct_delivery import (
-    BASE_MARKER,
-    PUSH_REFUSED_EXIT_CODE,
-    TARGET_MOVED_EXIT_CODE,
-    delivery_refusal,
-    engine_line,
-)
+from yoke_core.domain.direct_delivery import BASE_MARKER, delivery_refusal, engine_line
 
 _run_merge_engine = get_standalone_item_merge_engine().run
 
@@ -283,6 +277,13 @@ def _merge_once(
             )
         else:
             if exit_code != 0:
+                refusal = delivery_refusal(output)
+                if refusal:
+                    note = receipts.record_failure(
+                        item_id, branch=branch, target=target,
+                        label=refusal.split(":", 1)[0], phase="delivery", reason=refusal,
+                    )
+                    warnings.extend([note] if note else [])
                 return StandaloneMergeOutcome(
                     ok=False,
                     exit_code=exit_code,
@@ -292,13 +293,10 @@ def _merge_once(
                     error=(
                         f"merge lock wait timed out: {output.strip()}; check the holding item’s merge, then rerun"
                         if exit_code == RECOVERABLE_MERGE_LOCK_EXIT_CODE
-                        else engine_line(output, "merge_target_moved:")
-                        if exit_code == TARGET_MOVED_EXIT_CODE
-                        else delivery_refusal(output)
-                        if exit_code == PUSH_REFUSED_EXIT_CODE
-                        else f"merge engine exited {exit_code}"
+                        else refusal or f"merge engine exited {exit_code}"
                     ),
                     output=output,
+                    warnings=tuple(warnings),
                 )
 
     return _complete(

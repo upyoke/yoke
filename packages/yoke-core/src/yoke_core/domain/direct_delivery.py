@@ -151,18 +151,32 @@ def engine_line(output: str, label: str) -> str:
     return lines[-1] if lines else ""
 
 
+# Every refusal the engine's direct delivery prints, each on stdout.
+REFUSAL_LABELS = (
+    "direct_push_refused:",
+    "direct_push_failed:",
+    "direct_fetch_failed:",
+    "merge_target_moved:",
+    "merge_conflict:",
+    "merge_build_failed:",
+    "merge_local_apply_failed:",
+    "merge_lane_unreadable:",
+)
+
+
 def delivery_refusal(output: str) -> str:
-    """The engine's whole ``direct_push_refused`` block, server lines included."""
+    """The engine's last delivery refusal block, server lines included; empty if none."""
     text = output or ""
-    start = text.rfind("direct_push_refused:")
+    start = max(text.rfind(label) for label in REFUSAL_LABELS)
     if start < 0:
-        return "direct_push_refused: the host refused the push; nothing changed locally"
+        return ""
     return text[start:].split("\nYOKE_REPO_ROOT=", 1)[0].strip()
 
 
 __all__ = [
     "BASE_MARKER",
     "PUSH_REFUSED_EXIT_CODE",
+    "REFUSAL_LABELS",
     "TARGET_MOVED_EXIT_CODE",
     "delivery_refusal",
     "engine_line",

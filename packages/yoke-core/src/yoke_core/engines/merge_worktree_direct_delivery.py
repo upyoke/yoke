@@ -63,7 +63,7 @@ def deliver(ctx: MergeContext) -> int:
         return _refuse(
             "merge_lane_unreadable",
             f"cannot read {args.branch} in {repo_root}; nothing changed. Restore the "
-            "lane branch, then rerun the merge.",
+            f"lane branch, then rerun `{command}`.",
             1,
         )
     remote = git.has_remote(repo_root)
@@ -76,18 +76,39 @@ def deliver(ctx: MergeContext) -> int:
         return _refuse(
             "merge_conflict",
             f"{built.message}; nothing changed. Refresh the lane onto {base_ref}, "
-            "resolve the conflict, then rerun the merge.",
+            f"resolve the conflict, then rerun `{command}`.",
             1,
         )
+    if built.status != delivery.BUILT and remote and not git.git_out(
+        repo_root, "rev-parse", "--verify", base_ref
+    ):
+        # The engine fetched before its checks and built on that fetch, so a
+        # target that moved later is a rejected push, never an unverified
+        # merge. Fetch again here only to name why the target is unreadable.
+        fetched = git._git(repo_root, "fetch", "origin", args.target)
+        if fetched.returncode != 0:
+            detail = (fetched.stderr or fetched.stdout or "").strip()
+            return _refuse(
+                "direct_fetch_failed",
+                f"fetching origin {args.target} failed: {detail}\nNothing changed. "
+                f"Fix the cause named above, then rerun `{command}`.",
+                1,
+            )
     if built.status != delivery.BUILT:
-        return _refuse("merge_build_failed", f"{built.message}; nothing changed.", 1)
+        return _refuse(
+            "merge_build_failed",
+            f"{built.message}; nothing changed. Fix it, then rerun `{command}`.", 1,
+        )
     _print(f"{BASE_MARKER}{built.base}")
     if not remote:
         landed = delivery.apply_locally(
             repo_root, target=args.target, candidate=built.sha, base=built.base
         )
         if landed.status != delivery.DELIVERED:
-            return _refuse("merge_local_apply_failed", f"{landed.message}; nothing changed.", 1)
+            return _refuse(
+                "merge_local_apply_failed",
+                f"{landed.message}; nothing changed. Fix it, then rerun `{command}`.", 1,
+            )
         _print(f"Landed {args.branch} on local {args.target} (no remote) at {built.sha[:12]}.")
     else:
         _print(f"Pushing {built.sha[:12]} to origin {args.target}...")
@@ -99,7 +120,7 @@ def deliver(ctx: MergeContext) -> int:
                 "merge_target_moved",
                 f"origin/{args.target} moved past {built.base[:12]} while this merge "
                 f"was built ({sent.message}); nothing changed locally or on the host. "
-                "Refresh the lane, re-verify, then rerun the merge.",
+                f"Refresh the lane, re-verify, then rerun `{command}`.",
                 TARGET_MOVED_EXIT_CODE,
             )
         if sent.status == delivery.REFUSED:
@@ -113,7 +134,8 @@ def deliver(ctx: MergeContext) -> int:
             return _refuse(
                 "direct_push_failed",
                 f"pushing to origin {args.target} failed: {sent.message}\nNothing "
-                "changed locally. Fix the cause named above, then rerun the merge.",
+                "changed locally. Fix the cause named above, then rerun "
+                f"`{command}`.",
                 1,
             )
         _print(f"origin accepted {built.sha[:12]} as {args.target}.")

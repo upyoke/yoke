@@ -12,6 +12,7 @@ function name and keep their handling unchanged.
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
@@ -267,7 +268,7 @@ def route_standalone_landing(
                 ok=False, exit_code=1, already_merged=False,
                 commit_sha=review_head or str(commit_sha or ""), error=route.refusal,
             )
-        print(f"Delivery route: {route.reason}", flush=True)
+        print(f"Delivery route: {route.reason}", file=sys.stderr, flush=True)
         local_merge = not route.review
         return merge_standalone_branch(
             item_id=item_id,

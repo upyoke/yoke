@@ -100,7 +100,7 @@ def test_target_advance_refuses_then_refreshed_lane_lands(checkout, monkeypatch)
 
     assert not first.ok
     assert first.error.startswith("merge_target_moved:")
-    assert "Refresh the lane, re-verify, then rerun the merge" in first.error
+    assert "Refresh the lane, re-verify, then rerun `yoke merge item" in first.error
     assert "[rejected]" in first.error
     assert not first.merge_sha
     assert first.touched_files == ("feature.txt",)

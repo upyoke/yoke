@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import subprocess
 
+from pathlib import Path
+
 import pytest
 
 from runtime.api.domain.standalone_merge_simulation_support import git
@@ -37,8 +39,12 @@ def test_disconnected_merge_requires_remote_proof_for_standalone_close_out(
     commands = []
     real_git = engine._run_git
 
+    checkouts = []
+
     def tracked_git(args, **kwargs):
         commands.append(args)
+        if args[:1] == ["checkout"]:
+            checkouts.append(Path(str(kwargs.get("cwd") or "")).resolve())
         return real_git(args, **kwargs)
 
     monkeypatch.setattr(engine, "_run_git", tracked_git)
@@ -62,7 +68,8 @@ def test_disconnected_merge_requires_remote_proof_for_standalone_close_out(
             assert "No fixture credentials" in outcome.error
             assert "yoke merge item finished" in outcome.error
             assert git(repo, "rev-parse", "main") == main_before
-            assert not any(args[:1] == ["checkout"] for args in commands)
+            # The trial merge checks out inside the lane; the main checkout never.
+            assert Path(repo).resolve() not in checkouts
             assert lane.is_dir()
             return
         assert outcome.ok, outcome.error
@@ -89,8 +96,12 @@ def test_failed_trial_without_merge_state_restores_clean_branch(
     commands = []
     real_git = engine._run_git
 
+    checkouts = []
+
     def tracked_git(args, **kwargs):
         commands.append(args)
+        if args[:1] == ["checkout"]:
+            checkouts.append(Path(str(kwargs.get("cwd") or "")).resolve())
         return real_git(args, **kwargs)
 
     monkeypatch.setattr(engine, "_run_git", tracked_git)
