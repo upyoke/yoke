@@ -114,6 +114,53 @@ def discover_access(
     }
 
 
+def installation_covers(
+    *,
+    api_url: str,
+    access_token: str,
+    repository_id: int,
+    owner_id: int,
+    opener: Callable[..., Any] | None = None,
+    timeout_seconds: float = 15.0,
+    total_deadline_seconds: float = DISCOVERY_DEADLINE_SECONDS,
+    monotonic: Callable[[], float] = time.monotonic,
+) -> bool:
+    """Whether an active App installation of the user's covers a repository.
+
+    Only an installation on the repository's owner can cover it: either it
+    covers all of that owner's repositories, or it lists this one.
+    """
+    base = validated_api_url(api_url)
+    read: dict[str, Any] = {
+        "token": required_string(access_token, "access_token"),
+        "opener": opener,
+        "timeout_seconds": timeout_seconds,
+        "budget": DiscoveryBudget(
+            deadline=monotonic() + total_deadline_seconds,
+            monotonic=monotonic,
+            error_type=GitHubAppUserApiError,
+        ),
+    }
+    for item in _paginate(
+        f"{base}/user/installations", collection_key="installations", **read
+    ):
+        if not isinstance(item, Mapping):
+            continue
+        installation = normalize_installation(item, web_endpoint=None)
+        if installation["suspended"] or installation["account_id"] != owner_id:
+            continue
+        if installation["repository_selection"] == "all":
+            return True
+        rows = _paginate(
+            f"{base}/user/installations/{installation['installation_id']}/repositories",
+            collection_key="repositories",
+            **read,
+        )
+        if any(isinstance(row, Mapping) and row.get("id") == repository_id for row in rows):
+            return True
+    return False
+
+
 def validated_api_url(value: str) -> str:
     try:
         return github_origin.validate_github_api_endpoint(value).base_url
@@ -281,5 +328,6 @@ def _require_final_url(response: Any, expected: str) -> None:
 __all__ = [
     "GitHubAppUserApiError",
     "discover_access",
+    "installation_covers",
     "validated_api_url",
 ]
