@@ -59,6 +59,9 @@ class RemountDecision:
     holder_session_id: str
     holder_conversation_id: str
     arriving_conversation_id: str
+    #: The holder's receipt was checked under its lock and does not exist:
+    #: the holder never left this machine a remount to prove.
+    receipt_absent: bool = False
 
 
 def is_remount_observation_event(event_name: str) -> bool:
@@ -240,11 +243,13 @@ def _observe_locked(
 ) -> RemountDecision:
     record = _read_live(path)
     if record is None:
+        exists = path.exists()
         return RemountDecision(
-            REMOUNT_REFUSED if path.exists() else REMOUNT_ABSENT,
+            REMOUNT_REFUSED if exists else REMOUNT_ABSENT,
             holder_session_id,
             "",
             arriving_conversation_id,
+            receipt_absent=not exists,
         )
     holder_conversation_id = record.get("holder_conversation_id")
     if not isinstance(holder_conversation_id, str) or not holder_conversation_id:
