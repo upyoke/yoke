@@ -221,14 +221,27 @@ def test_ensure_human_actor_seeds_once(test_db):
 
 def test_status_reports_stopped_universe(monkeypatch, tmp_path):
     monkeypatch.setenv("YOKE_MACHINE_HOME", str(tmp_path / "machine-home"))
-    monkeypatch.setattr(postgres_cluster, "is_ready", lambda spec: False)
+    monkeypatch.setattr(postgres_cluster, "is_running", lambda spec: False)
 
     payload = lu.status()
 
     assert payload["running"] is False
+    assert payload["ready"] is False
     assert payload["initialized"] is False
     assert "dsn" not in payload
     assert payload["root"] == str(tmp_path / "machine-home" / "local-universe")
+
+
+def test_status_reports_a_live_server_that_is_not_ready_as_running(monkeypatch, tmp_path):
+    monkeypatch.setenv("YOKE_MACHINE_HOME", str(tmp_path / "machine-home"))
+    monkeypatch.setattr(postgres_cluster, "is_running", lambda spec: True)
+    monkeypatch.setattr(postgres_cluster, "is_ready", lambda spec: False)
+
+    payload = lu.status()
+
+    assert payload["running"] is True
+    assert payload["ready"] is False
+    assert "dsn" not in payload
 
 
 def _initialized_universe_without_binaries(monkeypatch, tmp_path) -> None:

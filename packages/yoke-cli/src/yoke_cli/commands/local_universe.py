@@ -293,7 +293,7 @@ def _lifecycle_run(operation: Callable[[], Dict[str, Any]], json_mode: bool) -> 
     if json_mode:
         print(json.dumps(payload, indent=2, sort_keys=True))
     else:
-        for key in ("root", "initialized", "running", "binaries", "dsn"):
+        for key in ("root", "initialized", "running", "ready", "binaries", "dsn"):
             if key in payload:
                 print(f"{key}={payload[key]}")
     return 0

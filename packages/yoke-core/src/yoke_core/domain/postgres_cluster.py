@@ -140,19 +140,17 @@ def psql(
     if statement_timeout_ms is not None:
         env["PGOPTIONS"] = f"-c statement_timeout={statement_timeout_ms}"
     return _run(
-        [
-            binary(spec, "psql"),
-            "-h",
-            spec.socket_host,
-            "-U",
-            spec.superuser,
-            "-d",
-            dbname,
-            "-Atc",
-            sql,
-        ],
+        [binary(spec, "psql"), "-h", spec.socket_host, "-U", spec.superuser,
+         "-d", dbname, "-Atc", sql],
         env=env,
     )
+
+
+def is_running(spec: ClusterSpec) -> bool:
+    """Whether the cluster's postmaster is alive, ready to accept connections or not."""
+    if not spec.data_dir.exists():
+        return False
+    return _run([binary(spec, "pg_ctl"), "-D", str(spec.data_dir), "status"]).returncode == 0
 
 
 def is_ready(spec: ClusterSpec) -> bool:
@@ -312,17 +310,10 @@ def stop(spec: ClusterSpec) -> int:
     """Stop the server (keep the data directory). No-op when absent/down."""
     if not spec.data_dir.exists():
         return 0
-    res = _run(
-        [
-            binary(spec, "pg_ctl"),
-            "-D",
-            str(spec.data_dir),
-            "-m",
-            spec.stop_mode,
-            "stop",
-        ]
-    )
-    return 0 if res.returncode == 0 or not is_ready(spec) else res.returncode
+    res = _run([binary(spec, "pg_ctl"), "-D", str(spec.data_dir), "-m", spec.stop_mode, "stop"])
+    # A server that stopped answering is not stopped: only a postmaster that
+    # has exited counts, or its processes outlive a stop reported as done.
+    return 0 if res.returncode == 0 or not is_running(spec) else res.returncode
 
 
 def destroy(spec: ClusterSpec) -> int:
@@ -343,7 +334,7 @@ def destroy(spec: ClusterSpec) -> int:
 __all__ = [
     "ClusterSpec", "PostgresClusterError", "SOCKET_PORT", "binary",
     "data_dir_major_mismatch", "destroy", "dsn", "ensure_started", "executable",
-    "initdb_if_needed", "is_ready", "log_tail", "psql", "server_options",
+    "initdb_if_needed", "is_ready", "is_running", "log_tail", "psql", "server_options",
     "start_failure",
     "socket_dir_for_root", "start_server", "stop",
 ]
