@@ -32,6 +32,7 @@ from yoke_contracts.timestamps import parse_instant
 
 from yoke_core.domain import db_backend
 from yoke_core.domain.item_json_sections import read_json_sections, upsert_json_section
+from yoke_core.domain.schema_common import _table_exists
 from yoke_core.domain.item_merge_receipt_document import (
     MERGE_RECEIPTS_SECTION,
     newest_first,
@@ -103,9 +104,18 @@ def watched_requests(
     told, and close-out from the host's record is the merge command's work.
     """
     projects = tuple(sorted({int(value) for value in project_ids}))
-    if not projects:
+    if not projects or not _table_exists(conn, "item_sections"):
         return []
     marker = _p(conn)
+    slots = ",".join(marker for _ in projects)
+    # Most polls find no receipt at all; answer those before resolving which
+    # workflow stages are terminal.
+    if conn.execute(
+        "SELECT 1 FROM item_sections s JOIN items i ON i.id=s.item_id "
+        f"WHERE s.section_name={marker} AND i.project_id IN ({slots}) LIMIT 1",
+        (MERGE_RECEIPTS_SECTION, *projects),
+    ).fetchone() is None:
+        return []
     terminal_filter, terminal_params = exclude_terminal_items(conn)
     only = tuple(sorted({int(value) for value in item_ids or ()}))
     item_filter = f" AND i.id IN ({','.join(marker for _ in only)})" if only else ""
