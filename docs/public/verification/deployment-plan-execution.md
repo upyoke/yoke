@@ -145,7 +145,7 @@ its waits. Releasing an unused turn aborts a plan whose last wait is gone.
 A covering steering seat can move a waiter or pass an unstarted reservation:
 
 ```text
-yoke test-machine queue place --execution ID --host H --position N --reason TEXT
+yoke test-machine queue place --execution ID --host H --position 1 --reason TEXT
 yoke test-machine queue hand-over --from ID --to ID --host H --reason TEXT
 ```
 

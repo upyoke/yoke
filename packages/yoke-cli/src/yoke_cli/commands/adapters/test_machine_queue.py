@@ -51,8 +51,8 @@ def _command(args, *, action, summary, configure):
     add_session_arg(parser)
     add_json_arg(parser)
     parsed = parse_or_usage_error(parser, args, usage)
-    if isinstance(parsed, int):
-        return parsed
+    if parsed is None:
+        return 2
     if action == "withdraw" and (parsed.session is None) != (parsed.host is None):
         return usage_error("Use either --execution ID or --session S --host H.")
     payload = vars(parsed)

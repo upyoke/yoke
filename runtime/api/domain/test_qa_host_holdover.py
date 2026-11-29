@@ -277,3 +277,22 @@ def test_an_abort_its_owner_did_not_ask_for_serves_the_line(test_db, monkeypatch
 
     assert active_claim(test_db, TARGET).session_id == "walker"
     assert session_holdovers(test_db, "rerunner") == []
+
+
+def test_the_fleet_report_shows_no_holdover_as_a_wait(test_db, monkeypatch):
+    from yoke_core.domain.steering_fleet_report_test_machines import (
+        read_queue,
+        reset_debt_lines,
+    )
+
+    seed_qa_session(test_db, "preflighter", "walker")
+    _notices(monkeypatch)
+    _preflight(test_db, "preflighter")
+    assert session_holdovers(test_db, "preflighter")
+    _execution_wait(test_db, "walker")
+
+    lines = reset_debt_lines(read_queue(test_db))
+
+    assert [line.split(" (execution ")[0] for line in lines] == [
+        "Test Machine queue: session walker"
+    ]
