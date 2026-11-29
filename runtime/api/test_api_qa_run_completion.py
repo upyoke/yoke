@@ -65,7 +65,7 @@ class TestQaRunComplete(unittest.TestCase):
         self.assertFalse(outcome.primary_success)
         self.assertEqual(outcome.error.code, "target_invalid")
 
-    def test_unobservable_build_refuses_run_add_and_complete(self):
+    def test_unobservable_build_refuses_run_add_but_not_complete(self):
         with test_database() as conn:
             _seed_browser_requirement(conn)
             environment_id = _yoke_development(conn)
@@ -93,13 +93,14 @@ class TestQaRunComplete(unittest.TestCase):
             with patch.object(probe, "fetch_served_revision", return_value=probe.ServedRevisionRead(status=200, body="a" * 40)):
                 run_id = self._add_started_run(conn)
             with patch.object(probe, "fetch_served_revision", return_value=probe.ServedRevisionRead(error="offline")):
-                refused_complete = qa_browser_writes.handle_qa_run_complete(
+                completed = qa_browser_writes.handle_qa_run_complete(
                     _request("qa.run.complete", requirement, payload={"run_id": run_id, "verdict": "pass"}),
                 )
-            self.assertEqual(refused_complete.error.code, "qa_execution_target_refused")
-            self.assertIn("served_build_unobservable", refused_complete.error.message)
-            row = conn.execute("SELECT verdict,completed_at FROM qa_runs WHERE id=%s", (run_id,)).fetchone()
-            self.assertEqual(tuple(row), (None, None))
+            self.assertIsNone(completed.error)
+            row = conn.execute(
+                "SELECT verdict,served_build_sha,served_build_status FROM qa_runs WHERE id=%s", (run_id,),
+            ).fetchone()
+            self.assertEqual(tuple(row), ("pass", "a" * 40, "observed"))
 
     def test_captured_completion_updates_row(self):
         with test_database() as conn:
