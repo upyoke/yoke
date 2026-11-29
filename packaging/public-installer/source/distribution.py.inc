@@ -142,13 +142,23 @@ def fetch_url(url: str) -> bytes:
 
 
 CANDIDATE_RUNTIME = "yoke_cli.config.cli_release_runtime"
+# uv children create files with this umask, so fresh cache entries and tool
+# environments are never group- or other-writable. The parent umask is unchanged.
+CANDIDATE_UMASK = 0o022
+
+
+def _run_candidate_uv(command: list[str], env: dict[str, str]):
+    return subprocess.run(
+        command, env=env, capture_output=True, text=True, check=False,
+        **({"umask": CANDIDATE_UMASK} if os.name != "nt" else {}),
+    )
 
 
 def _install_candidate(command: list[str], env: dict[str, str], root: Path, generation: Path, version: str):
     """uv owns each private tool environment; only publication changes PATH."""
     require_windows_path(candidate_python(generation))
     isolated = dict(env, UV_TOOL_DIR=str(generation / "tools"), UV_TOOL_BIN_DIR=str(generation / "bin"))
-    result = _install_qualified_candidate(command, isolated, generation)
+    result = _run_candidate_uv(command, isolated)
     if result.returncode:
         refuse_windows_path_failure(result)
         return result

@@ -4,10 +4,7 @@ from __future__ import annotations
 
 from typing import NamedTuple, Mapping, Any
 
-if __package__:
-    from yoke_contracts.github_origin import DEFAULT_GITHUB_WEB_URL
-else:  # pragma: no cover - copied helper always uses its immutable sibling
-    from _yoke_github_origin import DEFAULT_GITHUB_WEB_URL  # type: ignore
+from yoke_contracts.github_origin import DEFAULT_GITHUB_WEB_URL
 
 DEFAULT_GITHUB_WEB_BASE = DEFAULT_GITHUB_WEB_URL
 GITHUB_API_VERSION = "2022-11-28"
@@ -45,7 +42,7 @@ BUNDLED_LOCAL_PRODUCT_GITHUB_APP_PROFILE: LocalProductGitHubAppProfile | None = 
 
 
 def local_product_profile_values() -> dict[str, str | int] | None:
-    """Return a fresh exact-field mapping for validators and helper bundles."""
+    """Return a fresh exact-field mapping for validators."""
 
     profile = BUNDLED_LOCAL_PRODUCT_GITHUB_APP_PROFILE
     if not isinstance(profile, LocalProductGitHubAppProfile):

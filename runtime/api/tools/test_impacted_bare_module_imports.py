@@ -124,7 +124,7 @@ def test_public_installer_helper_selects_all_importers(tmp_path: Path, monkeypat
         for path in (root / "tests/installer").glob("test_public_installer_*.py")
         if "from public_installer_helpers import" in path.read_text(encoding="utf-8")
     }
-    assert len(expected) == 16
+    assert len(expected) == 15
     assert expected <= reachable_tests(
         ["tests/installer/public_installer_helpers.py"], index
     )

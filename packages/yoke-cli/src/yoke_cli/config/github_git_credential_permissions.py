@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-if __package__:
-    from yoke_contracts import owner_private_path
-else:
-    import _yoke_owner_private_path as owner_private_path
+from yoke_contracts import owner_private_path
 
 import os
 from pathlib import Path

@@ -26,25 +26,34 @@ with `-C <path>` and a push behind `-C` must not read as local.
 **Which URL will it contact?** A named remote is resolved against the checkout,
 a URL operand is taken as written, and an omitted operand means `origin`.
 
-**Is that URL the machine's configured GitHub origin?** The answer is
-recorded, not re-derived: the decision travels with the environment, so a
-failed command's attribution line reports what the run actually did rather
-than what a later re-derivation would guess.
+**Which sign-in does this repository get?** `repository_sign_in.select`
+answers once per process per repository, and the decision travels with the
+environment, so a failed command's attribution line reports what the run
+actually did rather than what a later re-derivation would guess:
 
-- *No* — another host, a file remote, no remote at all: the command runs
-  non-interactively with no credential. A missing GitHub credential is not
-  what is wrong with a GitLab remote.
-- *Yes, with stored authorization* — the command runs in the hermetic environment
-  the clone path uses:
-  the stored token as a URL-scoped `http.extraheader`, injected through
-  `GIT_CONFIG_*` so it reaches neither argv, `.git/config`, nor the stored
-  remote; ambient credential helpers, system and global config, and `~/.netrc`
-  reset out of the way. Broken or revoked stored authorization refuses and never
-  consults ambient credentials.
-- *Yes, without stored authorization* — Git keeps the user's configuration and
-  may use an existing helper or SSH key. Prompts remain disabled, including
-  `GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=Never`, and SSH `BatchMode=yes`.
-  `run` bounds the child and its helpers by the existing network deadline.
+1. *Yoke's App access* — a configured-GitHub URL, stored App authorization,
+   and that authorization can read the repository (`GET /repos/{repo}`
+   answers 200; 403 or 404 means the installation does not cover it, any
+   other answer refuses rather than switching). The command runs in the
+   hermetic environment the clone path uses: the stored token as a
+   URL-scoped `http.extraheader`, injected through `GIT_CONFIG_*` so it
+   reaches neither argv, `.git/config`, nor the stored remote; ambient
+   helpers, system and global config, and `~/.netrc` reset out of the way.
+   Broken or revoked stored authorization refuses and never consults ambient
+   credentials.
+2. *`gh` or `glab`* — an HTTPS remote whose host `gh auth status --hostname`
+   (GitHub hosts) or `glab auth status --hostname` accepts. The command
+   carries `credential.<origin>.helper=` (which empties every helper Git
+   collected for that origin) followed by `!gh auth git-credential` or
+   `!glab auth git-credential`, again only through `GIT_CONFIG_*`.
+3. *The developer's own Git configuration* — everything else. Prompts stay
+   disabled (`GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=Never`, SSH
+   `BatchMode=yes`); on a GitHub remote and with a provider helper, `run`
+   bounds the child and its helpers by the network deadline.
+
+Nothing is written to any Git config file, and Yoke stores no site token. The
+same selection reads the branch policy the landing route uses
+(`branch_policy`, see [Merge an item](public/github/merge-item.md#choose-the-route)).
 
 ## SSH origins
 
@@ -64,9 +73,9 @@ behave identically from the engine's point of view.
 
 ## Which credential
 
-The token comes from the same credential store the installed git credential
-helper reads, keyed by the request's protocol and host — not from the
-API-side token reader.
+The token comes from the machine's Git credential store
+(`github_git_credential_store`), keyed by the request's protocol and host —
+not from the API-side token reader.
 
 That distinction is load-bearing. Refreshing a GitHub App user authorization
 rotates it and revokes the previous access token, so a git command that
@@ -150,22 +159,6 @@ shape. A timeout is named the same way: the command cannot be waiting on a
 prompt, so the message says the remote is unreachable, slow, or refusing this
 machine's credential.
 
-## Relationship to the repo-local credential helper
-
-`yoke setup` still installs a URL-scoped credential helper into checkouts it
-onboards (see [github-connections.md](github-connections.md)), and
-`yoke github disconnect` still removes it. That helper serves git commands run
-by *people* in their own shells. Stored Yoke authorization ignores ambient
-helpers. Without stored authorization, the optional path may use the user's
-existing helper, without installing a new credential or substituting it for
-GitHub API authorization.
-
-For released CLI installs, newly configured helpers name the install's
-`yoke-cli-releases/python` shim, which runs the current release's Python, and
-the helper script in `yoke-cli-releases/github-credential-helper/`, which every
-release shares. Neither path names a release, so the checkout's helper stays
-usable after the previous release is pruned.
-
 ## Adding a remote operation
 
 Call `credentialed_git.run(args, cwd=..., timeout=...)` with git's arguments
@@ -176,22 +169,8 @@ command yourself, retaining that runner's network deadline and process cleanup.
 Do not build a git environment by hand: credential selection and prompt
 suppression belong to this shared runner.
 
-## Release refresh safety
+## Release publication
 
-`yoke github credential-helper refresh` refuses with
-`github_helper_interpreter_unavailable` before writing a helper command when
-its interpreter is missing or not executable. Rerun the public installer or
-`yoke update` to repair the CLI; no substitute interpreter is selected.
-
-Prior-runtime recognition permits shared reads but refuses foreign writes to
-the launcher or a prior interpreter. Windows uses file ACLs; POSIX uses mode
-bits. The active interpreter retains its existing trust exception. Recognition
-verifies the adjacent bundle's hash without executing the old launcher.
-
-Before publication, `yoke github credential-helper refresh --check-only --json`
-validates the candidate release interpreter, builds and executes an isolated
-helper bundle, and checks registered checkout references without changing git
-config or the installed helper. The installer refreshes the real helper after
-activation. A failed probe or publication preserves the prior release pointer,
+A failed candidate probe or publication preserves the prior release pointer,
 launcher and shims. A relay records an installer error as `update_failed` even
 when the installed version already matches the requested version.

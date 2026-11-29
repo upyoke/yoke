@@ -46,8 +46,40 @@ command after fixing post-push CI. Without that declaration, observed push
 runs (including failures) are receipt evidence with a warning and do not gate
 close-out. An unreadable declaration retains the CI gate.
 Yoke checks the landing commit again before close-out, including when it already
-landed. A new lane correction is recorded, verified, merged and published.
-A failed publication reports the push error and retains the lane for recovery.
+landed. A new lane correction is recorded, verified and delivered again.
+
+## Choose the route
+
+A project that declares the merge queue lands through the queue. Every other
+landing asks one resolver per repository, each time, and remembers nothing:
+
+- Review when you pass `--pr`, when private `.yoke/project.config` sets
+  `always_send_to_review=true`, or when the target's branch policy requires
+  it: a GitHub ruleset with a pull-request rule, classic protection on the
+  branch, or a GitLab protected branch nobody may push to. Yoke opens the
+  review through its GitHub App; where the App does not reach the repository,
+  `review_route_unavailable` changes nothing and names `gh pr create`,
+  `glab mr create` and a manual merge.
+- Otherwise push directly: the policy allows it, the checkout has no remote,
+  or no sign-in can read the policy.
+
+A direct push builds the merge on the freshly fetched target without checking
+anything out and pushes that commit to the target branch. Your local default
+branch fast-forwards only after the host accepts it.
+
+- `merge_target_moved`: the target moved during the push. Nothing changed.
+  Refresh the lane, re-verify and rerun; an advance made only of release pins
+  is rebuilt automatically.
+- `direct_push_refused`: the host refused the update. Its own message is
+  shown and nothing changed locally. Rerun with `--pr`, open the request with
+  `gh` or `glab`, or merge it on the host yourself. Yoke never switches to
+  review on its own. Hosts other than GitHub and GitLab with protected
+  branches are not supported for delivery.
+
+Clone, fetch, push and the policy read all use the same sign-in, set on each
+command and never written to Git config: Yoke's GitHub App where it reaches
+the repository, else `gh auth git-credential` or `glab auth git-credential`
+when that tool is signed in to the host, else your own Git configuration.
 
 A queued landing can return `landing_pending=true`. Keep the lane and
 resume the same command when its landing notice arrives; see

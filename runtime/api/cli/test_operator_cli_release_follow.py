@@ -323,7 +323,7 @@ def test_current_cli_does_not_warn(monkeypatch) -> None:
 
 
 @pytest.mark.parametrize(
-    "diagnostic", ["github_helper_interpreter_unavailable: reinstall CLI", ""]
+    "diagnostic", ["cli_release_activation_failed: reinstall CLI", ""]
 )
 def test_installer_failure_wins_over_matching_after_version(
     tmp_path, monkeypatch, capsys, diagnostic

@@ -13,8 +13,6 @@ from runtime.api.cli.github_machine_config_concurrency_test_support import (
     _seed_connection,
 )
 
-from yoke_cli.config import github_git_credential_helper as helper
-
 from yoke_cli.config import github_git_credential_store as store
 
 from yoke_cli.config import github_machine_profile, writer

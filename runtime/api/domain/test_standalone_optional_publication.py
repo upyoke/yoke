@@ -1,4 +1,4 @@
-"""Disconnected publication succeeds with a helper and keeps App checks off."""
+"""Disconnected direct delivery pushes with your own Git sign-in, no App checks."""
 
 from runtime.api.cli.git_http_test_support import (
     authenticated_remote,
@@ -45,8 +45,7 @@ def test_disconnected_merge_publishes_with_own_credentials_without_app_checks(
         assert outcome.ok, outcome.error
         assert outcome.pushed
         assert outcome.error == ""
-        assert "pushed with your own git credentials" in outcome.output
-        assert "pushed with your own git credentials" in outcome.publication_message
+        assert "Publication: target pushed" in outcome.publication_message
         assert git(remote, "rev-parse", "main") == git(repo, "rev-parse", "main")
         assert any(requests)
         assert_landed_clean(repo, lane, source)

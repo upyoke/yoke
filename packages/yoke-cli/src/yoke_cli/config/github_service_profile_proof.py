@@ -10,14 +10,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-if __package__:
-    from yoke_contracts import api_urls, github_app_tokens, github_origin
-    from yoke_cli.config import github_response_safety
-else:  # pragma: no cover - immutable helper bundle imports sibling copies
-    import _yoke_api_urls as api_urls  # type: ignore
-    import _yoke_github_app_tokens as github_app_tokens  # type: ignore
-    import _yoke_github_origin as github_origin  # type: ignore
-    import _yoke_github_response_safety as github_response_safety  # type: ignore
+from yoke_contracts import api_urls, github_app_tokens, github_origin
+from yoke_cli.config import github_response_safety
 
 
 PROFILE_TIMEOUT_SECONDS = 5.0

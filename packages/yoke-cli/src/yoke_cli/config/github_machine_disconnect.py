@@ -1,11 +1,10 @@
-"""Atomic machine GitHub disconnect and registered-checkout helper cleanup."""
+"""Atomic machine GitHub disconnect and credential cleanup."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
 
-from yoke_cli.config import github_git_credentials
 from yoke_cli.config import github_machine_report as reports
 from yoke_cli.config import github_machine_state as state
 from yoke_contracts.machine_config import reader as machine_config
@@ -69,21 +68,10 @@ def disconnect(
             "A quarantined GitHub App credential is still pending deletion",
             "Repair local permissions, then run disconnect again.",
         ))
-    helper_cleanup = github_git_credentials.remove_known_repo_helpers(
-        config_path=config_path,
-    )
-    if helper_cleanup["failed"]:
-        issues.append(reports.issue(
-            "warning",
-            "github_repo_helper_cleanup_pending",
-            "A registered checkout still has Yoke's GitHub credential helper",
-            "Run `yoke github disconnect` again after repairing that checkout.",
-        ))
     cleanup_pending = any(
         item["code"] in {
             "github_credential_not_removed",
             "github_credential_cleanup_pending",
-            "github_repo_helper_cleanup_pending",
         }
         for item in issues
     )
@@ -96,7 +84,6 @@ def disconnect(
         "credential_cleanup_pending": any(
             item["code"].startswith("github_credential") for item in issues
         ),
-        "repo_helpers_removed": helper_cleanup["removed"],
         "github_app_uninstalled": False,
         "issues": issues,
     }

@@ -15,7 +15,6 @@ PARTS = (
     "native_windows",
     "bootstrap_lock",
     "distribution",
-    "helper_sources",
     "verification",
     "resolution",
     "installation",

@@ -2,19 +2,11 @@
 
 from __future__ import annotations
 
-if __package__:
-    from yoke_contracts import owner_private_path
-    from yoke_contracts import platform_file_lock, platform_file_sync
-    from yoke_contracts.designed_wait import announce_designed_wait
-    from yoke_contracts.machine_config.directories import create_private_directory
-    from yoke_cli.config import github_git_credential_permissions
-else:
-    import _yoke_owner_private_path as owner_private_path
-    import _yoke_platform_file_lock as platform_file_lock
-    import _yoke_platform_file_sync as platform_file_sync
-    import _yoke_github_git_credential_permissions as github_git_credential_permissions
-    from _yoke_designed_wait import announce_designed_wait
-    from _yoke_private_directories import create_private_directory
+from yoke_contracts import owner_private_path
+from yoke_contracts import platform_file_lock, platform_file_sync
+from yoke_contracts.designed_wait import announce_designed_wait
+from yoke_contracts.machine_config.directories import create_private_directory
+from yoke_cli.config import github_git_credential_permissions
 
 from contextlib import contextmanager
 import json

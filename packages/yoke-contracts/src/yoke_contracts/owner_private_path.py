@@ -8,13 +8,8 @@ import stat
 import tempfile
 from typing import Iterable, Iterator
 
-if __package__:
-    from yoke_contracts import windows_private_directory, windows_others_unwritable_directory
-    from yoke_contracts.filesystem_safety import retry_sharing_violations
-else:
-    import _yoke_windows_private_directory as windows_private_directory
-    import _yoke_windows_others_unwritable_directory as windows_others_unwritable_directory
-    from _yoke_filesystem_safety import retry_sharing_violations
+from yoke_contracts import windows_private_directory, windows_others_unwritable_directory
+from yoke_contracts.filesystem_safety import retry_sharing_violations
 
 _WINDOWS_PERMISSIONS = os.name == "nt"
 
@@ -74,25 +69,6 @@ def is_others_unwritable_directory(path: str | Path) -> bool:
         if _WINDOWS_PERMISSIONS:
             return windows_others_unwritable_directory.is_others_unwritable_directory(selected)
         return info.st_uid == os.getuid() and not stat.S_IMODE(info.st_mode) & 0o022
-    except OSError:
-        return False
-
-
-def is_others_unwritable_file(path: str | Path) -> bool:
-    """Check file write grants, permitting readable/system-owned executables.
-
-    POSIX uses regular-file mode bits; Windows requires a trusted owner and
-    no effective write grant outside the account, SYSTEM and Administrators.
-    Symlinks refuse; callers checking an interpreter resolve its target first.
-    """
-    selected = Path(path)
-    try:
-        info = selected.lstat()
-        if not stat.S_ISREG(info.st_mode):
-            return False
-        if _WINDOWS_PERMISSIONS:
-            return windows_others_unwritable_directory.is_others_unwritable_file(selected)
-        return not bool(stat.S_IMODE(info.st_mode) & 0o022)
     except OSError:
         return False
 
@@ -194,7 +170,7 @@ def create_owner_private_temporary(
     return descriptor, created
 
 
-__all__ = ["posix_uid", "is_current_user_owned_path", "is_others_unwritable_directory", "is_others_unwritable_file",
+__all__ = ["posix_uid", "is_current_user_owned_path", "is_others_unwritable_directory",
            "is_owner_private_file", "is_owner_private_directory",
            "create_owner_private_directory", "create_owner_private_temporary",
            "keep_owner_private", "write_owner_private"]

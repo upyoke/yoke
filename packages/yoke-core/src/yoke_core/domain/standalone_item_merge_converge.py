@@ -200,18 +200,7 @@ def converge(
     ]
     pushed = False
     try:
-        try:
-            merge_sha = verified_target_sha(repo_root, lane.target, lane.commit_sha)
-        except LandingUnverified:
-            pushed, push_warning = git.publish(repo_root, lane.target)
-            if push_warning:
-                warnings.append(push_warning)
-            if not pushed and push_warning:
-                raise LandingUnverified(
-                    f"{push_warning}; repair publication, then retry "
-                    f"`yoke merge item {public_ref or lane.branch}`"
-                )
-            merge_sha = verified_target_sha(repo_root, lane.target, lane.commit_sha)
+        merge_sha = verified_target_sha(repo_root, lane.target, lane.commit_sha)
         merge_sha = verified_landing_identity(
             repo_root,
             merge_sha,

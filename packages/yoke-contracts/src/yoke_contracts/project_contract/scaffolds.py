@@ -32,6 +32,11 @@ def render_project_config(display_name: str) -> str:
 # file_line_exception=src/oversized.py
 # Generated or data files may grow. Repeat one repo-relative glob per line.
 # file_line_grow_allowed=docs/generated-reference/**
+#
+# Landing route for `yoke merge item`. true sends every landing to review
+# (a pull request) instead of a direct push; unset or false lets the
+# repository's branch policy decide, and `--pr` asks for review per item.
+# always_send_to_review=false
 """
 
 

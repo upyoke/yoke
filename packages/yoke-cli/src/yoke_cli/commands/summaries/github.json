@@ -31,8 +31,6 @@
   "github branch": "Read branches of the bound repository.",
   "github branch head": "Show the commit a branch points to now.",
   "github connect": "Authorize this machine with the Yoke GitHub App.",
-  "github credential-helper": "Manage the git credential helper Yoke installs.",
-  "github credential-helper refresh": "Rebuild the git credential helper if it is missing.",
   "github disconnect": "Remove this machine's GitHub App authorization.",
   "github merge": "Manage the repository merge queue.",
   "github merge queue": "Set up the merge queue and hold queued items.",

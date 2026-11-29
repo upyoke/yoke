@@ -70,9 +70,6 @@ def test_already_current_update_still_runs_project_refresh(monkeypatch):
     monkeypatch.setattr(
         self_update.release_target, "channel_release_target", lambda **_: target
     )
-    monkeypatch.setattr(
-        self_update.github_repo_helper_reconnect, "restore_missing_bundle", lambda _: {}
-    )
     calls = []
     monkeypatch.setattr(
         project_update,

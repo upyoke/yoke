@@ -85,11 +85,24 @@ _FIXTURE_COMMAND = re.compile(
     r"`gh repo (?:create OWNER/NAME --private|delete OWNER/NAME --yes)`"
 )
 
+# The developer's own gh sign-in is optional, never required: these modules
+# own reading it for one repository (its Git credential helper and its branch
+# policy read), and every caller falls back to Yoke's App or the developer's
+# Git config without it.
+_SIGN_IN_OWNERS = {
+    "packages/yoke-cli/src/yoke_cli/config/repository_sign_in.py",
+    "packages/yoke-cli/src/yoke_cli/config/repository_branch_policy.py",
+}
+# A recovery may name the command the person runs themselves; Yoke runs none.
+_PERSON_RECOVERY = re.compile(r"`gh pr create`")
+
 
 def _has_product_dependency(rel: str, section: str, line: str) -> bool:
+    if rel in _SIGN_IN_OWNERS:
+        return False
     if section == _FIXTURE_RECIPE_SECTIONS.get(rel):
         line = _FIXTURE_COMMAND.sub("", line)
-    return bool(_FORBIDDEN.search(line))
+    return bool(_FORBIDDEN.search(_PERSON_RECOVERY.sub("", line)))
 
 
 def test_fixture_recipes_do_not_allow_other_github_cli_dependencies() -> None:
@@ -103,6 +116,14 @@ def test_fixture_recipes_do_not_allow_other_github_cli_dependencies() -> None:
     for line in ("gh pr list", "gh repo delete real/project --yes", "gh repo create OWNER/NAME --public"):
         assert _has_product_dependency(rel, section, line)
     assert _has_product_dependency(rel, section, "`gh repo delete OWNER/NAME --yes`; gh api /user")
+
+
+def test_only_the_sign_in_owners_and_person_recoveries_may_name_gh() -> None:
+    owner = "packages/yoke-cli/src/yoke_cli/config/repository_branch_policy.py"
+    assert not _has_product_dependency(owner, "", "[\"gh\", \"api\", path]")
+    assert not _has_product_dependency("docs/x.md", "", "open one with `gh pr create`")
+    assert _has_product_dependency("docs/x.md", "", "Yoke runs gh pr create for you")
+    assert _has_product_dependency("packages/other.py", "", "[\"gh\", \"api\", path]")
 
 
 def test_no_host_gh_cli_dependency_in_live_surfaces() -> None:

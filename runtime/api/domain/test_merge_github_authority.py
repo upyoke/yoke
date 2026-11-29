@@ -145,7 +145,6 @@ class TestPostPushProofUsesTheMergesAuthority:
         seen: list[str] = []
         monkeypatch.setattr(push_policy, "project_ci_workflow_file", lambda _p: workflow)
         monkeypatch.setattr(post_push.git, "git_out", lambda *_a: "m" * 40)
-        monkeypatch.setattr(post_push.git, "publish", lambda *_a: (True, ""))
         monkeypatch.setattr(post_push.git, "has_remote", lambda *_a: True)
         monkeypatch.setattr(post_push, "verified_target_sha", lambda *_a: "m" * 40)
         monkeypatch.setattr(
@@ -158,7 +157,12 @@ class TestPostPushProofUsesTheMergesAuthority:
         monkeypatch.setattr(merge_boundary.git, "branch_exists", lambda *_a: True)
         monkeypatch.setattr(merge_boundary.git, "head_of", lambda *_a: "c" * 40)
         monkeypatch.setattr(merge_boundary.git, "changed_files", lambda *_a: ("f.py",))
-        monkeypatch.setattr(merge_boundary.git, "is_ancestor", lambda *_a: True)
+        # The lane is not on origin yet; the engine delivers it directly.
+        monkeypatch.setattr(merge_boundary.git, "is_ancestor", lambda *_a: False)
+        monkeypatch.setattr(
+            merge_boundary.receipts, "record_before_landing", lambda *_a, **_k: ""
+        )
+        monkeypatch.setattr(merge_boundary, "_run_merge_engine", lambda **_k: (0, ""))
         monkeypatch.setattr(
             merge_boundary, "stamp_merged_at", lambda _item, **_kwargs: None
         )

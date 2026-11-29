@@ -13,11 +13,7 @@ import sys
 
 import pytest
 
-from yoke_cli.config import github_git_credential_launcher
-
 from yoke_cli.config import github_git_credential_store
-
-from yoke_cli.config import github_git_credentials
 
 from yoke_cli.config import github_machine_state
 

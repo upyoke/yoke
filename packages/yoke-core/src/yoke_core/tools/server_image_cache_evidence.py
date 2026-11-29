@@ -31,7 +31,8 @@ def github_token(repository: str) -> str:
     )
     if result.returncode or not fields.get("password"):
         raise ValueError(
-            "github_read_auth_unavailable: run `yoke github status` and repair the configured Git credential helper, then retry"
+            "github_read_auth_unavailable: no Git credential helper answered for github.com; "
+            "configure your own (for example `gh auth setup-git`), then retry"
         )
     return fields["password"]
 

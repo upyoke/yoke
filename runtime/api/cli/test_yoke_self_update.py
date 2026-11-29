@@ -67,7 +67,7 @@ def test_source_checkout_refuses_without_touching_anything(monkeypatch):
     assert "source checkout" in str(raised.value)
 
 
-def test_already_current_skips_reinstall_but_repairs_helper_in_process(monkeypatch):
+def test_already_current_skips_reinstall(monkeypatch):
     monkeypatch.setattr(
         self_update.install_binding,
         "detect",
@@ -86,12 +86,6 @@ def test_already_current_skips_reinstall_but_repairs_helper_in_process(monkeypat
         "run_installer",
         lambda *_a, **_k: pytest.fail("already-current update must not reinstall"),
     )
-    monkeypatch.setattr(
-        self_update.github_repo_helper_reconnect,
-        "restore_missing_bundle",
-        lambda _config_path: {"configured": True, "repaired": True, "rewritten": []},
-    )
-
     result = self_update.run_update()
 
     assert result == {
@@ -103,18 +97,12 @@ def test_already_current_skips_reinstall_but_repairs_helper_in_process(monkeypat
         "channel": "stable",
         "channel_version": "0.2.0.202610140434",
         "base_url": "https://distribution.example",
-        "credential_helper_configured": True,
-        "credential_helper_repaired": True,
-        "credential_helper_rewritten": [],
-        "credential_helper_error": None,
         "project_refresh": {"status": "not_installed"},
         "relay_services": [],
     }
 
 
-def _stub_version_change(
-    monkeypatch, *, installer_rc: int = 0, installer_stderr: str = ""
-) -> None:
+def _stub_version_change(monkeypatch) -> None:
     monkeypatch.setattr(
         self_update.install_binding,
         "detect",
@@ -134,18 +122,13 @@ def _stub_version_change(
     monkeypatch.setattr(
         self_update.release_target,
         "run_installer",
-        lambda _target, _bytes, **_kwargs: _completed(
-            ("installer",), returncode=installer_rc, stderr=installer_stderr
-        ),
+        lambda _target, _bytes, **_kwargs: _completed(("installer",)),
     )
 
 
-def test_version_change_reinstall_success_has_no_independent_repair_signal(
-    monkeypatch,
-):
-    """The installer performs and enforces its own credential-helper repair
-    as part of a successful run; this module must not repeat it, and a
-    successful reinstall carries no independent repair signal to report."""
+def test_version_change_reinstall_only_probes_the_new_version(monkeypatch):
+    """A successful reinstall runs nothing after the installer but the version
+    probe, and its result names no credential-helper repair."""
     _stub_version_change(monkeypatch)
     calls = []
 
@@ -157,30 +140,11 @@ def test_version_change_reinstall_success_has_no_independent_repair_signal(
 
     result = self_update.run_update()
 
-    # No second subprocess call for the repair: only the version probe runs.
     assert calls == [("/usr/local/bin/yoke", "--version")]
     assert result["old_version"] == "0.2.0.202610140433"
     assert result["new_version"] == "0.2.0.202610140434"
     assert result["already_current"] is False
-    assert result["credential_helper_configured"] is None
-    assert result["credential_helper_repaired"] is None
-    assert result["credential_helper_error"] is None
-
-
-def test_version_change_installer_repair_failure_raises_via_exit_code(monkeypatch):
-    """A credential-helper repair failure fails the installer itself (the
-    same way a product-boundary-audit failure does), so a non-zero exit
-    from a repair failure must reach `yoke update` as a real failure too."""
-    _stub_version_change(
-        monkeypatch,
-        installer_rc=1,
-        installer_stderr="credential helper repair failed: permission denied",
-    )
-
-    with pytest.raises(self_update.SelfUpdateError) as raised:
-        self_update.run_update()
-
-    assert "permission denied" in str(raised.value)
+    assert not any(key.startswith("credential_helper") for key in result)
 
 
 def test_stale_version_after_successful_installer_run_raises(monkeypatch):
@@ -219,39 +183,6 @@ def test_stale_version_after_successful_installer_run_raises(monkeypatch):
 
     assert "0.2.0.202610140433" in str(raised.value)
     assert "0.2.0.202610140434" in str(raised.value)
-
-
-def test_credential_repair_failure_surfaces_distinctly_from_a_legitimate_no_op(
-    monkeypatch,
-):
-    monkeypatch.setattr(
-        self_update.install_binding,
-        "detect",
-        lambda: _binding(KIND_PACKAGED_WHEEL, "0.2.0.202610140434"),
-    )
-    monkeypatch.setattr(
-        self_update.shutil, "which", lambda _name: "/usr/local/bin/yoke"
-    )
-    monkeypatch.setattr(
-        self_update.release_target,
-        "channel_release_target",
-        lambda **_kwargs: _target("0.2.0.202610140434"),
-    )
-    monkeypatch.setattr(
-        self_update.github_repo_helper_reconnect,
-        "restore_missing_bundle",
-        lambda _config_path: {
-            "configured": True,
-            "repaired": False,
-            "error": "permission denied",
-        },
-    )
-
-    result = self_update.run_update()
-
-    assert result["credential_helper_configured"] is True
-    assert result["credential_helper_repaired"] is False
-    assert result["credential_helper_error"] == "permission denied"
 
 
 def test_installer_failure_raises_with_diagnostic(monkeypatch):

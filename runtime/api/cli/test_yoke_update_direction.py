@@ -151,38 +151,16 @@ def _reported(**overrides) -> dict:
         "channel": "stable",
         "channel_version": "0.2.0.202610140434",
         "base_url": "https://distribution.example",
-        "credential_helper_configured": True,
-        "credential_helper_repaired": True,
-        "credential_helper_error": None,
         "project_refresh": {"status": "not_installed"},
     }
     return {**result, **overrides}
 
 
-def test_command_reports_update_and_repair(monkeypatch, capsys):
+def test_command_reports_update(monkeypatch, capsys):
     monkeypatch.setattr(command.self_update, "run_update", lambda **_k: _reported())
 
     code, out = _run([], capsys)
 
     assert code == 0
     assert "0.2.0.202610140433 -> 0.2.0.202610140434 (stable)" in out
-    assert "Rebuilt the git credential helper bundle" in out
-
-
-def test_command_surfaces_a_repair_failure_as_a_warning_and_non_zero_exit(
-    monkeypatch, capsys
-):
-    monkeypatch.setattr(
-        command.self_update,
-        "run_update",
-        lambda **_k: _reported(
-            credential_helper_repaired=False,
-            credential_helper_error="permission denied",
-        ),
-    )
-
-    code, out = _run([], capsys)
-
-    assert code == 1
-    assert "0.2.0.202610140433 -> 0.2.0.202610140434" in out
-    assert "warning: git credential helper repair failed: permission denied" in out
+    assert "credential helper" not in out

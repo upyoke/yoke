@@ -9,12 +9,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-if __package__:
-    from yoke_contracts import github_app_tokens as token_contract
-    from yoke_cli.config import github_response_safety
-else:  # pragma: no cover - copied helper always uses its immutable siblings
-    import _yoke_github_app_tokens as token_contract  # type: ignore
-    import _yoke_github_response_safety as github_response_safety  # type: ignore
+from yoke_contracts import github_app_tokens as token_contract
+from yoke_cli.config import github_response_safety
 
 
 class GitHubOAuthTransportError(RuntimeError):

@@ -10,7 +10,6 @@ from typing import Any, Callable
 
 from yoke_cli.config import github_app_public_profile
 from yoke_cli.config import github_app_user_api
-from yoke_cli.config import github_git_credentials
 from yoke_cli.config import github_local_user_access
 from yoke_cli.config import github_machine_access
 from yoke_cli.config import github_machine_report as reports
@@ -54,11 +53,6 @@ def status(
         )
     except github_app_public_profile.GitHubAppPublicProfileError as exc:
         raise error_type(str(exc)) from exc
-    helper_refresh_failed = False
-    try:
-        github_git_credentials.refresh_installed_helper()
-    except (OSError, github_git_credentials.GitHubCredentialBundleError):
-        helper_refresh_failed = True
     expected_credential_ref = state.credential_ref(github)
     try:
         token = github_local_user_access.access_token(
@@ -81,7 +75,7 @@ def status(
             expected_app_slug=str(github["app_slug"]),
         )
     except github_local_user_access.TransientGitHubLocalUserAccessError as exc:
-        return _with_helper_issue(state.connected_report(
+        return state.connected_report(
             config_path=config_path, github=github, progress=[], checked=True,
             token_issue=reports.issue(
                 "error",
@@ -90,9 +84,9 @@ def status(
                 "The stored authorization still stands. Retry `yoke github "
                 "status` once the other local GitHub operation finishes.",
             ),
-        ), helper_refresh_failed)
+        )
     except github_local_user_access.GitHubLocalUserAccessError:
-        return _with_helper_issue(state.connected_report(
+        return state.connected_report(
             config_path=config_path, github=github, progress=[], checked=True,
             token_issue=reports.issue(
                 "error",
@@ -101,7 +95,7 @@ def status(
                 "token",
                 "Run `yoke github connect` to authorize again.",
             ),
-        ), helper_refresh_failed)
+        )
     except github_app_user_api.GitHubAppUserApiError as exc:
         persistence_error = None
         if exc.status == HTTPStatus.UNAUTHORIZED:
@@ -115,7 +109,7 @@ def status(
                 "error", "github_revoked_status_not_persisted", persistence_error,
                 "Repair machine-config permissions, then reconnect GitHub.",
             ))
-        return _with_helper_issue(report, helper_refresh_failed)
+        return report
     refreshed = dict(github)
     authorization = dict(refreshed.get("authorization") or {})
     authorization.update({
@@ -136,24 +130,9 @@ def status(
         )
     except writer.MachineConfigWriteError as exc:
         raise error_type(str(exc)) from exc
-    return _with_helper_issue(state.connected_report(
+    return state.connected_report(
         config_path=config_path, github=refreshed, progress=[], checked=True,
-    ), helper_refresh_failed)
-
-
-def _with_helper_issue(
-    report: dict[str, Any], helper_refresh_failed: bool,
-) -> dict[str, Any]:
-    """Compose helper repair independently from token and API status."""
-
-    if helper_refresh_failed:
-        report["issues"].append(reports.issue(
-            "warning",
-            "github_git_helper_upgrade_pending",
-            "The installed GitHub credential helper could not be upgraded",
-            "Repair the Python installation permissions, then rerun status.",
-        ))
-    return report
+    )
 
 
 __all__ = ["status"]

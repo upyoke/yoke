@@ -89,8 +89,6 @@ def test_yoke_update_reports_relay_refresh_and_fails_on_its_failure(monkeypatch,
     result = {
         "old_version": "1", "new_version": "2", "already_current": False, "direction": "upgrade",
         "pinned": False, "channel": "stable", "channel_version": "2", "base_url": "",
-        "credential_helper_configured": None, "credential_helper_repaired": False,
-        "credential_helper_rewritten": [], "credential_helper_error": None,
         "relay_services": [{"environment": "prod", "status": "failed", "detail": "denied", "recovery": "run it"}],
     }
     monkeypatch.setattr(self_update_adapter.self_update, "run_update", lambda **kw: result)

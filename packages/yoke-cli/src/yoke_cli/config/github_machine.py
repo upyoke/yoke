@@ -15,9 +15,7 @@ from yoke_cli.config import github_app_user_api
 from yoke_cli.config import github_device_flow
 from yoke_cli.config import github_machine_access
 from yoke_cli.config import github_machine_add_installation
-from yoke_cli.config import github_repo_helper_reconnect
 from yoke_cli.config import github_machine_disconnect
-from yoke_cli.config import github_git_credentials
 from yoke_cli.config import github_git_credential_document
 from yoke_cli.config import github_machine_profile
 from yoke_cli.config import github_machine_report as reports
@@ -62,13 +60,6 @@ def connect(
     ``device_authorize`` replaces :func:`github_device_flow.authorize` for a
     caller that runs the device step its own way (agent setup resumes it).
     """
-    try:
-        github_git_credentials.refresh_installed_helper()
-    except (OSError, github_git_credentials.GitHubCredentialBundleError) as exc:
-        raise GitHubMachineError(
-            "The installed GitHub credential helper could not be upgraded; "
-            "repair the Python installation permissions before reconnecting"
-        ) from exc
     existing, metadata = github_machine_profile.resolve(
         config_path=config_path,
         client_id=client_id,
@@ -254,19 +245,6 @@ def connect(
         discovery_error=discovery_error,
     )
     report["operation"] = "github.connect"
-    helper_reattach = github_repo_helper_reconnect.reattach(config_path)
-    report["repo_helpers_reattached"] = helper_reattach["reattached"]
-    report["repo_helpers_removed"] = helper_reattach["removed"]
-    if helper_reattach["failed"]:
-        report["issues"].append(
-            reports.issue(
-                "warning",
-                "github_repo_helper_reattach_pending",
-                f"{helper_reattach['failed']} registered GitHub checkout helper "
-                "chain(s) need repair after saving the connection",
-                "Re-run project onboarding for that checkout after repairing its Git remote/helper config.",
-            )
-        )
     if cleanup_issue:
         report["issues"].append(cleanup_issue)
     if prior_cleanup_failures:

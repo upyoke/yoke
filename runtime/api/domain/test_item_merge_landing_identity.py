@@ -6,11 +6,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from runtime.api.domain.standalone_merge_simulation_support import git, make_checkout
+from runtime.api.domain.standalone_merge_simulation_support import (
+    git,
+    integrate_candidate,
+    make_checkout,
+    merge,
+    stub_receipts,
+)
 from yoke_core.domain import standalone_item_merge_post_push as completion
 from yoke_core.domain import merge_queue_close_out as queue
 from yoke_core.domain.merge_landing_proof import LandingUnverified, verified_target_sha
-from yoke_core.engines import merge_worktree_post_local as integration
 from yoke_core.domain.merge_context import MergeArgs, MergeContext
 
 
@@ -23,8 +28,14 @@ def checkout(tmp_path, monkeypatch, request):
     git(repo, "remote", "add", "origin", str(remote))
     git(repo, "push", "origin", "main")
     candidate = git(repo, "rev-parse", "ITEM-1")
-    mode = "--no-ff" if getattr(request, "param", False) else "--ff-only"
-    git(repo, "merge", mode, "--no-edit", "ITEM-1")
+    if getattr(request, "param", False):
+        # Another landing reached origin first, so delivery builds a merge.
+        git(repo, "checkout", "--detach", "main")
+        (repo / "neighbor.txt").write_text("neighbor\n")
+        git(repo, "add", "neighbor.txt")
+        git(repo, "commit", "-m", "neighbor landing")
+        git(repo, "push", "origin", "HEAD:refs/heads/main")
+        git(repo, "checkout", "main")
     records, stamps, failures = [], [], []
     monkeypatch.setattr(completion, "github_merge_enabled", lambda *_a: False)
     monkeypatch.setattr(completion, "fast_forward_main_checkout", lambda *_a: "")
@@ -45,6 +56,19 @@ def checkout(tmp_path, monkeypatch, request):
     return repo, remote, candidate, records, stamps, failures
 
 
+def deliver(repo, candidate):
+    """Land the lane the way the engine does: push, then fast-forward main."""
+    code, output = integrate_candidate(
+        repo_root=str(repo), branch="ITEM-1", source_sha=candidate, target="main"
+    )
+    assert code == 0, output
+
+
+def merge_locally_only(repo):
+    """A local target holding the lane that the host never accepted."""
+    git(repo, "merge", "--ff-only", "--no-edit", "ITEM-1")
+
+
 def complete(repo, candidate):
     return completion.complete(
         item_id=7,
@@ -59,23 +83,45 @@ def complete(repo, candidate):
     )
 
 
-@pytest.mark.parametrize("push_ok", [False, True])
-def test_push_that_did_not_land_never_records_a_landing(checkout, monkeypatch, push_ok):
-    repo, _, candidate, records, stamps, failures = checkout
-    monkeypatch.setattr(
-        completion.git, "publish", lambda *_a: (push_ok, "push did not update remote")
-    )
+def test_a_landing_origin_lacks_never_records_a_landing(checkout):
+    repo, remote, candidate, records, stamps, failures = checkout
+    merge_locally_only(repo)
     result = complete(repo, candidate)
     assert not result.ok and not result.merge_sha
-    if push_ok:
-        assert "merge_candidate_not_landed" in result.error
-        assert "governed merge command" in result.error
-    else:
-        assert "push did not update remote" in result.error
-        assert "yoke merge item ITEM-1" in result.error
+    assert "merge_candidate_not_landed" in result.error
+    assert "governed merge command" in result.error
     assert not records and not stamps
     assert failures[0]["label"] == "merge_landing_unverified"
     assert git(repo, "rev-parse", "ITEM-1") == candidate
+    assert not reads_contains(remote, candidate)
+
+
+def reads_contains(remote, candidate):
+    from yoke_core.domain import standalone_item_merge_git as reads
+
+    return reads.is_ancestor(str(remote), candidate, "main")
+
+
+def test_a_refused_push_records_nothing_and_leaves_main_alone(checkout, monkeypatch):
+    from yoke_core.domain import standalone_item_merge as boundary
+
+    repo, remote, candidate, records, stamps, _ = checkout
+    hook = remote / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho 'main is protected: open a pull request'\nexit 1\n")
+    hook.chmod(0o755)
+    local_main = git(repo, "rev-parse", "main")
+    stub_receipts(monkeypatch)
+    monkeypatch.setattr(boundary.receipts, "record_before_landing", lambda *_a, **_k: "")
+    monkeypatch.setattr(boundary, "_run_merge_engine", integrate_candidate)
+    result = merge(repo)
+    assert not result.ok and not result.merge_sha and not result.pushed
+    assert result.error.startswith("direct_push_refused:")
+    assert "main is protected: open a pull request" in result.error
+    assert "Nothing changed locally" in result.error
+    assert "yoke merge item ITEM-1 --pr" in result.error
+    assert not records and not stamps
+    assert git(repo, "rev-parse", "main") == local_main
+    assert not reads_contains(remote, candidate)
 
 
 @pytest.mark.parametrize(
@@ -85,6 +131,7 @@ def test_normal_landing_records_the_fresh_remote_tip(checkout, monkeypatch):
     from yoke_core.domain import item_landings_close_out as landings
 
     repo, remote, candidate, records, stamps, _ = checkout
+    deliver(repo, candidate)
     target_sha = git(repo, "rev-parse", "main")
     sent = []
     monkeypatch.setattr(
@@ -135,48 +182,6 @@ def test_queue_close_out_refuses_before_any_landing_writes(checkout, monkeypatch
     assert not records and not stamps and failures
 
 
-def test_local_checkout_refusal_does_not_merge_the_lane(monkeypatch):
-    calls = []
-
-    def run(args, **_kw):
-        calls.append(args)
-        return SimpleNamespace(
-            returncode=1, stderr="main checked out elsewhere", stdout=""
-        )
-
-    parent = SimpleNamespace(_print=lambda *_a, **_kw: None, _run_git=run)
-    monkeypatch.setattr(integration, "_parent", lambda: parent)
-    ctx = MergeContext(
-        args=MergeArgs(branch="ITEM-1", target="main", standalone=True),
-        repo_root="/mapped/lane",
-    )
-    assert integration.do_local_merge(ctx) == 1
-    assert calls == [["checkout", "main"]]
-
-
-def test_checkout_mapping_to_a_relocated_lane_resolves_owning_main(
-    tmp_path, monkeypatch
-):
-    from yoke_core.domain import standalone_item_merge_checkout as checkout_resolution
-    from yoke_core.domain import worktree_preflight_repo_resolution as routing
-    from yoke_core.engines import done_transition_gates as gates
-
-    repo = make_checkout(tmp_path)
-    lane = tmp_path / "relocated-lane"
-    git(repo, "worktree", "add", str(lane), "ITEM-1")
-    monkeypatch.setattr(
-        routing,
-        "resolve_preflight_lane_target",
-        lambda **_kw: SimpleNamespace(
-            error="", repo_root=str(lane), project_slug="sample"
-        ),
-    )
-    monkeypatch.setattr(gates, "_resolve_default_branch", lambda *_a: "main")
-    monkeypatch.setattr(gates, "_get_base_branch", lambda *_a: "main")
-    resolved, target = checkout_resolution.resolve_checkout({}, "")
-    assert resolved == repo and target == "main"
-
-
 @pytest.mark.parametrize("no_changes", [False, True])
 def test_pr_cleanup_preserves_lane_without_fresh_remote_proof(
     checkout, monkeypatch, no_changes
@@ -206,18 +211,21 @@ def test_retry_cannot_converge_on_an_unpublished_local_landing(checkout, monkeyp
     from yoke_core.domain import standalone_item_merge_converge as convergence
     from yoke_core.domain.standalone_item_merge_landed import LandedLane
 
-    repo, _, candidate, records, stamps, failures = checkout
+    repo, remote, candidate, records, stamps, failures = checkout
     monkeypatch.setattr(convergence, "stale_unlanded_work", lambda **_kw: "")
-    monkeypatch.setattr(convergence.git, "publish", lambda *_a: (False, "denied"))
+    merge_locally_only(repo)
+    published = git(remote, "rev-parse", "main")
     result = convergence.converge(
         item_id=7,
         project="sample",
         repo_root=str(repo),
         lane=LandedLane(branch="ITEM-1", target="main", commit_sha=candidate),
     )
-    assert not result.ok and "denied" in result.error
-    assert "yoke merge item ITEM-1" in result.error
+    assert not result.ok and not result.pushed
+    assert "merge_candidate_not_landed" in result.error
+    assert "governed merge command" in result.error
     assert not records and not stamps and failures
+    assert git(remote, "rev-parse", "main") == published
 
 
 def test_own_landing_is_recorded_when_main_advanced_after_the_landing(
@@ -226,6 +234,7 @@ def test_own_landing_is_recorded_when_main_advanced_after_the_landing(
     from yoke_core.domain.merge_queue_batch_receipt import BatchReceipt
 
     repo, remote, candidate, records, _, _ = checkout
+    deliver(repo, candidate)
     (repo / "neighbor.txt").write_text("neighbor\n")
     git(repo, "add", "neighbor.txt")
     git(repo, "commit", "-m", "advance default branch")
@@ -260,11 +269,13 @@ def test_own_landing_is_recorded_when_main_advanced_after_the_landing(
     assert result.receipt_commit_sha == candidate
 
 
-def test_local_publication_records_own_landing_after_later_push(checkout):
+def test_direct_landing_records_own_landing_after_later_push(checkout):
     repo, _, candidate, records, stamps, _ = checkout
+    deliver(repo, candidate)
     (repo / "neighbor.txt").write_text("neighbor\n")
     git(repo, "add", "neighbor.txt")
     git(repo, "commit", "-m", "later target push")
+    git(repo, "push", "origin", "main")
     later = git(repo, "rev-parse", "main")
     result = complete(repo, candidate)
     assert result.ok and result.merge_sha == candidate
@@ -312,7 +323,7 @@ def test_delayed_pr_close_outs_do_not_share_the_last_items_merge(
     monkeypatch.setattr(queue, "repoint_to_landing_carrier", lambda *_a, **_kw: "")
     monkeypatch.setattr(queue, "stamp_merged_at", lambda *_a, **_kw: None)
     monkeypatch.setattr(queue, "fast_forward_main_checkout", lambda *_a: "")
-    for pr_num, (head, merge) in list(landings.items())[:3]:
+    for pr_num, (head, landed_merge) in list(landings.items())[:3]:
         result = queue.record_landing(
             MergeContext(
                 args=MergeArgs(branch=f"feature-{pr_num}", target="main"),
@@ -324,7 +335,7 @@ def test_delayed_pr_close_outs_do_not_share_the_last_items_merge(
             resolve_landed_head=lambda _item, head=head: (head, ""),
         )
         assert not result.ci_evidence_refusal(pr_num)
-        assert result.merge_sha == records[-1].merge_sha == merge
+        assert result.merge_sha == records[-1].merge_sha == landed_merge
         assert result.receipt_commit_sha == head
         assert result.merge_sha != final_merge
     assert len({receipt.merge_sha for receipt in records}) == 3

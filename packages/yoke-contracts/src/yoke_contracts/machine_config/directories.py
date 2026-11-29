@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-if __package__:
-    from yoke_contracts.platform_paths import POSIX_TMP
-else:
-    from _yoke_platform_paths import POSIX_TMP
+from yoke_contracts.platform_paths import POSIX_TMP
 
 import os
 import tempfile
@@ -22,10 +19,7 @@ def create_private_directory(path: str | Path) -> Path:
     selected = Path(path).expanduser()
     try:
         if os.name == "nt":
-            if __package__:
-                from yoke_contracts.windows_private_directory import create_private_directory as create_windows
-            else:
-                from _yoke_windows_private_directory import create_private_directory as create_windows
+            from yoke_contracts.windows_private_directory import create_private_directory as create_windows
             create_windows(selected)
         else:
             selected.mkdir(mode=0o700)

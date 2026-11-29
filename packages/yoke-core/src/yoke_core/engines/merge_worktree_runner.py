@@ -94,17 +94,20 @@ def run(args: MergeArgs) -> int:
 
     from yoke_core.engines.merge_worktree_landing import record_existing_landing
 
+    # With a remote, only the published target can say a lane landed: a
+    # local target holding it proves nothing the host accepted.
+    remote = has_remote(ctx.repo_root)
     already = _run_git(
         ["merge-base", "--is-ancestor", source_ref, args.target],
         cwd=ctx.repo_root,
         capture=True,
     )
-    if already.returncode == 0:
+    if not (remote and args.standalone) and already.returncode == 0:
         _print(_already_merged_message(args.branch, args.target, ctx.repo_root))
         _print(f"YOKE_REPO_ROOT={ctx.yoke_repo_root}")
         return record_existing_landing(ctx, verify.stdout.strip(), args.target)
 
-    if has_remote(ctx.repo_root):
+    if remote:
         _run_git(["fetch", "origin", args.target], cwd=ctx.repo_root, capture=True)
     already_origin = _run_git(
         ["merge-base", "--is-ancestor", source_ref, f"origin/{args.target}"],

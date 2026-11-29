@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import subprocess
 from types import SimpleNamespace
 
@@ -16,11 +15,9 @@ from yoke_contracts.owner_private_path import (
 from yoke_cli.config import github_binding_auth, machine_config_file, writer
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_cli.config import github_git_credential_file as credential_file
-from yoke_cli.config import github_git_credential_helper
 from yoke_cli.config import github_git_credential_store as credential_store
 from yoke_cli.config import github_machine_operation
 
-from runtime.api.cli.github_user_token_test_support import NOW, configured_credential
 
 
 @pytest.mark.posix_only(reason="POSIX mode bits: chmod 0775 opens the lock parent")
@@ -118,27 +115,3 @@ def test_binding_wraps_config_lock_flock_failure(tmp_path, monkeypatch):
         github_binding_auth.profile_bound_access_for_binding(tmp_path / "config.json")
     assert "machine-config lock failed" in str(caught.value)
     assert "raw flock detail" not in str(caught.value)
-
-
-def test_git_helper_turns_refresh_lock_fchmod_failure_into_safe_exit(
-    tmp_path, monkeypatch, capsys
-):
-    monkeypatch.setenv(machine_config.HOME_ENV, str(tmp_path))
-    config, _ = configured_credential(tmp_path, expires_at=NOW, access_token=None)
-    monkeypatch.setattr(
-        credential_store.credential_document.clock_contract, "utc_now", lambda: NOW
-    )
-
-    def fail_chmod(*args, **kwargs):
-        raise OSError("raw chmod detail")
-
-    monkeypatch.setattr(credential_file.os, "fchmod", fail_chmod)
-    result = github_git_credential_helper.main(
-        ["--config", str(config), "get"],
-        stdin=io.StringIO("protocol=https\nhost=github.com\n\n"),
-        stdout=io.StringIO(),
-    )
-    assert result == 1
-    error = capsys.readouterr().err
-    assert "credential unavailable" in error
-    assert "raw chmod detail" not in error

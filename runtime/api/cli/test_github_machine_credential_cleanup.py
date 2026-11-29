@@ -9,14 +9,10 @@ from runtime.api.cli.github_machine_credential_cleanup_test_support import (
 
 import json
 from pathlib import Path
-import shlex
-import sys
 
 import pytest
 
-from yoke_cli.config import github_git_credential_launcher
 from yoke_cli.config import github_git_credential_store
-from yoke_cli.config import github_git_credentials
 from yoke_cli.config import github_machine_state
 from yoke_cli.config import github_user_tokens
 from yoke_cli.config import writer
@@ -159,109 +155,3 @@ def test_cleanup_fails_closed_when_machine_config_is_unreadable(
 
     assert github_machine_state.cleanup_quarantined_credentials(config) == (0, 0)
     assert orphan.is_file()
-
-
-def _helper_command(python: Path, helper: Path, config: Path) -> str:
-    return "!" + " ".join(
-        shlex.quote(str(value)) for value in (python, helper, "--config", config)
-    )
-
-
-def test_prior_runtime_helper_requires_valid_adjacent_bundle(
-    tmp_path,
-    monkeypatch,
-) -> None:
-    config = tmp_path / "config.json"
-    site = tmp_path / "prior-site"
-    helper = github_git_credentials.install_stable_helper(site)
-    current_site = tmp_path / "current-site"
-    monkeypatch.setattr(
-        github_git_credentials,
-        "_helper_dir",
-        lambda: current_site,
-    )
-
-    assert github_git_credentials._is_yoke_helper(
-        _helper_command(Path(sys.executable), helper, config),
-        config_path=config,
-    )
-
-
-def test_active_group_writable_runtime_recognizes_prior_helper_bundle(
-    tmp_path,
-    monkeypatch,
-) -> None:
-    config = tmp_path / "config.json"
-    site = tmp_path / "prior-site"
-    helper = github_git_credentials.install_stable_helper(site)
-    active_python = tmp_path / "active-python"
-    active_python.write_text("#!/bin/sh\n", encoding="utf-8")
-    active_python.chmod(0o775)
-    monkeypatch.setattr(
-        github_git_credentials.sys,
-        "executable",
-        str(active_python),
-    )
-    monkeypatch.setattr(
-        github_git_credentials,
-        "_helper_dir",
-        lambda: tmp_path / "current-site",
-    )
-
-    assert github_git_credentials._is_yoke_helper(
-        _helper_command(active_python, helper, config),
-        config_path=config,
-    )
-
-
-@pytest.mark.posix_only(reason="POSIX chmod grants group write to the prior interpreter")
-def test_group_writable_prior_runtime_is_not_recognized(
-    tmp_path,
-    monkeypatch,
-) -> None:
-    config = tmp_path / "config.json"
-    site = tmp_path / "prior-site"
-    helper = github_git_credentials.install_stable_helper(site)
-    active_python = tmp_path / "active-python"
-    active_python.write_text("#!/bin/sh\n", encoding="utf-8")
-    active_python.chmod(0o755)
-    prior_python = tmp_path / "prior-python"
-    prior_python.write_text("#!/bin/sh\n", encoding="utf-8")
-    prior_python.chmod(0o775)
-    monkeypatch.setattr(
-        github_git_credentials.sys,
-        "executable",
-        str(active_python),
-    )
-    monkeypatch.setattr(
-        github_git_credentials,
-        "_helper_dir",
-        lambda: tmp_path / "current-site",
-    )
-
-    assert not github_git_credentials._is_yoke_helper(
-        _helper_command(prior_python, helper, config),
-        config_path=config,
-    )
-
-
-def test_marker_shaped_helper_without_bundle_is_preserved(
-    tmp_path,
-    monkeypatch,
-) -> None:
-    config = tmp_path / "config.json"
-    site = tmp_path / "lookalike-site"
-    site.mkdir()
-    helper = site / github_git_credentials.STABLE_HELPER_FILE_NAME
-    helper.write_bytes(Path(github_git_credential_launcher.__file__).read_bytes())
-    helper.chmod(0o644)
-    monkeypatch.setattr(
-        github_git_credentials,
-        "_helper_dir",
-        lambda: tmp_path / "current-site",
-    )
-
-    assert not github_git_credentials._is_yoke_helper(
-        _helper_command(Path(sys.executable), helper, config),
-        config_path=config,
-    )

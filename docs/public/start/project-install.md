@@ -42,9 +42,8 @@ it added. Refresh retires any it no longer needs, and uninstall removes
 exactly those lines. Lines you wrote yourself are never touched. Lanes start
 from Git history, so they do not receive these local files.
 
-When the checkout's remote is HTTPS on the GitHub you connected, install also
-attaches Yoke's credential helper in local Git config. It never changes the
-remote URL.
+Install never writes a credential helper into the checkout's Git config and
+never changes its remote URL.
 
 Yoke creates lanes under `.worktrees/` and adds `/.worktrees/` and
 `/.claude/settings.local.json` to the clone's Git exclude file.

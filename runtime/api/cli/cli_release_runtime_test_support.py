@@ -12,7 +12,7 @@ from yoke_cli.config import cli_release_resident
 from yoke_cli.config import cli_release_runtime as runtime
 from yoke_contracts import platform_file_lock, platform_fs
 
-MAIN = """import json, sys
+MAIN = """import sys
 def main(argv):
     if argv == ['long']:
         print('ready', flush=True)
@@ -33,8 +33,6 @@ def main(argv):
     elif argv == ['--version']:
         import release_marker
         print(release_marker.VERSION)
-    elif argv[:1] == ['github']:
-        print(json.dumps({'checked': True}))
 """
 
 

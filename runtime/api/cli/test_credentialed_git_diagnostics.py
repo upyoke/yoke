@@ -69,7 +69,7 @@ def test_an_uncredentialed_push_never_claims_a_credential_was_applied(monkeypatc
         token=None,
     )
 
-    assert "No credential was applied" in stderr
+    assert "Git used your own Git credentials" in stderr
     assert "WAS applied" not in stderr
 
 
@@ -91,7 +91,7 @@ def test_a_rejected_credential_advises_retrying_rather_than_reconnecting():
 
     line = attribution.attribution(
         attribution.CredentialDecision(
-            network=True, url=HTTPS_ORIGIN, web_url=WEB_URL, token_applied=True,
+            network=True, url=HTTPS_ORIGIN, web_url=WEB_URL, sign_in=attribution.SIGN_IN_YOKE_APP,
         )
     )
 

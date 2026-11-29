@@ -12,6 +12,7 @@ from yoke_core.domain import standalone_item_merge_terminal as terminal
 from yoke_core.domain.standalone_item_merge_landed import LandedLane
 from yoke_core.domain.merge_context import MergeArgs, MergeContext
 from yoke_core.engines.merge_worktree_recorded_source import bind_recorded_source
+from runtime.api.domain.standalone_merge_simulation_support import integrate_candidate
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -51,13 +52,15 @@ def test_stale_same_named_ref_merges_the_recorded_head(
     monkeypatch.setattr(merge_boundary.receipts, "load", lambda *_a, **_k: None)
     monkeypatch.setattr(merge_boundary.receipts, "record", lambda *_a, **_k: None)
     monkeypatch.setattr(merge_boundary, "stamp_merged_at", lambda *_a, **_kwargs: None)
-    monkeypatch.setattr(merge_boundary.git, "publish", lambda *_a: (False, ""))
 
     def merge_recorded(**kwargs):
         assert kwargs["source_sha"] == recorded
-        _git(repo, "checkout", "-q", "main")
-        _git(repo, "merge", "-q", "--no-edit", kwargs["source_sha"])
-        return 0, ""
+        # The engine rebinds the stale ref before it delivers anything.
+        context = MergeContext(
+            args=MergeArgs(branch="lane", source_sha=recorded), repo_root=str(repo)
+        )
+        assert bind_recorded_source(context, _git(repo, "rev-parse", "lane")) == ""
+        return integrate_candidate(**kwargs)
 
     monkeypatch.setattr(merge_boundary, "_run_merge_engine", merge_recorded)
 
@@ -175,15 +178,11 @@ def test_merge_keeps_the_resolved_commit_sha_as_the_tested_identity(
     monkeypatch.setattr(merge_boundary.receipts, "load", lambda *_a, **_k: None)
     monkeypatch.setattr(merge_boundary.receipts, "record", lambda *_a, **_k: None)
     monkeypatch.setattr(merge_boundary, "stamp_merged_at", lambda *_a, **_kwargs: None)
-    monkeypatch.setattr(merge_boundary.git, "publish", lambda *_a: (False, ""))
 
     def merge_folds_target_in(**kwargs):
         assert kwargs["source_sha"] == stale
         _git(repo, "merge", "-q", "--no-edit", "main")
-        _git(repo, "checkout", "-q", "main")
-        _git(repo, "merge", "-q", "--no-edit", kwargs["source_sha"])
-        _git(repo, "checkout", "-q", "lane")
-        return 0, ""
+        return integrate_candidate(**kwargs)
 
     monkeypatch.setattr(merge_boundary, "_run_merge_engine", merge_folds_target_in)
 
@@ -213,13 +212,10 @@ def test_unrecorded_head_falls_back_to_the_branch(
     monkeypatch.setattr(merge_boundary.receipts, "load", lambda *_a, **_k: None)
     monkeypatch.setattr(merge_boundary.receipts, "record", lambda *_a, **_k: None)
     monkeypatch.setattr(merge_boundary, "stamp_merged_at", lambda *_a, **_kwargs: None)
-    monkeypatch.setattr(merge_boundary.git, "publish", lambda *_a: (False, ""))
 
     def merge_derived(**kwargs):
         assert kwargs["source_sha"] == head
-        _git(repo, "checkout", "-q", "main")
-        _git(repo, "merge", "-q", "--no-edit", kwargs["source_sha"])
-        return 0, ""
+        return integrate_candidate(**kwargs)
 
     monkeypatch.setattr(merge_boundary, "_run_merge_engine", merge_derived)
 
@@ -244,7 +240,6 @@ def test_unrecorded_head_says_the_value_was_derived(
     monkeypatch.setattr(merge_boundary.receipts, "load", lambda *_a, **_k: None)
     monkeypatch.setattr(merge_boundary.receipts, "record", lambda *_a, **_k: None)
     monkeypatch.setattr(merge_boundary, "stamp_merged_at", lambda *_a, **_kwargs: None)
-    monkeypatch.setattr(merge_boundary.git, "publish", lambda *_a: (False, ""))
     monkeypatch.setattr(merge_boundary, "_run_merge_engine", lambda **_k: (0, ""))
 
     outcome = merge_boundary.merge_standalone_branch(

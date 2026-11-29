@@ -113,12 +113,10 @@ is active and verified.
 | Remove or narrow App access for an account/org | Change or uninstall **Yoke by upyoke.com** in GitHub Settings | Machine config may remain, but removed repositories make affected bindings unavailable |
 
 `yoke github disconnect` removes the selected connection's GitHub authorization,
-deletes its owned refresh credential when no other supported config owns it,
-and removes only Yoke-owned URL-scoped Git credential helpers from registered
-checkouts. It preserves ambient or user-managed Git helpers. Those helpers
-serve git commands you run yourself; Yoke's own remote operations carry the
-stored credential per command, so removing the authorization — not the helper —
-is what stops them. It does not call
+and deletes its owned refresh credential when no other supported config owns
+it. Yoke's own remote operations carry the stored credential per command, so
+removing the authorization is what stops them; checkout Git config is not
+touched. It does not call
 GitHub to revoke authorization or uninstall the App, and it does not unbind a
 project.
 
@@ -146,5 +144,5 @@ and what it does with them, see
 and key-custody operations are documented in
 [GitHub App Operations](github-app-operations.md). For how Yoke's own git
 operations authenticate — including on SSH-origin and manually cloned
-checkouts that carry no credential helper — see
+checkouts — see
 [The credentialed git environment](github-credentialed-git.md).

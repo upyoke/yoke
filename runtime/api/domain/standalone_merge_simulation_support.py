@@ -9,7 +9,9 @@ fixture names without shadowing them.
 
 from __future__ import annotations
 
+import io
 import subprocess
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
 
@@ -40,12 +42,39 @@ def merge(repo: Path, *, item_id: int = 7, branch: str = "ITEM-1"):
     )
 
 
-def integrate_candidate(**kwargs) -> tuple[int, str]:
-    """Stub the engine's integrations while retaining real landing ancestry."""
+def integrate_candidate(*, after_fetch=None, **kwargs) -> tuple[int, str]:
+    """Stub the engine's checks; land through its real direct delivery.
+
+    The engine fetches the target before it builds anything, then hands the
+    lane to :func:`deliver`, which pushes a candidate built on the fetched
+    target and moves local branches only after the host accepts it. The exit
+    code and captured stdout are what the standalone boundary reads.
+    ``after_fetch`` runs between the fetch and the push: what another landing
+    does to the host while this merge's checks run.
+    """
+    from yoke_core.domain.merge_context import MergeArgs, MergeContext
+    from yoke_core.engines.merge_worktree_direct_delivery import deliver
+
     repo = Path(kwargs["repo_root"])
-    git(repo, "checkout", kwargs["target"])
-    git(repo, "merge", "--no-edit", kwargs["source_sha"])
-    return 0, ""
+    if git(repo, "remote"):
+        git(repo, "fetch", "origin", kwargs["target"])
+    if after_fetch is not None:
+        after_fetch()
+    ctx = MergeContext(
+        args=MergeArgs(
+            branch=kwargs["branch"],
+            source_sha=kwargs["source_sha"],
+            target=kwargs["target"],
+            standalone=True,
+            resume_command=kwargs.get("resume_command", ""),
+        ),
+        repo_root=str(repo),
+        yoke_repo_root=str(repo),
+    )
+    out = io.StringIO()
+    with redirect_stdout(out), redirect_stderr(io.StringIO()):
+        code = deliver(ctx)
+    return code, out.getvalue()
 
 
 def make_checkout(tmp_path: Path) -> Path:

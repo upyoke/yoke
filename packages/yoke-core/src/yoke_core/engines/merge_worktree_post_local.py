@@ -155,19 +155,35 @@ def _remove_lane(ctx: MergeContext) -> None:
 
 
 def do_local_merge(ctx: MergeContext) -> int:
-    """Execute local merge (--local flag). Returns exit code."""
+    """Land the lane locally, or deliver it directly when standalone.
+
+    A standalone landing never merges into the local target: it pushes a
+    merge built on the fetched target and fast-forwards local branches only
+    after the host accepts it. Its boundary then proves the pushed commit's
+    checks and retires the lane, so the lane stays here.
+    """
     mw = _parent()
     _print = mw._print
     _run_git = mw._run_git
 
     _print("")
     if ctx.args.standalone:
+        from yoke_core.engines.merge_worktree_direct_delivery import deliver
+
         _print(
-            "Local Git integration — landing onto local "
-            f"{ctx.args.target}; publication and CI belong to the outer merge."
+            f"Direct delivery: landing {ctx.args.branch} on {ctx.args.target}; "
+            "local branches move only after the host accepts it."
         )
-    else:
-        _print("Local merge mode \u2014 skipping push/PR/CI pipeline.")
+        delivered = deliver(ctx)
+        if delivered:
+            return delivered
+        _ensure_snapshot_for_project(ctx)
+        _schema_refresh(ctx)
+        _print(f"Merged {ctx.args.branch} into {ctx.args.target} successfully.")
+        _print("")
+        _print(f"YOKE_REPO_ROOT={ctx.yoke_repo_root}")
+        return 0
+    _print("Local merge mode \u2014 skipping push/PR/CI pipeline.")
 
     _print(f"Merging {ctx.args.branch} into local {ctx.args.target}...")
     checkout = _run_git(["checkout", ctx.args.target], cwd=ctx.repo_root, capture=True)
@@ -193,7 +209,7 @@ def do_local_merge(ctx: MergeContext) -> int:
         _run_git(["merge", "--abort"], cwd=ctx.repo_root, capture=True)
         return 1
 
-    if not ctx.args.standalone and ctx.epic_id:
+    if ctx.epic_id:
         from yoke_core.engines.merge_worktree_landing import record_existing_landing
 
         candidate = _run_git(
@@ -220,11 +236,7 @@ def do_local_merge(ctx: MergeContext) -> int:
     # Ensure on target branch
     _ensure_target_branch(ctx)
 
-    # A standalone boundary still has to publish and observe the pushed
-    # commit's checks. It retires the lane only after that proof; red or
-    # pending checks deliberately keep the lane available for a follow-up.
-    if not ctx.args.standalone:
-        _remove_lane(ctx)
+    _remove_lane(ctx)
 
     _print("")
     _print(f"YOKE_REPO_ROOT={ctx.yoke_repo_root}")

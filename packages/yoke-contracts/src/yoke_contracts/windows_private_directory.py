@@ -81,10 +81,7 @@ def _is_private_path(
         protected = bool(control.value & _SE_DACL_PROTECTED)
         if require_protected and not protected:
             return False
-        if __package__:
-            from yoke_contracts import windows_others_unwritable_directory as access
-        else:
-            import _yoke_windows_others_unwritable_directory as access
+        from yoke_contracts import windows_others_unwritable_directory as access
 
         if not protected and not access.is_others_unwritable_directory(selected.parent):
             return False

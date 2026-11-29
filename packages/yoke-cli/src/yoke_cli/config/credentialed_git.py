@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import subprocess
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from typing import Any, Iterator, Mapping, Sequence
 
 from yoke_cli.config import credentialed_git_attribution as attribution
@@ -54,7 +54,7 @@ def run(
             resolved_env,
             decision,
         ):
-            if decision.own_credentials:
+            if decision.bounded:
                 result = _run_own_credentials(argv, cwd, resolved_env, timeout)
             else:
                 result = _run(
@@ -67,13 +67,7 @@ def run(
                 )
         if result.returncode != 0:
             result = attribution.attributed(result, decision)
-        result.credential_source = (
-            "pushed with Yoke GitHub access"
-            if decision.token_applied
-            else "pushed with your own git credentials"
-            if decision.own_credentials
-            else ""
-        )
+        result.credential_source = attribution.credential_source(decision)
         if check and result.returncode:
             raise subprocess.CalledProcessError(
                 result.returncode, argv, output=result.stdout, stderr=result.stderr
@@ -115,8 +109,12 @@ def _decided_environment(
     cwd: str | None,
     base: Mapping[str, str] | None,
 ) -> Iterator[tuple[dict[str, str], attribution.CredentialDecision]]:
-    """Carry the credential decision alongside its environment."""
-    from yoke_cli.config.project_git_environment import non_interactive_git_env
+    """Carry the one sign-in :mod:`.repository_sign_in` picks with its environment."""
+    from yoke_cli.config import repository_sign_in as sign_in
+    from yoke_cli.config.project_git_environment import (
+        git_config_env,
+        non_interactive_git_env,
+    )
 
     if not is_network_command(args):
         yield non_interactive_git_env(base), attribution.LOCAL_COMMAND
@@ -127,51 +125,51 @@ def _decided_environment(
         raise CredentialedGitError(destination.recovery())
     url = contact_url(args, cwd)
     web_url = configured_web_url()
-    if not url or not is_configured_github(url, web_url):
-        yield (
-            non_interactive_git_env(base),
-            attribution.CredentialDecision(
-                network=True, url=url or "", web_url=web_url
-            ),
-        )
+    if not url:
+        yield non_interactive_git_env(base), attribution.CredentialDecision(network=True)
         return
-    with ExitStack() as stack:
-        try:
-            env = stack.enter_context(
-                credentialed_github_env(url, web_url=web_url, base=base)
-            )
-        except CredentialedGitError:
-            from yoke_contracts.machine_config import reader as machine_config
-            from yoke_cli.config.project_git_environment import git_config_env
-
-            try:
-                github = machine_config.github_config(None)
-            except machine_config.MachineConfigError as exc:
-                raise CredentialedGitError(str(exc)) from exc
-            if github.get("authorization") is not None:
-                raise
-            yield (
-                git_config_env(
-                    ("credential.interactive=false", "core.askPass="),
-                    base=base,
-                ),
-                attribution.CredentialDecision(
-                    network=True,
-                    url=url,
-                    web_url=web_url,
-                    own_credentials=True,
-                ),
-            )
-            return
-        yield (
-            env,
-            attribution.CredentialDecision(
-                network=True,
-                url=url,
-                web_url=web_url,
-                token_applied=True,
-            ),
+    is_github = is_configured_github(url, web_url)
+    try:
+        selected = sign_in.select(
+            url,
+            is_github=is_github,
+            app_token=(lambda: stored_app_token(url, web_url)) if is_github else None,
+            api_url=sign_in.configured_api_url(),
         )
+    except sign_in.SignInUnreadable as exc:
+        raise CredentialedGitError(f"{exc}. {TRANSIENT_RECOVERY}") from exc
+    decision = attribution.CredentialDecision(
+        network=True, url=url, web_url=web_url, sign_in=selected.kind, note=selected.note,
+        bounded=selected.kind != sign_in.SIGN_IN_YOKE_APP
+        and (is_github or selected.kind != sign_in.SIGN_IN_OWN),
+    )
+    if selected.kind == sign_in.SIGN_IN_YOKE_APP:
+        with credentialed_github_env(
+            url, web_url=web_url, base=base, token=selected.token
+        ) as env:
+            yield env, decision
+        return
+    entries = ("credential.interactive=false", "core.askPass=", *selected.helper_entries())
+    yield (
+        git_config_env(entries, base=base) if decision.bounded else non_interactive_git_env(base)
+    ), decision
+
+
+def stored_app_token(url: str, web_url: str | None) -> str:
+    """The stored App user token; empty when this machine holds no authorization."""
+    from yoke_cli.config.project_git_remote_url import clean_remote_url
+    from yoke_contracts.machine_config import reader as machine_config
+
+    try:
+        return resolve_token(clean_remote_url(url, web_url=web_url))
+    except CredentialedGitError:
+        try:
+            github = machine_config.github_config(None)
+        except machine_config.MachineConfigError as exc:
+            raise CredentialedGitError(str(exc)) from exc
+        if (github or {}).get("authorization") is not None:
+            raise
+        return ""
 
 
 @contextmanager
@@ -180,6 +178,7 @@ def credentialed_github_env(
     *,
     web_url: str | None,
     base: Mapping[str, str] | None = None,
+    token: str = "",
 ) -> Iterator[dict[str, str]]:
     """Yield the isolated stored-token environment or refuse with recovery."""
     from yoke_cli.config.project_git_environment import isolated_network_git_env
@@ -187,7 +186,7 @@ def credentialed_github_env(
     from yoke_cli.config.project_git_transport import isolated_remote_config
 
     https_url = clean_remote_url(url, web_url=web_url)
-    token = resolve_token(https_url)
+    token = token or resolve_token(https_url)
     entries = (
         *isolated_remote_config(https_url, token=token, web_url=web_url),
         *_ssh_rewrite_entries(web_url),
@@ -198,6 +197,13 @@ def credentialed_github_env(
         allow_protocols="https",
     ) as env:
         yield env
+
+
+def branch_policy(repo_root: str, target: str) -> dict[str, str]:
+    """Whether ``origin``'s ``target`` takes a direct push, read with its sign-in."""
+    from yoke_cli.config.repository_branch_policy import read
+
+    return read(repo_root, target)
 
 
 def resolve_token(https_url: str) -> str:
@@ -327,6 +333,7 @@ def _run(
 
 __all__ = [
     "CredentialedGitError",
+    "branch_policy",
     "RECONNECT_RECOVERY",
     "TRANSIENT_RECOVERY",
     "REFUSAL_EXIT_CODE",
@@ -337,4 +344,5 @@ __all__ = [
     "is_configured_github",
     "resolve_token",
     "run",
+    "stored_app_token",
 ]

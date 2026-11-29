@@ -33,12 +33,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any, Mapping
 
-if __package__:
-    from yoke_cli.config import github_git_credential_document as credential_document
-    from yoke_contracts import github_app_tokens as token_contract
-else:  # pragma: no cover - copied helper always uses its immutable siblings
-    import _yoke_github_app_tokens as token_contract  # type: ignore
-    import _yoke_github_git_credential_document as credential_document  # type: ignore
+from yoke_cli.config import github_git_credential_document as credential_document
+from yoke_contracts import github_app_tokens as token_contract
 
 
 ACCESS_STATE_KEY = "cached_access"

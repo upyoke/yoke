@@ -37,7 +37,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-from yoke_contracts.runtime_ports.github_project_setup import get_github_project_setup
 from yoke_contracts.runtime_ports.cursor_permissions import get_cursor_permissions
 from yoke_contracts.filesystem_safety import (
     atomic_replace_bytes,
@@ -48,7 +47,6 @@ from yoke_contracts.project_contract.source_installed_views import refresh_sourc
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_contracts.runtime_ports.project_install_files import get_project_install_files
 
-github_project_setup = get_github_project_setup()
 apply_cursor_permissions = get_cursor_permissions().apply_cursor_permissions
 files_layer = get_project_install_files()
 MODE_COPY = files_layer.MODE_COPY
@@ -199,7 +197,6 @@ def install_source_link(
     from yoke_core.domain import project_contract
     from yoke_core.domain.install_bundle import yoke_version
 
-    git_credentials = github_project_setup.converge(repo_root, config_path=config_path)
     old_manifest = files_layer.load_manifest(repo_root) or {}
     for rel, source_rel in DEV_MATERIALIZED_FILES:
         files_layer.assert_resolved_targets_within(
@@ -252,7 +249,6 @@ def install_source_link(
     manifest_file = files_layer.write_manifest(repo_root, manifest)
     return {
         "operation": operation,
-        "git_credentials": git_credentials,
         MODE_KEY: MODE_SOURCE_LINK,
         "repo_root": str(repo_root),
         "yoke_version": manifest["yoke_version"],

@@ -15,6 +15,7 @@ from yoke_core.domain import standalone_item_merge_post_push as post_push
 from yoke_core.domain import item_merge_receipts as receipts
 from yoke_core.domain.engine_runtime_ports import get_standalone_item_merge_engine
 from yoke_core.domain.standalone_item_merge_outcome import StandaloneMergeOutcome
+from yoke_core.domain.direct_delivery import BASE_MARKER, delivery_refusal, engine_line
 
 _run_merge_engine = get_standalone_item_merge_engine().run
 
@@ -31,16 +32,9 @@ def stamp_merged_at(
 ) -> Optional[str]:
     """Record when the branch landed. Returns an error string on failure.
 
-    The landing merge commit has a time of its own, read here from the
-    checkout that just merged it. That is a fact about the landing rather
-    than the moment close-out reached this line, so it supersedes whatever
-    the item recorded: an item that lands a second time must stop reporting
-    the first landing's date, and a close-out re-entered hours later must
-    write the same answer rather than a fresher, falser one.
-
-    A landing with no readable merge commit -- a fast-forward, or a checkout
-    that cannot answer -- falls back to now and keeps any earlier answer,
-    because "now" is only ever an approximation of a landing nobody timed.
+    The landing commit's own time supersedes earlier answers, so a second
+    landing or a re-entered close-out writes the same, true date. With no
+    readable commit time it falls back to now and keeps any earlier answer.
     """
     landed_at = git.commit_time(repo_root, merge_sha) if repo_root else None
     clock = utc_now() if landed_at is None else landed_at
@@ -172,21 +166,18 @@ def merge_standalone_branch(
             local_merge=local_merge,
             resume_command=resume_command,
         )
+        base = engine_line(outcome.output, BASE_MARKER).removeprefix(BASE_MARKER)
         if (
             not outcome.error.startswith("merge_target_moved:")
             or attempt == refresh.PIN_REFRESH_ATTEMPTS
-            or not refresh.pin_only_advance(repo_root, target)
+            or not refresh.pin_only_advance(repo_root, target, since=base)
         ):
             return replace(outcome, warnings=tuple(warnings) + outcome.warnings)
         pins = git.git_out(
-            repo_root, "log", "--format=%s", f"{target}..origin/{target}"
+            repo_root, "log", "--format=%s", f"{base}..origin/{target}"
         )
-        try:
-            retained = refresh.reset_target_to_origin(repo_root, branch, target)
-        except RuntimeError as exc:
-            return replace(outcome, warnings=tuple(warnings) + (str(exc),))
         warnings.append(
-            f"Retained unpublished merge on {retained}; retrying over release pins: {pins}"
+            f"origin/{target} advanced only by release pins; rebuilding over: {pins}"
         )
         commit_sha = git.head_of(repo_root, branch)
     return outcome
@@ -286,6 +277,13 @@ def _merge_once(
             )
         else:
             if exit_code != 0:
+                refusal = delivery_refusal(output)
+                if refusal:
+                    note = receipts.record_failure(
+                        item_id, branch=branch, target=target,
+                        label=refusal.split(":", 1)[0], phase="delivery", reason=refusal,
+                    )
+                    warnings.extend([note] if note else [])
                 return StandaloneMergeOutcome(
                     ok=False,
                     exit_code=exit_code,
@@ -295,9 +293,10 @@ def _merge_once(
                     error=(
                         f"merge lock wait timed out: {output.strip()}; check the holding item’s merge, then rerun"
                         if exit_code == RECOVERABLE_MERGE_LOCK_EXIT_CODE
-                        else f"merge engine exited {exit_code}"
+                        else refusal or f"merge engine exited {exit_code}"
                     ),
                     output=output,
+                    warnings=tuple(warnings),
                 )
 
     return _complete(
