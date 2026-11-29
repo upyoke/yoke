@@ -29,6 +29,10 @@ from yoke_core.domain.backlog_session_attribution import (
     record_touched_item,
 )
 from yoke_core.domain.item_entry_surface import enforce_item_entry_allowed
+from yoke_core.domain.item_identity_conflict import (
+    identity_conflict_refusal,
+    is_item_identity_conflict,
+)
 from yoke_core.domain.item_spec_completeness import SPEC_REQUIRED_CODE
 from yoke_core.domain.item_source_actor import (
     ItemSourceActorResolutionError,
@@ -239,7 +243,7 @@ def execute_create(
             )
             return {"success": True, "item_id": next_id, "dry_run": True}
 
-        # INSERT with retry on UNIQUE constraint violation
+        # A concurrent create may take the chosen id or sequence: choose again.
         now = _now_iso()
         body = f"# {title}\n"
         max_retries = 3
@@ -300,10 +304,12 @@ def execute_create(
                 break
             except db_backend.integrity_error_types(conn) as exc:
                 conn.rollback()
-                if "UNIQUE constraint" in str(exc) and attempt < max_retries - 1:
+                if not is_item_identity_conflict(exc):
+                    raise
+                if attempt < max_retries - 1:
                     time.sleep(0.1)
                     continue
-                raise
+                return {"success": False, "error": identity_conflict_refusal(attempt)}
             except ItemPostureError as exc:
                 conn.rollback()
                 return {"success": False, "error": str(exc)}
