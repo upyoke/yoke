@@ -283,6 +283,8 @@ preserve unrelated settings, and report each write or refusal. Inventory/Doctor 
 Folder trust is separate and path-specific. The shared
 `yoke_harness.harness_setup_reconcile` owns setup orchestration: folder trust,
 Codex hook trust, posture and machine-wide hooks through existing writers.
+Codex hook trust is checked only where a project hooks file exists in the
+checkout or its main checkout; a machine-only setup has none to trust.
 Setup, project install/refresh, source launcher install and lane preparation
 call it; lane preparation scopes folder work to that lane. The relay detects
 installed-harness home changes and covers registered checkouts and Git lanes.
