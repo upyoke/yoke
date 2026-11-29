@@ -1,6 +1,12 @@
 name: native-windows-provisioning
+run-name: native-windows-provisioning [yoke-dispatch:${{ inputs.yoke_dispatch_id }}]
 on:
   workflow_dispatch:
+    inputs:
+      yoke_dispatch_id:
+        description: Yoke dispatch correlation id
+        required: false
+        default: ""
 permissions:
   contents: read
 jobs:
