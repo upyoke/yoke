@@ -86,8 +86,10 @@ Stream the existing `desktop_password` for the Windows SSH account on private
 stdin. The provisioner stores it in Windows LSA for autologon and sets the
 dedicated WSL fixture password through `sudo -n chpasswd`. It disables
 screen-saver and workstation locking for the Windows lab account and installs
-the fixed `YokeQa-ReturnToConsole` task. The task moves that account's disconnected
-RDP session back to the console. Reboot the Windows host once after provisioning.
+the fixed `YokeQa-ReturnToConsole` task. On a remote or console disconnect of
+that account, the task moves its disconnected session back to the console and
+leaves a session a viewer holds Active alone. Rerun provisioning to update the
+task on an existing lab. Reboot the Windows host once after provisioning.
 
 Update [capability tags](host-provisioning.md#register-capability-tags) when desktop sign-ins change.
 Run `yoke test-machine verify --test-machine NAME` after reboot,

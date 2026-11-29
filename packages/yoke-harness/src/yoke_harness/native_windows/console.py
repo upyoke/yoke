@@ -1,15 +1,21 @@
 """Prove the dedicated lab account owns an unlocked physical console session."""
 
+import time
+
 from yoke_contracts.test_machine_types import HostActionResult
 from yoke_harness.desktop_geometry import is_desktop_resolution
 from yoke_harness.native_windows import desktop
 from yoke_harness.native_windows.display_geometry import DEFINITION
 
 RECOVERY = (
-    "Release the lease so the next lease cold-boots and autologon signs in. "
+    "If query user on the host shows the lab account Disc, run tscon SESSION /dest:console "
+    "as administrator on the host (for example through Azure VM run-command), or release the "
+    "lease so the next lease cold-boots and autologon signs in. "
     "If autologon still fails, check the VM console and rerun Windows desktop provisioning. "
     "If an RDP viewer is connected, disconnect without signing out and retry."
 )
+RETURN_WAIT_SECONDS = 10
+RETURN_POLL_SECONDS = 2
 PROBE = r"""
 $ErrorActionPreference='Stop'
 Add-Type @'
@@ -36,7 +42,8 @@ public static class YokeConsoleProbe {
 $session=[Diagnostics.Process]::GetCurrentProcess().SessionId
 if ($session -eq 0 -or $session -ne [YokeConsoleProbe]::WTSGetActiveConsoleSessionId() -or
     !(Get-Process explorer -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session)) {
- throw 'windows_console_session_missing: release the lease so the next lease cold-boots and autologon signs in; if autologon still fails, check the VM console and rerun Windows desktop provisioning'
+ $return=if ($session -gt 0) { "as administrator on the host run tscon $session /dest:console (for example through Azure VM run-command), or " } else { '' }
+ throw "windows_console_session_missing: lab session $session is not on the console; ${return}release the lease so the next lease cold-boots and autologon signs in; if autologon still fails, check the VM console and rerun Windows desktop provisioning"
 }
 if (![YokeConsoleProbe]::InputDesktopReady()) {
  throw 'windows_console_locked: reconnect to the lab account, unlock and disconnect before retrying'
@@ -92,3 +99,17 @@ def verify_console(control, check_bridge, *, wsl=False):
     return HostActionResult(
         bridge.ok, {**bridge.evidence, "windows_console": console.evidence}, bridge.error_code
     )
+
+
+def await_console_return(control, *, sleep=time.sleep, clock=time.monotonic):
+    """Wait for YokeQa-ReturnToConsole to put the lab account back on the console.
+
+    The task runs two seconds after the viewer disconnects, so a few probes
+    within RETURN_WAIT_SECONDS separate a slow return from a stuck session.
+    """
+    deadline = clock() + RETURN_WAIT_SECONDS
+    while True:
+        console = probe_console(control)
+        if console.ok or clock() >= deadline:
+            return console
+        sleep(RETURN_POLL_SECONDS)

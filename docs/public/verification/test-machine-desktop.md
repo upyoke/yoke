@@ -115,7 +115,12 @@ as the registered `desktop_user`; a `DOMAIN\user` name is passed as FreeRDP's
 domain and user. The viewer requests a 1920×1080 desktop and reports
 `desktop_session: native` and `resolution: 1920x1080`. Signing in as the
 autologon user disconnects the console. When the viewer closes, the host's
-`YokeQa-ReturnToConsole` task returns the session to the console. Native
+`YokeQa-ReturnToConsole` task returns the session to the console, and `--view`
+checks over SSH for up to 10 seconds that it did. A session left disconnected
+refuses `windows_console_not_ready`; run `tscon SESSION /dest:console` as an
+administrator on the host (for example through Azure VM run-command), or
+release the lease so the next lease cold-boots into autologon. A failed
+screenshot on such a session reports the same refusal. Native
 provisioning registers `YokeQa-ConsoleDisplay` to set a usable adapter mode
 when the test user signs in or returns to the console. Reset also applies
 the minimum. Verify and `yoke qa mission desktop` report the interactive

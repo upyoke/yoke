@@ -219,6 +219,28 @@ def _read_timeout_receipt(text):
 
 
 def capture_desktop(control, *, focused_window=False):
+    """Capture the interactive desktop; a failed capture names the console state.
+
+    Only the failure path probes the console, so a disconnected or locked lab
+    session reports windows_console_not_ready with its recovery instead of a
+    generic capture failure.
+    """
+    captured = _capture_desktop(control, focused_window=focused_window)
+    if captured.ok or focused_window:
+        return captured
+    from yoke_harness.native_windows.console import probe_console
+
+    console = probe_console(control)
+    if console.ok:
+        return captured
+    return HostActionResult(
+        False,
+        {**console.evidence, "capture_failure": captured.error_code},
+        console.error_code,
+    )
+
+
+def _capture_desktop(control, *, focused_window=False):
     remote = control.home + r"\AppData\Local\YokeQa\desktop-" + uuid4().hex + ".png"
     script = r"""Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 $bounds=[Windows.Forms.SystemInformation]::VirtualScreen
