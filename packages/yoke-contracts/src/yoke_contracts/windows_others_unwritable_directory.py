@@ -7,10 +7,7 @@ import os
 from pathlib import Path
 import stat
 
-if __package__:
-    from yoke_contracts import windows_private_directory as private
-else:
-    import _yoke_windows_private_directory as private
+from yoke_contracts import windows_private_directory as private
 
 # File write/append, extended attributes, delete-child, attributes, DELETE,
 # WRITE_DAC, WRITE_OWNER, GENERIC_WRITE and GENERIC_ALL.

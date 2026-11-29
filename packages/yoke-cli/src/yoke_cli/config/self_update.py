@@ -4,8 +4,6 @@ Reruns the official public installer (onboarding disabled) against this
 machine's already-configured distribution origin and channel, then verifies
 the installed version. The installer creates an immutable release environment and atomically publishes
 its launcher. Running commands retain a lease on the previous environment.
-The installer repairs credential-helper references; an already-current update
-repairs them directly because it skips installation.
 """
 
 from __future__ import annotations
@@ -19,7 +17,7 @@ import subprocess
 from typing import Any, Mapping
 
 from yoke_contracts.machine_config import distribution
-from yoke_cli.config import github_repo_helper_reconnect, install_binding
+from yoke_cli.config import install_binding
 from yoke_cli.self_host import release_target
 from yoke_cli.config import project_update, relay_service_upkeep, scheduled_install
 from yoke_contracts.project_contract.install_error import ProjectInstallError
@@ -29,15 +27,6 @@ from yoke_contracts.windows_one_shot_task import OneShotRefused
 
 VERSION_PROBE_TIMEOUT_SECONDS = 30.0
 _RUN = subprocess.run
-
-# A successful reinstall carries no independent credential-helper signal:
-# the installer performed and enforced that repair itself (a failure there
-# is a non-zero installer exit, handled above as a SelfUpdateError).
-_INSTALLER_OWNED_REPAIR: dict[str, Any] = {
-    "configured": None,
-    "repaired": None,
-    "error": None,
-}
 
 
 class SelfUpdateError(RuntimeError):
@@ -53,7 +42,7 @@ class ScheduledInstallRefused(SelfUpdateError):
 def run_update(
     *, channel: str | None = None, version: str | None = None
 ) -> dict[str, Any]:
-    """Rerun the official installer for this machine, then verify and repair.
+    """Rerun the official installer for this machine, then verify it.
 
     ``version`` installs that exact release from the same origin instead of
     the channel's current one; the result then carries ``pinned: True``, and
@@ -83,20 +72,16 @@ def run_update(
 
     if target.version == old_version:
         # An already-current update skips creating a release environment.
-        # Repair credential-helper references directly on this fast path.
-        repair = github_repo_helper_reconnect.restore_missing_bundle(None)
         return _with_project_refresh(
             yoke_bin,
-            _result(old_version, old_version, target, channel_target, repair),
+            _result(old_version, old_version, target, channel_target),
         )
 
     _direction(old_version, target.version)  # refuse an unorderable pair first
     new_version = install_release(target, yoke_bin)
     return _with_project_refresh(
         yoke_bin,
-        _result(
-            old_version, new_version, target, channel_target, _INSTALLER_OWNED_REPAIR
-        ),
+        _result(old_version, new_version, target, channel_target),
     )
 
 
@@ -170,9 +155,9 @@ def install_release(
     ):
         return _install_from_desktop(target, installer_bytes, yoke_bin, env)
     if completed.returncode != 0:
-        # Covers every installer-owned failure, credential-helper repair
-        # included: the installer raises the same way a product-boundary
-        # audit failure does, so its exit code is the one signal needed.
+        # Covers every installer-owned failure: the installer raises the same
+        # way a product-boundary audit failure does, so its exit code is the
+        # one signal needed.
         diagnostic = (completed.stderr or completed.stdout or "").strip()[-2048:]
         raise SelfUpdateError(
             f"the Yoke installer failed (exit {completed.returncode}): "
@@ -249,7 +234,6 @@ def _result(
     new_version: str,
     target: release_target.ReleaseTarget,
     channel_target: release_target.ReleaseTarget,
-    repair: dict[str, Any],
 ) -> dict[str, Any]:
     return {
         "old_version": old_version,
@@ -260,10 +244,6 @@ def _result(
         "channel": target.channel,
         "channel_version": channel_target.version,
         "base_url": target.base_url,
-        "credential_helper_configured": repair.get("configured"),
-        "credential_helper_repaired": repair.get("repaired"),
-        "credential_helper_rewritten": repair.get("rewritten"),
-        "credential_helper_error": repair.get("error"),
     }
 
 

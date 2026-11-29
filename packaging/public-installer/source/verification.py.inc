@@ -84,34 +84,6 @@ class InstallerVerification:
             _verify_product_package_versions(runtime, expected_version)
 
 
-    def _repair_credential_helper(self, yoke_bin: str) -> None:
-        """Point registered checkouts at the active immutable helper bundle."""
-        argv = [yoke_bin, "github", "credential-helper", "refresh", "--json"]
-        result = self.capture_runner(argv)
-        if result.returncode != 0:
-            raise InstallError(_format_command_failure(argv, result))
-        diagnostic = (result.stderr or result.stdout or "").strip()[-2048:]
-        try:
-            payload = json.loads(result.stdout)
-        except (ValueError, TypeError):
-            payload = None
-        if not isinstance(payload, dict) or "configured" not in payload:
-            raise InstallError(
-                "credential helper repair produced no result: "
-                f"{diagnostic or 'no diagnostic output'}"
-            )
-        error = payload.get("error")
-        if error:
-            raise InstallError(f"credential helper repair failed: {error}")
-        if payload.get("repaired"):
-            print(
-                self._say(
-                    "Rebuilt the git credential helper bundle for this release."
-                ),
-                file=self.stdout,
-            )
-
-
     def _restart_running_dashboard(self, yoke_bin: str) -> None:
         argv = [yoke_bin, "ui", "restart-running", "--json"]
         try:

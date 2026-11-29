@@ -8,33 +8,21 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping
 
-if __package__:
-    from yoke_cli.config import github_git_credential_access_cache as access_cache
-    from yoke_cli.config import github_git_credential_document as credential_document
-    from yoke_cli.config import github_git_credential_file as credential_file
-    from yoke_cli.config import github_machine_operation
-    from yoke_cli.config import github_oauth_transport
-    from yoke_cli.config import github_response_safety
-    from yoke_cli.config import github_service_profile_proof
-    from yoke_cli.config.github_git_credential_ownership import (  # noqa: F401
-        claim_config_owner,
-        credential_document_from_token_response,
-        release_config_owner,
-    )
-    from yoke_contracts import github_app_tokens as token_contract, github_origin
+from yoke_cli.config import github_git_credential_access_cache as access_cache
+from yoke_cli.config import github_git_credential_document as credential_document
+from yoke_cli.config import github_git_credential_file as credential_file
+from yoke_cli.config import github_machine_operation
+from yoke_cli.config import github_oauth_transport
+from yoke_cli.config import github_response_safety
+from yoke_cli.config import github_service_profile_proof
+from yoke_cli.config.github_git_credential_ownership import (  # noqa: F401
+    claim_config_owner,
+    credential_document_from_token_response,
+    release_config_owner,
+)
+from yoke_contracts import github_app_tokens as token_contract, github_origin
 
-    _MachineOperationError = github_machine_operation.GitHubMachineOperationError
-else:  # pragma: no cover - copied helper always uses its immutable siblings
-    import _yoke_github_app_tokens as token_contract  # type: ignore
-    import _yoke_github_git_credential_access_cache as access_cache  # type: ignore
-    import _yoke_github_git_credential_document as credential_document  # type: ignore
-    import _yoke_github_git_credential_file as credential_file  # type: ignore
-    import _yoke_github_origin as github_origin  # type: ignore
-    import _yoke_github_oauth_transport as github_oauth_transport  # type: ignore
-    import _yoke_github_response_safety as github_response_safety  # type: ignore
-    import _yoke_github_service_profile_proof as github_service_profile_proof  # type: ignore
-
-    _MachineOperationError = credential_file.CredentialFileError
+_MachineOperationError = github_machine_operation.GitHubMachineOperationError
 
 CREDENTIAL_SCHEMA_VERSION = 2
 DEFAULT_GITHUB_WEB_URL = github_origin.DEFAULT_GITHUB_WEB_URL
@@ -288,14 +276,7 @@ def _locked(path: Path) -> Iterator[None]:
 @contextmanager
 def machine_operation_lock(config_path: str | Path | None) -> Iterator[None]:
     try:
-        if __package__:
-            with github_machine_operation.operation_lock(config_path):
-                yield
-            return
-        if config_path is None:
-            raise GitHubCredentialStoreError("machine config path is required")
-        target = credential_document.machine_secrets_dir() / ".github-machine-operation"
-        with credential_file.exclusive_lock(target):
+        with github_machine_operation.operation_lock(config_path):
             yield
     except (credential_file.CredentialFileError, _MachineOperationError) as exc:
         raise GitHubCredentialStoreError(str(exc)) from exc

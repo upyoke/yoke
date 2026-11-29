@@ -152,8 +152,6 @@ def render_human(report: Mapping[str, Any]) -> str:
     for hook in source_link.get("git_hooks_removed", []):
         lines.append(f"  Removed retired Git hook: {hook}")
     lines.extend(f"  Warning: {warning}" for warning in source_link.get("warnings", []))
-    if (credentials := source_link.get("git_credentials")) is not None:
-        lines.append(f"  GitHub sign-in: {json.dumps(credentials)}")
     editable = report.get("editable_install")
     if editable is not None:
         if editable.get("ok"):

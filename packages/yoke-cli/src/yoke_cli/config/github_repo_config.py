@@ -1,4 +1,4 @@
-"""Bounded, transactional repo-local Git config operations for Yoke helpers."""
+"""Bounded, transactional repo-local Git config operations."""
 
 from __future__ import annotations
 
@@ -41,38 +41,6 @@ def values(root: Path, key: str) -> list[str]:
     return result.stdout.splitlines()
 
 
-def helper_keys(root: Path) -> list[str]:
-    result = _run(
-        root,
-        "config",
-        "--local",
-        "--name-only",
-        "--get-regexp",
-        r"^credential\..*\.helper$",
-    )
-    if result.returncode not in (0, 1):
-        raise GitHubRepoConfigError("repo-local helper config could not be read")
-    return list(dict.fromkeys(result.stdout.splitlines()))
-
-
-def matching_remote_urls(root: Path) -> list[str]:
-    result = _run(
-        root,
-        "config",
-        "--local",
-        "--get-regexp",
-        r"^remote\..*\.url$",
-    )
-    if result.returncode not in (0, 1):
-        raise GitHubRepoConfigError("repo-local remote config could not be read")
-    urls: list[str] = []
-    for line in result.stdout.splitlines():
-        _key, separator, raw_url = line.partition(" ")
-        if separator:
-            urls.append(raw_url)
-    return urls
-
-
 def replace_values(
     root: Path,
     key: str,
@@ -85,34 +53,34 @@ def replace_values(
     with _repo_lock(root):
         if values(root, key) != expected:
             raise GitHubRepoConfigError(
-                "repo-local helper config changed during maintenance"
+                "repo-local Git config changed during maintenance"
             )
         try:
             _write_values(root, key, replacement)
             if values(root, key) != replacement:
                 raise GitHubRepoConfigError(
-                    "repo-local helper config did not match the requested chain"
+                    "repo-local Git config did not match the requested values"
                 )
         except (OSError, GitHubRepoConfigError) as exc:
             try:
                 _write_values(root, key, expected)
             except (OSError, GitHubRepoConfigError) as rollback_exc:
                 raise GitHubRepoConfigError(
-                    "repo-local helper config write and rollback both failed"
+                    "repo-local Git config write and rollback both failed"
                 ) from rollback_exc
             raise GitHubRepoConfigError(
-                "repo-local helper config could not be updated"
+                "repo-local Git config could not be updated"
             ) from exc
 
 
 def _write_values(root: Path, key: str, selected: list[str]) -> None:
     unset = _run(root, "config", "--local", "--unset-all", key)
     if unset.returncode not in (0, 5):
-        raise GitHubRepoConfigError("repo-local helper config could not be reset")
+        raise GitHubRepoConfigError("repo-local Git config could not be reset")
     for value in selected:
         added = _run(root, "config", "--local", "--add", key, value)
         if added.returncode != 0:
-            raise GitHubRepoConfigError("repo-local helper config could not be written")
+            raise GitHubRepoConfigError("repo-local Git config could not be written")
 
 
 def _run(root: Path, *args: str):
@@ -140,19 +108,19 @@ def _repo_lock(root: Path) -> Iterator[None]:
         info = directory.lstat()
         if not stat.S_ISDIR(info.st_mode) or directory.is_symlink():
             raise GitHubRepoConfigError("checkout Git directory is unsafe")
-        path = directory / "yoke-helper-config.lock"
+        path = directory / "yoke-repo-config.lock"
         descriptor = os.open(
             path,
             os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0),
             0o600,
         )
     except OSError as exc:
-        raise GitHubRepoConfigError("checkout helper lock is unavailable") from exc
+        raise GitHubRepoConfigError("checkout Git config lock is unavailable") from exc
     locked = False
     try:
         opened = os.fstat(descriptor)
         if not stat.S_ISREG(opened.st_mode):
-            raise GitHubRepoConfigError("checkout helper lock is unsafe")
+            raise GitHubRepoConfigError("checkout Git config lock is unsafe")
         if os.name != "nt":
             # Windows has no fchmod before Python 3.13; the lock sits in .git.
             os.fchmod(descriptor, 0o600)
@@ -171,9 +139,7 @@ __all__ = [
     "GitHubRepoConfigError",
     "REPO_CONFIG_OUTPUT_MAX_BYTES",
     "REPO_CONFIG_TIMEOUT_SECONDS",
-    "helper_keys",
     "is_repository",
-    "matching_remote_urls",
     "replace_values",
     "values",
 ]

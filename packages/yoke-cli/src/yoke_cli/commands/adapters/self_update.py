@@ -63,23 +63,15 @@ def update(args: List[str]) -> int:
         else:
             print(f"yoke update: {exc}")
         return 1
-    credential_error = result["credential_helper_error"]
-    relay_failed = relay_service_upkeep.failed(result.get("relay_services") or [])
-    failed = bool(credential_error or relay_failed)
+    failed = bool(relay_service_upkeep.failed(result.get("relay_services") or []))
     if parsed.json_mode:
         print(json.dumps({"ok": not failed, **result}))
         return 1 if failed else 0
     print(_summary(result))
     if result.get("project_refresh", {}).get("status") == "refreshed":
         print("Refreshed the current checkout’s installed Yoke operating layer.")
-    if result["credential_helper_repaired"]:
-        print("Rebuilt the git credential helper bundle for this release.")
-    for root in result.get("credential_helper_rewritten") or []:
-        print(f"Pointed {root} at the current git credential helper.")
     for line in relay_service_upkeep.summary_lines(result.get("relay_services") or []):
         print(line)
-    if credential_error:
-        print(f"warning: git credential helper repair failed: {credential_error}")
     return 1 if failed else 0
 
 

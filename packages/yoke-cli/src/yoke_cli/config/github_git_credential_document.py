@@ -8,14 +8,9 @@ from pathlib import Path
 import re
 from typing import Any, Mapping
 
-if __package__:
-    from yoke_contracts import github_app_tokens as token_contract
-    from yoke_contracts import timestamps as clock_contract
-    from yoke_cli.config import github_git_credential_file as credential_file
-else:  # pragma: no cover - copied helper uses its immutable siblings
-    import _yoke_github_app_tokens as token_contract  # type: ignore
-    import _yoke_timestamps as clock_contract  # type: ignore
-    import _yoke_github_git_credential_file as credential_file  # type: ignore
+from yoke_contracts import github_app_tokens as token_contract
+from yoke_contracts import timestamps as clock_contract
+from yoke_cli.config import github_git_credential_file as credential_file
 
 
 _CREDENTIAL_ID = re.compile(r"[0-9a-f]{32}")

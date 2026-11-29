@@ -9,10 +9,7 @@ import tempfile
 import time
 from typing import Callable, TypeVar
 
-if __package__:
-    from yoke_contracts import windows_private_directory
-else:
-    import _yoke_windows_private_directory as windows_private_directory
+from yoke_contracts import windows_private_directory
 
 # Windows refuses to open, replace or delete a file while another handle holds
 # it without delete sharing, or while a replaced file is still delete-pending,

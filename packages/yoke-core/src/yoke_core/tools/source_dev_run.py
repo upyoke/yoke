@@ -116,7 +116,7 @@ def run(
         return 1
     try:
         with isolated_machine_home(
-            dict(os.environ), allow_real=allow_real_machine_home, git_root=root
+            dict(os.environ), allow_real=allow_real_machine_home
         ) as env:
             result = _run_bound(args, root, env)
             return result or source_validation_binding.persist(args, env)

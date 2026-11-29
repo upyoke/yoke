@@ -140,10 +140,9 @@ class Installer(InstallerVerification, InstallerResolution):
         installed_version = self._smoke_yoke(yoke_bin)
         display = _display_version(installed_version)
         # Readiness comes only after every required check passes: a
-        # product-boundary or credential-helper repair failure must never
-        # print a "ready" screen before raising.
+        # product-boundary failure must never print a "ready" screen before
+        # raising.
         self._product_boundary_audit(expected_version=version, yoke_bin=yoke_bin)
-        self._repair_credential_helper(yoke_bin)
         self._record_distribution(yoke_bin)
         self._prove_hook_evaluator(yoke_bin)
         self._restart_running_dashboard(yoke_bin)

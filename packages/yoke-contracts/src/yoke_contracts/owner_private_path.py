@@ -8,13 +8,8 @@ import stat
 import tempfile
 from typing import Iterable, Iterator
 
-if __package__:
-    from yoke_contracts import windows_private_directory, windows_others_unwritable_directory
-    from yoke_contracts.filesystem_safety import retry_sharing_violations
-else:
-    import _yoke_windows_private_directory as windows_private_directory
-    import _yoke_windows_others_unwritable_directory as windows_others_unwritable_directory
-    from _yoke_filesystem_safety import retry_sharing_violations
+from yoke_contracts import windows_private_directory, windows_others_unwritable_directory
+from yoke_contracts.filesystem_safety import retry_sharing_violations
 
 _WINDOWS_PERMISSIONS = os.name == "nt"
 

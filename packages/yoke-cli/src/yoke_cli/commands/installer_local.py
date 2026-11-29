@@ -28,10 +28,6 @@ from yoke_cli.commands.adapters.aws import (
     aws_exec,
     aws_preflight,
 )
-from yoke_cli.commands.adapters.github_credential_helper import (
-    GITHUB_CREDENTIAL_HELPER_REFRESH_USAGE,
-    github_credential_helper_refresh,
-)
 from yoke_cli.commands.adapters.self_update import UPDATE_USAGE, update
 from yoke_cli.commands.adapters.machine_uninstall import UNINSTALL_USAGE, uninstall
 from yoke_cli.commands.adapters import settings
@@ -79,7 +75,6 @@ TOOL_SHAPED_SUBCOMMANDS: Dict[Tuple[str, ...], AdapterFn] = {
     ("github", "connect"): github_connect,
     ("github", "disconnect"): github_disconnect,
     ("github", "status"): github_status,
-    ("github", "credential-helper", "refresh"): github_credential_helper_refresh,
     ("dev", "setup"): dev_setup,
     ("dev", "run"): source_dev_run,
     ("dev", "ruff-changed"): ruff_changed,
@@ -112,7 +107,6 @@ TOOL_SHAPED_USAGE: Dict[str, str] = {
     "yoke github connect": "yoke github connect [--replace] [--add-installation] [--config PATH] [--json]",
     "yoke github disconnect": "yoke github disconnect [--config PATH] [--json]",
     "yoke github status": "yoke github status [--offline] [--json]",
-    "yoke github credential-helper refresh": GITHUB_CREDENTIAL_HELPER_REFRESH_USAGE,
     "yoke dev setup": "yoke dev setup [CHECKOUT]",
     "yoke dev run": "yoke dev run -- <command>",
     "yoke dev ruff-changed": (

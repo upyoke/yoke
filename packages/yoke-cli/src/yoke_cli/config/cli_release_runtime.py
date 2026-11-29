@@ -6,7 +6,6 @@ Pointer files and shims select current; leases retain running releases.
 from __future__ import annotations
 
 from contextlib import contextmanager, ExitStack
-import json
 import os
 from pathlib import Path
 import shlex
@@ -33,7 +32,7 @@ else:
 
 INSTALL_ROOT = None
 RECOVERY = "rerun the public installer or yoke update to repair the CLI"
-PROBES = (["--version"], ["--help"], "github credential-helper refresh --check-only --json".split())
+PROBES = (["--version"], ["--help"])
 WAIT_NOTICE = "Waiting by design: CLI publication lock; checking every 50ms; gives up after 30 seconds."
 BUSY = "cli_publication_busy: let the active update finish, then retry"
 RESTART = f"{RECOVERY}, then run yoke hook resident restart from your own terminal; read this evaluator log"
@@ -220,13 +219,6 @@ def _probe(generation: Path, version: str) -> None:
             )
         if arguments == ["--version"] and result.stdout.strip() != version:
             raise RuntimeError("cli_candidate_version_mismatch: wrong version")
-        if arguments[0] == "github":
-            receipt = json.loads(result.stdout)
-            failed = not isinstance(receipt, dict) or receipt.get("error")
-            if failed or receipt.get("checked") is not True:
-                raise RuntimeError(
-                    f"cli_candidate_helper_check_failed: no successful credential-helper check; {RECOVERY}"
-                )
 
 def activate(root: Path, generation: Path, bin_dir: Path, version: str) -> None:
     root = root.resolve()
