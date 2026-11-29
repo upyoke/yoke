@@ -81,7 +81,8 @@ desktop session:
 
 Keep WSL and VirtualMachinePlatform disabled on this fixture.
 
-Agents finish setup and navigation; Ben types his own harness/GitHub passwords. Before goldens,
+Agents finish setup and navigation; Ben types his own harness passwords, and
+`gh` and `glab` sign in as the test accounts ([lab CLI sign-ins](#lab-cli-sign-ins)). Before goldens,
 prove real CLI requests and visible signed-in desktop apps; installs/versions
 alone do not prove readiness. Follow [native browser identities](windows-browser-identities.md).
 
@@ -126,6 +127,20 @@ Sign into GitHub in the native browser when required by the case. Close complete
 auth tabs, retain each signed-in app, and run a small real request through each
 CLI before sealing goldens. Record the visible app and request outcome without
 credentials; versions and login-status commands alone are insufficient.
+
+### Lab CLI sign-ins
+
+Install `gh` ([Windows](https://github.com/cli/cli#windows)) and `glab`
+([installation](https://gitlab.com/gitlab-org/cli#installation)) from their
+vendors as the standard user. In that user's PowerShell, sign in each profile in
+the [lab identity table](browser-identities.md#lab-identities), setting
+`$env:GH_CONFIG_DIR` or `$env:GLAB_CONFIG_DIR` for the reviewer and approving
+each `gh` device code in a browser identity already signed in as that GitHub
+account ([native Windows browser identities](windows-browser-identities.md)).
+`gh` keeps its token in Credential Manager here, so after
+`yoke test-machine golden-capture --test-machine NAME` prove it survives:
+reset, then `gh auth status` and `glab auth status` for both profiles. Never
+print or read tokens.
 
 The canonical golden checks also require **Claude bypass accepted**, separately
 from login. In an empty QA folder under this dedicated user's profile, the

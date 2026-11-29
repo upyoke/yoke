@@ -16,4 +16,7 @@ permission modes, typing codes into wizards and approving machine-connect or
 device codes in an already signed-in browser or with `yoke machines approve`.
 The operator is needed only to enter their own password or credential, such as
 a Google or GitHub password.
+Steering signs `gh` and `glab` in as the [lab identities](browser-identities.md#lab-identities)
+and recaptures the golden; the operator only enters a test-account password
+when a browser check has expired, and pastes each GitLab token once.
 Machine passwords are entered only by product code from stored secrets, never typed by hand.

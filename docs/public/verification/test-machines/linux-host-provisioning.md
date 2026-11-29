@@ -227,6 +227,19 @@ so the identity store `~/.yoke-browser-identities` is flushed; reset keeps that
 store live, never an older golden copy. Require separate reset and browser
 sign-in proof in the [baseline procedure](linux-baseline-recovery.md).
 
+### Lab CLI sign-ins
+
+Install `gh` from [GitHub's Linux packages](https://github.com/cli/cli/blob/trunk/docs/install_linux.md)
+and `glab` from [GitLab's installation guide](https://gitlab.com/gitlab-org/cli#installation),
+so both run as the test user. Sign in each profile in the
+[lab identity table](browser-identities.md#lab-identities) from the test
+user's terminal, approving each `gh` device code in a browser identity
+already signed in as that GitHub account ([Linux browser identities](linux-browser-identities.md)).
+`~/.config/gh*` and `glab`'s config are inside the golden. Then run
+`yoke test-machine golden-capture --test-machine NAME`, reset, and prove
+`gh auth status` and `glab auth status` for both profiles. Never print or
+read tokens.
+
 ## 4. Durable desktop and unattended sessions
 
 For desktop coverage, the executing product operation runs this stdlib-only

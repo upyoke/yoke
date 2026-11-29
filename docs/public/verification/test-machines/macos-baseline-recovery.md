@@ -68,6 +68,19 @@ never carried forward implicitly. Native output and Keychain contents stay on
 the host. Extra probes name absolute argv and optional
 `expect_output_contains`; use macOS's guaranteed `/bin/test` for file checks.
 
+### Lab CLI sign-ins
+
+With `gh` and `glab` installed ([section 6](macos-host-provisioning.md#6-tools-and-harnesses)),
+sign in each profile in the [lab identity table](browser-identities.md#lab-identities)
+from the test user's GUI Terminal. Approve each `gh` device code in a browser
+identity already signed in as that GitHub account
+([macOS sign-in procedure](browser-identities.md#macos-sign-in-procedure));
+GitLab takes the pasted token. `gh` keeps its token in the login Keychain,
+which stays live outside the golden; `glab` keeps its token in its config
+inside the golden. Then run `yoke test-machine golden-capture --test-machine NAME`
+(section 9), reset, and prove `gh auth status` and `glab auth status` for both
+profiles. Never print or read tokens.
+
 ## 9. Save a clean home
 
 Keep signed-in vendor state but remove Yoke/uv state through the registered
