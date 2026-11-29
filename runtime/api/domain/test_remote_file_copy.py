@@ -188,18 +188,17 @@ def test_deadline_holds_until_the_reader_exits(tmp_path, monkeypatch):
 
 
 @pytest.mark.posix_only(reason="runs /bin/sh to emulate an SSH file stream")
-def test_timeout_names_a_go_ahead_the_reader_never_took(tmp_path, monkeypatch):
-    # The reader reports, then closes its stdin and goes quiet.
+def test_timeout_names_reader_input_that_never_arrived(tmp_path, monkeypatch):
+    # The reader closes its stdin and goes quiet before taking its input.
     monkeypatch.setattr(remote_file_copy, "COPY_TIMEOUT_SECONDS", 1)
     with pytest.raises(HostCopyRefused) as caught:
         stream_remote_file(
-            _local("echo '{}'; exec 0<&-; sleep 5"), tmp_path / "out.bin",
+            _local("exec 0<&-; sleep 5"), tmp_path / "out.bin",
             path="/remote/file", max_bytes=MAX_BYTES,
-            refused_root="/tmp/yoke-qa-mission", stdin_payload=b"",
-            preflight=lambda report: b"go" * 70000,
+            refused_root="/tmp/yoke-qa-mission", stdin_payload=b"in" * 70000,
         )
     assert caught.value.code == "host_copy_timed_out"
-    assert "go-ahead write failed (BrokenPipeError" in str(caught.value)
+    assert "reader input write failed (BrokenPipeError" in str(caught.value)
 
 
 def test_unusable_destination_is_refused_before_connecting(tmp_path):

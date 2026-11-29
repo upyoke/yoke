@@ -172,12 +172,10 @@ def _decode_into(stream, sink, *, path: str, max_bytes: int, received=None) -> i
 def _send(process, payload: bytes | None, *, last: bool = False) -> str | None:
     """Write ``payload`` to the reader; ``last`` then closes its stdin.
 
-    A reader's stdin must close as soon as it has its last input: some SSH
-    clients (portable OpenSSH, as on macOS or in Git for Windows) keep the
-    session open until stdin ends, so the stream never reaches its end.
-    Returns None once every step succeeded, or the step that failed and its
-    error, so a stage names what really happened. A reader that already
-    exited still reports through its exit status.
+    Stdin closes once the reader has its last input: portable OpenSSH (macOS,
+    Git for Windows) keeps a session open until stdin ends. Returns None, or
+    the step that failed and its error, so a stage names what happened; a
+    reader that already exited still reports through its exit status.
     """
     if process.stdin is None:
         return None
@@ -195,8 +193,12 @@ def _send(process, payload: bytes | None, *, last: bool = False) -> str | None:
     return None
 
 
-def _preflight(process, preflight: Callable[[dict], bytes], stage: list) -> bool:
-    """Send the go-ahead for a report ``preflight`` accepts; False without one."""
+def _preflight(process, preflight: Callable[[dict], None], stage: list) -> bool:
+    """Check the reader's report with ``preflight``; False without a report.
+
+    The reader already holds all its input, so stdin closes here: some SSH
+    clients end a session only once its stdin ends.
+    """
     line = process.stdout.readline(_REPORT_BYTES)
     stage.append("host report read")
     try:
@@ -205,8 +207,9 @@ def _preflight(process, preflight: Callable[[dict], bytes], stage: list) -> bool
         return False
     if not isinstance(report, dict):
         return False
-    failure = _send(process, preflight(report), last=True)
-    stage.append(f"go-ahead {failure}" if failure else "go-ahead sent and stdin closed")
+    preflight(report)
+    failure = _send(process, None, last=True)
+    stage.append(f"report accepted; stdin close {failure}" if failure else "report accepted")
     return True
 
 
@@ -219,17 +222,18 @@ def stream_remote_file(
     refused_root: str,
     secret_values: tuple[str, ...] = (),
     stdin_payload: bytes | None = None,
-    preflight: Callable[[dict], bytes] | None = None,
+    preflight: Callable[[dict], None] | None = None,
 ) -> int:
     """Run a reader argv and write the decoded bytes to ``destination``.
 
     The bytes land in a temporary file beside the destination, which replaces
     the destination only after the whole file arrived. Returns the byte count.
 
-    ``stdin_payload`` is written to the reader first. With ``preflight``, the
-    reader's first stdout line is a JSON report on the file it opened;
-    ``preflight`` refuses by raising, or returns the bytes that tell the
-    reader to stream that same open file.
+    ``stdin_payload`` is the reader's whole input, written before anything
+    is read back. With ``preflight``, the reader's first stdout line is a
+    JSON report on the file it opened and checked, followed by that file's
+    stream; ``preflight`` refuses the report by raising, and no byte of the
+    stream is accepted before it passes.
     """
     destination = Path(destination)
     if not destination.parent.is_dir():
