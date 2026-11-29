@@ -147,17 +147,19 @@ def _hooks(path: Path, source: Path, *, apply: bool) -> tuple[bool, str]:
     return result.hooks_fire, result.summary()
 
 
-def _no_project_hooks(path: Path, source: Path) -> bool:
-    """True only when lstat confirms both hook files absent: nothing to trust."""
-    for checkout in {path, source}:
-        try:
-            (checkout / ".codex/hooks.json").lstat()
-        except FileNotFoundError:
-            continue
-        except OSError:
-            pass
-        return False  # present, dangling or unreadable: keep validating
-    return True
+def _no_project_hooks(path: Path) -> bool:
+    """True only when lstat confirms this checkout's hooks file absent.
+
+    A lane without the file runs machine-wide hooks only, so it has no project
+    trust to mirror; its main checkout is validated as its own target.
+    """
+    try:
+        (path / ".codex/hooks.json").lstat()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        pass
+    return False  # present, dangling or unreadable: keep validating
 
 
 def _machine_hooks(harness: str) -> tuple[bool, str]:
@@ -282,7 +284,7 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
                     apply,
                 )
             )
-            if harness == "codex" and not _no_project_hooks(target, source):
+            if harness == "codex" and not _no_project_hooks(target):
                 rows.append(
                     _facet(
                         target,
