@@ -27,6 +27,7 @@ class HarnessSetupReconcile(Protocol):
     dataclass: Any
     ensure_global_skill: Any
     ensure_machine_hooks: Any
+    ensure_skill_and_agents: Any
     global_skill_ready: Any
     grant_folder_trust: Any
     inspect_harness_setup: Callable[..., Any]
@@ -43,6 +44,7 @@ class HarnessSetupReconcile(Protocol):
     reconcile_harness_setup: Callable[..., Any]
     registered_worktree_paths: Any
     retrust_recovery: Any
+    skill_and_agents_ready: Any
     tomllib: Any
 
 

@@ -12,6 +12,7 @@ from yoke_cli.config import (
     onboard_machine_registry,
     onboard_project,
     onboard_reuse_feedback,
+    onboard_skill_agents,
 )
 from yoke_cli.project_install import hook_trust_report
 from yoke_contracts.machine_config.schema import POSTGRES_TRANSPORTS
@@ -58,6 +59,7 @@ def render_human(report: Dict[str, Any]) -> str:
     registry_lines = onboard_machine_registry.summary_lines(
         report.get("machine_registry")
     ) + onboard_global_skill.summary_lines(report.get("global_skill"))
+    registry_lines += onboard_skill_agents.summary_lines(report.get("skill_agents"))
     registry_lines += onboard_hook_resident.summary_lines(
         report.get("hook_evaluator")
     )

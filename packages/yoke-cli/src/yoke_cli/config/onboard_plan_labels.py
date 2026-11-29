@@ -9,6 +9,7 @@ from yoke_contracts import harness_machine_hooks, harness_unattended_posture
 from yoke_contracts import hosting_posture
 from yoke_cli.config import onboard_github_copy
 from yoke_cli.config import onboard_global_skill
+from yoke_cli.config import onboard_skill_agents
 from yoke_cli.config import onboard_hook_resident
 from yoke_cli.config import onboard_machine_registry
 from yoke_cli.config import onboard_project
@@ -105,6 +106,11 @@ def friendly_line(action: str, target: str, project_name: str = "") -> str:
         return (
             f"Install the yoke-global skill at {target} for sessions outside a "
             "project (Claude Code gets its own copy in ~/.claude/skills)"
+        )
+    if action == onboard_skill_agents.INSTALL_ACTION:
+        return (
+            f"Install the yoke skill at {target} and Yoke's named agents in each "
+            "harness's agents folder (Claude Code gets its own skill copy)"
         )
     if action == onboard_hook_resident.RESTART_ACTION:
         return "Start the hook evaluator so the first harness session answers fast"

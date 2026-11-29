@@ -11,6 +11,7 @@ from yoke_contracts import hosting_posture
 from yoke_cli.config import onboard_project
 from yoke_cli.config import onboard_machine_setup
 from yoke_cli.config import onboard_global_skill
+from yoke_cli.config import onboard_skill_agents
 from yoke_cli.config import onboard_hook_resident
 from yoke_cli.config import onboard_machine_registry
 from yoke_cli.config import onboard_machine_reuse
@@ -116,6 +117,8 @@ def build_plan(
         )
     if not reuse.get(onboard_machine_reuse.GLOBAL_SKILL):
         steps.extend(onboard_global_skill.plan_steps())
+    if not reuse.get(onboard_machine_reuse.SKILL_AGENTS):
+        steps.extend(onboard_skill_agents.plan_steps())
     steps.extend(onboard_hook_resident.plan_steps())
     if project_mode == PROJECT_MODE_MACHINE_ONLY:
         steps.append({"action": "stop-before-project-or-github", "target": mode})

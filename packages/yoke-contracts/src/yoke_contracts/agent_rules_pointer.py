@@ -39,30 +39,40 @@ CURSOR_SANDBOX_READ_CHANNEL = "sandbox_read_allowlist"
 CLAUDE_PERSONAL_RULES_FILE = "rules/yoke.md"
 
 
-def _packaged_rules() -> Optional[Path]:
+def _packaged_tree() -> Optional[Path]:
     try:
         spec = importlib_util.find_spec(PACKAGED_TREE_PACKAGE)
     except (ImportError, ValueError):
         return None
     locations = list(spec.submodule_search_locations or []) if spec else []
     for location in locations:
-        candidate = Path(location) / RULES_RELATIVE_PATH
-        if candidate.is_file():
-            return candidate
+        if (Path(location) / RULES_RELATIVE_PATH).is_file():
+            return Path(location)
     return None
+
+
+def shipped_tree_root() -> Optional[Path]:
+    """The install-bundle tree this engine ships, or ``None`` when absent.
+
+    A declared ``YOKE_SERVER_TREE_ROOT``, else the source checkout this code
+    runs from, else the tree a built yoke-core wheel packaged. A root counts
+    only while it holds the rules file.
+    """
+    declared = os.environ.get(TREE_ROOT_ENV, "").strip()
+    if declared:
+        root = Path(declared)
+    else:
+        checkout = source_checkout_root(__file__)
+        root = checkout if checkout is not None else _packaged_tree()
+    if root is None or not (root / RULES_RELATIVE_PATH).is_file():
+        return None
+    return root
 
 
 def shipped_rules_path() -> Optional[Path]:
     """The absolute rules file this engine ships, or ``None`` when absent."""
-    declared = os.environ.get(TREE_ROOT_ENV, "").strip()
-    if declared:
-        candidate = Path(declared) / RULES_RELATIVE_PATH
-        return candidate if candidate.is_file() else None
-    checkout = source_checkout_root(__file__)
-    if checkout is not None:
-        candidate = checkout / RULES_RELATIVE_PATH
-        return candidate if candidate.is_file() else None
-    return _packaged_rules()
+    root = shipped_tree_root()
+    return root / RULES_RELATIVE_PATH if root is not None else None
 
 
 def rules_pointer_line(path: Path) -> str:
@@ -94,4 +104,5 @@ __all__ = [
     "claude_personal_rules_text",
     "rules_pointer_line",
     "shipped_rules_path",
+    "shipped_tree_root",
 ]

@@ -19,6 +19,7 @@ from yoke_cli.config import onboard_hook_resident
 from yoke_cli.config import onboard_machine_registry
 from yoke_cli.config.onboard_terminal import RICH_GLYPHS, glyphs
 from yoke_cli.config import onboard_session_relay
+from yoke_cli.config import onboard_skill_agents
 from yoke_cli.config.onboard_wizard_plan_review import (
     _CORE_ACTIONS,
     _MACHINE_ACTIONS,
@@ -223,6 +224,7 @@ def apply_success_body_from_report(
             report.get("machine_registry")
         )
         + onboard_global_skill.summary_lines(report.get("global_skill"))
+        + onboard_skill_agents.summary_lines(report.get("skill_agents"))
         + onboard_hook_resident.summary_lines(report.get("hook_evaluator")),
         board_art_written=board_art_written,
     )

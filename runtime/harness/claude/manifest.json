@@ -204,6 +204,17 @@
     "verified_on_surface": "",
     "evidence": "Copy placement not yet observed live. Observed 2026-11-27 (QA artifact 59365): claude-cli 2.1.332 over native Windows SSH did not list yoke-global through the earlier ~/.claude/skills junction, which Redirection Guard refused to traverse."
   },
+  "personal_agents": {
+    "source": "yoke_contracts.harness_personal_agents.HARNESS_PERSONAL_AGENTS",
+    "agents_dir": "~/.claude/agents",
+    "bundle_source": "runtime/harness/claude/agents",
+    "suffix": ".md",
+    "format": "markdown",
+    "skill": "yoke",
+    "dispatch": "supported",
+    "verified_on_surface": "claude-desktop",
+    "evidence": "Observed 2026-11-24 (runs 73288, 73306): a personal named agent dispatched as a Claude Desktop child on macOS and kept its agent_type and agent_id on child hooks."
+  },
   "turn_record": {
     "source": "yoke_contracts.harness_turn_record_capability.HARNESS_TURN_RECORD_CAPABILITIES",
     "turn_record": "none",

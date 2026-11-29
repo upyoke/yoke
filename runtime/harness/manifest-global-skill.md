@@ -2,11 +2,11 @@
 
 The `global_skill` object of [`manifest.json`](manifest-schema.md) is rendered
 from `yoke_contracts.harness_global_skill.HARNESS_GLOBAL_SKILLS`. It says where
-the harness discovers the user-level `yoke-global` skill: the one Yoke skill
-that is not a per-project copy. A session opened outside every Yoke project
-uses it to check the machine, pick or add a project and name the folder where
-a new session does the work. Its name differs from the project `yoke` skill,
-so it never shadows one.
+the harness discovers the user-level `yoke-global` skill. A session opened
+outside every Yoke project uses it to check the machine, pick or add a project
+and name the folder where a new session does the work. Its name differs from
+the full `yoke` skill, so it never shadows one. The full skill installs in the
+same placement; see [Personal agents](manifest-personal-agents.md).
 
 The skill lives once, in `~/.agents/skills/yoke-global`. `yoke setup` and
 project install or refresh install it for every harness whose home folder

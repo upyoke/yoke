@@ -258,8 +258,23 @@ modes and preserves unrelated settings. `HC-harness-unattended-posture`
 requires those unattended modes; a command allow entry does not satisfy it.
 Repair with `yoke doctor run --only harness-setup --fix`.
 
-Full Yoke skills stay per-project. The one user-level skill is `yoke-global`,
-for a session opened outside every Yoke project: it checks the machine, picks
+The full `yoke` skill and the named agents (`yoke-engineer`, `yoke-tester` and
+the other roles) install once per machine from the Yoke package, so `/yoke`
+and named agents work in a checkout with no Yoke files. The skill goes to the
+same places as `yoke-global` below (`~/.agents/skills/yoke`, plus a real-folder
+copy in `~/.claude/skills/yoke`). Each harness gets its agents in `agents/`
+under its home: `~/.claude/agents`, `$CODEX_HOME/agents` (default
+`~/.codex/agents`) and `~/.cursor/agents`. Each agent carries the rules
+pointer, and its doc and reference paths point into the installed package.
+Setup, `yoke doctor run --only harness-setup --fix` and every session start
+keep them current, so a release update reaches them at the next session.
+Cursor CLI does not dispatch personal named agents; each manifest's
+`personal_agents` field records that. `yoke uninstall` removes them; a path
+Yoke did not write refuses as `skill_agents_path_not_owned`, with the same
+recovery as below.
+
+The other user-level skill is `yoke-global`, for a session opened outside
+every Yoke project: it checks the machine, picks
 or adds the project and names the folder where a new session does the work.
 Its startup orientation names the skill as the next action. Setup places it
 in `~/.agents/skills/yoke-global`, which Codex and Cursor read natively,

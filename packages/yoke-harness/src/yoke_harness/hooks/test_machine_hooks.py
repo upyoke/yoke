@@ -216,3 +216,15 @@ def test_current_entries_are_never_reformatted_or_reordered(tmp_path):
     assert result.outcome == "unchanged"
     assert path.read_text() == text
     assert [r.outcome for r in inspect_machine_hooks(env)] == ["installed"]
+
+
+def test_session_start_installs_skill_and_agents_and_other_hooks_do_not(tmp_path):
+    claude = tmp_path / "harness-home" / ".claude"  # the conftest-isolated home
+    claude.mkdir(parents=True)
+
+    ensure_machine_hooks_for_executor("claude-code", hook="Stop")
+    assert not (claude / "agents").exists()
+
+    ensure_machine_hooks_for_executor("claude-code", hook="SessionStart")
+    assert (claude / "agents" / "yoke-engineer.md").is_file()
+    assert (claude / "skills" / "yoke" / "SKILL.md").is_file()
