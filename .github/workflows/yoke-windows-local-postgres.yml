@@ -9,6 +9,7 @@ on:
       - '**/universe_archive_output.py'
       - '**/universe_import_cli.py'
       - '**/test_postgres_windows.py'
+      - '**/test_postgres_windows_job_breakaway.py'
       - 'runtime/api/tools/verify_windows_local_postgres.py'
       - '.github/workflows/yoke-windows-local-postgres.yml'
 permissions:
@@ -57,6 +58,7 @@ jobs:
         run: >-
           uv run --frozen python -m pytest --noconftest -p runtime.os_scope_markers -q
           runtime/api/domain/test_postgres_windows.py
+          runtime/api/domain/test_postgres_windows_job_breakaway.py
           runtime/api/domain/test_universe_archive_output_windows.py
           runtime/api/cli/test_yoke_universe_ui_daemon.py
           runtime/api/cli/test_yoke_universe_ui_daemon_windows.py
