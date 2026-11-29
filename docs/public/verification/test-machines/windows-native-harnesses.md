@@ -81,7 +81,8 @@ desktop session:
 
 Keep WSL and VirtualMachinePlatform disabled on this fixture.
 
-Agents finish setup and navigation; Ben types his own harness/GitHub passwords. Before goldens,
+Agents finish setup and navigation; Ben types his own harness passwords, and
+`gh` and `glab` sign in as the test accounts ([lab CLI sign-ins](#lab-cli-sign-ins)). Before goldens,
 prove real CLI requests and visible signed-in desktop apps; installs/versions
 alone do not prove readiness. Follow [native browser identities](windows-browser-identities.md).
 
@@ -126,6 +127,20 @@ Sign into GitHub in the native browser when required by the case. Close complete
 auth tabs, retain each signed-in app, and run a small real request through each
 CLI before sealing goldens. Record the visible app and request outcome without
 credentials; versions and login-status commands alone are insufficient.
+
+### Lab CLI sign-ins
+
+Install `gh` ([Windows](https://github.com/cli/cli#windows)) and `glab`
+([installation](https://gitlab.com/gitlab-org/cli#installation)) from their
+vendors as the standard user. In that user's PowerShell, sign in each profile in
+the [lab identity table](browser-identities.md#lab-identities), setting
+`$env:GH_CONFIG_DIR` or `$env:GLAB_CONFIG_DIR` for the reviewer and approving
+each `gh` device code in a browser identity already signed in as that GitHub
+account ([native Windows browser identities](windows-browser-identities.md)).
+`gh` keeps its token in Credential Manager here, so after
+`yoke test-machine golden-capture --test-machine NAME` prove it survives:
+reset, then `gh auth status` and `glab auth status` for both profiles. Never
+print or read tokens.
 
 The canonical golden checks also require **Claude bypass accepted**, separately
 from login. In an empty QA folder under this dedicated user's profile, the
@@ -282,20 +297,6 @@ the next lease cold-boots and autologon signs in), `windows_window_not_found`,
 (`desktop_input_option_unused`), never ignored. Other operating systems refuse
 `desktop_input_unsupported_os`: drive macOS apps with `--gui-session`
 osascript, and Linux apps with `--gui-session` xdotool.
-
-## Host commands and copies
-
-`yoke qa mission host-command` argv starts the named executable directly,
-without a shell, so a bare `yoke` does not find the installed `yoke.cmd` shim
-and refuses `windows_process_start_failed`. Pass the shim by its full path:
-`-- %USERPROFILE%\.local\bin\yoke.cmd --version`, with the test user's
-profile folder written out.
-
-`yoke qa mission host-copy` names the macOS and Linux refusals, plus
-`host_copy_path_has_link` for a link, junction or hard link, and
-`host_copy_file_locked` for a file held against readers (copy it to a temporary
-folder first). Checks use the opened file's real path, so live logs copy and an
-8.3 short name such as `YOKEQA~1` cannot reach the scratch.
 
 ## Tray startup and autologon
 

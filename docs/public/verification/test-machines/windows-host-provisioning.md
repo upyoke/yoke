@@ -226,6 +226,19 @@ plus extras, never implicitly carrying an old sidecar forward. Read the
 capture command's served `--help`. Harness output stays on the host.
 macOS Keychain checks do not apply to WSL.
 
+### Lab CLI sign-ins
+
+Inside WSL, install `gh` from [GitHub's Linux packages](https://github.com/cli/cli/blob/trunk/docs/install_linux.md)
+and `glab` from [GitLab's installation guide](https://gitlab.com/gitlab-org/cli#installation),
+so both run as the Linux test user. Sign in each profile in the
+[lab identity table](browser-identities.md#lab-identities) from the WSL
+terminal, approving each `gh` device code in a browser identity already
+signed in as that GitHub account ([WSL browser identities](windows-wsl-browser-identities.md)).
+`~/.config/gh*` and `glab`'s config are inside the golden. After section 7's
+`yoke test-machine golden-capture --test-machine NAME` and reset, prove
+`gh auth status` and `glab auth status` for both profiles. Never print or
+read tokens.
+
 ## 6. Windows desktop and browser coverage
 
 Complete [WSL desktop provisioning](windows-desktop-provisioning.md) before

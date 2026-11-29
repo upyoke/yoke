@@ -29,6 +29,46 @@ data stays on the host. Use the saved human session for native harness login.
 Tests use agent captures; human viewing serves only a requested, announced
 personal sign-in handoff, never a test acceptance check.
 
+## Lab identities
+
+Every lab carries these identities. This table is the single source; other
+setup pages link here.
+
+| Layer | Identity | Where | Used for |
+|---|---|---|---|
+| Yoke | `operator` (testy@upyoke.com) | every lab, default | all ordinary walks |
+| Yoke | `admin` (ben@upyoke.com) | only when a check names it | admin-only checks |
+| GitHub `gh` | `yoke-trial-dev` (developer, not org admin) | default config | the developer the walk acts as |
+| GitHub `gh` | `yoke-trial-reviewer` | `GH_CONFIG_DIR=~/.config/gh-reviewer` | approving as a second person |
+| GitLab `glab` | `yoke-trial-dev` (group Owner), token | default config | the developer the walk acts as, and the token-only route |
+| GitLab `glab` | `yoke-trial-reviewer` (Developer), token | `GLAB_CONFIG_DIR=~/.config/glab-reviewer` | approving as a second person |
+
+On native Windows the reviewer paths are `$env:USERPROFILE\.config\gh-reviewer`
+and `$env:USERPROFILE\.config\glab-reviewer`.
+
+`gh` signs in by device flow, once per profile, as the test user:
+`gh auth login --hostname github.com --git-protocol https --web`, with
+`GH_CONFIG_DIR` set for the reviewer. Approve the printed code at
+`https://github.com/login/device` in a browser identity already signed in as
+that GitHub account; if it has expired, sign it in again with
+`yoke browser authorize --identity NAME`.
+
+GitLab uses token logins only: `glab auth login --hostname gitlab.com --stdin`,
+with `GLAB_CONFIG_DIR` set for the reviewer. Browser logins rotate their
+refresh token on use and go stale in a restored golden. The operator pastes
+each token once into the test user's terminal.
+
+Prove each profile with `gh auth status` and `glab auth status` (reviewer
+variables set for the second profile). Never print or read a token: no
+`--show-token`, no reading config or credential files.
+
+Every lab's setup guide installs both CLIs, signs in, captures the golden and
+proves the sign-ins survive a reset: [macOS](macos-baseline-recovery.md#lab-cli-sign-ins),
+[Linux](linux-host-provisioning.md#lab-cli-sign-ins),
+[Windows/WSL2](windows-host-provisioning.md#lab-cli-sign-ins) and
+[native Windows](windows-native-harnesses.md#lab-cli-sign-ins). Steering does
+these sign-ins; see [setup responsibilities](setup-responsibilities.md).
+
 ## Machine sign-in and approval
 
 On macOS, Linux and WSL a test machine's identity profiles are its only saved

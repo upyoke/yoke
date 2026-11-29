@@ -55,21 +55,55 @@ fixture approval as the setup pass; they do not grant permission elsewhere.
 
 ## Embedded helper and AppArmor
 
-If a harmless native sandbox command fails with a `bwrap` user-namespace or
-loopback permission denial, inspect the kernel audit before changing policy.
+Ubuntu24.04 restricts unprivileged user namespaces by default. Keep
+`kernel.apparmor_restrict_unprivileged_userns=1`. If a harmless command in the
+Codex session opened through the desktop fails before execution with
+`bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted` or another
+`bwrap` user-namespace denial, inspect fresh kernel audit events as
+administrator before changing policy:
+
+```text
+sudo journalctl -k --since '10 minutes ago' --no-pager -g 'apparmor.*(bwrap|userns|codex)'
+```
+
+Read the bwrap executable path from the denied userns/capability event.
 Codex can run an embedded helper under
 `~/.codex/packages/app-server-daemon/releases/BUILD/codex-resources/bwrap`;
-an npm frontend can use its package's embedded helper instead. The frontend
-version or a system `bwrap` path does not identify the executed helper.
+an npm frontend can use its package's embedded helper instead. PATH, the
+frontend version or a system `bwrap` path does not identify the executed
+helper. Install bubblewrap only if the actual required helper is missing.
 
 For an operator-approved fixture repair, preserve the existing AppArmor file
 and add an attachment only for the exact executable named by the audit.
-Retain older exact attachments needed by other installed builds. The fixture
-attachment uses `flags=(unconfined)` with `userns,`; keep
-`kernel.apparmor_restrict_unprivileged_userns=1`. Reload the named policy with
-`sudo apparmor_parser -r /etc/apparmor.d/codex-bwrap`, then repeat the same
-harmless command in the same native session. Do not use a wildcard attachment
-or a global user-namespace relaxation as a substitute.
+Retain older exact attachments needed by other installed builds. For an
+app-server helper, `/etc/apparmor.d/codex-bwrap` holds:
+
+```text
+abi <abi/4.0>,
+include <tunables/global>
+profile codex_bwrap "/home/user/.codex/packages/app-server-daemon/releases/INSTALLED_RELEASE/codex-resources/bwrap" flags=(unconfined) {
+  userns,
+  include if exists <local/codex-bwrap>
+}
+```
+
+Replace the entire quoted path with the actual audited absolute executable;
+`/home/user` and INSTALLED_RELEASE are placeholders, never a copied version.
+Load with `sudo apparmor_parser -r /etc/apparmor.d/codex-bwrap`, then check:
+
+```text
+sysctl kernel.apparmor_restrict_unprivileged_userns
+sudo aa-status
+```
+
+Require the global sysctl still 1 and `codex_bwrap` loaded. In the same
+desktop-opened Codex session, request a harmless normal sandboxed pwd/printf
+command. Require actual exit code 0 and output, then inspect fresh audit
+events for renewed namespace/capability denial. Do not escalate the probe,
+change Codex permissions, use a wildcard attachment, disable the global
+sysctl, reset the host, or accept model text as execution proof. Re-audit the
+helper path after Codex updates. A new denial or unavailable helper is a
+provisioning blocker; stop and report it.
 
 Record the audited path, before/after policy and real rerun result without
 credentials. Preserve signed-in profiles; the machine's declared starting
