@@ -46,13 +46,14 @@ def review_events(
     """
     where = current.describe()
     rerun = f"rerun `{command}`"
+    rerun_first = f"Rerun `{command}`"
     events: list[ReviewEvent] = []
     if current.state == MERGED and (previous is None or previous.state != MERGED):
         events.append(ReviewEvent(
             f"merged:{current.number}:{current.merge_sha}", MERGED_ON_HOST,
             f"Review: {where} for {public_ref} was merged on the host"
             + (f" as {current.merge_sha[:12]}" if current.merge_sha else "")
-            + f". {rerun.capitalize()} to prove the landing and close the item out.",
+            + f". {rerun_first} to prove the landing and close the item out.",
         ))
         return events
     if current.state == CLOSED and (previous is None or previous.state != CLOSED):
@@ -86,7 +87,7 @@ def review_events(
         events.append(ReviewEvent(
             f"approved:{current.number}:{current.head_sha}", APPROVED,
             f"Review: {where} for {public_ref} is approved at "
-            f"{current.head_sha[:12]}. {rerun.capitalize()} to merge it once its "
+            f"{current.head_sha[:12]}. {rerun_first} to merge it once its "
             "required checks pass.",
         ))
     if previous is not None and current.comments > previous.comments:
