@@ -110,13 +110,21 @@ lane and claims held, and names what it waits on:
 - `review_changes_requested`: change the lane, commit, and rerun to submit
   the new commit;
 - `review_maintainer_must_merge`: the request is ready but your sign-in may
-  not merge it; rerun after a maintainer merges it.
+  not merge it; rerun after a maintainer merges it;
+- `review_head_pending`: the host does not show the commit just pushed as the
+  request's head yet; rerun in a minute.
+
+An approval counts only from someone who may approve on the host, and a
+change request from any of them holds the merge even where the branch
+requires no review. A later comment does not hide an approval.
 
 Rerun the same command to continue. While the lane head is still the
-submitted commit, the rerun resumes the same request without rebuilding the
-lane, so an approval is not lost; it brings the target in again only when the
+submitted commit, the rerun resumes the request Yoke recorded without
+rebuilding the lane (a request opened by hand is reused only after the
+integration and tests run), so an approval is not lost; it brings the target in again only when the
 host says the request is behind or conflicts. These refuse with nothing
 merged: `review_head_moved` (the request's head is not the submitted commit),
+`review_merge_refused` (the host would not merge it yet, in its own words),
 `review_request_closed`, `review_checks_failed`, and `review_sign_in_expired`
 (sign in again with `gh auth login`, `glab auth login` or
 `yoke github connect`).
@@ -127,6 +135,12 @@ on a fresh fetch. A rerun after close-out closes once.
 
 GitLab ties approvals to the request rather than a commit, so Yoke counts an
 approval only when it was given after GitLab recorded the submitted commit.
+A merged-results pipeline counts as the submitted commit's checks.
+
+A project that declares the merge queue lands lanes only through it. The
+queue entry waits until an approval covers the lane head whenever the branch
+requires review, even if GitHub kept an earlier approval across a push, and
+a lane already approved at its head is not rebuilt before it enters.
 `yoke status` and Doctor's `repository-review-access` check report whether
 your tool is installed, signed in and can read the project.
 

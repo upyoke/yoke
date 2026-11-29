@@ -27,7 +27,10 @@ def review_wait(ctx: MergeContext, pr_num: str, lane_head: str) -> tuple[str, st
             f"read, so it was not queued: {exc}"
         )
     always = always_send_to_review(ctx.repo_root or "")
-    if not (always or request.review_required or request.changes_requested):
+    # A branch rule counts even when GitHub already says APPROVED: an approval
+    # it keeps across a push is not an approval of the commit being queued.
+    if not (always or request.review_rule or request.review_required
+            or request.changes_requested):
         return "", ""
     where = request.describe()
     if request.changes_requested:

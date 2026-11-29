@@ -100,7 +100,7 @@ pull = {"number": int(number), "url": "https://github.com/anthropics/yoke/pull/"
         "reviewDecision": {"approved": "APPROVED", "unapproved": "REVIEW_REQUIRED",
                            "changes_requested": "CHANGES_REQUESTED"}[review],
         "mergeCommit": {"oid": sha("refs/heads/main")} if state == "merged" else None,
-        "latestReviews": {"nodes": reviews},
+        "latestOpinionatedReviews": {"nodes": reviews},
         "commits": {"nodes": [{"commit": {"statusCheckRollup": {
             "contexts": {"nodes": [check]}}}}]}}
 nodes = [{"number": int(number)}] if state == "open" else []

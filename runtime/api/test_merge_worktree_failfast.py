@@ -120,11 +120,23 @@ class TestReviewLanding:
     def test_merge_not_allowed_waits_for_a_maintainer(self, rest_env) -> None:
         env, fake_dir = rest_env
         rest_fakes.write_happy_path(
-            fake_dir, branch=_branch(), origin_path=str(env.origin), merge_status=405,
+            fake_dir, branch=_branch(), origin_path=str(env.origin), merge_status=403,
         )
         result = _run(rest_env)
         assert result.exit_code == 9
         assert "review_maintainer_must_merge:" in result.stdout
+
+    def test_a_request_the_host_will_not_merge_yet_refuses_in_its_words(self, rest_env) -> None:
+        env, fake_dir = rest_env
+        rest_fakes.write_happy_path(
+            fake_dir, branch=_branch(), origin_path=str(env.origin), merge_status=405,
+        )
+        before = _git(env.origin, "rev-parse", "main").stdout.strip()
+        result = _run(rest_env)
+        assert result.exit_code == 1
+        assert "review_merge_refused:" in result.stdout
+        assert "review_maintainer_must_merge" not in result.stdout
+        assert _git(env.origin, "rev-parse", "main").stdout.strip() == before
 
     def test_open_request_is_reused_not_reopened(self, rest_env) -> None:
         env, fake_dir = rest_env

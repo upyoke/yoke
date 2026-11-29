@@ -54,6 +54,9 @@ class MergeContext:
     # The commit a review landing put on the target (merge, squash or
     # rebase), as the host reported it and a fresh fetch proved it.
     review_landed_sha: str = ""
+    #: A queue lane whose open request already carries an approval of the lane
+    #: head: the target is not merged in again, which would lose the approval.
+    keep_approved_head: bool = False
 
     # File classification patterns.
     doc_files: list[str] = field(

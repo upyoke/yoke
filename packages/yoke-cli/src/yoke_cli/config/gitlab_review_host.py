@@ -44,8 +44,9 @@ from yoke_contracts.timestamps import InvalidInstant, parse_instant
 
 _PIPELINE_PENDING = frozenset({
     "created", "waiting_for_resource", "preparing", "pending", "running", "scheduled",
+    "manual",
 })
-_PIPELINE_FAILED = frozenset({"failed", "canceled"})
+_PIPELINE_FAILED = frozenset({"failed", "canceled", "canceling"})
 _WAITING_STATUSES = frozenset({"checking", "unchecked", "mergeable", "approvals_syncing"})
 _APPROVED_NOTE = "approved this merge request"
 
@@ -164,7 +165,9 @@ class GitLabReviewHost:
         checks, failed = CHECKS_NONE, ()
         if isinstance(pipeline, dict) and pipeline:
             ran = str(pipeline.get("status") or "")
-            if pipeline.get("sha") != head or ran in _PIPELINE_PENDING:
+            # A merged-results pipeline runs on GitLab's own merge commit.
+            merged_result = pipeline.get("ref") == f"refs/merge-requests/{detail['iid']}/merge"
+            if (pipeline.get("sha") != head and not merged_result) or ran in _PIPELINE_PENDING:
                 checks = CHECKS_PENDING
             elif ran in _PIPELINE_FAILED:
                 checks, failed = CHECKS_FAILED, (f"pipeline {pipeline.get('id')}={ran}",)
@@ -188,6 +191,8 @@ class GitLabReviewHost:
             draft=bool(detail.get("draft") or detail.get("work_in_progress")),
             approved_head=approved,
             review_required=status == "not_approved",
+            review_rule=status == "not_approved"
+            or int((approvals or {}).get("approvals_required") or 0) > 0,
             changes_requested=("a reviewer",) if status == "requested_changes" else (),
             checks=checks,
             failed_checks=failed,
@@ -206,7 +211,8 @@ class GitLabReviewHost:
         status, answer = self._call(
             "PUT", f"{self._base(number)}/merge", {"sha": head_sha, "squash": squash}
         )
-        message = str((answer or {}).get("message") if isinstance(answer, dict) else answer)
+        said = answer if isinstance(answer, dict) else {}
+        message = str(said.get("merge_error") or said.get("message") or answer or "")
         if status == 200 and isinstance(answer, dict) and answer.get("state") == "merged":
             return MergeAnswer(
                 MERGE_DONE, "",
@@ -214,8 +220,9 @@ class GitLabReviewHost:
             )
         if status == 409:
             return MergeAnswer(MERGE_HEAD_MOVED, message)
-        if status in (403, 405):
+        if status == 403:
             return MergeAnswer(MERGE_NOT_ALLOWED, message or f"HTTP {status}")
+        # 405 is GitLab's word for not mergeable yet (approvals, draft, threads).
         return MergeAnswer(MERGE_REFUSED, f"HTTP {status}: {message}")
 
 

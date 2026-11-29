@@ -53,6 +53,8 @@ class ReviewRequest:
     ``can_merge`` is ``False`` when this sign-in may not merge it (a
     maintainer must), ``None`` when the host does not say before trying.
     ``blocker`` is the host's own word for what still holds it, if any.
+    ``review_rule`` is true when the target's own rules require a review,
+    whether or not one is still owed.
     """
 
     provider: str
@@ -65,6 +67,7 @@ class ReviewRequest:
     draft: bool = False
     approved_head: bool = False
     review_required: bool = False
+    review_rule: bool = False
     changes_requested: tuple[str, ...] = field(default=())
     checks: str = CHECKS_NONE
     failed_checks: tuple[str, ...] = field(default=())

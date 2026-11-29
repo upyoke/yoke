@@ -222,8 +222,8 @@ def run(args: MergeArgs) -> int:
                 exit_code = resumed
                 return exit_code
 
-        # Pre-merge main integration
-        integration_result = _pre_merge_integration(ctx)
+        # Pre-merge main integration; the queue's merge group tests a kept head.
+        integration_result = None if ctx.keep_approved_head else _pre_merge_integration(ctx)
         if integration_result:
             exit_code = integration_result[0]
             return exit_code

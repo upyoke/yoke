@@ -17,6 +17,7 @@ from yoke_contracts.review_request import (
     MERGE_DONE,
     MERGE_HEAD_MOVED,
     MERGE_NOT_ALLOWED,
+    MERGE_REFUSED,
     OPEN,
     ReviewHostError,
 )
@@ -95,6 +96,10 @@ def test_no_approver_or_an_unmet_rule_is_not_approved():
         ({"head_pipeline": {"id": 9, "status": "success", "sha": "d" * 40}}, CHECKS_PENDING),
         ({"head_pipeline": {"id": 9, "status": "failed", "sha": HEAD}}, CHECKS_FAILED),
         ({"detailed_merge_status": "ci_still_running"}, CHECKS_PENDING),
+        ({"head_pipeline": {"id": 9, "status": "success", "sha": "e" * 40,
+                            "ref": "refs/merge-requests/3/merge"}}, CHECKS_PASSED),
+        ({"head_pipeline": {"id": 9, "status": "manual", "sha": HEAD}}, CHECKS_PENDING),
+        ({"head_pipeline": {"id": 9, "status": "canceling", "sha": HEAD}}, CHECKS_FAILED),
     ],
 )
 def test_the_head_pipeline_gates_the_merge(changes, check):
@@ -110,6 +115,20 @@ def test_maintainer_must_merge_changes_requested_rebase_and_squash():
     assert held.blocker == "discussions_not_resolved"
 
 
+def test_a_project_approval_rule_is_a_review_rule():
+    glab = Glab()
+    glab.answers[("GET", f"{BASE}/3/approvals")] = (200, {
+        "approvals_required": 1, "approved_by": [{"user": {"username": "rev"}}]})
+    assert _host(glab).read("3").review_rule
+    assert not _host(Glab()).read("3").review_rule
+
+
+def test_a_refused_merge_says_why_in_gitlab_words():
+    glab = Glab(answers={("PUT", f"{BASE}/3/merge"): (
+        200, {"state": "opened", "merge_error": "Pipeline must succeed"})})
+    assert "Pipeline must succeed" in _host(glab).merge("3", HEAD, squash=False).message
+
+
 def test_a_squash_merged_request_reports_its_landed_commit():
     merged = _host(Glab(_detail(state="merged", squash_commit_sha=SQUASH))).read("3")
     assert merged.state == MERGED and merged.merge_sha == SQUASH
@@ -120,7 +139,8 @@ def test_a_squash_merged_request_reports_its_landed_commit():
     [
         (200, {"state": "merged", "squash_commit_sha": SQUASH}, MERGE_DONE),
         (409, {"message": "SHA does not match HEAD of source branch"}, MERGE_HEAD_MOVED),
-        (405, {"message": "405 Method Not Allowed"}, MERGE_NOT_ALLOWED),
+        (403, {"message": "403 Forbidden"}, MERGE_NOT_ALLOWED),
+        (405, {"message": "405 Method Not Allowed"}, MERGE_REFUSED),
     ],
 )
 def test_the_merge_names_the_submitted_commit_and_never_auto_merges(status, body, expected):

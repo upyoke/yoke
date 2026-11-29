@@ -104,12 +104,16 @@ def call(
 ) -> tuple[int, Any]:
     """One API request; ``path`` is relative (``repos/...``, ``graphql``)."""
     argv = [tool, "api", "--hostname", host, "--include", "-X", method, path]
+    # Only a request with a body reads stdin; one without keeps the runner's
+    # detached default rather than inheriting the caller's.
+    sent: dict[str, Any] = {}
     if body is not None:
-        argv += ["--input", "-"]
+        argv += ["--input", "-", "-H", "Content-Type: application/json"]
+        sent["input"] = json.dumps(body)
     try:
         result = runner(
             argv,
-            input=None if body is None else json.dumps(body),
+            **sent,
             capture_output=True,
             text=True,
             timeout=API_TIMEOUT_SECONDS,

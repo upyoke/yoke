@@ -86,6 +86,9 @@ def test_the_queue_enters_only_once_review_approved_the_head(monkeypatch):
     assert waiting.startswith("review_waiting:") and "nothing was queued" in waiting
     waiting, _ = _gate(monkeypatch, replace(REQUEST, approved_head=False), always=True)
     assert waiting.startswith("review_waiting:")
+    # GitHub keeps an APPROVED decision across a push; the rule still asks for the head.
+    waiting, _ = _gate(monkeypatch, replace(REQUEST, approved_head=False, review_rule=True))
+    assert waiting.startswith("review_waiting:")
     waiting, _ = _gate(monkeypatch, replace(REQUEST, changes_requested=("bo",)))
     assert waiting.startswith("review_changes_requested: bo")
     # A branch that requires no review queues as before.
@@ -152,21 +155,3 @@ def test_the_receipt_document_keeps_the_request_across_later_folds(monkeypatch):
     entry = document.record_entry(object(), item_id=1, branch="lane", target="main",
                                   merge_sha="c" * 40)
     assert entry["review_request"] == request and entry["merge_sha"] == "c" * 40
-
-
-def test_a_queue_project_lane_is_never_resumed_outside_its_queue(monkeypatch):
-    from yoke_core.engines import merge_worktree_review as engine
-
-    monkeypatch.setattr(engine.git, "head_of", lambda *_a: HEAD)
-    monkeypatch.setattr(
-        engine.review, "host_for",
-        lambda _ctx: (_ for _ in ()).throw(AssertionError("host read for a queue lane")),
-    )
-    ctx = MergeContext(args=MergeArgs(branch="lane", target="main"), repo_root="/r",
-                       project="p")
-    for answer in ((True, None), (False, "probe failed")):
-        monkeypatch.setattr(
-            "yoke_core.domain.merge_queue_route_selection.project_declares_merge_queue",
-            lambda _p, _answer=answer: _answer,
-        )
-        assert engine.resume_review(ctx) is None

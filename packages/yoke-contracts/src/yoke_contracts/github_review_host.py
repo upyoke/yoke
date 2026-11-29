@@ -50,7 +50,8 @@ class GitHubApi(Protocol):
 _PULL_FIELDS = """
       number url state isDraft headRefName headRefOid baseRefName
       mergeStateStatus reviewDecision mergeCommit { oid }
-      latestReviews(last: 100) { nodes { state author { login } commit { oid } } }
+      latestOpinionatedReviews(last: 100, writersOnly: true) {
+        nodes { state author { login } commit { oid } } }
       commits(last: 1) { nodes { commit { statusCheckRollup { contexts(last: 100) { nodes {
         __typename
         ... on CheckRun { name status conclusion isRequired(pullRequestNumber: $number) }
@@ -119,8 +120,10 @@ def parse_pull_request(
             "the sign-in can read the repository, then retry.",
         )
     head = str(pull.get("headRefOid") or "")
-    reviews = [node for node in ((pull.get("latestReviews") or {}).get("nodes") or [])
-               if isinstance(node, dict)]
+    # Each writer's latest approval or change request: a later comment does
+    # not hide an approval, and a reviewer who cannot approve is not counted.
+    opinions = (pull.get("latestOpinionatedReviews") or {}).get("nodes") or []
+    reviews = [node for node in opinions if isinstance(node, dict)]
     approved = any(
         node.get("state") == "APPROVED"
         and str((node.get("commit") or {}).get("oid") or "") == head
@@ -148,7 +151,9 @@ def parse_pull_request(
         draft=bool(pull.get("isDraft")),
         approved_head=approved,
         review_required=pull.get("reviewDecision") == "REVIEW_REQUIRED",
-        changes_requested=changes if pull.get("reviewDecision") == "CHANGES_REQUESTED" else (),
+        # GitHub reports no decision when the branch requires no review.
+        review_rule=pull.get("reviewDecision") is not None,
+        changes_requested=changes,
         checks=checks,
         failed_checks=failed,
         behind=merge_state == "BEHIND",
@@ -246,8 +251,9 @@ class GitHubReviewHost:
             return MergeAnswer(MERGE_DONE, message, str(answer.get("sha") or ""))
         if status == 409:
             return MergeAnswer(MERGE_HEAD_MOVED, message)
-        if status in (403, 405):
+        if status == 403:
             return MergeAnswer(MERGE_NOT_ALLOWED, message or f"HTTP {status}")
+        # 405 is GitHub saying the request is not mergeable yet, in its own words.
         return MergeAnswer(MERGE_REFUSED, f"HTTP {status}: {message or answer}")
 
 

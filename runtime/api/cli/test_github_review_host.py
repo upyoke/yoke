@@ -31,7 +31,7 @@ def _pull(**changes):
         "number": 7, "url": "https://github.com/o/r/pull/7", "state": "OPEN",
         "isDraft": False, "headRefName": "lane", "headRefOid": HEAD, "baseRefName": "main",
         "mergeStateStatus": "CLEAN", "reviewDecision": "APPROVED", "mergeCommit": None,
-        "latestReviews": {"nodes": [
+        "latestOpinionatedReviews": {"nodes": [
             {"state": "APPROVED", "author": {"login": "ana"}, "commit": {"oid": HEAD}},
         ]},
         "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
@@ -77,14 +77,24 @@ def test_an_approval_of_the_head_with_green_required_checks_reads_ready():
 
 
 def test_an_approval_of_an_earlier_commit_is_not_an_approval_of_the_head():
-    pull = _pull(latestReviews={"nodes": [
+    pull = _pull(latestOpinionatedReviews={"nodes": [
         {"state": "APPROVED", "author": {"login": "ana"}, "commit": {"oid": OLD}},
     ]})
     assert not _host(Api(pull)).read("7").approved_head
 
 
+def test_a_change_request_holds_even_where_the_branch_requires_no_review():
+    pull = _pull(reviewDecision=None, latestOpinionatedReviews={"nodes": [
+        {"state": "APPROVED", "author": {"login": "ana"}, "commit": {"oid": HEAD}},
+        {"state": "CHANGES_REQUESTED", "author": {"login": "bo"}, "commit": {"oid": OLD}},
+    ]})
+    request = _host(Api(pull)).read("7")
+    assert request.changes_requested == ("bo",) and not request.review_rule
+    assert _host(Api(_pull())).read("7").review_rule
+
+
 def test_requested_changes_required_review_and_check_states():
-    pull = _pull(reviewDecision="CHANGES_REQUESTED", latestReviews={"nodes": [
+    pull = _pull(reviewDecision="CHANGES_REQUESTED", latestOpinionatedReviews={"nodes": [
         {"state": "CHANGES_REQUESTED", "author": {"login": "bo"}, "commit": {"oid": HEAD}},
     ]})
     assert _host(Api(pull)).read("7").changes_requested == ("bo",)
@@ -135,7 +145,7 @@ def test_open_creates_or_reuses_on_already_exists():
     [
         (200, {"merged": True, "sha": OLD}, MERGE_DONE),
         (409, {"message": "Head branch was modified"}, MERGE_HEAD_MOVED),
-        (405, {"message": "At least 1 approving review is required"}, MERGE_NOT_ALLOWED),
+        (405, {"message": "At least 1 approving review is required"}, MERGE_REFUSED),
         (403, {"message": "not permitted"}, MERGE_NOT_ALLOWED),
         (422, {"message": "invalid"}, MERGE_REFUSED),
     ],
@@ -178,7 +188,10 @@ def test_gh_api_returns_every_http_answer_with_its_status():
     assert argv[:8] == ["gh", "api", "--hostname", "github.com", "--include", "-X", "PUT",
                         "repos/o/r/pulls/7/merge"]
     assert json.loads(kwargs["input"]) == {"sha": HEAD}
+    assert argv[8:] == ["--input", "-", "-H", "Content-Type: application/json"]
     assert kwargs["env"]["GH_PROMPT_DISABLED"] == "1" and "GH_HOST" not in kwargs["env"]
+    cli_api.call("gh", "github.com", "GET", "repos/o/r", runner=_runner(included, seen=seen))
+    assert "input" not in seen[1][1]  # a read does not take the caller's stdin
 
 
 @pytest.mark.parametrize(
