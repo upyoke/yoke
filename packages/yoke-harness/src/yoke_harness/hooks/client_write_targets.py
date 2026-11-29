@@ -260,12 +260,20 @@ def write_targets_fact(payload: Mapping[str, object], shell: ShellParse) -> dict
     # Each operand is a superset candidate, so one that does not resolve
     # loses only its own answer: the guard refuses it only if it uses it.
     resolved: dict[str, str] = {}
-    unresolved: dict[str, str] = {}
+    failed: dict[str, str] = {}
     kind = shell.shell if shell.command else "powershell"
     for raw in dict.fromkeys(operands):
         if "\0" not in raw:
-            _observe(resolved, unresolved, raw, cwd, kind)
-    mount_paths = {raw: path for raw, path in resolved.items() if raw.startswith("/")}
+            _observe(resolved, failed, raw, cwd, kind)
+    # Mount answers are Git Bash's alone: PowerShell or a native tool reads
+    # ``/tmp`` as a drive-root folder, which must never stand in for a Git
+    # Bash root, least of all one cygpath could not resolve.
+    mount_paths = (
+        {raw: path for raw, path in resolved.items() if raw.startswith("/")}
+        if kind == "bash"
+        else {}
+    )
+    unresolved = failed if kind == "bash" else {}
     if os.name == "nt":
         from yoke_contracts.free_paths import STATIC_FREE_PATH_PREFIXES
 

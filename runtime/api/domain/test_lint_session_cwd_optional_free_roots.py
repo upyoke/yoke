@@ -20,6 +20,7 @@ from runtime.api.fixtures.pg_testdb import test_database
 from yoke_contracts.harness_shell_tools import payload_shell_kind
 from yoke_contracts.hook_runner.bash_paths import BashPathResolutionError
 from yoke_contracts.hook_runner.shell_parse import parse_for_shell
+from yoke_contracts.hook_runner.client_facts import WRITE_TARGETS_KEY, read_client_fact
 from yoke_contracts.hook_runner.session_cwd import client_machine_home_fact
 from yoke_core.domain import lint_session_cwd
 from yoke_core.hooks.types import HookContext, Outcome
@@ -100,7 +101,7 @@ def windows_collector(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(targets, "os", _WindowsOs())
 
 
-def _decide(tool_name: str, tool_input: dict):
+def _collected(tool_name: str, tool_input: dict) -> dict:
     payload = {
         "session_id": SESSION_ID,
         "tool_name": tool_name,
@@ -108,8 +109,17 @@ def _decide(tool_name: str, tool_input: dict):
         "cwd": LANE,
         **client_machine_home_fact(HOME),
     }
-    shell = parse_for_shell(str(tool_input["command"]), payload_shell_kind(payload))
-    payload.update(targets.write_targets_fact(payload, shell))
+    command = str(tool_input.get("command") or "")
+    payload.update(
+        targets.write_targets_fact(
+            payload, parse_for_shell(command, payload_shell_kind(payload))
+        )
+    )
+    return payload
+
+
+def _decide(tool_name: str, tool_input: dict):
+    payload = _collected(tool_name, tool_input)
     return lint_session_cwd.evaluate(
         HookContext(
             event_name="PreToolUse",
@@ -159,6 +169,28 @@ def test_a_resolved_root_still_grants_free_path_authority():
     with client_path_scope(facts):
         assert is_under_free_path_prefix(temp + "/x")
         assert is_under_free_path_prefix("/tmp/x")
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "tool_input"),
+    [
+        ("PowerShell", {"command": "Get-ChildItem /tmp"}),
+        ("Write", {"file_path": "/tmp", "content": "x"}),
+    ],
+)
+def test_another_shells_reading_grants_no_unresolved_git_bash_root(
+    tool_name, tool_input, monkeypatch
+):
+    monkeypatch.delenv("TMPDIR", raising=False)
+    from yoke_contracts.free_paths import free_path_prefixes, is_under_free_path_prefix
+    from yoke_contracts.hook_runner.bash_paths import client_path_scope
+
+    payload = _collected(tool_name, tool_input)
+    facts = read_client_fact(payload, WRITE_TARGETS_KEY)["bash_paths"]
+    assert "/tmp" not in facts["mount_paths"]
+    with client_path_scope(facts):
+        assert free_path_prefixes() == ()
+        assert not is_under_free_path_prefix("C:/tmp/probe.txt")
 
 
 def test_an_existing_denial_still_refuses():
