@@ -45,7 +45,13 @@ def _git_init(root) -> None:
     import subprocess
 
     subprocess.run(["git", "init", "-q", "-b", "trunk"], cwd=root, check=True)
-    for key, value in (("user.name", "Yoke Test"), ("user.email", "tests@example.invalid")):
+    for key, value in (
+        ("user.name", "Yoke Test"),
+        ("user.email", "tests@example.invalid"),
+        # A commit can start background maintenance whose lock races tree snapshots.
+        ("maintenance.auto", "false"),
+        ("gc.auto", "0"),
+    ):
         subprocess.run(["git", "config", "--local", key, value], cwd=root, check=True)
 
 
