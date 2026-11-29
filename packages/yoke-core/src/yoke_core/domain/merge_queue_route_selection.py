@@ -32,6 +32,7 @@ from yoke_core.domain.merge_candidate_review_admission import (
     candidate_review_refusal,
 )
 from yoke_core.domain.merge_queue_route import land_item_through_merge_queue
+from yoke_core.domain.merge_delivery_route import resolve as resolve_delivery
 from yoke_core.domain.projects_seed_ci_workflow import (
     MERGE_QUEUE_CAPABILITY_TYPE,
 )
@@ -221,7 +222,8 @@ def route_standalone_landing(
     """Select the merge boundary for one standalone item branch.
 
     A project declaring the merge-queue capability lands through the
-    queue; every other project keeps the standalone engine unchanged. A
+    queue; every other project asks :mod:`.merge_delivery_route` whether to
+    push directly or open a review. A
     failing capability probe refuses rather than silently choosing the
     local engine for a project that may have declared the queue.
 
@@ -256,6 +258,17 @@ def route_standalone_landing(
         )
     declared = admission.declares_queue
     if not declared:
+        route = resolve_delivery(
+            repo_root, target, per_item_review=not local_merge,
+            resume_command=resume_command or f"yoke merge item {public_ref or branch}",
+        )
+        if route.refusal:
+            return StandaloneMergeOutcome(
+                ok=False, exit_code=1, already_merged=False,
+                commit_sha=review_head or str(commit_sha or ""), error=route.refusal,
+            )
+        print(f"Delivery route: {route.reason}", flush=True)
+        local_merge = not route.review
         return merge_standalone_branch(
             item_id=item_id,
             branch=branch,

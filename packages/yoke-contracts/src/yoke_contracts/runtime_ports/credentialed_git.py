@@ -16,6 +16,7 @@ class CredentialedGit(Protocol):
     REFUSAL_EXIT_CODE: Any
     TIMEOUT_EXIT_CODE: Any
     TRANSIENT_RECOVERY: Any
+    branch_policy: Callable[..., Any]
     configured_web_url: Callable[..., Any]
     credentialed_github_env: Callable[..., Any]
     git_environment: Callable[..., Any]

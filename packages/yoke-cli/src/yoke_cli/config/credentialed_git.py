@@ -109,12 +109,7 @@ def _decided_environment(
     cwd: str | None,
     base: Mapping[str, str] | None,
 ) -> Iterator[tuple[dict[str, str], attribution.CredentialDecision]]:
-    """Carry the credential decision alongside its environment.
-
-    :mod:`yoke_cli.config.repository_sign_in` picks the one sign-in this
-    repository gets: Yoke's App access where the App reaches it, else the
-    ``gh``/``glab`` helper, else the developer's own Git configuration.
-    """
+    """Carry the one sign-in :mod:`.repository_sign_in` picks with its environment."""
     from yoke_cli.config import repository_sign_in as sign_in
     from yoke_cli.config.project_git_environment import (
         git_config_env,
@@ -138,7 +133,7 @@ def _decided_environment(
         selected = sign_in.select(
             url,
             is_github=is_github,
-            app_token=(lambda: _stored_app_token(url, web_url)) if is_github else None,
+            app_token=(lambda: stored_app_token(url, web_url)) if is_github else None,
             api_url=sign_in.configured_api_url(),
         )
     except sign_in.SignInUnreadable as exc:
@@ -160,7 +155,7 @@ def _decided_environment(
     ), decision
 
 
-def _stored_app_token(url: str, web_url: str | None) -> str:
+def stored_app_token(url: str, web_url: str | None) -> str:
     """The stored App user token; empty when this machine holds no authorization."""
     from yoke_cli.config.project_git_remote_url import clean_remote_url
     from yoke_contracts.machine_config import reader as machine_config
@@ -202,6 +197,13 @@ def credentialed_github_env(
         allow_protocols="https",
     ) as env:
         yield env
+
+
+def branch_policy(repo_root: str, target: str) -> dict[str, str]:
+    """Whether ``origin``'s ``target`` takes a direct push, read with its sign-in."""
+    from yoke_cli.config.repository_branch_policy import read
+
+    return read(repo_root, target)
 
 
 def resolve_token(https_url: str) -> str:
@@ -331,6 +333,7 @@ def _run(
 
 __all__ = [
     "CredentialedGitError",
+    "branch_policy",
     "RECONNECT_RECOVERY",
     "TRANSIENT_RECOVERY",
     "REFUSAL_EXIT_CODE",
@@ -341,4 +344,5 @@ __all__ = [
     "is_configured_github",
     "resolve_token",
     "run",
+    "stored_app_token",
 ]
