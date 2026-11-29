@@ -27,12 +27,12 @@ def test_render_rewrites_only_the_managed_block(tmp_path) -> None:
 
     checked = family.render(tmp_path, check=True)
     assert [o.path for o in checked.changed] == ["AGENTS.md"]
-    assert agents.read_text() == stale
+    assert agents.read_text(encoding="utf-8") == stale
 
     result = family.render(tmp_path)
 
     assert result.ok
-    assert agents.read_text() == (
+    assert agents.read_text(encoding="utf-8") == (
         f"# Rules\n{render_block('new rule')}\n## Repo section\nkept\n"
     )
     assert not family.render(tmp_path, check=True).changed
@@ -53,7 +53,7 @@ def test_source_carrying_markers_or_absent_fails_closed(tmp_path) -> None:
         f"{MANAGED_BLOCK_BEGIN}\nrule\n{MANAGED_BLOCK_END}\n",
         render_block("rule"),
     )
-    before = agents.read_text()
+    before = agents.read_text(encoding="utf-8")
 
     marked = family.render(tmp_path)
     (tmp_path / family.SOURCE).unlink()
@@ -61,7 +61,7 @@ def test_source_carrying_markers_or_absent_fails_closed(tmp_path) -> None:
 
     assert "without managed-block markers" in marked.orphan_marker_errors[0]
     assert "missing or non-text" in absent.orphan_marker_errors[0]
-    assert agents.read_text() == before
+    assert agents.read_text(encoding="utf-8") == before
 
 
 def test_checkout_root_rules_match_the_shipped_source() -> None:
