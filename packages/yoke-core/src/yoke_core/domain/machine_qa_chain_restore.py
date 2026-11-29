@@ -83,6 +83,29 @@ def restore_summary(restore: dict[str, Any]) -> str:
     )
 
 
+def require_restored(payload: dict[str, Any]) -> None:
+    """Stop the plan when a submitted case's chain could not be put back.
+
+    The result is already recorded with the failed restore in its evidence;
+    the next case must not start on a machine whose state nobody knows.
+    """
+    from yoke_core.domain.machine_qa_plan_case_execution import (
+        MachinePlanCaseDispatchError,
+    )
+
+    for row in payload.get("results") or ():
+        restore = (row.get("evidence") or {}).get(STARTING_STATE_RESTORE)
+        if (
+            isinstance(restore, dict)
+            and "baseline" in restore
+            and not restore.get("restored")
+        ):
+            raise MachinePlanCaseDispatchError(
+                restore_summary(restore),
+                error_code=STARTING_STATE_RESTORE_FAILED,
+            )
+
+
 __all__ = [
     "STARTING_STATE_RESET_FAILED",
     "STARTING_STATE_RESTORE",
@@ -90,6 +113,7 @@ __all__ = [
     "baseline_receipt",
     "capture_allows_chain",
     "failed_baseline_probe",
+    "require_restored",
     "restore_chain_start",
     "restore_due",
     "restore_summary",

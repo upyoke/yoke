@@ -186,6 +186,7 @@ def test_runner_stops_after_submitting_a_cancelled_docket(monkeypatch):
         client, "_begin", lambda *a: {"state": "ready", "execution": {"lease_id": 7}}
     )
     monkeypatch.setattr(client, "_report_selection", lambda *a: None)
+    monkeypatch.setattr(client, "_require_controller_credentials", lambda _e: None)
     monkeypatch.setattr(client, "refreshed_case_contract", lambda execution, **k: execution)
     monkeypatch.setattr(client, "_dispatch", dispatch)
     monkeypatch.setattr(

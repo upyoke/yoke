@@ -164,8 +164,11 @@ def record_inflight_case_failure(
     reads that absence as "queued" — indistinguishable from a case nobody
     ever tried. The reasons below are the ones a client writes after its
     own case execution raised, so they are the evidence that this case WAS
-    tried, and the plan reads failed instead of pending forever. An
-    execution the stale sweep settled is deliberately excluded: nobody was
+    tried, and the plan reads failed instead of pending forever. A case that
+    failed before any host contact judged nothing: it records the unstarted
+    ``blocked_on_precondition`` outcome with no verdict, as a failed mission
+    preparation does, so its setup blocker never reads as a product result.
+    An execution the stale sweep settled is deliberately excluded: nobody was
     driving it, so whether its first case had begun is unknown.
     """
     from yoke_core.domain.qa_plan_execution_abort_reason import (
@@ -200,19 +203,29 @@ def record_inflight_case_failure(
     if existing is not None:
         return
     now = utc_now()
+    error_code = abort_reason_error_code(reason)
+    pre_host = abort_reason_code(reason) == PRE_HOST_ERROR_REASON
+    verdict = None if pre_host else INFLIGHT_CASE_FAILURE_VERDICT
     insert_qa_run(
         conn,
         qa_requirement_id=int(requirement_id),
         performed_by=str(case.get("runner_id") or ""),
         qa_kind=str(case.get("qa_kind") or ""),
-        verdict=INFLIGHT_CASE_FAILURE_VERDICT,
+        verdict=verdict,
         verdict_reason=f"case execution ended before it recorded a run: {reason}",
         # Evidence binding keeps these fields and adds the execution's own.
-        raw_result=json.dumps({"error_code": abort_reason_error_code(reason)}),
-        # No capture stage was reached, so the row carries a verdict and no
-        # execution_status rather than a capture outcome.
-        execution_status=None,
-        case_outcome=case_outcome_for_verdict(INFLIGHT_CASE_FAILURE_VERDICT),
+        raw_result=json.dumps(
+            {"error_code": error_code, **({"case_started": False} if pre_host else {})}
+        ),
+        # A pre-host failure is a failed capture; otherwise no capture stage
+        # was reached, so the row carries a verdict and no execution_status.
+        execution_status="capture_failed" if pre_host else None,
+        case_outcome=(
+            "blocked_on_precondition"
+            if pre_host
+            else case_outcome_for_verdict(INFLIGHT_CASE_FAILURE_VERDICT)
+        ),
+        capture_degraded_reason=error_code if pre_host else None,
         started_at=started_at,
         completed_at=now,
         created_at=now,

@@ -18,6 +18,12 @@ from yoke_core.domain.machine_qa_plan_case_wait import waiting_case as _waiting_
 from yoke_core.domain.public_item_target import public_item_target
 
 
+#: Local phases that fail before anything reaches the Test Machine.
+PRE_HOST_PHASES = frozenset(
+    {"power", "credential_materialization", "runner_registration"}
+)
+
+
 class MachinePlanCaseDispatchError(RuntimeError):
     """A plan-scoped host-control case cannot complete its protocol."""
 
@@ -53,9 +59,24 @@ def _case_failure(exc: Exception, *, phase: str) -> MachinePlanCaseDispatchError
         host_contact_possible=getattr(
             exc,
             "host_contact_possible",
-            not (isinstance(exc, HostControlLocalError) and exc.phase == "power"),
+            not (
+                isinstance(exc, HostControlLocalError) and exc.phase in PRE_HOST_PHASES
+            ),
         ),
     )
+
+
+def _require_controller_credentials(execution: Mapping[str, Any]) -> None:
+    """Refuse before any host step when this controller lacks the host's key.
+
+    The begun lease is custody only: the pre-host abort releases it unrestored.
+    """
+    from yoke_core.domain.host_control_runner import local_test_machine_credentials
+
+    try:
+        local_test_machine_credentials(str(execution["settings"]["resource_name"]))
+    except HostControlLocalError as exc:
+        raise _case_failure(exc, phase=exc.phase) from exc
 
 
 def _report_selection(begun: Mapping[str, Any], execution: Mapping[str, Any]) -> None:
@@ -145,6 +166,7 @@ def execute_plan_machine_case(
             "test_machine.plan_case.begin returned no execution contract"
         )
     _report_selection(begun, execution)
+    _require_controller_credentials(execution)
     submission = None
     uncertain = False
     try:
@@ -213,7 +235,9 @@ def execute_plan_machine_case(
         raise MachinePlanCaseDispatchError(
             "test_machine.plan_case.submit returned the wrong requirement"
         )
-    _require_restored(submission.payload)
+    from yoke_core.domain.machine_qa_chain_restore import require_restored
+
+    require_restored(submission.payload)
     if result.get("error_code") == "qa_host_abort_requested":
         raise MachinePlanCaseDispatchError(
             (
@@ -222,31 +246,6 @@ def execute_plan_machine_case(
             )
         )
     return result
-
-
-def _require_restored(payload: Mapping[str, Any]) -> None:
-    """Stop the plan when the case's chain could not be put back.
-
-    The result is already recorded with the failed restore in its evidence;
-    the next case must not start on a machine whose state nobody knows.
-    """
-    from yoke_core.domain.machine_qa_chain_restore import (
-        STARTING_STATE_RESTORE,
-        STARTING_STATE_RESTORE_FAILED,
-        restore_summary,
-    )
-
-    for row in payload.get("results") or ():
-        restore = (row.get("evidence") or {}).get(STARTING_STATE_RESTORE)
-        if (
-            isinstance(restore, dict)
-            and "baseline" in restore
-            and not restore.get("restored")
-        ):
-            raise MachinePlanCaseDispatchError(
-                restore_summary(restore),
-                error_code=STARTING_STATE_RESTORE_FAILED,
-            )
 
 
 def execute_plan_agent_mission_case(
@@ -290,6 +289,7 @@ def execute_plan_agent_mission_case(
             "test_machine.plan_case.begin returned no mission contract"
         )
     _report_selection(begun, execution)
+    _require_controller_credentials(execution)
     try:
         execution = refreshed_case_contract(
             execution,
