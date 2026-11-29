@@ -196,6 +196,55 @@ def list_test_machine_contracts(
     ]
 
 
+def _controller_label() -> str:
+    import socket
+
+    from yoke_contracts.machine_config.runtime import machine_id
+
+    try:
+        registered = machine_id()
+    except Exception:  # noqa: BLE001 - the label only names this controller.
+        registered = None
+    host = socket.gethostname()
+    return f"{host} (Machine {registered})" if registered else host
+
+
+def local_test_machine_credentials(
+    name: str,
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Read *name*'s host-control credentials from this controller, or refuse.
+
+    Only the controller's own store holds them, and the server cannot see it,
+    so the refusal names the relaunch on a controller that does.
+    """
+    secrets: dict[str, str] = {}
+    secret_paths: dict[str, str] = {}
+    missing: list[str] = []
+    for key in sorted(TEST_MACHINE_SECRET_KEYS):
+        value = read_test_machine_secret(name, key)
+        if value is None:
+            missing.append(key)
+        else:
+            secrets[key] = value
+            secret_paths[key] = str(test_machine_secret_path(name, key))
+    if missing:
+        keys = ", ".join(missing)
+        raise HostControlLocalError(
+            code="host_control_credential_missing",
+            phase="credential_materialization",
+            detail=f"controller {_controller_label()} does not hold Test Machine "
+            f"{name}'s host-control credential: {keys}; no host was contacted",
+            recovery_hint=(
+                "Run it from a Machine that holds the credential: relaunch a QA "
+                "walker with a new attempt and `--machine MACHINE_ID` (`yoke "
+                "machine list`) on `yoke session-control launch create`, or store "
+                f"it here with `yoke test-machine secret set --test-machine {name} "
+                f"--key {missing[0]} --value-stdin` and retry."
+            ),
+        )
+    return secrets, secret_paths
+
+
 def materialize_test_machine_contract(
     contract: TestMachineContract | Mapping[str, Any],
 ) -> TestMachineMaterial:
@@ -215,29 +264,8 @@ def materialize_test_machine_contract(
             raise TestMachineCapabilityError(
                 f"host-control contract contains invalid project settings: {exc}"
             ) from exc
-    secrets: dict[str, str] = {}
-    secret_paths: dict[str, str] = {}
-    missing: list[str] = []
     name = normalized.settings["resource_name"]
-    for key in sorted(TEST_MACHINE_SECRET_KEYS):
-        value = read_test_machine_secret(name, key)
-        if value is None:
-            missing.append(key)
-        else:
-            secrets[key] = value
-            secret_paths[key] = str(test_machine_secret_path(name, key))
-    if missing:
-        raise HostControlLocalError(
-            code="host_control_credential_missing",
-            phase="credential_materialization",
-            detail="executing machine is missing credential references: "
-            + ", ".join(missing),
-            recovery_hint=(
-                "Store the named credential on this executing machine with "
-                f"`yoke test-machine secret set --test-machine {name} "
-                "--key KEY --value-stdin`, then retry."
-            ),
-        )
+    secrets, secret_paths = local_test_machine_credentials(name)
     if normalized.settings.get("os") in {"linux", "wsl"}:
         from yoke_contracts.machine_config.desktop_access import DESKTOP_PASSWORD_KEY
 
@@ -306,6 +334,7 @@ __all__ = [
     "clear_host_control_factory",
     "load_test_machine_contract",
     "list_test_machine_contracts",
+    "local_test_machine_credentials",
     "materialize_test_machine",
     "materialize_test_machine_contract",
     "register_host_control_factory",

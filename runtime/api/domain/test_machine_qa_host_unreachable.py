@@ -153,6 +153,7 @@ def test_plan_runner_returns_the_waiting_case_from_submit(monkeypatch: Any) -> N
             pass
 
     monkeypatch.setattr(machine_qa_plan_case_execution, "_dispatch", dispatch)
+    monkeypatch.setattr(machine_qa_plan_case_execution, "_require_controller_credentials", lambda _e: None)
     monkeypatch.setattr(
         "yoke_core.domain.machine_qa_local_execution.execute_machine_case_contract",
         lambda *_a, **_k: Submission(),

@@ -181,6 +181,7 @@ def test_busy_checkin_during_mission_setup_preserves_execution() -> None:
             mission, "_begin", return_value={"state": "ready", "execution": {}}
         ),
         mock.patch.object(mission, "refreshed_case_contract", return_value={}),
+        mock.patch.object(mission, "_require_controller_credentials"),
         mock.patch.object(mission, "_dispatch", side_effect=mission_dispatch),
         mock.patch(
             "yoke_core.domain.machine_qa_host_control.register_test_machine_host_control"

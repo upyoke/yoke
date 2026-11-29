@@ -198,6 +198,7 @@ def test_local_capture_stops_even_when_serving_build_returns_unjudged_docket(
         }
 
     monkeypatch.setattr(client, "_dispatch", dispatch)
+    monkeypatch.setattr(client, "_require_controller_credentials", lambda _e: None)
     monkeypatch.setattr(
         "yoke_core.domain.machine_qa_host_control.register_test_machine_host_control",
         lambda: None,

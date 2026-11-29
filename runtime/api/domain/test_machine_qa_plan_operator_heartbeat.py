@@ -40,6 +40,7 @@ def test_plan_case_progress_heartbeats_before_submission(
         )
 
     monkeypatch.setattr(machine_qa_plan_case_execution, "_dispatch", dispatch)
+    monkeypatch.setattr(machine_qa_plan_case_execution, "_require_controller_credentials", lambda _e: None)
     monkeypatch.setattr(
         "yoke_core.domain.machine_qa_local_execution.execute_machine_case_contract",
         execute,
@@ -71,6 +72,11 @@ def test_plan_case_progress_heartbeats_before_submission(
 def test_plan_case_preserves_local_connection_diagnostics(
     monkeypatch: Any,
 ) -> None:
+    monkeypatch.setattr(
+        machine_qa_plan_case_execution,
+        "_require_controller_credentials",
+        lambda _e: None,
+    )
     monkeypatch.setattr(
         machine_qa_plan_case_execution,
         "_dispatch",

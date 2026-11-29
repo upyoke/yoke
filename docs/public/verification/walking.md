@@ -31,6 +31,14 @@ run-scoped plan or a plan group. Pass that value explicitly as
 `--level` on launch create. Yoke selects the surface and model for that level.
 To pin a particular CLI, replace `--level LEVEL` with `--surface SURFACE --model MODEL`
 and optionally add `--reasoning-effort EFFORT`. Supply no `--item` to launch create.
+Default placement does not know which Machine holds a Test Machine's
+host-control credential: only that Machine's own store has it. For a walk with
+host cases, add `--machine MACHINE_ID` (`yoke machine list`) naming a Machine
+that holds the key. A walker placed elsewhere stops before it contacts the
+host with `host_control_credential_missing`, naming its controller, the Test
+Machine and the missing key. The case records `blocked_on_precondition` with no
+verdict and its host is released untouched; relaunch with a new ATTEMPT and
+`--machine`.
 Use the item or member ref as SUBJECT and its transition or stage as SCOPE.
 For a run-scoped plan or plan group, use `RUN:STAGE:PLAN` and `-`. Reuse the same ATTEMPT if the launch reply was lost. Use a new ATTEMPT
 only when replacing a launch that ended or failed to start.
