@@ -268,10 +268,19 @@ def _replace(target: Path, text: str) -> None:
 
 
 def _is_cursor_config(target: Path) -> bool:
+    # The canonical path decides first, so an alias inspection that fails
+    # cannot send Cursor's auth cache to the generic writer.
+    canonical = cursor_config_path()
+    if _normalized(target) == _normalized(canonical):
+        return True
     try:
-        return os.path.samefile(target, cursor_config_path())
+        return os.path.samefile(target, canonical)
     except OSError:
         return False
+
+
+def _normalized(path: Path) -> str:
+    return os.path.normcase(os.path.abspath(path))
 
 
 __all__ = ["revert_recorded", "revert_entry"]

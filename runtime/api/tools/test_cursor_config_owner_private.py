@@ -56,6 +56,31 @@ def test_a_write_that_cannot_be_made_private_is_refused_and_leaves_the_file(
     assert list(cursor.parent.glob(f".{cursor.name}.*")) == []
 
 
+def test_revert_keeps_the_owner_private_writer_when_alias_inspection_fails(
+    cursor, monkeypatch
+):
+    from yoke_contracts import harness_settings_revert
+
+    configure_harness_unattended_posture(stream=io.StringIO())
+    written = []
+    real_writer = harness_settings_revert.write_owner_private
+
+    def recording_writer(target, text):
+        written.append(Path(target))
+        real_writer(target, text)
+
+    def failing_samefile(*_args):
+        raise OSError("synthetic metadata error")
+
+    monkeypatch.setattr(harness_settings_revert, "write_owner_private", recording_writer)
+    monkeypatch.setattr(harness_settings_revert.os.path, "samefile", failing_samefile)
+    _, failures = revert_recorded()
+    assert not failures, failures
+    assert cursor in written
+    assert is_owner_private_file(cursor)
+    assert json.loads(cursor.read_text()) == SYNTHETIC
+
+
 @pytest.mark.posix_only(reason="POSIX file modes; Windows uses the protected DACL tests below")
 def test_install_and_revert_leave_the_config_owner_only(cursor):
     cursor.chmod(0o644)
