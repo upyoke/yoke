@@ -1,6 +1,12 @@
 name: native-windows-provisioning
+run-name: native-windows-provisioning [yoke-dispatch:${{ inputs.yoke_dispatch_id }}]
 on:
   workflow_dispatch:
+    inputs:
+      yoke_dispatch_id:
+        description: Yoke dispatch correlation id
+        required: false
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -44,6 +50,7 @@ jobs:
           runtime/api/domain/test_native_windows_framed_process.py
           runtime/api/domain/test_native_windows_admin_staging.py
           runtime/api/domain/test_native_windows_standard_staging.py
+          runtime/api/domain/test_native_windows_host_file_copy.py
           runtime/api/domain/test_native_windows_tailnet.py
           runtime/api/domain/test_native_windows_machine_fixtures_real.py
           runtime/api/domain/test_ssh_connection_reuse.py::test_windows_target_never_creates_or_checks_master_on_any_controller

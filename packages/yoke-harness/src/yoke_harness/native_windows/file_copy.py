@@ -105,9 +105,11 @@ if($s){{
  $report.length=$s.Length
 }}
 [Console]::Out.WriteLine(($report | ConvertTo-Json -Compress)); [Console]::Out.Flush()
+[Console]::Error.WriteLine('reader stage: report sent')
 if(-not $s){{exit 0}}
 try{{
  if([Text.Encoding]::ASCII.GetString((Read-YokeFrame)) -cne 'copy'){{exit 0}}
+ [Console]::Error.WriteLine('reader stage: go-ahead received')
  $out=[Console]::OpenStandardOutput(); $buffer=[byte[]]::new({_CHUNK_BYTES})
  while($true){{
   $n=0; while($n -lt $buffer.Length){{$read=$s.Read($buffer,$n,$buffer.Length-$n); if($read -le 0){{break}}; $n+=$read}}
@@ -115,6 +117,7 @@ try{{
   if($n -lt $buffer.Length){{break}}
  }}
  $out.Flush()
+ [Console]::Error.WriteLine('reader stage: stream written')
 }}catch{{
  $cause=Get-YokeCause $_
  if($cause -is [UnauthorizedAccessException]){{exit {UNREADABLE_EXIT}}}

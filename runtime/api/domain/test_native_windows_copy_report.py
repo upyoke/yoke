@@ -14,6 +14,7 @@ import shlex
 import pytest
 
 from yoke_contracts.windows_powershell import encoded
+from yoke_harness import remote_file_copy
 from yoke_harness.native_windows import file_copy
 from yoke_harness.native_windows.transport import WindowsTransport
 from yoke_harness.remote_file_copy import HostCopyRefused
@@ -166,10 +167,11 @@ def _sh_host(tmp_path, report, payload: bytes):
     seen = tmp_path / "stdin.bin"
     line = shlex.quote(json.dumps(report))
     # The reader frame arrives first; the go-ahead frame only after the report.
+    # Like portable OpenSSH, the session ends only once the reader's stdin does.
     script_frame = len(file_copy.frame_bytes(file_copy.reader_script(LOG, SCRATCH).encode()))
     command = (
         f"head -c {script_frame} > {seen}; printf '%s\\n' {line}; "
-        f"head -c {len(file_copy.GO_AHEAD)} >> {seen}; cat {stream}"
+        f"head -c {len(file_copy.GO_AHEAD)} >> {seen}; cat {stream}; cat >> {seen}"
     )
 
     def ssh_argv(script):
@@ -183,7 +185,9 @@ def _sh_host(tmp_path, report, payload: bytes):
 
 
 @pytest.mark.posix_only(reason="runs /bin/sh in place of the SSH reader")
-def test_accepted_report_streams_the_opened_file(tmp_path):
+def test_accepted_report_streams_the_opened_file(tmp_path, monkeypatch):
+    # Stdin left open after the go-ahead would hold the session to this bound.
+    monkeypatch.setattr(remote_file_copy, "COPY_TIMEOUT_SECONDS", 20)
     payload = bytes(range(256)) * 300
     transport, seen = _sh_host(tmp_path, _report(length=len(payload)), payload)
     destination = tmp_path / "copy.log"

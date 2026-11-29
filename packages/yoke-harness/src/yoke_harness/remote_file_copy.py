@@ -150,7 +150,7 @@ def exit_refusal(
     )
 
 
-def _decode_into(stream, sink, *, path: str, max_bytes: int) -> int:
+def _decode_into(stream, sink, *, path: str, max_bytes: int, received=None) -> int:
     pending = b""
     written = 0
     while chunk := stream.read(_CHUNK_BYTES):
@@ -159,6 +159,8 @@ def _decode_into(stream, sink, *, path: str, max_bytes: int) -> int:
         decoded = base64.b64decode(pending[:usable], validate=True)
         pending = pending[usable:]
         written += len(decoded)
+        if received is not None:
+            received[0] = written
         if written > max_bytes:
             raise too_large(path, max_bytes)
         sink.write(decoded)
@@ -167,27 +169,38 @@ def _decode_into(stream, sink, *, path: str, max_bytes: int) -> int:
     return written
 
 
-def _send(process, payload: bytes | None) -> None:
-    # A reader that already exited reports through its exit status.
-    if payload is None or process.stdin is None:
+def _send(process, payload: bytes | None, *, last: bool = False) -> None:
+    """Write ``payload`` to the reader; ``last`` then closes its stdin.
+
+    A reader's stdin must close as soon as it has its last input: some SSH
+    clients (portable OpenSSH, as on macOS or in Git for Windows) keep the
+    session open until stdin ends, so the stream never reaches its end.
+    """
+    if process.stdin is None:
         return
     try:
-        process.stdin.write(payload)
-        process.stdin.flush()
+        if payload is not None:
+            process.stdin.write(payload)
+            process.stdin.flush()
+        if last:
+            process.stdin.close()
     except OSError:
+        # A reader that already exited reports through its exit status.
         pass
 
 
-def _preflight(process, preflight: Callable[[dict], bytes]) -> bool:
+def _preflight(process, preflight: Callable[[dict], bytes], stage: list) -> bool:
     """Send the go-ahead for a report ``preflight`` accepts; False without one."""
     line = process.stdout.readline(_REPORT_BYTES)
+    stage.append("host report read")
     try:
         report = json.loads(line.decode("utf-8"))
     except ValueError:
         return False
     if not isinstance(report, dict):
         return False
-    _send(process, preflight(report))
+    _send(process, preflight(report), last=True)
+    stage.append("go-ahead sent")
     return True
 
 
@@ -225,6 +238,8 @@ def stream_remote_file(
             f"--to {destination} is a directory",
             "Pass a file path, such as DIR/screenshot.png",
         )
+    # Where the transfer got to, named in a timeout refusal.
+    stage, received, expired = ["reader started"], [0], []
     descriptor, temporary = tempfile.mkstemp(
         dir=destination.parent, prefix=f".{destination.name}.", suffix=".partial"
     )
@@ -243,43 +258,57 @@ def stream_remote_file(
                     f"ssh could not start ({type(exc).__name__})",
                     "Install OpenSSH on this machine, then retry the copy",
                 ) from exc
-            timer = threading.Timer(COPY_TIMEOUT_SECONDS, process.kill)
+            def expire():
+                # Name where the transfer stood when the deadline stopped it.
+                expired.extend((stage[-1], received[0]))
+                process.kill()
+
+            timer = threading.Timer(COPY_TIMEOUT_SECONDS, expire)
             timer.start()
             try:
-                _send(process, stdin_payload)
+                _send(process, stdin_payload, last=preflight is None)
+                if stdin_payload is not None:
+                    stage.append("reader input sent")
                 written = None
-                if preflight is None or _preflight(process, preflight):
+                if preflight is None or _preflight(process, preflight, stage):
                     written = _decode_into(
-                        process.stdout, sink, path=path, max_bytes=max_bytes
+                        process.stdout, sink, path=path, max_bytes=max_bytes,
+                        received=received,
                     )
+                    stage.append("stream end")
             except binascii.Error:
                 written = None
             except BaseException:
                 process.kill()
                 raise
             finally:
-                timer.cancel()
                 if process.stdin is not None:
                     try:
                         process.stdin.close()
                     except OSError:
                         pass
+                # The deadline covers the reader's exit, not only its stream.
                 returncode = process.wait()
+                timer.cancel()
             stderr.seek(0)
             diagnostic = bounded_machine_qa_diagnostic(
                 stderr.read().decode("utf-8", errors="backslashreplace"),
                 secret_values,
             )
-        if returncode == 0 and written is not None:
+        if returncode == 0 and written is not None and not expired:
             os.replace(temporary, destination)
             return written
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
-    if returncode < 0:
+    # A killed process exits negative on POSIX but 1 on Windows.
+    if expired or returncode < 0:
+        host = f"; the host reported: {diagnostic}" if diagnostic else ""
         raise refusal(
             "host_copy_timed_out",
-            f"the copy of {path} did not finish within {COPY_TIMEOUT_SECONDS}s",
+            f"the copy of {path} did not finish within {COPY_TIMEOUT_SECONDS}s "
+            f"(the controller reached {expired[0] if expired else stage[-1]} with "
+            f"{expired[1] if expired else received[0]} bytes received{host})",
             "Check the host with `yoke test-machine verify`, then retry the copy",
         )
     if returncode == 0:

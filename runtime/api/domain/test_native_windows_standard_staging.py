@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import hashlib
 from pathlib import Path
 import tempfile
+from unittest import mock
 from types import SimpleNamespace
 import subprocess
 
@@ -269,8 +270,9 @@ try {
 
 
 def read_back(c, path):
-    """Read a host file through the host-copy reader into a local temporary file."""
-    with tempfile.TemporaryDirectory() as local:
+    """Copy a host file back; a stall fails within 90s naming its stages."""
+    from yoke_harness import remote_file_copy
+    with tempfile.TemporaryDirectory() as local, mock.patch.object(remote_file_copy, "COPY_TIMEOUT_SECONDS", 90):
         copy = Path(local) / "copy.bin"
         c.copy_file_to(path, copy, max_bytes=8192, refused_root=c.home + r"\yoke-qa-unused")
         return copy.read_bytes()
