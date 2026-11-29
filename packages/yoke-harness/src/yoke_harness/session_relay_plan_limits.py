@@ -6,7 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 from yoke_contracts.timestamps import format_instant, parse_instant, utc_now
-from yoke_contracts.harness_cli_manifest import HARNESS_CLI_MANIFESTS
+from yoke_contracts.harness_cli_manifest import HARNESS_CLI_MANIFESTS, harness_cli_manifest
+from yoke_contracts.owner_private_path import keep_owner_private
 from yoke_harness.session_relay_probe_cache import read_probe_cache, write_probe_cache
 from yoke_contracts.timestamps import iso8601_now as _now_iso
 import json
@@ -206,20 +207,22 @@ def probe_cursor_cli(*, observed_at: str) -> dict[str, Any]:
 
 
 def _cursor_tier_from_cli() -> dict[str, Any]:
-    binary = resolve_native_cli("cursor-agent")
+    cursor = harness_cli_manifest("cursor")
+    binary = resolve_native_cli(cursor.executable)
     if not binary:
         return {}
     try:
-        about = subprocess.run(
-            [binary, "about", "--format", "json"],
-            env=strip_relay_owned_python_state(),
-            capture_output=True,
-            text=True,
-            timeout=PLAN_LIMIT_PROBE_TIMEOUT_SECONDS,
-            check=False,
-        )
+        with keep_owner_private(cursor.private_config_paths()):
+            about = subprocess.run(
+                [binary, "about", "--format", "json"], env=strip_relay_owned_python_state(),
+                capture_output=True, text=True, timeout=PLAN_LIMIT_PROBE_TIMEOUT_SECONDS, check=False,
+            )
         parsed = json.loads(about.stdout or "")
-    except (OSError, json.JSONDecodeError, subprocess.TimeoutExpired):
+    except OSError as exc:
+        if "owner_private_restore_failed" in str(exc):
+            _failures.failed("cursor-cli about", str(exc))
+        return {}
+    except (json.JSONDecodeError, subprocess.TimeoutExpired):
         return {}
     if isinstance(parsed, dict) and parsed.get("subscriptionTier"):
         return {"planName": parsed["subscriptionTier"]}
