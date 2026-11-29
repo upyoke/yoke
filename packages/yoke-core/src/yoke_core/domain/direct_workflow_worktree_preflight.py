@@ -228,7 +228,9 @@ def _prepare(parser: argparse.ArgumentParser, parsed: argparse.Namespace) -> int
                     "ok": False,
                     "block_kind": "conflict-survey-missing",
                     "narrative": (
-                        "Record the inferred touch set before worktree preparation."
+                        "Record the inferred touch set before worktree preparation: "
+                        f"yoke direct-workflow {parsed.workflow} survey {item_id} "
+                        "--path PATH"
                     ),
                     "public_ref": item_id,
                 }

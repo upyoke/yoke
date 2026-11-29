@@ -109,6 +109,7 @@ def test_modified_lane_hooks_refuse_without_minting(machine):
         r for r in result.rows if r.harness_id == "codex" and r.facet == "hook_trust"
     )
     assert row.outcome == "refused"
+    assert row.detail.endswith("; ") and "(False," not in row.detail
     from yoke_contracts.codex_hook_trust_store import inspect_hook_file_trust
 
     assert not inspect_hook_file_trust(hooks).approved

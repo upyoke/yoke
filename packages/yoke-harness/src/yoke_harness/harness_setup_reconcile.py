@@ -291,7 +291,8 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
                         harness,
                         "hook_trust",
                         lambda: _hooks(target, source, apply=False),
-                        lambda: _hooks(target, source, apply=True),
+                        # The re-inspect reports the detail; drop the apply tuple.
+                        lambda: _hooks(target, source, apply=True) and None,
                         apply,
                         lambda: (
                             f"Run `yoke project refresh` in {source}."

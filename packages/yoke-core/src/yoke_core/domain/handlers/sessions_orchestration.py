@@ -11,6 +11,7 @@ from yoke_contracts.api.function_call import (
     FunctionError,
     HandlerOutcome,
 )
+from yoke_contracts.refusal_recovery import compose_refusal
 from yoke_core.domain.handlers.sessions_charge_schedule import (
     ChargeScheduleRequest,
     ChargeScheduleResponse,
@@ -79,6 +80,17 @@ def _session_id(request: FunctionCallRequest) -> str:
     return request.actor.session_id or ""
 
 
+def _session_required() -> HandlerOutcome:
+    return _err(
+        "session_required",
+        compose_refusal(
+            "No session id was detected for this call.",
+            recovery="run it from a harness session Yoke registered, or pass "
+            "--session-id SESSION_ID.",
+        ),
+    )
+
+
 def handle_touch(request: FunctionCallRequest) -> HandlerOutcome:
     try:
         body = TouchRequest.model_validate(request.payload or {})
@@ -86,7 +98,7 @@ def handle_touch(request: FunctionCallRequest) -> HandlerOutcome:
         return _err("payload_invalid", f"touch payload invalid: {exc}")
     sid = _session_id(request)
     if not sid:
-        return _err("session_required", "session id is required")
+        return _session_required()
 
     from yoke_core.domain.sessions import SessionError, heartbeat, set_session_mode
 
@@ -109,7 +121,7 @@ def handle_checkpoint(request: FunctionCallRequest) -> HandlerOutcome:
         return _err("payload_invalid", f"checkpoint payload invalid: {exc}")
     sid = _session_id(request)
     if not sid:
-        return _err("session_required", "session id is required")
+        return _session_required()
 
     from yoke_core.domain.sessions import SessionError, update_chain_checkpoint
     from yoke_core.domain.sessions_handler_outcome import (
@@ -152,7 +164,7 @@ def handle_checkpoint(request: FunctionCallRequest) -> HandlerOutcome:
 def handle_checkpoint_read(request: FunctionCallRequest) -> HandlerOutcome:
     sid = _session_id(request)
     if not sid:
-        return _err("session_required", "session id is required")
+        return _session_required()
 
     from yoke_core.domain.sessions import read_chain_checkpoint
 
