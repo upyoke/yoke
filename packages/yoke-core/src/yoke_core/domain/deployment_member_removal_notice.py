@@ -6,9 +6,6 @@ from typing import Any, Iterable
 
 from yoke_core.domain.db_helpers import query_one
 from yoke_core.domain.db_savepoint import SavepointLostError, savepoint
-from yoke_core.domain.deployment_member_candidate_release import (
-    CORRECTION_RELEASE_REMOVED_BY,
-)
 from yoke_core.domain.deployment_qa_case_failure_kinds import RED_VERDICTS
 from yoke_core.domain.deployment_run_driver_notice import push_member_notice
 from yoke_core.domain.deployment_run_member_removal import (
@@ -28,11 +25,7 @@ _REWORK = (
 #: Removals whose member QA continues elsewhere or whose newer candidate
 #: already moved past this run: a red verdict here owes no new rework.
 _NO_REWORK_SOURCES = frozenset(
-    {
-        CORRECTION_RELEASE_REMOVED_BY,
-        SETTLEMENT_REMOVED_BY,
-        REOPENED_REMOVED_BY,
-    }
+    {SETTLEMENT_REMOVED_BY, REOPENED_REMOVED_BY}
 )
 
 

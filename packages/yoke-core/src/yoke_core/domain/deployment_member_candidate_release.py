@@ -1,4 +1,4 @@
-"""Release failed member QA only when its recorded correction cannot ship here."""
+"""Release settled members whose current candidate left the frozen lineage."""
 
 from __future__ import annotations
 
@@ -6,14 +6,6 @@ from typing import Any
 
 from yoke_core.domain.db_helpers import query_one
 from yoke_core.domain.project_identity import render_item_ref
-
-#: Removal source for a failed member whose recorded correction already
-#: landed outside this run's frozen lineage: its rework is done, so the
-#: owner waits on the later release instead of classifying the failure.
-CORRECTION_RELEASE_REMOVED_BY = "item QA failure"
-#: Why that member left: a later run whose pin contains the merge delivers it,
-#: so a takeover successor does not inherit this removal.
-CORRECTION_RELEASE_REASON = "failed item QA cannot pass against this run's frozen lineage; recorded merge is not contained; awaiting a later release"
 
 
 def candidate_exclusions(
@@ -97,53 +89,6 @@ def candidate_exclusions(
     return excluded
 
 
-def release_failed_member(conn: Any, *, run_id: str, stage: str, item_id: int) -> bool:
-    """Use the independent item-QA removal guards and retain unknown candidates."""
-    from yoke_core.domain.delivery_evidence_ladder import item_merge_identity
-    from yoke_core.domain.deployment_run_member_removal import remove_member_on
-    from yoke_core.domain.deployment_run_member_removal_read import read_removal
-    from yoke_core.domain.deployment_runs_lock import lock_run_with_stable_membership
-
-    excluded = candidate_exclusions(
-        conn, run_id, [{"item_id": item_id}], include_lane_head=False
-    )
-    if not excluded:
-        return False
-    _, merge, _ = excluded[0]
-    read = read_removal(conn, run_id=run_id, item_ids=(item_id,))
-    run_status, held = lock_run_with_stable_membership(conn, run_id)
-    current = query_one(
-        conn, "SELECT current_stage FROM deployment_runs WHERE id=%s", (run_id,)
-    )
-    if (
-        run_status not in {"executing", "failed"}
-        or current["current_stage"] not in {stage, f"{stage}-failed"}
-        or item_id not in held
-        or item_merge_identity(conn, item_id) != merge
-    ):
-        conn.commit()
-        return False
-    if not read.projection.holds(conn):
-        read = read_removal(conn, run_id=run_id, item_ids=(item_id,))
-    if read.refusal is not None:
-        conn.commit()
-        print(
-            f"member_candidate_release_held: {render_item_ref(conn, item_id)} on {run_id}: {read.refusal}"
-        )
-        return False
-    reason = CORRECTION_RELEASE_REASON
-    ref = remove_member_on(
-        conn,
-        run_id,
-        item_id,
-        reason=reason,
-        removed_by=CORRECTION_RELEASE_REMOVED_BY,
-    )
-    conn.commit()
-    print(f"Released {ref} from run {run_id}: {reason}.")
-    return True
-
-
 def release_replaced_members(
     conn: Any,
     run_id: str,
@@ -160,8 +105,9 @@ def release_replaced_members(
     because the candidate this run carries is no longer the item's. Resolve
     repository comparisons and the run's shared groups before taking the run
     row; re-check identities under the workflow-binding locks so a concurrent
-    landing cannot be removed on an answer about a different commit. Unknown
-    containment remains a blocker and is collected in *unproven*.
+    landing cannot be removed on an answer about a different commit. Each
+    removal preserves the member's QA for the next run that enrolls it.
+    Unknown containment remains a blocker and is collected in *unproven*.
     """
     from yoke_core.domain.dash_lane_head_staleness import active_lane_head
     from yoke_core.domain.delivery_evidence_ladder import item_merge_identity
@@ -219,6 +165,7 @@ def release_replaced_members(
             ids,
             reason=reason,
             removed_by=removed_by,
+            preserve_qa=True,
         ).values():
             print(f"Released {ref} from run {run_id}: {reason}.")
             released.append(ref)

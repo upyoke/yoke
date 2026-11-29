@@ -22,9 +22,6 @@ from runtime.api.domain.deployment_qa_stage_wake_delivery_test_support import (
     _project,
 )
 from yoke_core.domain import deployment_member_removal_notice as notice
-from yoke_core.domain.deployment_member_candidate_release import (
-    CORRECTION_RELEASE_REMOVED_BY,
-)
 from yoke_core.domain.deployment_run_member_removal import (
     SETTLEMENT_REMOVED_BY,
     remove_member_on,
@@ -263,10 +260,7 @@ def test_removal_that_aborts_a_running_execution_notifies_the_holder(test_db):
     )
 
 
-@pytest.mark.parametrize(
-    "removed_by", [CORRECTION_RELEASE_REMOVED_BY, SETTLEMENT_REMOVED_BY]
-)
-def test_moved_candidate_removals_wake_to_wait_despite_red_qa(test_db, removed_by):
+def test_moved_candidate_removal_wakes_to_wait_despite_red_qa(test_db):
     _project(test_db)
     _red_member(test_db)
     _parked_owner(test_db, HOLDER_A, ITEM)
@@ -278,7 +272,7 @@ def test_moved_candidate_removals_wake_to_wait_despite_red_qa(test_db, removed_b
         reason=REASON,
         session_id="remover",
         actor_id=2,
-        removed_by=removed_by,
+        removed_by=SETTLEMENT_REMOVED_BY,
     )
     test_db.commit()
     rows = _notices(test_db)
