@@ -26,8 +26,8 @@ from yoke_core.domain.machine_qa_mission_scratch import (
 )
 from yoke_harness import host_operations
 from yoke_harness.native_windows.baseline import PRESERVED_DIRECTORIES
+from yoke_contracts.qa_mission_scratch import WINDOWS_MISSION_SCRATCH_DIRECTORY
 from yoke_harness.native_windows.mission import (
-    WINDOWS_MISSION_SCRATCH_DIRECTORY,
     WINDOWS_SCRATCH_ABSENT_EXIT,
     WindowsMissionOperations,
 )

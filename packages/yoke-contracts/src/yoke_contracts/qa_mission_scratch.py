@@ -9,14 +9,25 @@ live-looking credential after the walk ends.
 Where the directory lives and how it is made, probed and removed belongs to
 the Test Machine's operating system: every host control implements
 ``MissionHostOperations`` for its OS, and the mission domain calls only that.
+
+The directory is also the Test Machine's own record that a governed walk is
+running: while any execution's scratch is present, the machine's relay keeps
+the installed client the walk is testing (``local_mission_walks``).
 """
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Literal, Mapping, Protocol
 
+
+#: Where each OS keeps mission scratch, one child directory per execution id.
+POSIX_MISSION_SCRATCH_ROOT = "/tmp/yoke-qa-mission"
+#: Relative to the test user's profile on native Windows.
+WINDOWS_MISSION_SCRATCH_DIRECTORY = "AppData/Local/YokeQaMission"
 
 _MISSION_SCRATCH_IDENTITY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
@@ -46,6 +57,33 @@ def mission_scratch_identity(execution_id: str) -> str:
             "issued rather than an operator-typed value."
         )
     return identity
+
+
+def local_mission_scratch_root() -> Path:
+    """This machine's scratch root, as its own OS places mission scratch."""
+    if os.name == "nt":
+        return Path.home() / WINDOWS_MISSION_SCRATCH_DIRECTORY
+    return Path(POSIX_MISSION_SCRATCH_ROOT)
+
+
+def local_mission_walks(root: Path | None = None) -> list[str]:
+    """Execution ids whose walk scratch is on this machine, sorted.
+
+    Only names are read: the directories hold staged secrets. A walk-start
+    creates its directory and walk-end removes it; a reset removes the
+    scratch an aborted or interrupted walk left behind. A root that exists
+    but cannot be listed raises ``OSError`` for the caller to report.
+    """
+    scratch_root = root or local_mission_scratch_root()
+    try:
+        entries = list(scratch_root.iterdir())
+    except FileNotFoundError:
+        return []
+    return sorted(
+        entry.name
+        for entry in entries
+        if _MISSION_SCRATCH_IDENTITY.fullmatch(entry.name) and entry.is_dir()
+    )
 
 
 @dataclass(frozen=True)
@@ -101,8 +139,12 @@ __all__ = [
     "MissionHostStep",
     "MissionScratchIdentityError",
     "MissionScratchProbe",
+    "POSIX_MISSION_SCRATCH_ROOT",
     "PROBE_DID_NOT_RUN_EXIT_CODES",
     "STALE_OWNER_MARKER",
+    "WINDOWS_MISSION_SCRATCH_DIRECTORY",
     "ScratchState",
+    "local_mission_scratch_root",
+    "local_mission_walks",
     "mission_scratch_identity",
 ]

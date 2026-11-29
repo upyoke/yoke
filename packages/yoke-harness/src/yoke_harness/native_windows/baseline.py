@@ -8,9 +8,8 @@ from yoke_harness.native_windows.machine_fixtures import undo_machine_fixtures
 from yoke_harness.native_windows.transport import quote
 from yoke_harness.native_windows.tasks import HELPERS as TASK_HELPERS
 from yoke_harness.native_windows.profile_path import HELPERS as PATH_HELPERS
-from yoke_harness.native_windows.mission import (
-    WINDOWS_MISSION_SCRATCH_DIRECTORY, windows_stale_scratch_script,
-)
+from yoke_contracts.qa_mission_scratch import WINDOWS_MISSION_SCRATCH_DIRECTORY
+from yoke_harness.native_windows.mission import windows_stale_scratch_script
 from yoke_harness.native_windows.profile_processes import (
     profile_process_stop_script, relaunch_desktop_apps, stop_desktop_and_restore, stopped_processes,
 )

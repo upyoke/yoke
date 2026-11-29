@@ -14,6 +14,7 @@ from typing import Any, Mapping, Sequence
 from yoke_contracts.machine_qa_execution import HOST_TEST_COMMAND
 from yoke_contracts.project_command_shell import project_command_shell
 from yoke_contracts.qa_mission_scratch import (
+    POSIX_MISSION_SCRATCH_ROOT,
     STALE_OWNER_MARKER,
     MissionHostStep,
     MissionScratchProbe,
@@ -21,7 +22,6 @@ from yoke_contracts.qa_mission_scratch import (
 )
 
 
-POSIX_MISSION_SCRATCH_ROOT = "/tmp/yoke-qa-mission"
 POSIX_MISSION_SCRATCH_MODE = "700"
 
 POSIX_CONTINUITY_PROGRAM = r"""
@@ -142,7 +142,6 @@ class PosixMissionOperations:
 __all__ = [
     "POSIX_CONTINUITY_PROGRAM",
     "POSIX_MISSION_SCRATCH_MODE",
-    "POSIX_MISSION_SCRATCH_ROOT",
     "PosixMissionOperations",
     "posix_mission_scratch_path",
     "posix_scratch_create_argv",

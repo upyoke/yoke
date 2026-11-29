@@ -190,7 +190,7 @@ def serve_release_daemon(*, cycle_maintenance: Callable[[], None] | None = None)
             executable=installed.launch_executable,
         )
 
-    from yoke_cli.config.operator_cli_release_follow import DEFERRED_SETUP_ACTIVE
+    from yoke_cli.config.operator_cli_release_follow import DEFERRED_OUTCOMES
     from yoke_cli.config.operator_cli_release_follow_worker import OperatorCliReleaseFollower
 
     follower = OperatorCliReleaseFollower(installed.pinned_release, instance.state_dir)
@@ -201,7 +201,7 @@ def serve_release_daemon(*, cycle_maintenance: Callable[[], None] | None = None)
         nonlocal retry_follow, retrying
         maintain()
         if record := follower.settle():
-            retry_follow = record["outcome"] == DEFERRED_SETUP_ACTIVE or (
+            retry_follow = record["outcome"] in DEFERRED_OUTCOMES or (
                 retrying and record["outcome"] == "update_failed"
             )
             retrying = True
