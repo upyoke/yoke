@@ -169,24 +169,30 @@ def _decode_into(stream, sink, *, path: str, max_bytes: int, received=None) -> i
     return written
 
 
-def _send(process, payload: bytes | None, *, last: bool = False) -> None:
+def _send(process, payload: bytes | None, *, last: bool = False) -> str | None:
     """Write ``payload`` to the reader; ``last`` then closes its stdin.
 
     A reader's stdin must close as soon as it has its last input: some SSH
     clients (portable OpenSSH, as on macOS or in Git for Windows) keep the
     session open until stdin ends, so the stream never reaches its end.
+    Returns None once every step succeeded, or the step that failed and its
+    error, so a stage names what really happened. A reader that already
+    exited still reports through its exit status.
     """
     if process.stdin is None:
-        return
+        return None
+    step = "write"
     try:
         if payload is not None:
             process.stdin.write(payload)
+            step = "flush"
             process.stdin.flush()
         if last:
+            step = "close"
             process.stdin.close()
-    except OSError:
-        # A reader that already exited reports through its exit status.
-        pass
+    except OSError as exc:
+        return f"{step} failed ({type(exc).__name__}: {exc.strerror or exc})"
+    return None
 
 
 def _preflight(process, preflight: Callable[[dict], bytes], stage: list) -> bool:
@@ -199,8 +205,8 @@ def _preflight(process, preflight: Callable[[dict], bytes], stage: list) -> bool
         return False
     if not isinstance(report, dict):
         return False
-    _send(process, preflight(report), last=True)
-    stage.append("go-ahead sent")
+    failure = _send(process, preflight(report), last=True)
+    stage.append(f"go-ahead {failure}" if failure else "go-ahead sent and stdin closed")
     return True
 
 
@@ -266,9 +272,9 @@ def stream_remote_file(
             timer = threading.Timer(COPY_TIMEOUT_SECONDS, expire)
             timer.start()
             try:
-                _send(process, stdin_payload, last=preflight is None)
+                failure = _send(process, stdin_payload, last=preflight is None)
                 if stdin_payload is not None:
-                    stage.append("reader input sent")
+                    stage.append(f"reader input {failure}" if failure else "reader input sent")
                 written = None
                 if preflight is None or _preflight(process, preflight, stage):
                     written = _decode_into(
