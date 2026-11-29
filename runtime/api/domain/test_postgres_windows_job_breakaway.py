@@ -17,8 +17,6 @@ import time
 import psutil
 import pytest
 
-from yoke_core.domain import postgres_cluster_process
-
 pytestmark = [
     pytest.mark.windows,
     pytest.mark.skipif(os.name != "nt", reason="needs real Win32 jobs"),
