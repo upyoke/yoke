@@ -225,3 +225,44 @@ def test_temp_filter_normalizes_parent_hops_and_client_aliases():
         assert _is_tmp_path("/tmp/scratch.txt")
         assert not _is_tmp_path("/tmp/../repo/source.py")
         assert not _is_tmp_path("/tmp/link/source.py")
+
+
+@pytest.mark.parametrize(
+    ("failure", "detail"),
+    [
+        (
+            subprocess.CalledProcessError(1, "cygpath", "", "cannot open mount table\nmore\n"),
+            "cygpath exited 1: cannot open mount table",
+        ),
+        (subprocess.CalledProcessError(3221225794, "cygpath", "", ""), "cygpath exited 3221225794"),
+        (subprocess.TimeoutExpired("cygpath", 5), "cygpath timed out after 5s"),
+    ],
+)
+def test_mount_conversion_failure_names_the_converter_result(monkeypatch, failure, detail):
+    paths._mount_path.cache_clear()
+    monkeypatch.setattr(paths, "git_cygpath", lambda: "C:/Git/usr/bin/cygpath.exe")
+
+    def run(argv, **kwargs):
+        raise failure
+
+    monkeypatch.setattr(paths.subprocess, "run", run)
+    with pytest.raises(paths.BashPathResolutionError) as raised:
+        paths._mount_path("/tmp")
+    assert f"could not resolve '/tmp' ({detail});" in str(raised.value)
+    assert "more" not in str(raised.value)
+    paths._mount_path.cache_clear()
+
+
+def test_unresolved_client_roots_refuse_their_operands_with_the_recorded_error():
+    facts = {
+        "windows": True,
+        "mount_paths": {"/c/repo": "C:/repo"},
+        "unresolved": {"/tmp": "git_bash_path_resolution_failed: '/tmp' (cygpath exited 1)"},
+    }
+    with paths.client_path_scope(facts):
+        assert paths.resolve_bash_path("/c/repo/f").replace("\\", "/") == "C:/repo/f"
+        for operand in ("/tmp", "/tmp/out.txt"):
+            with pytest.raises(ValueError, match=r"cygpath exited 1"):
+                paths.resolve_bash_path(operand)
+        with pytest.raises(ValueError, match="git_bash_client_path_required"):
+            paths.resolve_bash_path("/tmpx")

@@ -6,6 +6,7 @@ Windows host where Git Bash could not resolve ``/tmp``.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path, PureWindowsPath
 
 import pytest
@@ -16,10 +17,13 @@ from runtime.api.domain.lint_session_cwd_test_helpers import (
 )
 from runtime.api.fixtures.machine_config_test import register_machine_checkout
 from runtime.api.fixtures.pg_testdb import test_database
-from yoke_contracts.hook_runner.client_facts import client_fact, WRITE_TARGETS_KEY
+from yoke_contracts.harness_shell_tools import payload_shell_kind
+from yoke_contracts.hook_runner.bash_paths import BashPathResolutionError
+from yoke_contracts.hook_runner.shell_parse import parse_for_shell
 from yoke_contracts.hook_runner.session_cwd import client_machine_home_fact
 from yoke_core.domain import lint_session_cwd
 from yoke_core.hooks.types import HookContext, Outcome
+from yoke_harness.hooks import client_write_targets as targets
 
 SESSION_ID = "session-optional-free-roots"
 ITEM_ID = 2198
@@ -72,29 +76,40 @@ def claimed_windows_lane(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         yield
 
 
-def _decide(tool_name: str, tool_input: dict, *, unresolved=UNRESOLVED):
+class _WindowsOs:
+    """The collector's ``os`` as a native Windows client reports it."""
+
+    name = "nt"
+
+    def __getattr__(self, attribute):
+        return getattr(os, attribute)
+
+
+@pytest.fixture(autouse=True)
+def windows_collector(monkeypatch: pytest.MonkeyPatch):
+    """Collect on a Windows client whose Git Bash cannot resolve free roots."""
+    original = targets._resolve
+
+    def resolve(raw, cwd, shell="bash"):
+        for root in UNRESOLVED:
+            if shell == "bash" and (raw == root or raw.startswith(root + "/")):
+                raise BashPathResolutionError(FAILURE.format(root=raw))
+        return original(raw, cwd, shell)
+
+    monkeypatch.setattr(targets, "_resolve", resolve)
+    monkeypatch.setattr(targets, "os", _WindowsOs())
+
+
+def _decide(tool_name: str, tool_input: dict):
     payload = {
         "session_id": SESSION_ID,
         "tool_name": tool_name,
         "tool_input": tool_input,
         "cwd": LANE,
         **client_machine_home_fact(HOME),
-        **client_fact(
-            WRITE_TARGETS_KEY,
-            {
-                "paths": {},
-                "worktrees": [LANE],
-                "bash_paths": {
-                    "windows": True,
-                    "home": HOME,
-                    "tmpdir": "",
-                    "mount_paths": {},
-                    "unresolved": unresolved,
-                    "canonical": {},
-                },
-            },
-        ),
     }
+    shell = parse_for_shell(str(tool_input["command"]), payload_shell_kind(payload))
+    payload.update(targets.write_targets_fact(payload, shell))
     return lint_session_cwd.evaluate(
         HookContext(
             event_name="PreToolUse",
@@ -134,7 +149,6 @@ def test_an_unresolved_root_grants_no_free_path_authority():
             is_under_free_path_prefix("/tmp/x")
 
 
-@pytest.mark.parametrize("unresolved", [UNRESOLVED, {}])
-def test_an_existing_denial_still_refuses(unresolved):
+def test_an_existing_denial_still_refuses():
     write = {"command": "echo x > C:/Users/yokeqa/repo/.worktrees/YOK-9999/main.py"}
-    assert _decide("Bash", write, unresolved=unresolved).outcome is Outcome.DENY
+    assert _decide("Bash", write).outcome is Outcome.DENY
