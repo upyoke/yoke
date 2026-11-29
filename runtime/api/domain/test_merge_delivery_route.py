@@ -97,7 +97,7 @@ def test_an_unreadable_policy_tries_the_direct_push(tmp_path, answer):
     assert "nobody can read it" in chosen.reason
 
 
-def test_review_comes_from_pr_setting_or_policy_and_needs_the_app(tmp_path, answer):
+def test_review_comes_from_pr_setting_or_policy(tmp_path, answer):
     answer["value"] = {"route": "direct", "reason": "open", "sign_in": "yoke-app"}
     assert _resolve(tmp_path, per_item_review=True).review
     _config(tmp_path, "always_send_to_review=true\n")
@@ -105,9 +105,23 @@ def test_review_comes_from_pr_setting_or_policy_and_needs_the_app(tmp_path, answ
     assert chosen.review and not chosen.refusal and "always_send_to_review" in chosen.reason
     _config(tmp_path, "always_send_to_review=false\n")
     answer["value"] = {"route": "review", "reason": "a ruleset on main requires a pull request", "sign_in": "gh"}
+    chosen = _resolve(tmp_path)
+    assert chosen.review and not chosen.refusal and "through gh" in chosen.reason
+
+
+@pytest.mark.parametrize("sign_in", ["yoke-app", "gh", "glab"])
+def test_every_review_sign_in_opens_the_review(tmp_path, answer, sign_in):
+    answer["value"] = {"route": "review", "reason": "protected", "sign_in": sign_in}
+    chosen = _resolve(tmp_path)
+    assert chosen.review and not chosen.refusal
+
+
+def test_review_with_no_provider_refuses_and_changes_nothing(tmp_path, answer):
+    answer["value"] = {"route": "review", "reason": "protected", "sign_in": "own"}
     refused = _resolve(tmp_path)
     assert refused.review and refused.refusal.startswith("review_route_unavailable:")
-    for option in ("gh pr create", "glab mr create", "yoke merge item X-1", "Nothing changed"):
+    for option in ("Install `gh`", "`glab`", "merge it on the host yourself",
+                   "yoke merge item X-1", "Nothing changed"):
         assert option in refused.refusal
 
 
