@@ -15,6 +15,7 @@ from typing import Any, Mapping
 
 from yoke_contracts.qa_mission_scratch import (
     STALE_OWNER_MARKER,
+    WINDOWS_MISSION_SCRATCH_DIRECTORY,
     MissionHostStep,
     MissionScratchProbe,
     mission_scratch_identity,
@@ -22,7 +23,6 @@ from yoke_contracts.qa_mission_scratch import (
 from yoke_contracts.windows_powershell import quote
 
 
-WINDOWS_MISSION_SCRATCH_DIRECTORY = "AppData/Local/YokeQaMission"
 # The transport's error wrapper exits 1, so absence needs its own exit code.
 WINDOWS_SCRATCH_ABSENT_EXIT = 3
 
@@ -227,7 +227,6 @@ class WindowsMissionOperations:
 
 
 __all__ = [
-    "WINDOWS_MISSION_SCRATCH_DIRECTORY",
     "WINDOWS_SCRATCH_ABSENT_EXIT",
     "WindowsMissionOperations",
     "windows_continuity_script",

@@ -8,7 +8,13 @@ it runs and, whenever the CLI is not exactly that release, runs the official
 installer for exactly that release from the machine's recorded distribution
 origin — the relay's own code, so even a CLI too old to know
 `yoke update --version` is moved. While setup Apply holds the machine lock,
-follow defers and retries during relay upkeep. The outcome is recorded in
+follow defers and retries during relay upkeep. While a governed QA walk's
+mission scratch is on this machine, follow likewise defers so the installed
+client stays the exact build that walk is testing; the walk's own walk-end, or
+the reset that clears an aborted walk's scratch, hands the machine back and the
+next upkeep follows. Explicit transitions (`yoke update`, `yoke setup`) are not
+held. The guard is checked again just before the installer activates a release,
+so an attempt that began before walk-start still stops. The outcome is recorded in
 ``operator-cli-follow.json`` in the relay state directory; a CLI left behind
 also warns when it sends a command to the active connection.
 """
@@ -25,6 +31,10 @@ from yoke_contracts.refusal_recovery import compose_refusal
 from yoke_contracts.timestamps import iso8601_now
 from yoke_contracts.machine_config import runtime as machine_config
 from yoke_contracts.machine_config.schema_projects import mapped_checkouts
+from yoke_contracts.qa_mission_scratch import (
+    local_mission_scratch_root,
+    local_mission_walks,
+)
 
 from yoke_cli.config import cli_release_runtime, project_update, self_update
 from yoke_cli.config import onboard_apply_lock
@@ -35,6 +45,9 @@ from yoke_cli.transport.installed_cli_staleness import update_recovery
 
 FOLLOW_RECORD_NAME = "operator-cli-follow.json"
 DEFERRED_SETUP_ACTIVE = "deferred_setup_active"
+DEFERRED_QA_WALK_ACTIVE = "deferred_qa_walk_active"
+#: Outcomes the relay retries on each upkeep cycle until the holder lets go.
+DEFERRED_OUTCOMES = frozenset({DEFERRED_SETUP_ACTIVE, DEFERRED_QA_WALK_ACTIVE})
 PROBE_TIMEOUT_SECONDS = 30
 SOURCE_VERSION = "source"
 
@@ -59,6 +72,8 @@ def follow_release(
     record: dict[str, Any] = {"release": target, "cli": str(yoke), "at": iso8601_now()}
     try:
         with onboard_apply_lock.acquire():
+            if held := _qa_walk_hold(record, state_dir):
+                return held
             return _follow_locked(target, yoke, record, state_dir, run)
     except onboard_apply_lock.OnboardApplyBusy:
         return _finish(record, state_dir, DEFERRED_SETUP_ACTIVE)
@@ -78,6 +93,8 @@ def _follow_locked(
     if before == SOURCE_VERSION:
         # A source-checkout launcher is updated with git, never by an installer.
         return _finish(record, state_dir, "source_checkout")
+    if held := _qa_walk_hold(record, state_dir):
+        return held
     try:
         self_update.install_release(
             self_update.resolve_target(version=target), str(yoke), env=env
@@ -94,6 +111,27 @@ def _follow_locked(
     record["error"] = detail or "the installer produced no output"
     record["recovery"] = update_recovery(target)
     return _finish(record, state_dir, "update_failed")
+
+
+def _qa_walk_hold(record: dict[str, Any], state_dir: Path) -> dict[str, Any] | None:
+    """Defer while a governed walk's scratch says this machine is under test."""
+    root = local_mission_scratch_root()
+    try:
+        walks = local_mission_walks(root)
+    except OSError as exc:
+        # Unknown is held: replacing a client under test cannot be undone.
+        record["qa_walk_error"] = f"could not list {root}: {exc}"
+    else:
+        if not walks:
+            return None
+        record["qa_walks"] = walks
+    record["qa_scratch_root"] = str(root)
+    record["recovery"] = (
+        "nothing while the walk runs; its walk-end, or `yoke test-machine reset` "
+        f"after an aborted walk, clears {root} and the next relay upkeep installs "
+        f"{record['release']}"
+    )
+    return _finish(record, state_dir, DEFERRED_QA_WALK_ACTIVE)
 
 
 def _refresh_checkouts(yoke: Path, run: Runner, env: dict[str, str]) -> list[dict]:
@@ -192,4 +230,10 @@ def _finish(record: dict[str, Any], state_dir: Path, outcome: str) -> dict[str, 
     return record
 
 
-__all__ = ["FOLLOW_RECORD_NAME", "follow_release"]
+__all__ = [
+    "DEFERRED_OUTCOMES",
+    "DEFERRED_QA_WALK_ACTIVE",
+    "DEFERRED_SETUP_ACTIVE",
+    "FOLLOW_RECORD_NAME",
+    "follow_release",
+]

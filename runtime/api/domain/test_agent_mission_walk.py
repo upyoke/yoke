@@ -9,9 +9,11 @@ from typing import Any
 import pytest
 
 from runtime.api.domain.machine_qa_test_support import FakeHostControl
-from yoke_contracts.qa_mission_scratch import MissionScratchIdentityError
-from yoke_harness.posix_mission_operations import (
+from yoke_contracts.qa_mission_scratch import (
     POSIX_MISSION_SCRATCH_ROOT as MISSION_SCRATCH_ROOT,
+    MissionScratchIdentityError,
+)
+from yoke_harness.posix_mission_operations import (
     posix_mission_scratch_path as mission_scratch_path,
     posix_stale_owner_marker_remove_argv as stale_owner_marker_remove_argv,
 )

@@ -85,7 +85,8 @@ printing its `scratch_path`. The Test Machine's OS owns that location and its
 commands: `/tmp/yoke-qa-mission/<execution-id>` (mode `0700`) on macOS, Linux
 and WSL; `%USERPROFILE%\AppData\Local\YokeQaMission\<execution-id>`, with an
 ACL that names only the test user, on native Windows, where the profile reset
-preserves it. `walk-end`:
+preserves it. While scratch is present, the host's relay keeps the walked
+build installed (`deferred_qa_walk_active`). `walk-end`:
 
 ```text
 yoke --env <connection> qa mission walk-end --item PREFIX-N \
