@@ -5,5 +5,5 @@
  "commands": ["yoke usher reconcile-github"],
  "page": "merging",
  "position": 3,
- "summary": "The merge waits for the lock up to its TTL and names the holding item; a timeout requires checking that merge and rerunning. Release-pin-only target moves retry automatically up to twice, retaining each unpublished merge on <branch>-unpublished-<sha>. Other merge_target_moved refusals include the rejected push warning: refresh the lane and re-verify, then retry. Published target ancestry proves landing; unpublished local commits are retained and do not prove landing."
+ "summary": "The merge waits for the lock up to its TTL and names the holding item; a timeout requires checking that merge and rerunning. A rejected direct push (merge_target_moved) changes nothing anywhere: release-pin-only advances rebuild and retry automatically up to twice; otherwise refresh the lane, re-verify and retry. A host refusal (direct_push_refused) shows the server's message, changes nothing locally, and names --pr, gh or glab, and a manual merge; Yoke never switches to review by itself. Review the App cannot reach refuses as review_route_unavailable with the same options. Only published target ancestry proves landing."
 }
