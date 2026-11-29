@@ -124,7 +124,7 @@ def evaluate(request: ReviewRequest, submitted: str, *, command: str) -> Verdict
         state = "conflicts with" if request.conflicted else "is behind"
         return Verdict(INTEGRATE, (
             f"review_target_moved: {where} {state} {request.target}; nothing "
-            f"merged. {rerun.capitalize()} to bring {request.target} into the lane "
+            f"merged. Rerun `{command}` to bring {request.target} into the lane "
             "and submit the new commit."
         ))
     if request.changes_requested:

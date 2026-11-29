@@ -105,7 +105,9 @@ def test_an_unreadable_review_state_queues_nothing(monkeypatch):
 def test_a_queue_landing_waiting_on_review_arms_nothing(monkeypatch):
     from yoke_core.domain import merge_queue_route as route
 
-    wire_happy_path(monkeypatch)
+    from runtime.api.merge_queue_landing_test_helpers import UNARMED
+
+    wire_happy_path(monkeypatch, landing_states=[UNARMED])
     entered = []
     monkeypatch.setattr(route, "enter_merge_queue", lambda *a, **k: entered.append(a))
     monkeypatch.setattr(route, "review_wait", lambda *a: ("review_waiting: not yet", ""))
