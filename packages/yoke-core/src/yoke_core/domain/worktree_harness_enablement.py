@@ -50,10 +50,9 @@ def load_hook_enablement_contributions(
     root = Path(adapter_root).expanduser() if adapter_root else _default_adapter_root()
     manifest_root = root / "runtime" / "harness"
     if not manifest_root.is_dir():
-        raise FileNotFoundError(
-            f"harness manifests are missing: {manifest_root}; reinstall Yoke "
-            "so its install bundle carries runtime/harness, then re-prepare the lane."
-        )
+        # An explicit root that ships no adapters (a project's own checkout,
+        # read by project doctor checks) contributes nothing.
+        return ()
 
     contributions: List[HookEnablementContribution] = []
     for manifest_path in sorted(manifest_root.glob("*/manifest.json")):

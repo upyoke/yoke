@@ -190,8 +190,5 @@ def test_an_installed_yoke_finds_the_packaged_manifests(tmp_path: Path, monkeypa
     assert (target / ".claude" / "settings.local.json").read_text() == '{"permissions": {}}\n'
 
 
-def test_missing_manifests_fail_loudly(tmp_path: Path) -> None:
-    import pytest
-
-    with pytest.raises(FileNotFoundError, match="harness manifests are missing"):
-        prepare_worktree_harnesses(str(tmp_path), str(tmp_path), adapter_root=str(tmp_path))
+def test_a_root_without_adapters_contributes_nothing(tmp_path: Path) -> None:
+    assert prepare_worktree_harnesses(str(tmp_path), str(tmp_path), adapter_root=str(tmp_path)) == ()
