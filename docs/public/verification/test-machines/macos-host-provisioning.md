@@ -221,8 +221,6 @@ GUI. Download [Claude](https://claude.com/download),
 [ChatGPT with Codex](https://chatgpt.com/download) and
 [Cursor](https://cursor.com/download) in the test user's browser. Drag each app
 to Applications. Leave credential prompts open for the operator.
-Install `gh` and `glab` as the test user with `brew install gh glab`; they
-sign in as the [lab identities](browser-identities.md#lab-identities).
 Check each vendor's current supported OS list before choosing coverage. An
 existing executable does not prove that the host supports a new installation.
 Golden refresh proves each CLI with `--version` in the GUI session. If a new

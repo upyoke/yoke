@@ -55,47 +55,9 @@ golden. Do not record QA package changes as the permanent machine baseline.
 
 ### Codex sandbox namespace access
 
-Ubuntu24.04 restricts unprivileged user namespaces by default. Keep
-`kernel.apparmor_restrict_unprivileged_userns=1`. If a harmless command in the
-Codex session opened through the desktop fails before execution with
-`bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`, inspect fresh
-kernel audit events as administrator:
-
-```text
-sudo journalctl -k --since '10 minutes ago' --no-pager -g 'apparmor.*(bwrap|userns|codex)'
-```
-
-Read the bwrap executable path from the denied userns/capability event. Do
-not infer it from PATH or the npm launcher: Codex may use its app-server
-daemon. Install bubblewrap only if the actual required helper is missing.
-Preserve existing profiles; grant userns only to the exact audited executable.
-For an app-server helper, create `/etc/apparmor.d/codex-bwrap` with:
-
-```text
-abi <abi/4.0>,
-include <tunables/global>
-profile codex_bwrap "/home/user/.codex/packages/app-server-daemon/releases/INSTALLED_RELEASE/codex-resources/bwrap" flags=(unconfined) {
-  userns,
-  include if exists <local/codex-bwrap>
-}
-```
-
-Replace the entire quoted path with the actual audited absolute executable;
-TESTUSER and INSTALLED_RELEASE are placeholders, never a copied version.
-Load with `sudo apparmor_parser -r /etc/apparmor.d/codex-bwrap`, then check:
-
-```text
-sysctl kernel.apparmor_restrict_unprivileged_userns
-sudo aa-status
-```
-
-Require the global sysctl still1 and `codex_bwrap` loaded. In the SAME desktop-opened Codex
-session, request a harmless normal sandboxed pwd/printf command. Require
-actual exit code 0 and output, then inspect fresh audit events for renewed
-namespace/capability denial. Do not escalate the probe, change Codex
-permissions, disable the global sysctl, reset the host, or accept model text
-as execution proof. Re-audit the helper path after Codex updates. A new
-denial or unavailable helper is a provisioning blocker; stop and report it.
+Keep `kernel.apparmor_restrict_unprivileged_userns=1`. Repair a `bwrap`
+denial in a desktop-opened Codex session through
+[Codex on Linux](codex-on-linux.md#embedded-helper-and-apparmor).
 
 ### Join Tailscale before registration
 
