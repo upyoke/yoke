@@ -54,9 +54,11 @@ query cascades. Healthy running rows have no actionable mark/recovery.
 Red rows name requirement/member and containment against that member's own
 project pin: release_lineage for run project, bound start commit for others.
 Never compare across projects. Definite remediation outside frozen lineage
-cannot pass here: independent item QA names remove-item with reason, or shared
-gate needs a superseding run above remediation. Failed independent QA/settlement
-releases definitely-outside members; unknown containment holds. Unreadable
+cannot pass here: at independent item QA the red member stays, its rework
+merges, and the next release from a containing commit takes the run over and
+carries the member and its QA; remove-item is only for a member leaving scope.
+A shared gate needs a superseding run above remediation. Unknown containment
+holds. Unreadable
 provider/source evidence is unproven with reason/recovery, not a report failure
 or invented impossibility. No recorded merge makes no containment claim.
 Report never terminalizes, waives or supersedes.

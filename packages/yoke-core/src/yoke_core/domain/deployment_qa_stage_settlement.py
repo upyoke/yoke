@@ -128,7 +128,6 @@ def settle_plan_group(conn: Any, subject: Mapping[str, Any]) -> dict[str, Any]:
         stage=stage,
         member=None,
         status=status,
-        released=False,
         item_scoped=True,
     )
 
@@ -146,7 +145,7 @@ def settle_subject(
 
     # Acceptance and close-out both delegate run continuation to this caller.
     with stage_settlement_continues(run_id):
-        status, released = settle_acceptance(
+        status = settle_acceptance(
             conn, run_id=run_id, stage=stage, member=member
         )
         if str(status.get("outcome") or "") not in SETTLED_OUTCOMES:
@@ -159,14 +158,13 @@ def settle_subject(
         stage=stage,
         member=member,
         status=status,
-        released=released,
     )
 
 
 def settle_acceptance(
     conn: Any, *, run_id: str, stage: str, member: int | None
-) -> tuple[dict[str, Any], bool]:
-    """Converge one subject's acceptance; True when a failure released its member."""
+) -> dict[str, Any]:
+    """Converge one subject's acceptance and hand a failure to its owner."""
     from yoke_core.domain.deployment_qa_stage_gate import deployment_qa_stage_status
 
     status = deployment_qa_stage_status(
@@ -178,9 +176,8 @@ def settle_acceptance(
     )
     outcome = str(status.get("outcome") or "")
     if outcome not in SETTLED_OUTCOMES:
-        return status, False
+        return status
     conn.commit()
-    released = False
     if outcome == "blocked" and member is not None:
         from yoke_core.domain.deployment_qa_failure_handoff import (
             notify_member_qa_failure,
@@ -189,12 +186,11 @@ def settle_acceptance(
         handoff = notify_member_qa_failure(
             conn, run_id=run_id, stage=stage, item_id=member, status=status
         )
-        released = handoff.startswith("released:")
         if handoff.startswith(("failed:", "unaddressed:")):
             print(
                 f"Run {run_id} stage {stage!r} member {render_item_ref(conn, member)}: {handoff}"
             )
-    return status, released
+    return status
 
 
 def continue_settled_stage(
@@ -204,7 +200,6 @@ def continue_settled_stage(
     stage: str,
     member: int | None,
     status: dict[str, Any],
-    released: bool,
     item_scoped: bool = False,
 ) -> dict[str, Any]:
     """Request the run's continuation after a subject settled, or report why not.
@@ -215,7 +210,7 @@ def continue_settled_stage(
     item_scoped = item_scoped or member is not None
     outcome = str(status.get("outcome") or "")
     completion_failure = ""
-    if released or outcome in {"passed", "discharged"}:
+    if outcome in {"passed", "discharged"}:
         from yoke_core.domain.deployment_run_auto_completion import (
             continue_after_settlement,
         )
@@ -266,9 +261,7 @@ def continue_settled_stage(
             stage=stage,
             outcome=outcome,
             completion_failure=completion_failure,
-            blockers=""
-            if released
-            else "; ".join(str(reason) for reason in status.get("reasons") or ()),
+            blockers="; ".join(str(reason) for reason in status.get("reasons") or ()),
         ),
         idempotency_key=key,
     )

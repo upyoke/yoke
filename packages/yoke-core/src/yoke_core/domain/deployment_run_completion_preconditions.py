@@ -100,14 +100,17 @@ def redrive_recovery(run_id: str, *, unresolved: int) -> str:
     """Name automatic continuation and point at the recovery surfaces.
 
     One line, because this rides every waiting report and every red run row:
-    the options for a run that stalls live in ``yoke deployment-runs
-    remove-item --help`` and the run read, not repeated in each copy.
+    the run read names what remains, and a red member stays for the takeover.
     """
     if unresolved:
+        from yoke_contracts.deployment_member_removal_teaching import (
+            RED_MEMBER_RECOVERY,
+        )
+
         return (
             "The run finishes by itself when blocking QA settles. "
-            f"Blocking QA remains: `yoke deployment-runs get {run_id}` (red member: "
-            "`yoke deployment-runs remove-item --help`)."
+            f"Blocking QA remains: `yoke deployment-runs get {run_id}`. "
+            + RED_MEMBER_RECOVERY
         )
     return (
         "Nothing is outstanding; automatic completion should finish this run. "

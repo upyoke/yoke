@@ -4,8 +4,21 @@
 [Getting started](../index.md) > [Command and technical reference](../guide/reference/index.md) > [Deployments](index.md) > Removing an item
 <!-- /yoke:breadcrumbs -->
 
-Read what removing a member does, how long it lasts, and when Yoke removes a
-member by itself.
+Read when to remove a member, what removal does, how long it lasts, and when
+Yoke sets a member aside by itself.
+
+## When to remove
+
+Remove only a member that is leaving scope: cancelled or abandoned work, an
+operator pull, a retired QA source, or a candidate the run does not contain.
+
+Never remove a red or blocked member to let a run finish. A red member does not
+fail the run: the run waits at item QA and a newer release can take it over.
+Leave the member in, merge its rework, and cut the next release from a commit
+that contains it. That release takes the run over and carries the member and
+its QA executions, so passed requirements stay passed. Removing it instead
+aborts its live executions and retracts its open copies, and its checks start
+again from zero on the next release.
 
 ## What removal does
 
@@ -36,8 +49,7 @@ The item stays out of the run it left. A takeover also honors a removal
 made before that run started until the item lands again or an operator adds it
 back. `deployment-runs create` names each such inherited exclusion with the run
 it came from, its reason, when it was made and what ends it. After an item-QA removal, the next takeover can enroll the item through
-the ordinary carried-work checks. The same checks apply after an automatic
-release awaiting a later candidate or a rework set-aside.
+the ordinary carried-work checks. The same checks apply after a set-aside.
 
 The run the member left never marks its deployment complete. A later release
 that starts fresh can enroll the unheld item if its candidate carries the
@@ -82,14 +94,15 @@ run succeeds.
 A notice for an execution still holding its Test Machine names the cleanup
 that frees it.
 
-## Removals Yoke makes by itself
+## Set-asides Yoke makes by itself
 
-The same audited removal runs without an operator in these cases:
+Yoke never removes a member because its QA failed. It sets a member aside, with
+the same audit and its QA kept for the next run on that flow and target that
+enrolls it, in these cases:
 
-- Failed independent item QA releases a member whose recorded merge is
-  definitely outside its project's frozen lineage.
-- Settlement releases replaced candidates.
-- Resume and settlement release a member reopened for rework after the run
+- Settlement sets aside a member at its release wait whose current candidate
+  is outside the frozen lineage.
+- Resume and settlement set aside a member reopened for rework after the run
   froze whose current candidate is outside the frozen lineage, settled QA
   included.
 - At execution context and resume, members with open landings or back at
@@ -106,8 +119,8 @@ and the command that removes them too.
 
 A member whose candidate the lineage still contains stays. Unknown
 containment never removes anything: it holds and refuses by name with its
-recovery. Settlement and failed-QA removals whose newer candidate already
-moved past the run send the later-release notice text.
+recovery. Settlement set-asides whose newer candidate already moved past the
+run send the later-release notice text.
 
 ## Related
 

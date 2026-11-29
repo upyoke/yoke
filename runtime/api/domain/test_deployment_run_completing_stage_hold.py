@@ -152,4 +152,5 @@ class TestRunCompletingStageHold:
         assert "succeeded" not in "\n".join(lines)
         assert "stays pending" in lines[0]
         assert "yoke deployment-runs get run-1" in lines[-1]
-        assert "yoke deployment-runs remove-item --help" in lines[-1]
+        assert "cut the next release from a commit that contains it" in lines[-1]
+        assert "remove-item --help" not in lines[-1]

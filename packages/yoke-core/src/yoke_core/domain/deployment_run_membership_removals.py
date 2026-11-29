@@ -92,21 +92,7 @@ def _predecessor_operator_removals(
     absorbs ``superseded_by_run_id`` = *run_id* before enrollment reads this,
     so walking that column back covers them all and their own predecessors.
     """
-    from yoke_core.domain.deployment_member_candidate_release import (
-        CORRECTION_RELEASE_REASON,
-    )
-    from yoke_core.domain.deployment_run_member_removal import (
-        REOPENED_REASON,
-        REPLACED_REASON,
-    )
     from yoke_core.domain.deployment_run_member_set_aside import SET_ASIDE_REASONS
-
-    awaiting_later_release = {
-        *SET_ASIDE_REASONS,
-        CORRECTION_RELEASE_REASON,
-        REPLACED_REASON,
-        REOPENED_REASON,
-    }
 
     if not _column_exists(conn, "deployment_runs", "superseded_by_run_id"):
         return []
@@ -125,7 +111,7 @@ def _predecessor_operator_removals(
         for row in rows
         for entry in parse_membership_removals(row[1], str(row[0]))
         if not entry.get("transferred_to_run_id")
-        and entry.get("reason") not in awaiting_later_release
+        and entry.get("reason") not in SET_ASIDE_REASONS
     ]
 
 

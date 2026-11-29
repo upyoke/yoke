@@ -82,6 +82,9 @@ def test_a_failed_case_reports_blocked_and_names_its_requirement(test_db) -> Non
         "cannot finish as it stands" in reason and f"#{requirement_id}" in reason
         for reason in status["reasons"]
     )
+    recovery = status["reasons"][-1]
+    assert "cut the next release from a commit that contains it" in recovery
+    assert "remove-item --help" not in recovery
 
 
 def test_an_errored_case_is_red_too(test_db) -> None:

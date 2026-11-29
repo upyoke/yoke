@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from yoke_contracts.deployment_member_removal_teaching import RED_MEMBER_RECOVERY
 from yoke_core.domain.deployment_qa_case_failure_kinds import (
     CaseFailure,
     red_failures,
@@ -93,8 +94,7 @@ def _blocked(reasons: list[str], failures: tuple[CaseFailure, ...]) -> dict[str,
             *reasons,
             f"this stage cannot finish as it stands: {len(red)} scoped case(s) "
             f"hold a determinate failing verdict ({named}).",
-            "Read `yoke deployment-runs get RUN` and "
-            "`yoke deployment-runs remove-item --help` for recovery.",
+            "Read `yoke deployment-runs get RUN`. " + RED_MEMBER_RECOVERY,
         ],
         failures=failures,
     )

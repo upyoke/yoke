@@ -333,7 +333,6 @@ def test_blocked_notice_key_ignores_changed_requirement_reasons(monkeypatch):
                     "target_digest": "frozen",
                     "reasons": reasons,
                 },
-                released=False,
             )
     first, second = notice.call_args_list
     assert first.kwargs["idempotency_key"] == second.kwargs["idempotency_key"]

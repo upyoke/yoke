@@ -13,7 +13,11 @@ from yoke_core.domain.deployment_run_blocked_dependents import (
     dependents_stranded_by,
     set_aside_blocked_members,
 )
-from yoke_core.domain.deployment_run_member_removal import remove_members_on
+from yoke_core.domain.deployment_run_member_removal import (
+    REOPENED_REASON,
+    REPLACED_REASON,
+    remove_members_on,
+)
 from yoke_core.domain.deployment_runs_lock import lock_run_with_stable_membership
 
 SET_ASIDE_REASON = "member is reworking; awaiting enrollment in a later release"
@@ -22,9 +26,17 @@ FROZEN_SET_ASIDE_REASON = (
     "item is frozen; awaiting enrollment in the release after it thaws"
 )
 
-#: Removals that keep the member's QA for the release that enrolls it next.
+#: Removals that keep the member's QA for the release that enrolls it next:
+#: rework, a stranded hard-block dependent, a frozen item, and settlement's
+#: replaced or reopened candidate outside the frozen lineage.
 SET_ASIDE_REASONS = frozenset(
-    {SET_ASIDE_REASON, BLOCKED_SET_ASIDE_REASON, FROZEN_SET_ASIDE_REASON}
+    {
+        SET_ASIDE_REASON,
+        BLOCKED_SET_ASIDE_REASON,
+        FROZEN_SET_ASIDE_REASON,
+        REPLACED_REASON,
+        REOPENED_REASON,
+    }
 )
 
 

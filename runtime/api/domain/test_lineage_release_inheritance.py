@@ -1,6 +1,6 @@
-"""A takeover successor inherits operator removals, not automatic lineage releases.
+"""A takeover successor inherits operator removals, not settlement set-asides.
 
-An automatic release ("awaiting a later release") means the member's candidate
+A settlement release ("awaiting a later release") means the member's candidate
 is outside the superseded run's frozen lineage. A successor whose pin contains
 that candidate must be free to enroll it; an operator removal still follows the
 item up the takeover chain.
@@ -9,9 +9,7 @@ item up the takeover chain.
 from __future__ import annotations
 
 from runtime.api.fixtures.backlog_inserts import insert_deployment_run
-from yoke_core.domain.deployment_member_candidate_release import (
-    CORRECTION_RELEASE_REASON,
-)
+from yoke_core.domain.deployment_run_member_set_aside import SET_ASIDE_REASON
 from yoke_core.domain.deployment_run_member_removal import (
     REOPENED_REASON,
     REPLACED_REASON,
@@ -31,7 +29,7 @@ def _seed(conn) -> None:
         conn, id=OLD, status="succeeded", superseded_by_run_id=NEW
     )
     for item_id, reason in (
-        (RELEASED, CORRECTION_RELEASE_REASON),
+        (RELEASED, SET_ASIDE_REASON),
         (REPLACED, REPLACED_REASON),
         (REOPENED, REOPENED_REASON),
         (OPERATOR, "operator: not shipping this one"),

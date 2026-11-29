@@ -148,8 +148,6 @@ def gate_members(
                         item_id=member,
                         status=status,
                     )
-                    if handoff.startswith("released:"):
-                        continue
                     if handoff.startswith(("failed:", "unaddressed:")):
                         print(f"Run {run_id} stage {stage['name']!r}: {handoff}")
                 elif member is not None and (
