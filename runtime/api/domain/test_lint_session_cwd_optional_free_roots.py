@@ -149,6 +149,18 @@ def test_an_unresolved_root_grants_no_free_path_authority():
             is_under_free_path_prefix("/tmp/x")
 
 
+def test_a_resolved_root_still_grants_free_path_authority():
+    from yoke_contracts.free_paths import is_under_free_path_prefix
+    from yoke_contracts.hook_runner.bash_paths import client_path_scope
+
+    temp = "C:/Users/yokeqa/AppData/Local/Temp"
+    unresolved = {root: text for root, text in UNRESOLVED.items() if root != "/tmp"}
+    facts = {"windows": True, "mount_paths": {"/tmp": temp}, "unresolved": unresolved}
+    with client_path_scope(facts):
+        assert is_under_free_path_prefix(temp + "/x")
+        assert is_under_free_path_prefix("/tmp/x")
+
+
 def test_an_existing_denial_still_refuses():
     write = {"command": "echo x > C:/Users/yokeqa/repo/.worktrees/YOK-9999/main.py"}
     assert _decide("Bash", write).outcome is Outcome.DENY
