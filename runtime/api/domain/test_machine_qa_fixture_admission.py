@@ -77,7 +77,13 @@ def _start_code(mode: str) -> dict:
         "machine_name": "QA joining machine",
         "platform": "macOS",
     }
-    reply = httpx.post(api_url(mode) + START_PATH, json=machine)
+    # A fresh fixture server can take longer than httpx's 5 s default to
+    # answer its first start on a loaded CI shard; only the read waits longer.
+    reply = httpx.post(
+        api_url(mode) + START_PATH,
+        json=machine,
+        timeout=httpx.Timeout(5.0, read=30.0),
+    )
     assert reply.status_code == 200, reply.text
     return {**machine, **reply.json()}
 

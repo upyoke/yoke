@@ -15,6 +15,7 @@ from typing import Optional
 
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_contracts.cursor_remount_expect import (
+    REMOUNT_ABSENT,
     REMOUNT_CONTINUITY,
     RemountDecision,
     observe_remount_candidate,
@@ -81,6 +82,8 @@ def record_from_hook_payload(
     Main-rooted holder hooks refresh a remount-expect receipt. A worktree
     remap observes that holder conversation for one hook boundary, then
     aliases only if it stayed quiet; folder occupancy alone does not fold.
+    A fresh top-level conversation in a lane is its own session only on
+    positive evidence that it is no remount (``_lane_container``).
 
     When the payload adapter has already folded ``session_id`` onto the
     container, the child id survives on ``subagent_session_id`` /
@@ -102,7 +105,7 @@ def record_from_hook_payload(
             conversation_id,
             _map_dir(),
         )
-        fold_decision: Optional[WorktreeFoldDecision] = None
+        fold_decision = None
         if mapped_conversation and mapped_conversation != conversation_id:
             container = mapped_conversation
         elif (
@@ -115,11 +118,11 @@ def record_from_hook_payload(
                 conversation_id,
                 lane=lane,
             )
-            if fold_decision is None:
-                return None
-            if fold_decision.remount.outcome != REMOUNT_CONTINUITY:
+            container = _lane_container(fold_decision, conversation_id)
+            if fold_decision is UNCLAIMED_LANE:
+                fold_decision = None
+            if not container:
                 return fold_decision
-            container = fold_decision.remount.holder_session_id
         elif raw_container:
             container = fold_conversation_session_id(
                 raw_container,
@@ -173,6 +176,40 @@ def record_from_hook_payload(
         return None
 
 
+#: ``_worktree_remap_decision``'s answer when the control plane says the
+#: lane has no claim holder.
+UNCLAIMED_LANE = object()
+
+
+def _lane_container(decision, conversation_id: str) -> str:
+    """The session a top-level lane conversation belongs to, or empty.
+
+    Proven continuity folds onto the claim holder. A fresh conversation is
+    its own session only on positive evidence that it is no remount: the
+    control plane answered that the lane has no holder, or a known holder's
+    receipt was checked and does not exist. Left unmapped, it would be
+    refused on every hook and never register. Everything else stays fail
+    closed and writes nothing: a failed or malformed holder lookup, a
+    pending or refused remount, and the holder's own conversation. The
+    self entry is not sticky; each hook re-checks the remount, and a proven
+    continuity overwrites it. No claim is inherited.
+    """
+    if decision is UNCLAIMED_LANE:
+        return conversation_id
+    if decision is None:
+        return ""
+    remount = decision.remount
+    if remount.outcome == REMOUNT_CONTINUITY:
+        return remount.holder_session_id
+    if (
+        remount.outcome == REMOUNT_ABSENT
+        and remount.receipt_absent
+        and not remount.holder_conversation_id
+    ):
+        return conversation_id
+    return ""
+
+
 def _top_level_shaped(payload: dict, conversation_id: str) -> bool:
     """True when this payload is the top-level conversation, not a child."""
     session_id = payload.get("session_id")
@@ -199,8 +236,12 @@ def _worktree_remap_decision(
     conversation_id: str,
     *,
     lane: str,
-) -> Optional[WorktreeFoldDecision]:
+) -> object:
     """Evaluate a linked-worktree conversation against its claim holder.
+
+    Returns a ``WorktreeFoldDecision`` for a known holder, ``UNCLAIMED_LANE``
+    when the lookup succeeded and named no holder, and ``None`` for a failed
+    or malformed lookup or the holder's own session.
 
     Client hooks must not import ``yoke_core`` (package boundary). Lane
     parsing stays in contracts; holder lookup rides the function-call
@@ -227,7 +268,9 @@ def _worktree_remap_decision(
         return None
     if not getattr(response, "success", False):
         return None
-    result = getattr(response, "result", None) or {}
+    result = getattr(response, "result", None)
+    if isinstance(result, dict) and "holder" in result and result["holder"] is None:
+        return UNCLAIMED_LANE
     holder = result.get("holder") if isinstance(result, dict) else None
     if not isinstance(holder, dict):
         return None
