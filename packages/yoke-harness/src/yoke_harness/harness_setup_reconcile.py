@@ -147,6 +147,19 @@ def _hooks(path: Path, source: Path, *, apply: bool) -> tuple[bool, str]:
     return result.hooks_fire, result.summary()
 
 
+def _no_project_hooks(path: Path, source: Path) -> bool:
+    """True only when lstat confirms both hook files absent: nothing to trust."""
+    for checkout in {path, source}:
+        try:
+            (checkout / ".codex/hooks.json").lstat()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            pass
+        return False  # present, dangling or unreadable: keep validating
+    return True
+
+
 def _machine_hooks(harness: str) -> tuple[bool, str]:
     result = next(row for row in inspect_machine_hooks() if row.harness_id == harness)
     reason = (
@@ -269,7 +282,7 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
                     apply,
                 )
             )
-            if harness == "codex":
+            if harness == "codex" and not _no_project_hooks(target, source):
                 rows.append(
                     _facet(
                         target,
