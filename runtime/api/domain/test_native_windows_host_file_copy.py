@@ -104,15 +104,6 @@ def _powershell_transport() -> WindowsTransport:
     transport.secret_values = ()
     transport.admin_refusal = None
     transport.connection_prefix = lambda: []
-
-    def run(script, *, timeout):
-        # The go-ahead's second command, run locally in place of SSH.
-        return subprocess.run(
-            ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
-            capture_output=True, text=True, timeout=timeout,
-        )
-
-    transport._run = run
     return transport
 
 

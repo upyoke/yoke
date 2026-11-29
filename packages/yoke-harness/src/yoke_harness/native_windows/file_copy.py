@@ -4,9 +4,7 @@ The host opens the file first and reports what that open handle names: its
 final path, its 8.3-expanded requested path, its hard-link count and
 attributes, and the final path of the mission scratch root. This module
 validates that report, and only then tells the host to stream base64 from the
-same open handle, so the checked file is the file read. The go-ahead is a
-one-time token file written over a second SSH command: Windows OpenSSH is not
-proven to deliver a second stdin frame to a waiting reader. ``stream_remote_file``
+same open handle, so the checked file is the file read. ``stream_remote_file``
 decodes the stream straight into the destination and keeps any existing
 destination on refusal.
 
@@ -18,8 +16,6 @@ keeps the encoded command line within Windows limits.
 """
 
 import ntpath
-import re
-import secrets
 from pathlib import PureWindowsPath
 
 from yoke_contracts.machine_qa_failures import bounded_machine_qa_diagnostic
@@ -45,9 +41,7 @@ _UNTRUSTED_MOUNT_POINT = 448
 # A multiple of 3, so only the last chunk carries base64 padding.
 _CHUNK_BYTES = 48 * 1024
 _REPARSE_POINT = 0x400
-# The reader waits this long for the go-ahead file before it gives up.
-_GO_AHEAD_SECONDS = 120
-_GO_FILE = re.compile(r"\Ayoke-copy-[0-9a-f]{32}\.go\Z")
+GO_AHEAD = frame_bytes(b"copy").encode("ascii")
 
 BOOTSTRAP = READ_FRAME_SCRIPT + (
     "$reader=[Text.Encoding]::UTF8.GetString((Read-YokeFrame)); "
@@ -110,17 +104,10 @@ if($s){{
  if($native::GetLongPathNameW($p,$long,32768)){{$report.long=$long.ToString()}}
  $report.length=$s.Length
 }}
-if($s){{$go=Join-Path ([IO.Path]::GetTempPath()) ('yoke-copy-'+[guid]::NewGuid().ToString('N')+'.go'); $report.go=$go}}
 [Console]::Out.WriteLine(($report | ConvertTo-Json -Compress)); [Console]::Out.Flush()
 if(-not $s){{exit 0}}
 try{{
- $deadline=[DateTime]::UtcNow.AddSeconds({_GO_AHEAD_SECONDS})
- while(-not [IO.File]::Exists($go)){{
-  if([DateTime]::UtcNow -gt $deadline){{[Console]::Error.WriteLine('the go-ahead file '+$go+' never arrived'); exit 1}}
-  Start-Sleep -Milliseconds 200
- }}
- $given=[IO.File]::ReadAllText($go); Remove-Item -LiteralPath $go -Force
- if($given -cne $nonce){{[Console]::Error.WriteLine('the go-ahead file '+$go+' held another token'); exit 1}}
+ if([Text.Encoding]::ASCII.GetString((Read-YokeFrame)) -cne 'copy'){{exit 0}}
  $out=[Console]::OpenStandardOutput(); $buffer=[byte[]]::new({_CHUNK_BYTES})
  while($true){{
   $n=0; while($n -lt $buffer.Length){{$read=$s.Read($buffer,$n,$buffer.Length-$n); if($read -le 0){{break}}; $n+=$read}}
@@ -144,11 +131,10 @@ _REPORTED_ERRORS = {
 }
 
 
-def reader_script(path: str, refused_root: str, nonce: str) -> str:
+def reader_script(path: str, refused_root: str) -> str:
     """The PowerShell reader for one literal Windows path."""
     return (
-        f"$p={quote(path)}; $root={quote(refused_root)}; $nonce={quote(nonce)}"
-        + _READER
+        f"$p={quote(path)}; $root={quote(refused_root)}" + _READER
     )
 
 
@@ -227,35 +213,6 @@ def validate_report(report, *, path, max_bytes, refused_root, secret_values=()):
         raise refuse(TOO_LARGE_EXIT)
 
 
-def go_ahead_script(go: str, nonce: str) -> str:
-    """Write the token beside the go-ahead file, then rename it into place."""
-    partial = quote(go + ".partial")
-    return (
-        f"[IO.File]::WriteAllText({partial},{quote(nonce)}); "
-        f"Move-Item -LiteralPath {partial} -Destination {quote(go)}"
-    )
-
-
-def send_go_ahead(transport, go, nonce, *, path):
-    """Tell the waiting reader, over a second SSH command, to stream its file.
-
-    Windows OpenSSH delivers the reader's first stdin frame, but a later frame
-    on the same session is not proven to arrive, so the go-ahead travels as a
-    one-time token file at the path the reader named.
-    """
-    named = PureWindowsPath(go) if isinstance(go, str) else None
-    if named is None or not named.is_absolute() or not _GO_FILE.match(named.name):
-        raise exit_refusal(1, path, 0, "", "the host named no valid go-ahead file")
-    result = transport._run(go_ahead_script(go, nonce), timeout=60)
-    if result.returncode:
-        detail = bounded_machine_qa_diagnostic(
-            f"{result.stderr or ''}", tuple(getattr(transport, "secret_values", ()))
-        )
-        raise exit_refusal(
-            result.returncode, path, 0, "", f"the go-ahead was not delivered: {detail}"
-        )
-
-
 def copy_windows_file(transport, path, destination, *, max_bytes, refused_root):
     """Stream ``path`` from the Windows host into ``destination``.
 
@@ -280,11 +237,9 @@ def copy_windows_file(transport, path, destination, *, max_bytes, refused_root):
             refused_root=refused_root,
             secret_values=secret_values,
         )
-        send_go_ahead(transport, report.get("go"), nonce, path=path)
-        return b""
+        return GO_AHEAD
 
-    nonce = secrets.token_hex(16)
-    script = reader_script(resolved, refused_root, nonce)
+    script = reader_script(resolved, refused_root)
     return stream_remote_file(
         transport._ssh_argv(BOOTSTRAP),
         destination,
@@ -297,11 +252,4 @@ def copy_windows_file(transport, path, destination, *, max_bytes, refused_root):
     )
 
 
-__all__ = [
-    "BOOTSTRAP",
-    "copy_windows_file",
-    "go_ahead_script",
-    "reader_script",
-    "send_go_ahead",
-    "validate_report",
-]
+__all__ = ["BOOTSTRAP", "copy_windows_file", "reader_script", "validate_report"]

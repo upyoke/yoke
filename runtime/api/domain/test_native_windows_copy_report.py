@@ -9,9 +9,7 @@ from __future__ import annotations
 
 import base64
 import json
-import re
 import shlex
-import subprocess
 
 import pytest
 
@@ -23,7 +21,6 @@ from yoke_harness.remote_file_copy import HostCopyRefused
 SCRATCH = r"C:\Users\yokeqa\AppData\Local\Temp\yoke-qa-mission"
 LOG = r"C:\Users\yokeqa\AppData\Roaming\Cursor\logs\cursor.hooks.log"
 MAX = 1024
-NONCE = "0123456789abcdef" * 2
 
 
 def _report(**changes):
@@ -153,100 +150,59 @@ def test_bootstrap_fits_the_encoded_command_limit():
 
 
 def test_reader_reads_links_before_lookup_and_streams_after_the_go_ahead():
-    script = file_copy.reader_script(LOG, SCRATCH, NONCE)
+    script = file_copy.reader_script(LOG, SCRATCH)
     assert script.startswith(f"$p='{LOG}'; $root='{SCRATCH}'")
     opened = script.index("[IO.File]::Open($p")
     assert script.index("[IO.File]::GetAttributes($step)") < opened
     assert script.index("GetFinalPathNameByHandleW($handle") < opened
-    assert opened < script.index("ConvertTo-Json")
-    # Streaming waits for the go-ahead file and its token; no second stdin frame.
-    assert "Read-YokeFrame" not in script
-    waits = script.index("[IO.File]::Exists($go)")
-    assert script.index("ConvertTo-Json") < waits < script.index("$given -cne $nonce")
-    assert script.index("$given -cne $nonce") < script.index("$s.Read($buffer")
-
-
-GO = r"C:\Users\yokeqa\AppData\Local\Temp\yoke-copy-" + "ab" * 16 + ".go"
+    assert opened < script.index("ConvertTo-Json") < script.index("Read-YokeFrame")
+    assert script.index("Read-YokeFrame") < script.index("$s.Read($buffer")
 
 
 def _sh_host(tmp_path, report, payload: bytes):
-    """A /bin/sh stand-in that answers like the PowerShell reader.
-
-    It reads the reader frame, prints the report, waits for the go-ahead flag
-    the stubbed second SSH command creates, then streams.
-    """
+    """A /bin/sh stand-in that answers like the PowerShell reader."""
     stream = tmp_path / "stream.b64"
     stream.write_bytes(base64.b64encode(payload))
     seen = tmp_path / "stdin.bin"
-    flag = tmp_path / "go.flag"
     line = shlex.quote(json.dumps(report))
-    script_frame = len(file_copy.frame_bytes(file_copy.reader_script(LOG, SCRATCH, NONCE).encode()))
+    # The reader frame arrives first; the go-ahead frame only after the report.
+    script_frame = len(file_copy.frame_bytes(file_copy.reader_script(LOG, SCRATCH).encode()))
     command = (
         f"head -c {script_frame} > {seen}; printf '%s\\n' {line}; "
-        f"while [ ! -f {flag} ]; do sleep 0.05; done; cat {stream}"
+        f"head -c {len(file_copy.GO_AHEAD)} >> {seen}; cat {stream}"
     )
-    go_scripts = []
 
     def ssh_argv(script):
         assert script == file_copy.BOOTSTRAP
         return ["/bin/sh", "-c", command]
 
-    def run(script, *, timeout):
-        go_scripts.append(script)
-        flag.touch()
-        return subprocess.CompletedProcess([], 0, "", "")
-
     transport = WindowsTransport.__new__(WindowsTransport)
     transport.secret_values = ()
     transport._ssh_argv = ssh_argv
-    transport._run = run
-    return transport, seen, go_scripts
-
-
-def _sent_nonce(seen) -> str:
-    frame = seen.read_bytes()
-    script = base64.b64decode(frame[9:]).decode()
-    return re.search(r"\$nonce='([0-9a-f]{32})'", script).group(1)
+    return transport, seen
 
 
 @pytest.mark.posix_only(reason="runs /bin/sh in place of the SSH reader")
-def test_accepted_report_streams_the_opened_file_after_the_go_ahead(tmp_path):
+def test_accepted_report_streams_the_opened_file(tmp_path):
     payload = bytes(range(256)) * 300
-    transport, seen, go_scripts = _sh_host(
-        tmp_path, _report(length=len(payload), go=GO), payload
-    )
+    transport, seen = _sh_host(tmp_path, _report(length=len(payload)), payload)
     destination = tmp_path / "copy.log"
     written = transport.copy_file_to(
         LOG, destination, max_bytes=len(payload), refused_root=SCRATCH
     )
     assert written == len(payload) and destination.read_bytes() == payload
-    # The second command writes the same one-time token the reader frame carried.
-    assert go_scripts == [file_copy.go_ahead_script(GO, _sent_nonce(seen))]
+    assert seen.read_bytes().endswith(file_copy.GO_AHEAD)
 
 
 @pytest.mark.posix_only(reason="runs /bin/sh in place of the SSH reader")
-@pytest.mark.parametrize(
-    ("changes", "code"),
-    [
-        ({"final": "\\\\?\\" + SCRATCH + r"\exec\token.txt", "go": GO},
-         "host_copy_path_in_mission_scratch"),
-        ({"go": None}, "host_copy_transfer_failed"),
-        ({"go": r"C:\Users\yokeqa\Desktop\anything.txt"}, "host_copy_transfer_failed"),
-    ],
-)
-def test_refused_report_sends_no_go_ahead_and_keeps_the_destination(tmp_path, changes, code):
-    transport, seen, go_scripts = _sh_host(tmp_path, _report(**changes), b"never copied")
+def test_refused_report_sends_no_go_ahead_and_keeps_the_destination(tmp_path):
+    report = _report(final="\\\\?\\" + SCRATCH + r"\exec\token.txt")
+    transport, seen = _sh_host(tmp_path, report, b"never copied")
     destination = tmp_path / "kept.log"
     destination.write_bytes(b"earlier copy")
     with pytest.raises(HostCopyRefused) as caught:
         transport.copy_file_to(LOG, destination, max_bytes=MAX, refused_root=SCRATCH)
-    assert caught.value.code == code
-    assert go_scripts == []
+    assert caught.value.code == "host_copy_path_in_mission_scratch"
     assert destination.read_bytes() == b"earlier copy"
+    assert not seen.read_bytes().endswith(file_copy.GO_AHEAD)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["kept.log", "stdin.bin", "stream.b64"]
-
-
-def test_go_ahead_renames_a_complete_token_into_place():
-    script = file_copy.go_ahead_script(GO, NONCE)
-    write = script.index(f"WriteAllText('{GO}.partial','{NONCE}')")
-    assert write < script.index(f"Move-Item -LiteralPath '{GO}.partial' -Destination '{GO}'")
