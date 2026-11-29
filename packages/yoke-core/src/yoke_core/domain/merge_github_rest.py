@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from typing import Mapping, Optional, Tuple
 
 from yoke_contracts.github_app_installation_permissions import (
-    GITHUB_PULL_REQUESTS_READ_PERMISSION_LEVELS as PR_READ,
     GITHUB_PULL_REQUESTS_WRITE_PERMISSION_LEVELS as PR_WRITE,
 )
 
