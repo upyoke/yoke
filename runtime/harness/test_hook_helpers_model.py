@@ -308,22 +308,27 @@ def test_parent_model_probe_preserves_windows_argv(monkeypatch):
     from yoke_harness.hooks import identity_runtime
     from yoke_core.hooks import helpers_model
 
-    entries = [
-        ProcessInfo(
-            42,
-            1,
-            (r"C:\Program Files\Claude\claude.exe", "--model", "chosen"),
-            123.5,
-            "claude.exe",
-            10,
-            "owner",
-            123.5,
-        )
-    ]
+    parent = ProcessInfo(
+        42,
+        1,
+        (r"C:\Program Files\Claude\claude.exe", "--model", "chosen"),
+        123.5,
+        "claude.exe",
+        10,
+        "owner",
+        123.5,
+    )
     for owner in (identity_runtime, helpers_model):
         monkeypatch.setattr(owner.os, "getppid", lambda: 42)
         monkeypatch.setattr(
-            owner.platform_process, "process_command_lines", lambda: entries
+            owner.platform_process,
+            "process_command_lines",
+            mock.Mock(side_effect=AssertionError("parent lookup scanned the process table")),
         )
-        assert owner._read_parent_argv() == list(entries[0].cmdline)
-        assert owner._extract_model_from_argv(owner._read_parent_argv()) == "chosen"
+        lookup = mock.Mock(side_effect=[parent, None])
+        monkeypatch.setattr(owner.platform_process, "process_info", lookup)
+        argv = owner._read_parent_argv()
+        lookup.assert_called_once_with(42)
+        assert argv == list(parent.cmdline)
+        assert owner._extract_model_from_argv(argv) == "chosen"
+        assert owner._read_parent_argv() == []

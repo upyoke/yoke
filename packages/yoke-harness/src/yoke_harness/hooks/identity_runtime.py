@@ -234,11 +234,8 @@ def _read_parent_argv() -> list[str]:
         return []
     if ppid <= 1:
         return []
-    return next(
-        (list(entry.cmdline) for entry in platform_process.process_command_lines()
-         if entry.pid == ppid),
-        [],
-    )
+    parent = platform_process.process_info(ppid)
+    return list(parent.cmdline) if parent is not None else []
 
 
 def _extract_model_from_argv(argv: list[str]) -> str:
