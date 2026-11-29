@@ -306,9 +306,9 @@ def test_the_wizard_step_names_every_harness_file_and_key(tmp_path, monkeypatch)
         (tmp_path / name).mkdir()
     """The operator sees what will be written before agreeing to it."""
     from yoke_cli.config.onboard_plan_labels import friendly_line
+    from yoke_contracts.harness_cli_manifest import CURSOR_CLI_CONFIG_PATH
     from yoke_contracts.harness_unattended_posture import (
         CLAUDE_SETTINGS_PATH,
-        CURSOR_CLI_CONFIG_PATH,
         POSTURE_PLAN_ACTION,
     )
 

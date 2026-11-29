@@ -8,7 +8,6 @@ from pathlib import Path
 import shlex
 
 from yoke_contracts.executor_labels import CANONICAL_HARNESS_IDS
-from yoke_contracts.harness_unattended_posture import CURSOR_CLI_CONFIG_PATH
 from yoke_contracts.watch_cli_forms import WATCHER_MAX_DURATION_SECONDS
 
 CLAUDE_AGENTS_MINIMUM_VERSION = "2.1.281"
@@ -24,6 +23,9 @@ def _vscode_patterns(relative_path: str) -> tuple[str, ...]:
 
 _CLAUDE_VSCODE_PATTERNS = _vscode_patterns(_CLAUDE_VSCODE_BINARY)
 _WINDOWS_CLAUDE_VSCODE_PATTERNS = _vscode_patterns(f"{_CLAUDE_VSCODE_BINARY}.exe")
+
+#: Cursor's machine config: its posture keys and its sign-in cache.
+CURSOR_CLI_CONFIG_PATH = "~/.cursor/cli-config.json"
 
 
 @dataclass(frozen=True)
@@ -252,6 +254,7 @@ def harness_cli_probe_commands() -> dict[str, tuple[str, ...]]:
 
 
 __all__ = [
+    "CURSOR_CLI_CONFIG_PATH",
     "HARNESS_CLI_BY_ID",
     "HARNESS_CLI_MANIFESTS",
     "HarnessCliManifest",
