@@ -9,12 +9,15 @@ test_native_windows_copy_report.py.
 
 from __future__ import annotations
 
+import json
 import subprocess
 
 import pytest
 
 from yoke_contracts.machine_qa_failures import HostControlLocalError
 from yoke_core.domain import agent_mission_host_copy_cli
+from yoke_harness.native_windows import file_copy
+from yoke_harness.native_windows.stdin_frame import frame_bytes
 from yoke_harness.native_windows.transport import WindowsTransport
 from yoke_harness.remote_file_copy import HostCopyRefused
 
@@ -109,6 +112,16 @@ def _powershell_transport() -> WindowsTransport:
     return transport
 
 
+def _raw_reader(transport, path, *, max_bytes):
+    """Run the real reader once and return its raw stdout and stderr."""
+    frame = frame_bytes(file_copy.reader_script(path, SCRATCH, max_bytes).encode())
+    completed = subprocess.run(
+        transport._ssh_argv(file_copy.BOOTSTRAP), input=frame.encode("ascii"),
+        capture_output=True, timeout=120,
+    )
+    return completed.stdout.decode("ascii"), completed.stderr.decode("utf-8", "replace")
+
+
 @pytest.mark.windows
 @pytest.mark.windows_only(reason="runs the PowerShell reader with powershell.exe")
 def test_powershell_reader_copies_and_refuses_on_windows(tmp_path):
@@ -125,6 +138,8 @@ def test_powershell_reader_copies_and_refuses_on_windows(tmp_path):
         assert _copy(transport, str(source), destination) == len(PAYLOAD)
     assert destination.read_bytes() == PAYLOAD
 
+    # The reader and the controller agree on case: an upper-cased path copies.
+    assert _copy(transport, str(source).upper(), destination) == len(PAYLOAD)
     assert _refused(transport, str(host / "absent.log"), destination).code == (
         "host_copy_file_missing"
     )
@@ -132,6 +147,11 @@ def test_powershell_reader_copies_and_refuses_on_windows(tmp_path):
     assert _refused(transport, str(source), destination, max_bytes=10).code == (
         "host_copy_file_too_large"
     )
+    # The reader itself refuses: it writes its report and not one payload byte.
+    stdout, stderr = _raw_reader(transport, str(source), max_bytes=10)
+    report, *rest = stdout.splitlines()
+    assert json.loads(report)["allowed"] is False and rest == []
+    assert "reader stage: refused (too large)" in stderr
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateFileW.restype = ctypes.c_void_p
     handle = kernel32.CreateFileW(str(source), 0x40000000, 0, None, 3, 0, None)

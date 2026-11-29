@@ -74,6 +74,17 @@ def test_scratch_containment_runs_first_on_resolved_paths(report):
     assert _refusal(report).code == "host_copy_path_in_mission_scratch"
 
 
+def test_paths_compare_ordinally_ignoring_case_like_the_reader():
+    inside = "\\\\?\\" + SCRATCH.lower() + r"\exec\token.txt"
+    assert _refusal(_report(final=inside)).code == "host_copy_path_in_mission_scratch"
+    # A sibling sharing the root's prefix is not inside it.
+    _validate(_report(final="\\\\?\\" + SCRATCH + r"2\token.txt", long=SCRATCH + r"2\token.txt"))
+    assert file_copy._same(LOG.lower(), LOG) and not file_copy._same(LOG, LOG + ".x")
+    script = file_copy.reader_script(LOG, SCRATCH, MAX)
+    assert "-ieq" not in script and "-ine" not in script
+    assert script.count("[StringComparison]::OrdinalIgnoreCase") == 2
+
+
 @pytest.mark.parametrize(
     "root_fields",
     [

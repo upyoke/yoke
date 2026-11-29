@@ -108,13 +108,15 @@ if($s){{
  $report.length=$s.Length
 }}
 # The controller repeats these checks on the report; they gate every byte.
+# Paths compare ordinally, ignoring case, on both sides.
+function Test-YokeSame($a,$b){{[string]::Equals($a,$b,[StringComparison]::OrdinalIgnoreCase)}}
 function Get-YokePlain($v){{if(-not $v){{return $null}}; if($v.StartsWith('\\\\?\\UNC\\')){{return '\\\\'+$v.Substring(8)}}; if($v.StartsWith('\\\\?\\')){{return $v.Substring(4)}}; $v}}
-function Test-YokeInside($c,$r){{if(-not $c -or -not $r){{return $false}}; $c=$c.TrimEnd('\\'); $r=$r.TrimEnd('\\'); ($c -ieq $r) -or $c.StartsWith($r+'\\',[StringComparison]::OrdinalIgnoreCase)}}
+function Test-YokeInside($c,$r){{if(-not $c -or -not $r){{return $false}}; $c=$c.TrimEnd('\\'); $r=$r.TrimEnd('\\'); (Test-YokeSame $c $r) -or $c.StartsWith($r+'\\',[StringComparison]::OrdinalIgnoreCase)}}
 $rootPlain=Get-YokePlain $report.root
 $refused=if($root -and -not ($report.root_state -eq 'absent' -or ($report.root_state -eq 'present' -and $rootPlain))){{'root unconfirmed'}}
  elseif((Test-YokeInside (Get-YokePlain $report.ancestor) $rootPlain) -or (Test-YokeInside (Get-YokePlain $report.final) $rootPlain)){{'in scratch'}}
  elseif($report.error){{'host error'}}
- elseif(-not $report.final -or -not $report.long -or ((Get-YokePlain $report.final) -ine (Get-YokePlain $report.long)) -or $report.links -ne 1 -or $null -eq $report.attributes -or ($report.attributes -band {_REPARSE_POINT})){{'link or second name'}}
+ elseif(-not $report.final -or -not $report.long -or -not (Test-YokeSame (Get-YokePlain $report.final) (Get-YokePlain $report.long)) -or $report.links -ne 1 -or $null -eq $report.attributes -or ($report.attributes -band {_REPARSE_POINT})){{'link or second name'}}
  elseif($null -eq $report.length -or $report.length -gt $max){{'too large'}}
  else{{$null}}
 $report.allowed=($null -eq $refused)
@@ -166,9 +168,20 @@ def _plain(value):
     return value
 
 
+def _fold(path: str) -> str:
+    """Fold a path one character at a time, as .NET OrdinalIgnoreCase does."""
+    return "".join(c.upper() if len(c.upper()) == 1 else c for c in path)
+
+
+def _same(first: str, second: str) -> bool:
+    """Ordinal case-insensitive equality: the reader's Test-YokeSame."""
+    return _fold(first) == _fold(second)
+
+
 def _inside(candidate: str, root: str) -> bool:
-    selected, refused = PureWindowsPath(candidate), PureWindowsPath(root)
-    return selected == refused or refused in selected.parents
+    """``candidate`` is ``root`` or under it: the reader's Test-YokeInside."""
+    selected, refused = _fold(candidate).rstrip("\\"), _fold(root).rstrip("\\")
+    return selected == refused or selected.startswith(refused + "\\")
 
 
 def _count(report: dict, key: str) -> int | None:
@@ -219,7 +232,7 @@ def validate_report(report, *, path, max_bytes, refused_root, secret_values=()):
     if (
         not final
         or not long
-        or PureWindowsPath(final) != PureWindowsPath(long)
+        or not _same(final, long)
         or links != 1
         or attributes is None
         or attributes & _REPARSE_POINT
