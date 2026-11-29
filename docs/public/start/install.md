@@ -214,20 +214,14 @@ a project and its lanes they use its connection. Disable a folder and subfolders
 on this machine with `yoke folder disable PATH`; restore with
 `yoke folder enable PATH`. See [What Yoke sends](../agents/harness-discovery.md#what-yoke-sends).
 
-The installed CLI follows your active connection (`active_env`, set by
-`yoke env use`) automatically, whether that is upyoke.com, a self-hosted server
-or a fork's own plane: each time that connection's relay observes its server
-serving a new release it restarts on that release and installs exactly that
-version as this machine's CLI. The relay also refreshes and publishes each
-registered checkout on the active connection, recording outcomes and failed
-checkouts in `operator-cli-follow.json` in the relay's state directory. While
-setup is applying, the relay records `deferred_setup_active` and retries on
-each upkeep cycle until setup releases the lock. While a QA walk's mission
-scratch is on the machine, it records `deferred_qa_walk_active` instead, so the
-client build under test stays installed; the walk's `walk-end`, or the reset
-after an aborted walk, removes the scratch and the next cycle follows. Only the active connection's
-relay follows releases for the installed CLI. A local universe serves from the
-installed CLI itself.
+Only the relay for your active connection (`active_env`, set by
+`yoke env use`) moves the installed CLI. When it sees its server serve a new
+release, it restarts on it and installs exactly that version as this
+machine's CLI. It then refreshes each registered checkout, recording outcomes
+in `operator-cli-follow.json` in its state directory. It records
+`deferred_setup_active` while setup applies, and `deferred_qa_walk_active`
+while a QA walk's mission scratch keeps the build under test, retrying each
+upkeep cycle. A local universe serves from the installed CLI itself.
 
 Setup checks the served release at start or after sign-in, before project
 questions. It installs the exact release and reruns the command on it.
