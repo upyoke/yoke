@@ -70,8 +70,9 @@ the host. Extra probes name absolute argv and optional
 
 ### Lab CLI sign-ins
 
-Install `gh` and `glab` as the test user with Homebrew (`brew install gh glab`),
-then sign in each profile in the [lab identity table](browser-identities.md#lab-identities)
+Install `gh` ([macOS](https://github.com/cli/cli#macos)) and `glab`
+([installation](https://gitlab.com/gitlab-org/cli#installation)) with
+Homebrew as the test user, then sign in each profile in the [lab identity table](browser-identities.md#lab-identities)
 from the test user's GUI Terminal. Approve each `gh` device code in a browser
 identity already signed in as that GitHub account
 ([macOS sign-in procedure](browser-identities.md#macos-sign-in-procedure));
