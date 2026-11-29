@@ -11,6 +11,7 @@ from contextlib import nullcontext
 from yoke_contracts.engine_version import ENGINE_VERSION_HEADER, local_handshake_version
 from yoke_contracts.execution_provenance import collect_execution_provenance
 from yoke_contracts.harness_cli_manifest import HARNESS_CLI_MANIFESTS
+from yoke_contracts.owner_private_path import keep_owner_private
 from yoke_contracts.machine_config.schema import (
     TRANSPORT_HTTPS,
     MachineConfigContractError,
@@ -80,8 +81,12 @@ def harness_auth(manifest, executable: str) -> tuple[bool, str]:
     printed nothing readable is a probe failure and earns no re-login advice.
     Native auth output holds private account data, so it is never echoed.
     """
-    probe = _run([executable, *manifest.auth_args], timeout=HARNESS_AUTH_PROBE_TIMEOUT_S)
     command = f"`{shlex.join((manifest.executable, *manifest.auth_args))}`"
+    try:
+        with keep_owner_private(manifest.private_config_paths()):
+            probe = _run([executable, *manifest.auth_args], timeout=HARNESS_AUTH_PROBE_TIMEOUT_S)
+    except OSError as exc:
+        return False, f"HARNESS_PRIVATE_CONFIG_EXPOSED: {command} {exc}"
     code = probe.returncode
     signed_out = (
         f"HARNESS_SIGNED_OUT: {manifest.executable} is not signed in. "

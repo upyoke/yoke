@@ -46,6 +46,7 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 import tomllib
 
 from yoke_contracts.executor_labels import CANONICAL_HARNESS_IDS
+from yoke_contracts.harness_cli_manifest import CURSOR_CLI_CONFIG_PATH
 from yoke_contracts.session_control.launch_permission_bypass import (
     CLAUDE_APP_BYPASS_KEY,
     CLAUDE_SETTINGS_PERMISSION_MODE,
@@ -80,9 +81,6 @@ CODEX_POSTURE_KEYS: Tuple[Tuple[str, str], ...] = (
 CODEX_PROJECTS_TABLE = "projects"
 CODEX_TRUST_LEVEL_KEY = "trust_level"
 CODEX_TRUST_LEVEL = "trusted"
-
-#: Cursor's machine config; its two posture keys come from the one contract.
-CURSOR_CLI_CONFIG_PATH = "~/.cursor/cli-config.json"
 
 #: Claude gates in two places: the desktop app's preference and the CLI's own
 #: user-level settings. Both must say bypass or one surface still prompts.
@@ -300,7 +298,6 @@ __all__ = [
     "CODEX_TRUST_LEVEL_KEY",
     "CURSOR_APPROVAL_MODE",
     "CURSOR_APPROVAL_MODE_KEY",
-    "CURSOR_CLI_CONFIG_PATH",
     "CURSOR_SANDBOX_CONTAINER",
     "CURSOR_SANDBOX_MODE",
     "CURSOR_SANDBOX_MODE_KEY",

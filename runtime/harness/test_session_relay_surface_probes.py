@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import os
 from pathlib import Path
 import subprocess
 import plistlib
+import pytest
 from threading import Event
 from types import SimpleNamespace
 
@@ -124,6 +127,31 @@ def test_cli_probe_uses_generous_timeout_and_reports_timeout(monkeypatch) -> Non
     assert result.verdict == "timeout"
     assert result.version is None
     assert "timed out" in str(result.error)
+
+
+@pytest.mark.posix_only(reason="POSIX mode bits do not model DACLs")
+def test_cursor_version_probe_keeps_a_private_config_private(monkeypatch, tmp_path: Path) -> None:
+    config = tmp_path / "cli-config.json"
+    config.write_text("{}", encoding="utf-8")
+    config.chmod(0o600)
+    cursor = next(m for m in probes.HARNESS_CLI_MANIFESTS if m.surface_id == "cursor-cli")
+    monkeypatch.setattr(probes, "HARNESS_CLI_MANIFESTS", (
+        dataclasses.replace(cursor, private_config_files=(str(config),)),))
+    monkeypatch.setattr(probes, "resolve_native_cli", lambda _name: "/bin/cursor-agent")
+
+    def version_runner(argv, **_kwargs):
+        # cursor-agent replaces its config with default permissions even for --version.
+        replacement = tmp_path / "cli-config.json.new"
+        replacement.write_text('{"hints": true}', encoding="utf-8")
+        replacement.chmod(0o644)
+        os.replace(replacement, config)
+        return subprocess.CompletedProcess(argv, 0, "2026.11.22-e9042b2\n", "")
+
+    result = probes.probe_cli_surface("cursor-cli", ("cursor-agent", "--version"), runner=version_runner)
+
+    assert result.verdict == "ok", result
+    assert owner_private_path.is_owner_private_file(config)
+    assert config.read_text(encoding="utf-8") == '{"hints": true}'
 
 
 def test_failed_probe_advertises_bounded_last_known_good_as_stale(
