@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import ctypes
 from ctypes import wintypes
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -17,10 +16,7 @@ import time
 import psutil
 import pytest
 
-pytestmark = [
-    pytest.mark.windows,
-    pytest.mark.skipif(os.name != "nt", reason="needs real Win32 jobs"),
-]
+pytestmark = [pytest.mark.windows, pytest.mark.windows_only(reason="needs real Win32 jobs")]
 
 KILL_ON_JOB_CLOSE = 0x2000
 BREAKAWAY_OK = 0x800
