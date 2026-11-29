@@ -1,20 +1,20 @@
 """Native Windows host-copy names each refusal with its reason and recovery.
 
-Path guards run before any connection. Reader exit codes map to the shared
-``HostCopyRefused`` codes. On Windows the real PowerShell reader runs on this
-machine in place of SSH, so the checks cover the script a Test Machine runs.
+Path guards run before any connection, and a bare executable that cannot start
+is a named refusal. On Windows the real PowerShell reader runs on this machine
+in place of SSH, so the checks cover the script a Test Machine runs. Report
+validation and the handshake are covered with stubbed reports in
+test_native_windows_copy_report.py.
 """
 
 from __future__ import annotations
 
-import base64
 import subprocess
 
 import pytest
 
 from yoke_contracts.machine_qa_failures import HostControlLocalError
 from yoke_core.domain import agent_mission_host_copy_cli
-from yoke_harness.native_windows import file_copy
 from yoke_harness.native_windows.transport import WindowsTransport
 from yoke_harness.remote_file_copy import HostCopyRefused
 
@@ -60,56 +60,15 @@ def test_path_guards_refuse_before_connecting(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-@pytest.mark.posix_only(reason="runs /bin/sh to emulate the PowerShell reader's exit")
-@pytest.mark.parametrize(
-    ("exit_code", "code"),
-    [
-        (file_copy.MISSING_EXIT, "host_copy_file_missing"),
-        (file_copy.NOT_REGULAR_EXIT, "host_copy_not_a_file"),
-        (file_copy.TOO_LARGE_EXIT, "host_copy_file_too_large"),
-        (file_copy.UNREADABLE_EXIT, "host_copy_file_unreadable"),
-        (file_copy.LINKED_EXIT, "host_copy_path_has_link"),
-        (file_copy.LOCKED_EXIT, "host_copy_file_locked"),
-    ],
-)
-def test_reader_exits_name_their_refusal(tmp_path, exit_code, code):
-    destination = tmp_path / "kept.log"
-    destination.write_bytes(b"earlier copy")
-    transport = _transport(lambda script: ["/bin/sh", "-c", f"exit {exit_code}"])
-    refused = _refused(transport, LOG, destination)
-    assert refused.code == code
-    assert LOG in str(refused)
-    assert destination.read_bytes() == b"earlier copy"
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["kept.log"]
+def test_unstartable_executable_is_a_named_refusal():
+    from yoke_harness.native_windows.transport import process_script
 
-
-@pytest.mark.posix_only(reason="runs /bin/sh to emulate the SSH stream")
-def test_stream_writes_exact_bytes_and_resolves_the_path(tmp_path):
-    scripts = []
-    stream = tmp_path / "stream.b64"
-    stream.write_bytes(base64.b64encode(PAYLOAD))
-
-    def ssh_argv(script):
-        scripts.append(script)
-        return ["/bin/cat", str(stream)]
-
-    destination = tmp_path / "cursor.log"
-    source = r"C:\Users\yokeqa\AppData\Roaming\Cursor\logs\x\..\cursor.hooks.log"
-    assert _copy(_transport(ssh_argv), source, destination) == len(PAYLOAD)
-    assert destination.read_bytes() == PAYLOAD
-    resolved = r"C:\Users\yokeqa\AppData\Roaming\Cursor\logs\cursor.hooks.log"
-    assert scripts[0].startswith(f"$p='{resolved}'; $max=1048576")
-    assert "[IO.FileShare]'ReadWrite,Delete'" in scripts[0]
-
-
-@pytest.mark.posix_only(reason="runs /bin/sh to emulate the SSH stream")
-def test_transport_failure_carries_redacted_stderr(tmp_path):
-    transport = _transport(
-        lambda script: ["/bin/sh", "-c", "echo 'boom private-secret' >&2; exit 1"]
-    )
-    refused = _refused(transport, LOG, tmp_path / "out.log")
-    assert refused.code == "host_copy_transfer_failed"
-    assert "private-secret" not in str(refused)
+    script = process_script(["yoke", "--version"])
+    assert "windows_process_start_failed: yoke did not start" in script
+    assert "Recovery: Pass the executable by its full path" in script
+    # Only a failed start is caught: the child's own exit status passes through.
+    assert "$code=$p.ExitCode; $p.Dispose(); exit $code" in script
+    assert script.index("exit 127") < script.index("$p.WaitForExit()")
 
 
 def test_cli_prints_a_local_host_error_with_its_recovery(monkeypatch, capsys):

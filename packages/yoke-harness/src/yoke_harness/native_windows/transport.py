@@ -7,7 +7,13 @@ from pathlib import PureWindowsPath
 from types import SimpleNamespace
 
 from yoke_contracts.machine_qa_failures import HostControlLocalError
-from yoke_contracts.windows_powershell import encoded, quote
+from yoke_contracts.refusal_recovery import compose_refusal
+from yoke_contracts.windows_powershell import (
+    WINDOWS_PROCESS_START_FAILED,
+    WINDOWS_PROCESS_START_RECOVERY,
+    encoded,
+    quote,
+)
 from yoke_harness.native_windows.standard_staging import verified_payload
 from yoke_harness.ssh_test_machine_transport import SshTestMachineTransport
 
@@ -30,6 +36,11 @@ def process_script(argv):
         return command(argv) + "; exit $LASTEXITCODE"
     # Windows PowerShell 5 drops empty arguments when invoking a native program
     # with its call operator. ProcessStartInfo uses the Windows argv contract.
+    # Only a failed start is caught; the child's own exit status passes through.
+    start_refusal = quote(compose_refusal(
+        f"{WINDOWS_PROCESS_START_FAILED}: {argv[0]} did not start",
+        recovery=WINDOWS_PROCESS_START_RECOVERY,
+    ))
     return f"""
 $info=[Diagnostics.ProcessStartInfo]::new()
 $info.FileName={quote(argv[0])}
@@ -38,7 +49,8 @@ $info.UseShellExecute=$false
 $info.RedirectStandardOutput=$true
 $info.RedirectStandardError=$true
 $p=[Diagnostics.Process]::new(); $p.StartInfo=$info
-if(!$p.Start()){{throw 'windows_process_start_failed: repair the native executable and retry'}}
+try{{$started=$p.Start()}}catch{{$started=$false; [Console]::Error.WriteLine($_.Exception.GetBaseException().Message)}}
+if(!$started){{[Console]::Error.WriteLine({start_refusal}); exit 127}}
 $out=$p.StandardOutput.ReadToEndAsync(); $err=$p.StandardError.ReadToEndAsync()
 $p.WaitForExit()
 [Console]::Out.Write($out.Result); [Console]::Error.Write($err.Result)

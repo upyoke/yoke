@@ -14,18 +14,20 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 import os
 import subprocess
 import tempfile
 import threading
 from pathlib import Path
-from typing import Sequence
+from typing import Callable, Sequence
 
 from yoke_contracts.machine_qa_failures import bounded_machine_qa_diagnostic
 from yoke_contracts.refusal_recovery import compose_refusal
 
 COPY_TIMEOUT_SECONDS = 600
 _CHUNK_BYTES = 64 * 1024
+_REPORT_BYTES = 256 * 1024
 _BASE64_WHITESPACE = b" \t\r\n"
 
 NOT_ABSOLUTE_EXIT = 64
@@ -72,12 +74,13 @@ class HostCopyRefused(RuntimeError):
         self.code = code
 
 
-def _refusal(code: str, reason: str, recovery: str) -> HostCopyRefused:
+def refusal(code: str, reason: str, recovery: str) -> HostCopyRefused:
+    """A named HostCopyRefused whose message carries its recovery."""
     return HostCopyRefused(code, compose_refusal(reason, recovery=recovery))
 
 
 def too_large(path: str, max_bytes: int) -> HostCopyRefused:
-    return _refusal(
+    return refusal(
         "host_copy_file_too_large",
         f"{path} is larger than the {max_bytes}-byte QA artifact limit",
         "Copy a smaller file: crop or compress it on the Test Machine with "
@@ -90,20 +93,20 @@ def exit_refusal(
 ) -> HostCopyRefused:
     """Name the refusal a reader script's exit code stands for."""
     if returncode == NOT_ABSOLUTE_EXIT:
-        return _refusal(
+        return refusal(
             "host_copy_path_not_absolute",
             f"--from {path!r} is not an absolute Test Machine path",
             "Pass the file's absolute path on the Test Machine",
         )
     if returncode == MISSING_EXIT:
-        return _refusal(
+        return refusal(
             "host_copy_file_missing",
             f"{path} does not exist on the Test Machine",
             "List the directory with host-command -- /bin/ls -la DIR and pass "
             "the file's exact path",
         )
     if returncode == NOT_REGULAR_EXIT:
-        return _refusal(
+        return refusal(
             "host_copy_not_a_file",
             f"{path} is not a regular file on the Test Machine",
             "Copy one file at a time; archive a directory with host-command "
@@ -112,34 +115,35 @@ def exit_refusal(
     if returncode == TOO_LARGE_EXIT:
         return too_large(path, max_bytes)
     if returncode == REFUSED_ROOT_EXIT:
-        return _refusal(
+        return refusal(
             "host_copy_path_in_mission_scratch",
             f"{path} is inside {refused_root}, which holds staged secrets",
             "Copy evidence from outside the mission scratch directory; never "
             "attach staged secret files",
         )
     if returncode == UNREADABLE_EXIT:
-        return _refusal(
+        return refusal(
             "host_copy_file_unreadable",
             f"the Test Machine user cannot read {path}",
             "Make the file readable with host-command, or copy a readable copy of it",
         )
     if returncode == LINKED_EXIT:
-        return _refusal(
+        return refusal(
             "host_copy_path_has_link",
-            f"{path} or one of its folders is a link or junction on the Test Machine",
+            f"{path} reaches its file through a link, junction or second name "
+            "on the Test Machine",
             "Copy the link's real target path, or copy the file to a plain "
             "folder with host-command first, then copy that file",
         )
     if returncode == LOCKED_EXIT:
-        return _refusal(
+        return refusal(
             "host_copy_file_locked",
             f"another process holds {path} open and refuses readers",
             "Close the program that holds the file, or copy it to a temporary "
             "folder with host-command first, then copy that file",
         )
     detail = f" ({stderr})" if stderr else ""
-    return _refusal(
+    return refusal(
         "host_copy_transfer_failed",
         f"the copy of {path} stopped with exit {returncode}{detail}",
         "Check the host with `yoke test-machine verify`, then retry the copy",
@@ -163,6 +167,30 @@ def _decode_into(stream, sink, *, path: str, max_bytes: int) -> int:
     return written
 
 
+def _send(process, payload: bytes | None) -> None:
+    # A reader that already exited reports through its exit status.
+    if payload is None or process.stdin is None:
+        return
+    try:
+        process.stdin.write(payload)
+        process.stdin.flush()
+    except OSError:
+        pass
+
+
+def _preflight(process, preflight: Callable[[dict], bytes]) -> bool:
+    """Send the go-ahead for a report ``preflight`` accepts; False without one."""
+    line = process.stdout.readline(_REPORT_BYTES)
+    try:
+        report = json.loads(line.decode("utf-8"))
+    except ValueError:
+        return False
+    if not isinstance(report, dict):
+        return False
+    _send(process, preflight(report))
+    return True
+
+
 def stream_remote_file(
     argv: Sequence[str],
     destination: Path,
@@ -171,21 +199,28 @@ def stream_remote_file(
     max_bytes: int,
     refused_root: str,
     secret_values: tuple[str, ...] = (),
+    stdin_payload: bytes | None = None,
+    preflight: Callable[[dict], bytes] | None = None,
 ) -> int:
     """Run a reader argv and write the decoded bytes to ``destination``.
 
     The bytes land in a temporary file beside the destination, which replaces
     the destination only after the whole file arrived. Returns the byte count.
+
+    ``stdin_payload`` is written to the reader first. With ``preflight``, the
+    reader's first stdout line is a JSON report on the file it opened;
+    ``preflight`` refuses by raising, or returns the bytes that tell the
+    reader to stream that same open file.
     """
     destination = Path(destination)
     if not destination.parent.is_dir():
-        raise _refusal(
+        raise refusal(
             "host_copy_destination_unavailable",
             f"--to {destination}: the directory {destination.parent} does not exist",
             "Create the local directory first, or pass a path in an existing one",
         )
     if destination.is_dir():
-        raise _refusal(
+        raise refusal(
             "host_copy_destination_unavailable",
             f"--to {destination} is a directory",
             "Pass a file path, such as DIR/screenshot.png",
@@ -198,12 +233,12 @@ def stream_remote_file(
             try:
                 process = subprocess.Popen(
                     list(argv),
-                    stdin=subprocess.DEVNULL,
+                    stdin=subprocess.DEVNULL if stdin_payload is None else subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=stderr,
                 )
             except OSError as exc:
-                raise _refusal(
+                raise refusal(
                     "host_copy_transfer_failed",
                     f"ssh could not start ({type(exc).__name__})",
                     "Install OpenSSH on this machine, then retry the copy",
@@ -211,9 +246,12 @@ def stream_remote_file(
             timer = threading.Timer(COPY_TIMEOUT_SECONDS, process.kill)
             timer.start()
             try:
-                written = _decode_into(
-                    process.stdout, sink, path=path, max_bytes=max_bytes
-                )
+                _send(process, stdin_payload)
+                written = None
+                if preflight is None or _preflight(process, preflight):
+                    written = _decode_into(
+                        process.stdout, sink, path=path, max_bytes=max_bytes
+                    )
             except binascii.Error:
                 written = None
             except BaseException:
@@ -221,6 +259,11 @@ def stream_remote_file(
                 raise
             finally:
                 timer.cancel()
+                if process.stdin is not None:
+                    try:
+                        process.stdin.close()
+                    except OSError:
+                        pass
                 returncode = process.wait()
             stderr.seek(0)
             diagnostic = bounded_machine_qa_diagnostic(
@@ -234,13 +277,13 @@ def stream_remote_file(
         if os.path.exists(temporary):
             os.unlink(temporary)
     if returncode < 0:
-        raise _refusal(
+        raise refusal(
             "host_copy_timed_out",
             f"the copy of {path} did not finish within {COPY_TIMEOUT_SECONDS}s",
             "Check the host with `yoke test-machine verify`, then retry the copy",
         )
     if returncode == 0:
-        raise _refusal(
+        raise refusal(
             "host_copy_transfer_failed",
             f"the copy of {path} arrived as a damaged stream",
             "Retry the copy; if it fails again, check the host with "
@@ -263,5 +306,6 @@ __all__ = [
     "UNREADABLE_EXIT",
     "ZSH_READER",
     "exit_refusal",
+    "refusal",
     "stream_remote_file",
 ]

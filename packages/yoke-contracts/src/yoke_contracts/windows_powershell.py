@@ -3,6 +3,19 @@
 import base64
 
 SHIM_UNREADABLE = "windows_yoke_shim_unreadable"
+WINDOWS_PROCESS_START_FAILED = "windows_process_start_failed"
+WINDOWS_PROCESS_START_RECOVERY = (
+    "Pass the executable by its full path; a .cmd shim such as the installed "
+    "yoke.cmd needs its full path too"
+)
+# Shared by the client help and the delegated host-command help.
+WINDOWS_DIRECT_ARGV_NOTE = (
+    "Native Windows: ARGV starts the named executable directly without a shell, "
+    "so a bare `yoke` does not find the installed yoke.cmd shim and refuses "
+    f"{WINDOWS_PROCESS_START_FAILED}. Pass the shim by its full path, for example "
+    "-- %USERPROFILE%\\.local\\bin\\yoke.cmd --version, with the test user's "
+    "profile folder written out."
+)
 _SHIM_PATTERN = r'^@(?:\(goto\) 2>nul & )?"([^"]+)" (?:-I -S )?"([^"]+)" %\*'
 
 # PowerShell treats straight and typographic single quotes as delimiters.
