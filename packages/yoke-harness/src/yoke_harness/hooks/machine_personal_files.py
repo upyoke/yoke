@@ -24,12 +24,12 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Optional
 
 from yoke_contracts import harness_settings_ledger as ledger
+from yoke_contracts.filesystem_safety import atomic_replace_bytes
 from yoke_contracts.agent_rules_pointer import (
     CLAUDE_PERSONAL_RULES_CHANNEL,
     CLAUDE_PERSONAL_RULES_FILE,
@@ -52,16 +52,7 @@ RULES_MISSING = (
 
 
 def _write(path: Path, text: str) -> None:
-    descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.yoke-", dir=path.parent)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(text)
-        if path.exists():
-            os.chmod(temporary, path.stat().st_mode & 0o777)
-        os.replace(temporary, path)
-    except BaseException:
-        Path(temporary).unlink(missing_ok=True)
-        raise
+    atomic_replace_bytes(path, text.encode("utf-8"))
 
 
 def _recorded() -> list[dict[str, Any]]:

@@ -8,12 +8,12 @@ alone, and one that is already gone needs nothing. Run twice, it is a no-op.
 from __future__ import annotations
 
 import json
-import os
 import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from yoke_contracts import harness_settings_ledger as ledger
+from yoke_contracts.filesystem_safety import atomic_replace_bytes
 from yoke_contracts.platform_links import is_link, remove_link
 from yoke_contracts.codex_config_posture import (
     remove_top_level_key,
@@ -255,9 +255,9 @@ def _left_alone(target: Path, dotted: str, current: Any) -> str:
 
 
 def _replace(target: Path, text: str) -> None:
-    tmp = target.with_suffix(target.suffix + ".yoke-tmp")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, target)
+    # Keeps the file's own mode and, on Windows, its owner-only access list:
+    # these files can hold a person's auth cache (Cursor's cli-config.json).
+    atomic_replace_bytes(target, text.encode("utf-8"))
 
 
 __all__ = ["revert_recorded", "revert_entry"]

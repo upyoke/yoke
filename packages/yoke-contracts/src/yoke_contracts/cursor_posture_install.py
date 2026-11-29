@@ -10,11 +10,11 @@ unrelated settings. What the keys are and why lives in
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from yoke_contracts import harness_settings_ledger as ledger
+from yoke_contracts.filesystem_safety import atomic_replace_bytes
 from yoke_contracts.harness_unattended_posture import (
     CURSOR_APPROVAL_MODE,
     CURSOR_APPROVAL_MODE_KEY,
@@ -74,10 +74,12 @@ def configure_cursor_unattended_posture(
     updated, record = plan(config)
     actions: List[str] = []
     if record["set_keys"]:
-        tmp = target.with_suffix(target.suffix + ".yoke-tmp")
         try:
-            tmp.write_text(json.dumps(updated, indent=2) + "\n", encoding="utf-8")
-            os.replace(str(tmp), str(target))
+            # Keeps the file's own mode and Windows owner-only access list:
+            # Cursor keeps its auth cache in this file.
+            atomic_replace_bytes(
+                target, (json.dumps(updated, indent=2) + "\n").encode("utf-8")
+            )
         except OSError as exc:
             return [f"cursor: {target} could not be updated ({exc})"]
         actions.append(

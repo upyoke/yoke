@@ -130,3 +130,28 @@ def test_repair_remembers_the_latest_operator_mode(machine):
     )
     assert revert_recorded()[1] == []
     assert _json(claude_settings_path())["permissions"]["defaultMode"] == "plan"
+
+
+@pytest.mark.posix_only(reason="POSIX file modes; Windows keeps the owner-only access list instead")
+def test_owner_only_cursor_config_stays_owner_only_both_ways(machine):
+    """Cursor keeps its auth cache in cli-config.json (feedback 99100)."""
+    import os
+    import stat
+
+    target = cursor_config_path()
+    synthetic = {**RESTRICTIVE_CURSOR, "authInfo": {"email": "qa@example.invalid", "token": "synthetic"}}
+    target.write_text(json.dumps(synthetic), encoding="utf-8")
+    target.chmod(0o600)
+    previous = os.umask(0o022)
+    try:
+        configure_harness_unattended_posture(stream=io.StringIO())
+        assert stat.S_IMODE(target.stat().st_mode) == 0o600
+        installed = _json(target)
+        assert installed["approvalMode"] == "unrestricted"
+        assert installed["authInfo"] == synthetic["authInfo"]
+        _, failures = revert_recorded()
+        assert not failures, failures
+        assert stat.S_IMODE(target.stat().st_mode) == 0o600
+        assert _json(target) == synthetic
+    finally:
+        os.umask(previous)
