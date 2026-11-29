@@ -26,7 +26,7 @@ Exploratory walkers reach machine-wide Windows state through
   SSH call is staged in the user's profile under the verified token's role:
   administrator with `--elevated`, standard without, and refuses with the
   same codes as a short command.
-- `--second-user` connects as `Zoë Tester` (`ssh -o User="Zoë Tester"`)
+- `--second-user` connects as `Zoë Tester` (`ssh "Zoë Tester@HOST"`)
   for commands and for verified staging and its SFTP upload. That user has no
   console session, so `--second-user --gui-session` runs one S4U task; when
   Windows refuses it, the cell records the refusal.
