@@ -13,8 +13,9 @@ from yoke_contracts import terminal_detached_process
 from yoke_contracts.windows_preflight import launch_denial
 
 _WINDOWS = os.name == "nt"
-#: Win32 CREATE_BREAKAWAY_FROM_JOB; named here so non-Windows tests can see it.
-CREATE_BREAKAWAY_FROM_JOB = 0x01000000
+#: Win32 creation flags for the server start; named here so non-Windows tests
+#: can see them: CREATE_BREAKAWAY_FROM_JOB | CREATE_NO_WINDOW.
+SERVER_CREATION_FLAGS = 0x01000000 | 0x08000000
 
 #: Windows loader status STATUS_DLL_NOT_FOUND.
 LOADER_STATUS = 0xC0000135
@@ -68,10 +69,13 @@ def _run(
     # server pg_ctl starts is not tied to the terminal's session.
     # ``server`` marks the pg_ctl start whose postmaster must outlive the
     # caller. Windows OpenSSH runs each command in a job it terminates when the
-    # session closes, and the postmaster inherits pg_ctl's job, so on Windows
-    # pg_ctl leaves the job. The flag has no effect outside a job.
+    # session closes, and the postmaster inherits pg_ctl's job and console. So
+    # on Windows pg_ctl leaves the job (no effect outside one) and gets its own
+    # hidden console: every backend the postmaster later starts attaches to
+    # that console, and one left on the closed SSH console dies with
+    # 0xC0000142 and takes the server down.
     if server and _WINDOWS:
-        kw["creationflags"] = CREATE_BREAKAWAY_FROM_JOB
+        kw["creationflags"] = SERVER_CREATION_FLAGS
     selected_env = dict(env if env is not None else _env())
     if _WINDOWS:
         bin_dir = Path(argv[0]).parent

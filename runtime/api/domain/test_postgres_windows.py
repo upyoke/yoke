@@ -62,11 +62,11 @@ def test_helper_timeout_names_recovery(monkeypatch):
 
 
 @pytest.mark.parametrize(("windows", "server", "flags"), [
-    (True, True, postgres_cluster_process.CREATE_BREAKAWAY_FROM_JOB),
+    (True, True, postgres_cluster_process.SERVER_CREATION_FLAGS),
     (True, False, None),
     (False, True, None),
 ])
-def test_only_the_windows_server_start_leaves_the_callers_job(monkeypatch, windows, server, flags):
+def test_only_the_windows_server_start_leaves_the_callers_job_and_console(monkeypatch, windows, server, flags):
     seen = {}
 
     def run(argv, **kwargs):
@@ -76,6 +76,8 @@ def test_only_the_windows_server_start_leaves_the_callers_job(monkeypatch, windo
     monkeypatch.setattr(postgres_cluster_process.terminal_detached_process, "run", run)
     postgres_cluster_process._run(["pg_ctl", "start"], server=server)
     assert seen.get("creationflags") == flags
+    if flags is not None:
+        assert flags & 0x01000000 and flags & 0x08000000  # breakaway, own hidden console
 
 
 def test_denied_breakaway_is_a_named_refusal(monkeypatch):
