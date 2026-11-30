@@ -124,6 +124,43 @@ def test_target_advance_refuses_then_refreshed_lane_lands(checkout, monkeypatch)
     assert not any("-unpublished-" in name for name in _branches(repo))
 
 
+def test_a_lane_the_engine_integrated_records_the_commit_it_pushed(
+    checkout, monkeypatch
+):
+    """Main fast-forwards to a lane merge whose first parent is the old lane head."""
+    repo, remote = checkout
+    candidate = git(repo, "rev-parse", "ITEM-1")
+    _advance(_clone_other(repo, remote), "other.txt", "advanced\n", "Advance target")
+    records, checked = [], []
+    monkeypatch.setattr(
+        publication.receipts, "record", lambda _id, receipt: records.append(receipt) or ""
+    )
+    monkeypatch.setattr(
+        publication,
+        "observe_post_push_checks",
+        lambda _project, sha, *_a: (
+            checked.append(sha) or publication.PostPushVerdict("no_checks"),
+            False,
+        ),
+    )
+
+    def engine(**kwargs):
+        git(repo, "fetch", "origin", "main")
+        git(repo, "checkout", "ITEM-1")
+        git(repo, "merge", "--no-edit", "origin/main")
+        git(repo, "checkout", "main")
+        return integrate_candidate(**kwargs)
+
+    monkeypatch.setattr(boundary, "_run_merge_engine", engine)
+    outcome = merge(repo)
+
+    landed = git(remote, "rev-parse", "main")
+    assert outcome.ok, outcome.error
+    assert git(repo, "rev-parse", f"{landed}^1") == candidate
+    assert outcome.commit_sha == candidate and outcome.merge_sha == landed
+    assert records[-1].merge_sha == landed and checked == [landed]
+
+
 def test_unpublished_local_merge_does_not_skip_the_engine(checkout, monkeypatch):
     repo, _ = checkout
     git(repo, "merge", "--no-edit", "ITEM-1")

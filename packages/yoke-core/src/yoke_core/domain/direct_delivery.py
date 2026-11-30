@@ -11,9 +11,13 @@ by fast-forward, and only when the push was accepted.
 A push comes back one of three ways that need different answers:
 
 * accepted;
-* ``[rejected]``: the target moved under the build (a concurrent landing).
-  Nothing changed anywhere, so the caller may refresh and retry;
-* ``[remote rejected]``: the host refused the update itself (a protected
+* the target moved (a concurrent landing). Git says ``[rejected]`` when the
+  host already advertised the new tip. When the target moves during the push
+  the host loses its own ref lock instead, which Git reports as ``[remote
+  rejected]``; that counts as moved only when the host's tip, read again, is
+  no longer the base. This push changed nothing, so the caller may refresh
+  and retry;
+* any other ``[remote rejected]``: the host refused the update (a protected
   branch, a push rule, a hook). The server's own message is the answer;
   nothing changed, and the person chooses review, ``gh``/``glab`` or a
   manual merge. Yoke does not switch routes on its own and remembers
@@ -42,6 +46,15 @@ FAILED = "failed"
 TARGET_MOVED_EXIT_CODE = 7
 PUSH_REFUSED_EXIT_CODE = 8
 BASE_MARKER = "YOKE_DELIVERY_BASE="
+# The exact commit the host accepted: close-out records and checks this one.
+DELIVERED_MARKER = "YOKE_DELIVERED_SHA="
+
+# How a host's Git words a ref update that lost its compare-and-swap.
+_REF_LOCK_FAILURES = (
+    "cannot lock ref",
+    "failed to update ref",
+    "incorrect old value provided",
+)
 
 
 @dataclass(frozen=True)
@@ -102,6 +115,14 @@ def _server_message(stderr: str) -> str:
     return "\n".join(lines)
 
 
+def _lost_ref_lock(repo_root: str, *, target: str, base: str, answer: str) -> bool:
+    """Whether a remote rejection is a ref-lock failure on a target that moved."""
+    if not any(phrase in answer for phrase in _REF_LOCK_FAILURES):
+        return False
+    tip = git.remote_head_of(repo_root, target)
+    return bool(tip) and tip != base
+
+
 def push(repo_root: str, *, target: str, candidate: str, base: str) -> Delivery:
     """Offer ``candidate`` as ``target``'s new tip and classify the answer."""
     ref = f"refs/heads/{target}"
@@ -117,6 +138,10 @@ def push(repo_root: str, *, target: str, candidate: str, base: str) -> Delivery:
     server = _server_message(pushed.stderr or "")
     if "[remote rejected]" in status:
         reason = status.split("[remote rejected]", 1)[1].strip().strip("()")
+        if _lost_ref_lock(
+            repo_root, target=target, base=base, answer=f"{reason}\n{server}"
+        ):
+            return Delivery(MOVED, base=base, message=server or status.strip())
         return Delivery(REFUSED, base=base, message=server or reason or status)
     if "[rejected]" in status:
         return Delivery(MOVED, base=base, message=status.strip())
@@ -152,6 +177,11 @@ def engine_line(output: str, label: str) -> str:
     return lines[-1] if lines else ""
 
 
+def delivered_sha(output: str) -> str:
+    """The commit direct delivery landed; empty when this run delivered none."""
+    return engine_line(output, DELIVERED_MARKER).removeprefix(DELIVERED_MARKER).strip()
+
+
 # Every refusal the engine's direct delivery prints, each on stdout.
 REFUSAL_LABELS = (
     "direct_push_refused:",
@@ -181,9 +211,11 @@ def delivery_refusal(output: str) -> str:
 
 __all__ = [
     "BASE_MARKER",
+    "DELIVERED_MARKER",
     "PUSH_REFUSED_EXIT_CODE",
     "REFUSAL_LABELS",
     "TARGET_MOVED_EXIT_CODE",
+    "delivered_sha",
     "delivery_refusal",
     "engine_line",
     "BUILT",
