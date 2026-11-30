@@ -267,10 +267,3 @@ def test_a_loading_resident_keeps_the_default_stop_signal(paths, monkeypatch) ->
     # A stop during the slow import ends the process instead of waiting it out.
     assert seen == [before]
     assert not paths.socket.exists()
-
-
-def test_the_request_carries_the_deadline_the_client_stops_at(monkeypatch) -> None:
-    monkeypatch.setenv("YOKE_HOOK_TOTAL_TIMEOUT_MS", "4000")
-    request = client._request("UserPromptSubmit", "{}", False, "", 100.0)
-    assert request.deadline_monotonic == 104.0
-    assert HookEvaluatorRequest.from_mapping(request.to_mapping()) == request

@@ -6,7 +6,7 @@ import os
 import socket
 import subprocess
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from yoke_contracts import hook_resident_paths
@@ -56,6 +56,18 @@ class ResidentUnavailable(RuntimeError):
         super().__init__(f"{code}: {detail}")
 
 
+def _budget_deadline(
+    environment: dict[str, str], client_started_monotonic: float | None
+) -> float:
+    """When this hook process's budget ends, measured from its own start."""
+    started = (
+        time.monotonic()
+        if client_started_monotonic is None
+        else client_started_monotonic
+    )
+    return hook_deadline(environment, started)
+
+
 def _request(
     event_name: str,
     stdin_data: str,
@@ -63,12 +75,6 @@ def _request(
     client_timing_id: str,
     client_started_monotonic: float | None = None,
 ) -> HookEvaluatorRequest:
-    environment = dict(os.environ)
-    started = (
-        time.monotonic()
-        if client_started_monotonic is None
-        else client_started_monotonic
-    )
     return HookEvaluatorRequest(
         event_name=event_name,
         stdin=stdin_data,
@@ -76,11 +82,10 @@ def _request(
         pid=os.getpid(),
         ppid=os.getppid(),
         cwd=os.getcwd(),
-        environment=environment,
+        environment=dict(os.environ),
         revision=str(collect_execution_provenance().get("source_sha") or "unknown"),
         client_timing_id=client_timing_id,
         client_started_monotonic=client_started_monotonic,
-        deadline_monotonic=hook_deadline(environment, started),
     )
 
 
@@ -112,7 +117,7 @@ def _exchange(
 ) -> dict:
     """Send one request; the resident evaluates inside what is left."""
     remaining = deadline - time.monotonic()
-    payload = request.to_mapping()
+    payload = replace(request, deadline_monotonic=deadline).to_mapping()
     payload["environment"] = {
         **request.environment,
         TOTAL_TIMEOUT_ENV: str(max(1, int((remaining - _SETTLEMENT_SECONDS) * 1000))),
@@ -223,7 +228,7 @@ def evaluate_with_resident(
     request = _request(
         event_name, stdin_data, dry_run, client_timing_id, client_started_monotonic
     )
-    deadline = request.deadline_monotonic
+    deadline = _budget_deadline(request.environment, client_started_monotonic)
     started = time.monotonic()
     launched: subprocess.Popen | None = None
     start_attempted = False
