@@ -1,4 +1,4 @@
-"""PreToolUse hook: deny subagent attempts to run background watcher flows.
+"""PreToolUse hook: deny background work and timers a turn cannot own.
 
 Yoke subagents (the engineer/tester/architect/boss/simulator agents
 dispatched via the Claude ``Agent`` tool) run as *atomic turns*: the
@@ -16,8 +16,13 @@ This lint blocks the unsafe shapes in subagent context:
 - Watcher wrappers (``watch_pytest``, ``watch_merge``, ``watch_doctor``,
   ``watch_tail``) when explicitly backgrounded.
 
-Main-session usage of every one of these surfaces remains valid. The
-canonical long-command shape for main sessions is the
+A main session may use every one of these surfaces, with one exception. In
+a relay-launched or relay-resumed headless session, ``ScheduleWakeup`` keeps
+the native process alive until its timer fires, and Yoke holds every message
+wake while that process lives. The client reports that scope as a fact
+(:func:`yoke_contracts.hook_runner.client_facts.headless_launch`); the deny
+points to ``yoke sessions wake schedule``. A ``stop`` call arms no timer and
+stays allowed. The canonical long-command shape for main sessions is the
 ``Bash(run_in_background=true)`` + ``Monitor`` pair documented in
 ``runtime/harness/claude/rules/session.md``.
 
@@ -38,8 +43,8 @@ The structural signals (in order):
 3. ``agent_type`` field on the PreToolUse payload (forward-compat for
    future Claude SDK releases that surface one).
 
-When no signal is present the lint **fails open** (allows the call, no
-audit event) — the main-session shape. Live subagent dispatches reach
+When no signal is present the session is a main session, and only the
+headless ``ScheduleWakeup`` rule above applies. Live subagent dispatches reach
 the deny path: each Bash-capable subagent's rendered adapter exports
 ``YOKE_HOOK_AGENT_TYPE=<role>`` on its hook command lines (composed by
 ``yoke_core.domain.agents_render_subagent_hooks``).
@@ -64,6 +69,7 @@ import re
 import sys
 from typing import Optional
 
+from yoke_contracts.hook_runner.client_facts import headless_launch
 from yoke_contracts.hook_runner.denial_identity import attach_check_id
 from yoke_core.domain.lint_subagent_background_constants import (
     AGENT_TYPE_ENV_VAR,
@@ -72,6 +78,7 @@ from yoke_core.domain.lint_subagent_background_constants import (
     WATCHER_MODULE_NAMES,
 )
 from yoke_core.domain.lint_subagent_background_decide import (
+    format_headless_timer_reason,
     format_reason,
 )
 from yoke_core.hooks.types import (
@@ -153,6 +160,14 @@ def _has_suppression(payload: dict) -> bool:
     return False
 
 
+def _arms_headless_timer(payload: dict, tool_name: str) -> bool:
+    """True when a headless main session would hold its process on a timer."""
+    if tool_name != "ScheduleWakeup" or not headless_launch(payload):
+        return False
+    tool_input = payload.get("tool_input")
+    return not (isinstance(tool_input, dict) and tool_input.get("stop") is True)
+
+
 def evaluate_payload(
     payload: dict,
     *,
@@ -162,18 +177,27 @@ def evaluate_payload(
     """Return ``(reason, tool_name, outcome)`` when the rule fires.
 
     *tool_name* is the runner's tool name; ``None`` reads the payload's
-    ``tool_name``. Returns ``None`` for the fail-open path: not in subagent
-    context, or no protected surface invoked.
+    ``tool_name``. Returns ``None`` when neither the subagent rules nor the
+    headless timer rule applies.
     """
     if not isinstance(payload, dict):
         return None
-    detected = _detect_agent_type(payload, agent_type)
-    if not detected:
-        return None
-
     if tool_name is None:
         raw_tool = payload.get("tool_name")
         tool_name = raw_tool if isinstance(raw_tool, str) else ""
+    if not _detect_agent_type(payload, agent_type):
+        if not _arms_headless_timer(payload, tool_name):
+            return None
+        suppressed = _has_suppression(payload)
+        return (
+            attach_check_id(
+                format_headless_timer_reason(suppressed=suppressed),
+                check_id="lint-subagent-background",
+            ),
+            tool_name,
+            "suppression_attempted" if suppressed else "denied",
+        )
+
     command = _extract_command(payload)
     run_in_background = _extract_run_in_background(payload)
     watcher = _command_invokes_watcher(command) if tool_name == "Bash" else None
@@ -240,9 +264,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         prog="python3 -m yoke_core.domain.lint_subagent_background",
         description=(
-            "Subagent-context PreToolUse lint. Denies background watcher "
-            "and wake-loss-prone surfaces when running inside a Yoke "
-            "subagent's hook chain. Fails open for main sessions."
+            "PreToolUse lint. Denies background watcher and "
+            "wake-loss-prone surfaces inside a Yoke subagent's hook "
+            "chain, and ScheduleWakeup in a relay-launched headless "
+            "session. Allows everything else."
         ),
     )
     parser.add_argument(

@@ -204,20 +204,22 @@ def _held_behind_subagent(entry: UndeliveredMessages) -> str:
 
 
 def _held_after_turn(entry: UndeliveredMessages) -> str:
-    """A native whose turn ended but whose process a background command holds.
+    """A native whose turn ended but whose process is still running.
 
-    That native is not working and not stuck: it takes its next turn, and
-    delivers, when the command returns. So the line names the command, which
-    is the seat's lever -- ending it delivers now. Terminating the session
-    would lose the session for nothing.
+    With a background command under it, that native is not stuck: it takes
+    its next turn, and delivers, when the command returns. So the line names
+    the command, which is the seat's lever -- ending it delivers now.
+    Terminating the session would lose the session for nothing. With none,
+    there is no command to end, so the line claims no such lever.
     """
     ended = format_instant(entry.held_turn_ended_at)
     child = entry.held_background_child
     if child is None:
         return (
-            f"never injected, wake held — turn ended at {ended}; process held "
-            f"by background task(s){_held_silence(entry)}; delivers when they "
-            "return; ending them delivers now"
+            f"never injected, wake held — turn ended at {ended}; process "
+            f"outlived its turn with no background child{_held_silence(entry)}; "
+            "delivers at its next turn or after it exits"
+            f"{_held_terminate(entry)}"
         )
     pid, command = child
     others = entry.held_background_count - 1

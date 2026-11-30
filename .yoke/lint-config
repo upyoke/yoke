@@ -43,7 +43,7 @@ lint_headless_watcher_timeout=deny
 # Refuse `$?` capture immediately after an `if` compound.
 lint_if_status_capture=deny
 
-# Refuse background/Monitor backgrounding tools in subagent context.
+# Refuse background tools in subagents and ScheduleWakeup in headless relay sessions.
 lint_subagent_background=deny
 
 # Refuse Fleet send/ack commands from subagent execution contexts. [protected]

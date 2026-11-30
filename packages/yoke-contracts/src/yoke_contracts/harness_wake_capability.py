@@ -79,6 +79,9 @@ HARNESS_WAKE_CAPABILITIES: dict[str, HarnessWakeCapability] = {
             "capped at 30 interactive or 10 in text-prompt headless runs) "
             "with one expiry notice and its watcher killed; "
             "re-arming the same tail then continues the watch. "
+            "A pending ScheduleWakeup keeps a headless process alive, so Yoke "
+            "refuses it in relay-launched sessions; use "
+            "`yoke sessions wake schedule`. "
             "Ending the current turn closes the Monitor reader; see "
             "docs/archive/decisions/monitor-wake-resumes-current-turn.md."
         ),

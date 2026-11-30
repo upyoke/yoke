@@ -1,4 +1,4 @@
-"""Reason formatter for the subagent-background lint.
+"""Reason formatters for the subagent-background lint.
 
 Split from :mod:`yoke_core.domain.lint_subagent_background` so the
 entry-point stays under the authored-file line limit (mirroring the
@@ -15,8 +15,29 @@ from yoke_core.domain.lint_subagent_background_constants import SUPPRESSION_TOKE
 
 
 __all__ = [
+    "format_headless_timer_reason",
     "format_reason",
 ]
+
+
+def format_headless_timer_reason(*, suppressed: bool) -> str:
+    """Name why a headless session cannot arm a native timer, and what can."""
+    text = (
+        "DENIED: ScheduleWakeup in a relay-launched headless session keeps "
+        "this process alive until the timer fires, and Yoke holds every "
+        "message to this session while the process lives.\n\n"
+        "Schedule the recheck with Yoke instead, then park and end the turn:\n"
+        '  yoke sessions wake schedule --at UTC_INSTANT --reason "TEXT"\n'
+        '  yoke sessions touch --mode parked --reason "TEXT"\n'
+        "That timer is stored by Yoke and survives this process. Messages "
+        "can still wake the session before it is due."
+    )
+    if suppressed:
+        text += (
+            f"\n\nSuppression token `{SUPPRESSION_TOKEN}` was detected "
+            "and recorded for audit, but it does NOT unblock this rule."
+        )
+    return text
 
 
 def format_reason(

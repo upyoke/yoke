@@ -152,7 +152,9 @@ headless Claude native alive; it takes its next turn, and delivers, when that
 command returns. The row then names the turn's end and the first shell
 command under the native, by pid and program words only, never options or
 arguments that could hold credentials. Ending that command delivers now.
-Without named commands from an older relay it says background task(s). Missing old
+With no background command found, the row says the process outlived its turn
+with no background child. It delivers at the next turn or after the process
+exits, and names `yoke sessions terminate` on the same silence rule. Missing old
 clock means unknown, never recent output. Parked declares wait, not exit; a
 supervisor-recorded exit ends the hold despite surviving group members. Codex
 background_session_in_use is native_turn_running deferral, not a failure.

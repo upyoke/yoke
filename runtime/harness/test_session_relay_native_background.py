@@ -10,7 +10,7 @@ import pytest
 from yoke_contracts.platform_process import ProcessInfo
 from yoke_contracts.session_control.evidence import redacted_evidence_document
 from yoke_contracts.session_control.wake_delivery import NATIVE_TURN_RUNNING_RESULT
-from yoke_harness import session_relay_runtime
+from yoke_harness import session_relay_native_supervisor, session_relay_runtime
 from yoke_harness.session_launch_containment import supervision_record_path
 from yoke_harness.session_relay_native_background import background_children
 from yoke_harness.session_relay_native_turn_custody import deferral_for_running_native
@@ -33,6 +33,20 @@ TABLE = (
     _proc(4100, NATIVE, "node", "mcp-server.js"),
     _proc(4110, NATIVE, "/bin/zsh", "-c", "-l", "source snap && eval 'npm run build'"),
     _proc(4120, 4110, "npm", "run", "build"),
+)
+
+
+SUPERVISOR = 4000
+_SUPERVISOR_ARGV = (
+    "/opt/relay/bin/python", "-m", session_relay_native_supervisor.__name__,
+    "--capture", "attempt-1", "--await-custody", "--", "claude", "-p",
+)
+#: The same native as the relay really starts it: under its supervisor, whose
+#: pid is the one custody records.
+SUPERVISED_TABLE = (
+    _proc(SUPERVISOR, 1, *_SUPERVISOR_ARGV),
+    _proc(NATIVE, SUPERVISOR, "/usr/local/bin/claude", "-p"),
+    *TABLE[1:],
 )
 
 
@@ -77,6 +91,26 @@ def test_a_shell_with_nothing_under_it_is_named_itself() -> None:
     children = background_children(NATIVE, TABLE[:3])
 
     assert [(c.pid, c.command) for c in children] == [(4110, "zsh")]
+
+
+def test_a_supervised_natives_background_grandchild_is_named() -> None:
+    children = background_children(SUPERVISOR, SUPERVISED_TABLE)
+
+    assert [(c.pid, c.command) for c in children] == [(4120, "npm run build")]
+
+
+def test_a_launcher_above_the_supervisor_still_reaches_the_native() -> None:
+    table = (
+        _proc(3999, 1, *_SUPERVISOR_ARGV),
+        _proc(SUPERVISOR, 3999, *_SUPERVISOR_ARGV),
+        *SUPERVISED_TABLE[1:],
+    )
+
+    assert [c.pid for c in background_children(3999, table)] == [4120]
+
+
+def test_a_supervised_native_with_no_shell_children_names_nothing() -> None:
+    assert background_children(SUPERVISOR, SUPERVISED_TABLE[:3]) == ()
 
 
 def test_a_native_with_no_shell_children_names_nothing() -> None:

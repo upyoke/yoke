@@ -105,6 +105,7 @@ _POLICY_HOMES: dict[str, PolicyPlacement] = {
         CLIENT_MACHINE_HOME_KEY,
         SOURCE_ROOT_KEY, WRITE_TARGETS_KEY,
     ),
+    _D + "lint_subagent_background": _facts(HEADLESS_LAUNCH_KEY),
     _D + "observe_pre": _facts(HEADLESS_LAUNCH_KEY),
     _D + "path_claim_bash_guard": _facts(
         CLIENT_SCRATCH_ROOT_KEY, CLIENT_MACHINE_HOME_KEY, WRITE_TARGETS_KEY
@@ -125,7 +126,6 @@ _POLICY_HOMES: dict[str, PolicyPlacement] = {
     _D + "lint_pipe_to_truncator": _SERVER,
     _D + "lint_raw_pytest_full_suite": _SERVER,
     _D + "lint_structured_field_transform_shell": _SERVER,
-    _D + "lint_subagent_background": _SERVER,
     _D + "lint_subagent_fleet_messaging": _SERVER,
     _D + "lint_tc_label": _SERVER,
     _D + "lint_watcher_module_form": _SERVER,
