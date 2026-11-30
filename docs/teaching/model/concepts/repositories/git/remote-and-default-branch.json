@@ -3,5 +3,7 @@
  "title": "Remote and default branch",
  "status": "draft-copy",
  "page": "repositories",
- "position": 1
+ "position": 1,
+ "current": "For an existing checkout, Setup reads only local refs and never fetches. It uses origin/HEAD. Without that, it uses the checked-out branch if that is main or master, then a local main, then master, then the checked-out branch. Without origin/HEAD this is a guess that can be wrong, for example for a project that uses trunk; Review does not show the branch. With no origin and no commit at HEAD, Setup keeps the current branch, even if an old origin/HEAD ref remains. A detached HEAD is refused. Apply keeps the choice for source, read-only and Fork. Duplicate publishes and saves the checked-out branch, so Details may show a different one. It checks that branch's tip when it uses a selected repository or resumes; creating a repository has no such check. When Setup connects the project to GitHub, the branch GitHub reports replaces the saved one. People can change the saved branch with yoke projects update --default-branch. Which branch Setup saves when it publishes a checkout with no remote is not settled, so this record does not cover it.",
+ "sources": ["packages/yoke-cli/src/yoke_cli/config/project_local_git.py", "packages/yoke-cli/src/yoke_cli/config/onboard_local_checkout_identity.py", "packages/yoke-cli/src/yoke_cli/config/project_onboard_clone.py", "packages/yoke-core/src/yoke_core/domain/project_github_binding.py", "runtime/api/cli/test_existing_checkout_default_branch.py", "runtime/api/cli/test_existing_checkout_apply.py"]
 }
