@@ -185,3 +185,37 @@ def test_session_readiness_outside_a_session(outside_project, monkeypatch, capsy
     assert hook["severity"] == "N/A"
     assert "Folder is unregistered" in hook["detail"]
     assert {row["severity"] for row in session_rows} == ({"N/A", "FAIL"} if expected == "FAIL" else {"N/A"})
+
+
+def test_harness_setup_fix_reports_a_rules_file_left_without_a_record(
+    outside_project, bare_machine, monkeypatch, capsys
+):
+    from yoke_contracts import harness_settings_ledger as ledger
+    from yoke_contracts.agent_rules_pointer import CLAUDE_PERSONAL_RULES_FILE
+    from yoke_core.engines import doctor_hc_harness_setup
+
+    monkeypatch.chdir(bare_machine)
+    monkeypatch.setenv("YOKE_HOME", str(bare_machine / ".yoke"))
+    monkeypatch.setenv("YOKE_MACHINE_HOME", str(bare_machine / ".yoke"))
+    monkeypatch.setenv("USERPROFILE", str(bare_machine))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(bare_machine / "cache"))
+    monkeypatch.setattr(doctor_hc_harness_setup, "connected_state_path", lambda: None)
+    assert ledger.ledger_path().resolve().is_relative_to(bare_machine.parent.resolve())
+    target = bare_machine / ".claude" / CLAUDE_PERSONAL_RULES_FILE
+    replace = ledger.os.replace
+
+    def refuse_save(source, path):
+        if path == ledger.ledger_path() and ledger.created_file_entry(target) in json.loads(
+            source.read_text(encoding="utf-8")
+        ):
+            raise OSError("simulated rules ownership save failure")
+        return replace(source, path)
+
+    monkeypatch.setattr(ledger.os, "replace", refuse_save)
+    status = doctor.doctor_run(["--only", "harness-setup", "--fix", "--json"])
+    [row] = json.loads(capsys.readouterr().out)["result"]["results"]
+
+    assert target.is_file() and ledger.created_file_entry(target) not in ledger.read()
+    assert status == 1
+    assert row["severity"] == "FAIL"
+    assert "left without a record" in row["detail"] and str(target) in row["detail"]

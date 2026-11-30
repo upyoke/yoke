@@ -12,9 +12,9 @@ its user created (WinError 448, untrusted mount point), so Claude started
 there could not see a linked skill. Every install rewrites a copy whose text
 differs from the shipped skill, so refresh keeps both placements current.
 
-Every folder Yoke creates is recorded in the harness settings ledger
-(:mod:`yoke_contracts.harness_settings_ledger`) as a ``created_dir`` entry, so
-``yoke uninstall`` removes it. Parent folders the install had to create
+Each folder is checked, written and recorded under the harness settings ledger
+lock. A failed save names paths left without a record. Uninstall uses the
+records to remove the folders. Parent folders the install had to create
 (``~/.agents``, ``~/.agents/skills``, ``~/.claude/skills``) are recorded as
 ``created_parent_dir`` and removed only while empty. A folder or link already
 present that Yoke did not record is never overwritten: install refuses with
@@ -28,7 +28,7 @@ import os
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
-from typing import List, Mapping, Optional, Sequence
+from typing import List, Mapping, Optional
 
 from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.harness_global_skill import (
@@ -105,10 +105,9 @@ def ensure_global_skill(
             "found; nothing installed. Run `yoke setup` again after installing one."
         )
         return result
-    owned = _owned_paths()
     text = skill_text()
     shared = shared_skill_dir(home)
-    if not _install_folder(shared, text, owned, result):
+    if not _install_folder(shared, text, result):
         return result
     for harness_id in HARNESS_GLOBAL_SKILLS:
         if harness_id not in installed:
@@ -118,7 +117,7 @@ def ensure_global_skill(
             result.lines.append(f"{harness_id}: reads {shared}")
             continue
         copy = copy_path(harness_id, home)
-        if not _install_folder(copy, text, owned, result):
+        if not _install_folder(copy, text, result):
             return result
         result.lines.append(f"{harness_id}: reads its copy at {copy}")
     return result
@@ -141,47 +140,35 @@ def global_skill_ready(
 
 def _is_current(folder: Path, text: str) -> bool:
     """A real folder (checked before any traversal) holding the shipped text."""
-    if is_link(folder):
-        return False
     target = folder / SKILL_FILE
-    return target.is_file() and target.read_text(encoding="utf-8") == text
+    try:
+        return (not is_link(folder) and target.is_file()
+                and target.read_text(encoding="utf-8") == text)
+    except (OSError, UnicodeError):
+        return False
 
 
-def _install_folder(
-    folder: Path, text: str, owned: set, result: GlobalSkillResult
-) -> bool:
-    if _is_current(folder, text):
-        return _record(folder, result)
-    if os.path.lexists(folder) and str(folder) not in owned:
+def _install_folder(folder: Path, text: str, result: GlobalSkillResult) -> bool:
+    content = text.encode("utf-8")
+
+    def update() -> bool:
+        if is_link(folder):
+            remove_link(folder)
+            return False
+        (folder / SKILL_FILE).write_bytes(content)
+        return True
+
+    try:
+        ledger.install_path(
+            folder, {SKILL_FILE: content}, lambda: _is_current(folder, text),
+            update_folder=update, record_matching=True,
+        )
+    except ledger.UnownedPath:
         return _refuse(folder, result)
-    if is_link(folder):
-        remove_link(folder)
-    parents = _missing_parents(folder)
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / SKILL_FILE).write_text(text, encoding="utf-8", newline="\n")
-    return _record(folder, result, parents)
-
-
-def _missing_parents(path: Path) -> List[Path]:
-    """Folders above *path* that do not exist yet, deepest first."""
-    missing: List[Path] = []
-    for parent in path.parents:
-        if parent.exists() or parent.is_symlink():
-            break
-        missing.append(parent)
-    return missing
-
-
-def _record(
-    path: Path, result: GlobalSkillResult, parents: Sequence[Path] = ()
-) -> bool:
-    """Record *path*, then the parents created for it, deepest first."""
-    entries = [ledger.created_dir_entry(path)]
-    entries += [ledger.created_parent_dir_entry(parent) for parent in parents]
-    for entry in entries:
-        problem = ledger.record(entry)
-        if problem:
-            result.lines.append(problem)
+    except ledger.InstallPathError as exc:
+        result.reason, result.recovery = exc.reason, str(exc)
+        result.lines.append(result.warning)
+        return False
     return True
 
 
@@ -194,14 +181,6 @@ def _refuse(path: Path, result: GlobalSkillResult) -> bool:
     )
     result.lines.append(result.warning)
     return False
-
-
-def _owned_paths() -> set:
-    try:
-        entries = ledger.read()
-    except (OSError, ValueError):
-        return set()
-    return {e.get("file") for e in entries if e.get("kind") == "created_dir"}
 
 
 __all__ = [
