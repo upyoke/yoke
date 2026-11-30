@@ -23,6 +23,10 @@ from yoke_contracts.machine_qa_failures import HostControlLocalError
 from yoke_contracts.test_machine_types import HostActionResult
 from yoke_harness.native_windows import machine_fixture_accounts as accounts
 from yoke_harness.native_windows import machine_fixture_scripts as policies
+from yoke_harness.native_windows.machine_fixture_routing import (
+    PROXY_FIXTURE,
+    prove_default_routing,
+)
 from yoke_contracts.windows_powershell import quote
 
 SECOND_USER = "Zoë Tester"
@@ -32,7 +36,7 @@ SYSTEM_SCRIPT_TIMEOUT_SECONDS = 900
 # name -> (setup, undo)
 FIXTURES: dict[str, tuple[str, str]] = {
     "grant-admin": (policies.GRANT_ADMIN_SETUP, policies.GRANT_ADMIN_UNDO),
-    "system-proxy-root-ca": (accounts.PROXY_SETUP, accounts.PROXY_UNDO),
+    PROXY_FIXTURE: (accounts.PROXY_SETUP, accounts.PROXY_UNDO),
     "applocker": (policies.applocker_setup(), policies.APPLOCKER_UNDO),
     "task-scheduler-restricted": (
         policies.TASK_SCHEDULER_SETUP,
@@ -44,7 +48,7 @@ FIXTURES: dict[str, tuple[str, str]] = {
 UNDO_ORDER = (
     "task-scheduler-restricted",
     "applocker",
-    "system-proxy-root-ca",
+    PROXY_FIXTURE,
     "grant-admin",
     "second-user",
 )
@@ -169,7 +173,10 @@ def _covered(records: list[dict[str, Any]], names: tuple[str, ...], operation: s
 
 
 def apply_fixture(control: Any, name: str, *, undo: bool) -> list[dict[str, Any]]:
-    """Run one fixture's setup or undo as SYSTEM; raise when it is unproved."""
+    """Run one fixture's setup or undo as SYSTEM; raise when it is unproved.
+
+    The proxy setup then proves routing as the standard test user.
+    """
     if name not in FIXTURES:
         raise HostControlLocalError(
             code="machine_fixture_unknown",
@@ -186,6 +193,9 @@ def apply_fixture(control: Any, name: str, *, undo: bool) -> list[dict[str, Any]
             detail=f"The {name} {operation} printed no passing verify record.",
             recovery_hint="Inspect the verify record and rerun the fixture command.",
         )
+    if name == PROXY_FIXTURE and not undo:
+        # SYSTEM can prove only the settings; routing is the test user's own.
+        return prove_default_routing(control, records)
     return records
 
 

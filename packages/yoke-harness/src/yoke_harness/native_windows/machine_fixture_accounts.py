@@ -22,6 +22,31 @@ WININET_POLICY_KEY = (
     r"HKLM:\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\Internet Settings"
 )
 
+# WinINET and the .NET default proxy read this blob, not the flat values.
+WININET_CONNECTIONS_KEY = WININET_KEY + r"\Connections"
+WININET_CONNECTION_VALUES = ("DefaultConnectionSettings", "SavedLegacySettings")
+
+
+def wininet_connection_settings(proxy: str, bypass: str) -> bytes:
+    """A WinINET ``DefaultConnectionSettings`` value: direct plus a manual proxy."""
+
+    def dword(value: int) -> bytes:
+        return value.to_bytes(4, "little")
+
+    def text(value: str) -> bytes:
+        return dword(len(value)) + value.encode("ascii")
+
+    version, change_counter, direct_and_proxy = 0x46, 1, 0x1 | 0x2
+    header = dword(version) + dword(change_counter) + dword(direct_and_proxy)
+    # No PAC URL, then 32 reserved bytes.
+    return header + text(proxy) + text(bypass) + text("") + bytes(32)
+
+
+_CONNECTION_BYTES = ",".join(
+    str(byte) for byte in wininet_connection_settings(PROXY_ADDRESS, "<local>")
+)
+_CONNECTION_NAMES = ",".join(f"'{name}'" for name in WININET_CONNECTION_VALUES)
+
 PROXY_CA_CENSUS = r"""
 function Get-YokeProxyCaResidue {
  foreach($store in @('Root','CA')){
@@ -39,6 +64,11 @@ function Get-YokeProxyCaResidue {
 
 _PROXY_VALUES = f"""$proxyAddress='{PROXY_ADDRESS}'; $proxyTask='{PROXY_TASK}'
 $wininet='{WININET_KEY}'; $wininetPolicy='{WININET_POLICY_KEY}'
+$connections='{WININET_CONNECTIONS_KEY}'; $connectionNames=@({_CONNECTION_NAMES})
+function Get-YokeConnectionValues {{
+ $key=Get-Item -LiteralPath $connections -ErrorAction SilentlyContinue
+ if($key){{$connectionNames | Where-Object {{$key.GetValueNames() -contains $_}}}}
+}}
 $exe=Join-Path $fixtureRoot 'mitmdump.exe'; $conf=Join-Path $fixtureRoot 'conf'
 $cer=Join-Path $conf 'mitmproxy-ca-cert.cer'
 function Test-YokeProxyListening {{
@@ -93,11 +123,15 @@ if(!(Test-Path -LiteralPath $wininetPolicy)){{New-Item -Path $wininetPolicy -For
 New-ItemProperty -LiteralPath $wininetPolicy -Name ProxySettingsPerUser -PropertyType DWord -Value 0 -Force | Out-Null
 New-ItemProperty -LiteralPath $wininet -Name ProxyEnable -PropertyType DWord -Value 1 -Force | Out-Null
 New-ItemProperty -LiteralPath $wininet -Name ProxyServer -PropertyType String -Value $proxyAddress -Force | Out-Null
+$connectionBytes=[byte[]]({_CONNECTION_BYTES})
+if(!(Test-Path -LiteralPath $connections)){{New-Item -Path $connections -Force | Out-Null}}
+New-ItemProperty -LiteralPath $connections -Name DefaultConnectionSettings -PropertyType Binary -Value $connectionBytes -Force | Out-Null
 $verify=[ordered]@{{proxy=$proxyAddress;task=[string](Get-ScheduledTask -TaskName $proxyTask).State;listening=(Test-YokeProxyListening)
  ca_subject=$cert.Subject;ca_thumbprint=$cert.Thumbprint;ca_trusted=(Test-Path -LiteralPath $trustedCert)
  winhttp=(((& netsh.exe winhttp show proxy) -join ' ') -match [regex]::Escape($proxyAddress))
- wininet_machine=((Get-ItemProperty -LiteralPath $wininet).ProxyEnable -eq 1)}}
-if($verify.task -ne 'Running' -or !$verify.listening -or !$verify.ca_trusted -or !$verify.winhttp -or !$verify.wininet_machine){{
+ wininet_machine=((Get-ItemProperty -LiteralPath $wininet).ProxyEnable -eq 1)
+ wininet_connections=(((Get-ItemProperty -LiteralPath $connections).DefaultConnectionSettings -join ',') -eq ($connectionBytes -join ','))}}
+if($verify.task -ne 'Running' -or !$verify.listening -or !$verify.ca_trusted -or !$verify.winhttp -or !$verify.wininet_machine -or !$verify.wininet_connections){{
  throw ('proxy_fixture_not_applied: inspect the proxy task, CA and proxy settings: '+($verify | ConvertTo-Json -Compress))
 }}
 """
@@ -125,6 +159,8 @@ if(Test-Path -LiteralPath $cer){
 if(!(Test-YokeWinHttpDirect)){& netsh.exe winhttp reset proxy | Out-Null}
 Remove-ItemProperty -LiteralPath $wininetPolicy -Name ProxySettingsPerUser -ErrorAction SilentlyContinue
 Remove-ItemProperty -LiteralPath $wininet -Name ProxyEnable,ProxyServer -ErrorAction SilentlyContinue
+# The key also holds WinHTTP's own settings, so only the WinINET values go.
+foreach($name in @(Get-YokeConnectionValues)){Remove-ItemProperty -LiteralPath $connections -Name $name -Force}
 # The profile restore skips NTUSER.DAT, so the test user's own proxy is reset here.
 $userSettings='Registry::HKEY_USERS\'+(Get-YokeUserSid $testUser)+'\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
 if(Test-Path -LiteralPath $userSettings){Remove-ItemProperty -LiteralPath $userSettings -Name ProxyEnable,ProxyServer -ErrorAction SilentlyContinue}
@@ -134,9 +170,10 @@ $verify=[ordered]@{task=[bool](Get-ScheduledTask -TaskName $proxyTask -ErrorActi
  process=[bool](Get-Process mitmdump -ErrorAction SilentlyContinue);listening=(Test-YokeProxyListening)
  ca_present=($residue.Count -gt 0);unattributed_ca=$residue
  winhttp_direct=(Test-YokeWinHttpDirect);wininet_machine=($null -ne (Get-ItemProperty -LiteralPath $wininet).ProxyEnable)
+ wininet_connections=@(Get-YokeConnectionValues)
  per_user_policy=($null -ne (Get-ItemProperty -LiteralPath $wininetPolicy -ErrorAction SilentlyContinue).ProxySettingsPerUser)
  fixture_root=(Test-Path -LiteralPath $fixtureRoot)}
-if($verify.task -or $verify.process -or $verify.listening -or $verify.ca_present -or !$verify.winhttp_direct -or $verify.wininet_machine -or $verify.per_user_policy -or $verify.fixture_root){
+if($verify.task -or $verify.process -or $verify.listening -or $verify.ca_present -or !$verify.winhttp_direct -or $verify.wininet_machine -or $verify.wininet_connections.Count -or $verify.per_user_policy -or $verify.fixture_root){
  throw ('proxy_fixture_not_undone: inspect the failed state and establish certificate ownership before changing trust: '+($verify | ConvertTo-Json -Compress -Depth 4))
 }
 """

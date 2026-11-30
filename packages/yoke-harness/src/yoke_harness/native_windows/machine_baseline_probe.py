@@ -26,6 +26,8 @@ def drift(observed):
         found.append("winhttp_proxy_set")
     if observed.get("hklm_proxy_enable"):
         found.append("wininet_machine_proxy_enabled")
+    if observed.get("hklm_connections"):
+        found.append("wininet_machine_connections_present")
     if observed.get("hkcu_proxy_enable"):
         found.append("wininet_user_proxy_enabled")
     if observed.get("proxy_per_user") is not None:
@@ -96,10 +98,16 @@ _MARKER = "# --- controller side"
 def gather_script():
     """Read-only facts for ``drift``; the fixture library names what to look for."""
     from yoke_harness.native_windows import machine_fixtures as fixtures
-    from yoke_harness.native_windows.machine_fixture_accounts import PROXY_ADDRESS, PROXY_CA_CENSUS
+    from yoke_harness.native_windows.machine_fixture_accounts import (
+        PROXY_ADDRESS,
+        PROXY_CA_CENSUS,
+        WININET_CONNECTION_VALUES,
+        WININET_CONNECTIONS_KEY,
+    )
     from yoke_harness.native_windows.machine_fixture_scripts import TASK_POLICY_KEY
     from yoke_contracts.windows_powershell import quote
 
+    names = ",".join(quote(name) for name in WININET_CONNECTION_VALUES)
     port = PROXY_ADDRESS.rsplit(":", 1)[1]
     return f"""$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'
 {PROXY_CA_CENSUS}
@@ -109,6 +117,8 @@ $o.srp_rules=if(Test-Path -LiteralPath $srp){{@(Get-ChildItem -LiteralPath $srp 
 $o.winhttp=(& netsh.exe winhttp show proxy) -join ' '
 $is='SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'
 $o.hklm_proxy_enable=(Get-ItemProperty -LiteralPath ('HKLM:\\'+$is) -ErrorAction SilentlyContinue).ProxyEnable
+$connections=Get-Item -LiteralPath {quote(WININET_CONNECTIONS_KEY)} -ErrorAction SilentlyContinue
+$o.hklm_connections=if($connections){{@(@({names}) | Where-Object {{$connections.GetValueNames() -contains $_}}).Count}}else{{0}}
 $o.hkcu_proxy_enable=(Get-ItemProperty -LiteralPath ('HKCU:\\'+$is) -ErrorAction SilentlyContinue).ProxyEnable
 $o.proxy_per_user=(Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' -ErrorAction SilentlyContinue).ProxySettingsPerUser
 $o.fixture_ca_present=@(Get-YokeProxyCaResidue).Count -gt 0

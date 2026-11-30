@@ -9,7 +9,12 @@ import pytest
 
 from yoke_harness.baseline_probe_failure_causes import PROBE_EXIT_CODES
 from yoke_harness.native_windows import machine_baseline_probe as probe
-from yoke_harness.native_windows.machine_fixture_accounts import PROXY_CA_CENSUS, PROXY_UNDO
+from yoke_harness.native_windows.machine_fixture_accounts import (
+    PROXY_CA_CENSUS,
+    PROXY_UNDO,
+    WININET_CONNECTION_VALUES,
+    WININET_CONNECTIONS_KEY,
+)
 from yoke_harness.standard_baseline_probes import (
     current_standard_document,
     standard_probes,
@@ -23,6 +28,7 @@ BASELINE = {
     "srp_rules": 0,
     "winhttp": "Current WinHTTP proxy settings:     Direct access (no proxy server).",
     "hklm_proxy_enable": None,
+    "hklm_connections": 0,
     "hkcu_proxy_enable": 0,
     "proxy_per_user": None,
     "fixture_ca_present": False,
@@ -47,6 +53,7 @@ def test_baseline_observation_has_no_drift():
         ({"srp_rules": 3}, "applocker_rules_present"),
         ({"winhttp": "Proxy Server(s) :  127.0.0.1:18080"}, "winhttp_proxy_set"),
         ({"hklm_proxy_enable": 1}, "wininet_machine_proxy_enabled"),
+        ({"hklm_connections": 1}, "wininet_machine_connections_present"),
         ({"hkcu_proxy_enable": 1}, "wininet_user_proxy_enabled"),
         ({"proxy_per_user": 0}, "proxy_settings_per_user_set"),
         ({"fixture_ca_present": True}, "fixture_root_ca_trusted"),
@@ -107,6 +114,12 @@ def test_sealed_probe_and_undo_share_the_read_only_ca_census():
     assert PROXY_CA_CENSUS in probe.gather_script()
     assert PROXY_CA_CENSUS in PROXY_UNDO
     assert "Remove-Item" not in PROXY_CA_CENSUS
+
+
+def test_gather_counts_each_machine_connection_value():
+    script = probe.gather_script()
+    assert "$o.hklm_connections=" in script and WININET_CONNECTIONS_KEY in script
+    assert all(f"'{name}'" in script for name in WININET_CONNECTION_VALUES)
 
 
 def test_drift_failure_names_the_reset_recovery_and_each_drift():
