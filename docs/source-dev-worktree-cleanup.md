@@ -232,7 +232,20 @@ claim or session, or a branch the target does not contain. Every gitignored
 file is disposable — build output, caches, virtualenvs, the `.yoke/docs/` and
 `.yoke/harness/` state Yoke renders into every checkout, and anything else the
 ignore rules cover — and is deleted with the tree when the tombstone removal
-finishes. Ignored content you need to keep belongs in the main checkout, which
+finishes.
+
+When a sweep finds an unlocked, registered lane whose folder is there but has
+lost its `.git` file, it deletes and records nothing and doesn't fetch for
+that lane. Git run in that folder would answer for the main checkout instead.
+This covers finished lanes, cancelled lanes and finished deploy-run trees, and
+each is kept with this reason: "its .git file is missing, so Git can't check
+it; save any files you need, then run `git worktree repair` in the main
+checkout so cleanup can check it again". Locked finished lanes still report
+their lock. After a repair, the next sweep deletes a cancelled lane and its
+files, so save what you need first. An empty or broken `.git` is not covered.
+Cancelling an item directly does not make this check.
+
+Ignored content you need to keep belongs in the main checkout, which
 cleanup never touches. There is no list of generated paths to declare.
 
 Inside the sweep lock, each sweep removes the record of every missing,

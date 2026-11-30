@@ -33,6 +33,7 @@ and no others, then unregistered managed folders holding only ignored files.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -52,7 +53,10 @@ from yoke_core.engines.merge_landed_lane_cleanup import (
     prune_landed_lane,
     release_lane_row,
 )
-from yoke_core.engines.merge_worktree_cleanliness import assess_lane_residue
+from yoke_core.engines.merge_worktree_cleanliness import (
+    assess_lane_residue,
+    missing_git_file,
+)
 from yoke_core.engines.worktree_removal import (
     finish_tombstones,
     remove_missing_managed_records,
@@ -181,6 +185,15 @@ def _sweep(
         say(f"Preserving worktree {path}: {reason}")
         preserved.append(PreservedLane(str(path), reason))
 
+    # Every lane meets the landing's own proof, against this sweep's one fetch.
+    prune_lane = partial(
+        prune_landed_lane,
+        repo_root=repo_root,
+        target=target,
+        run_git=git,
+        emit=say,
+        refresh_target=False,
+    )
     fetched: list[bool] = []
 
     def target_is_current() -> bool:
@@ -231,6 +244,10 @@ def _sweep(
             keep(entry.path, _KEPT_VERDICTS.get(reason, reason or "not prunable"))
             continue
         if cancelled_ref := verdict.get("cancelled_item_ref"):
+            missing = missing_git_file(entry.path)
+            if missing and entry.lock_reason is None:
+                keep(entry.path, missing)
+                continue
             if not target_is_current():
                 return stale()
             lane = discard_and_record(
@@ -264,7 +281,7 @@ def _sweep(
                     continue
                 if not target_is_current():
                     return stale()
-                kept = _prune_lane(git, say, repo_root, entry.branch, target, item_ref)
+                kept = prune_lane(branch=entry.branch, item_id=item_ref)
         except (FileNotFoundError, NotADirectoryError):
             if entry.path.is_dir():
                 raise
@@ -311,7 +328,7 @@ def _sweep(
             continue
         # No worktree here means no lane row to release: pass no item.
         try:
-            kept = _prune_lane(git, say, repo_root, branch, target, None)
+            kept = prune_lane(branch=branch)
         except (FileNotFoundError, NotADirectoryError):
             # Its folder vanished after this sweep removed missing records.
             kept = (
@@ -321,26 +338,6 @@ def _sweep(
         for reason in kept:
             say(f"Preserving branch {branch}: {reason}")
     return WorktreeSweep(tuple(removed), tuple(preserved))
-
-
-def _prune_lane(
-    git: Callable[..., Any],
-    say: Callable[..., Any],
-    repo_root: str,
-    branch: str,
-    target: str,
-    item_ref: Any,
-) -> tuple[str, ...]:
-    """Retire one lane through the per-lane proof the landing applies."""
-    return prune_landed_lane(
-        repo_root=repo_root,
-        branch=branch,
-        target=target,
-        item_id=item_ref,
-        run_git=git,
-        emit=say,
-        refresh_target=False,
-    )
 
 
 __all__ = [

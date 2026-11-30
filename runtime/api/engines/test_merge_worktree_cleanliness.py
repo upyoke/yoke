@@ -119,6 +119,7 @@ def test_status_never_asks_git_for_ignored_files(tmp_path: Path):
         seen.append(command)
         return subprocess.CompletedProcess(command, 0, "", "")
 
+    (tmp_path / ".git").touch()
     assert assess_lane_residue(run_git, tmp_path).disposable
     assert not any(arg.startswith("--ignored") for arg in seen[0])
 

@@ -28,6 +28,13 @@ from pathlib import Path
 from typing import Any, Callable
 
 
+MISSING_GIT_FILE = (
+    "its .git file is missing, so Git can't check it; save any files you need, "
+    "then run `git worktree repair` in the main checkout so cleanup can check "
+    "it again"
+)
+
+
 @dataclass(frozen=True)
 class LaneResidueAssessment:
     """Read-only classification of everything git reports in a lane."""
@@ -57,6 +64,23 @@ def _kept(reason: str, precious_paths: tuple[str, ...] = ()) -> LaneResidueAsses
     return LaneResidueAssessment(False, precious_paths=precious_paths, reason=reason)
 
 
+def missing_git_file(worktree_path: str | Path) -> str:
+    """Why a lane folder with no ``.git`` is kept; empty for any other lane.
+
+    Git run in such a folder answers for the main checkout instead, so nothing
+    it says describes the lane.
+    """
+    root = Path(worktree_path)
+    try:
+        (root / ".git").lstat()
+    except FileNotFoundError:
+        # A folder that is gone as well has not lost only its .git file.
+        return MISSING_GIT_FILE if root.is_dir() else ""
+    except OSError:
+        return ""
+    return ""
+
+
 def assess_lane_residue(
     run_git: Callable[..., Any], worktree_path: str | Path
 ) -> LaneResidueAssessment:
@@ -70,6 +94,8 @@ def assess_lane_residue(
     current = _status(run_git, root)
     if current.returncode != 0:
         return _kept("worktree status unreadable")
+    if missing := missing_git_file(root):
+        return _kept(missing)
 
     precious: list[str] = []
     deleted = 0
@@ -101,4 +127,5 @@ def assess_lane_residue(
 __all__ = [
     "LaneResidueAssessment",
     "assess_lane_residue",
+    "missing_git_file",
 ]
