@@ -72,7 +72,7 @@ def _local_checkout_seams(monkeypatch, *, branch: str, remote: str | None) -> No
     )
 
 
-def test_local_checkout_records_current_branch_before_publish(
+def test_local_checkout_without_a_default_records_current_branch(
     tmp_path,
     monkeypatch,
 ) -> None:

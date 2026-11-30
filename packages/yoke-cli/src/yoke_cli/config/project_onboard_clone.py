@@ -187,8 +187,13 @@ def apply_clone_outcome(
     default_branch: str,
     plan: ClonePlan,
     clone_reused: bool = False,
+    existing_checkout: bool = False,
 ) -> CloneApplyResult:
-    """Apply the selected destination to a new or independently cloned checkout."""
+    """Apply the selected destination to a new or independently cloned checkout.
+
+    An existing checkout keeps the default branch chosen before Apply. Only
+    Duplicate replaces it, with the checked-out branch it publishes.
+    """
     from yoke_cli.config import project_publication_destination as destination
 
     if plan.outcome in (CLONE_OUTCOME_JUST_CLONE, CLONE_OUTCOME_SOURCE) and not origin_is(
@@ -213,7 +218,7 @@ def apply_clone_outcome(
             plan.publish.full_name, web_url=plan.publish.web_url,
         )
         destination.require_published_source(root, expected_origin, plan.fork_web_url)
-        expected_head_sha = local_head_sha(root, default_branch)
+        expected_head_sha = local_head_sha(root, git_current_branch(root))
         if not plan.publish.create_repository:
             if (
                 not isinstance(plan.publish.repository_id, int)
@@ -310,7 +315,7 @@ def apply_clone_outcome(
         return CloneApplyResult(
             github_repo=fork["full_name"],
             publication_read_only=False,
-            branch=git_current_branch(root),
+            branch=None if existing_checkout else git_current_branch(root),
             clone_reused=clone_reused,
             repo_reused=bool(fork.get("reused")),
         )
@@ -319,7 +324,7 @@ def apply_clone_outcome(
         github_repo=None,
         publication_read_only=(plan.outcome == CLONE_OUTCOME_JUST_CLONE)
         if plan.outcome in (CLONE_OUTCOME_JUST_CLONE, CLONE_OUTCOME_SOURCE) else None,
-        branch=git_current_branch(root),
+        branch=None if existing_checkout else git_current_branch(root),
         clone_reused=clone_reused,
     )
 
