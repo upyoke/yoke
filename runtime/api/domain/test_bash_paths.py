@@ -63,6 +63,31 @@ def test_mount_conversion_uses_the_selected_git_installation(monkeypatch):
     paths._mount_path.cache_clear()
 
 
+def test_fixed_mount_roots_are_batched_and_no_partial_result_is_cached(monkeypatch):
+    paths._batch_mount_paths.cache_clear()
+    monkeypatch.setattr(paths, "os", SimpleNamespace(name="nt"))
+    monkeypatch.setattr(paths, "git_cygpath", lambda: "C:/Git/usr/bin/cygpath.exe")
+    monkeypatch.setattr(paths, "canonical_native_path", lambda path: path)
+    roots = ("/tmp", "/dev")
+    argv_expected = ["C:/Git/usr/bin/cygpath.exe", "-w", "--", *roots]
+    output = iter(["C:/Temp\n", "C:/Temp\nC:/Git/dev\n"])
+
+    def run(argv, **kwargs):
+        assert argv == argv_expected
+        return subprocess.CompletedProcess(argv, 0, next(output), "")
+
+    monkeypatch.setattr(paths.subprocess, "run", run)
+    try:
+        assert paths.git_bash_mount_roots(roots) == {}
+        expected = {"/tmp": "C:/Temp", "/dev": "C:/Git/dev"}
+        assert paths.git_bash_mount_roots(roots) == expected
+        assert paths.git_bash_mount_roots(roots) == expected
+        with paths.client_path_scope({"windows": True}):
+            assert paths.git_bash_mount_roots(roots) == {}
+    finally:
+        paths._batch_mount_paths.cache_clear()
+
+
 def test_unnameable_windows_operand_keeps_its_mount_path(monkeypatch):
     monkeypatch.setattr(paths, "os", SimpleNamespace(name="nt"))
     filename = "x" * 300 + ".md"

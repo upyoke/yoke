@@ -223,7 +223,7 @@ CLIENT_PATH_CANONICALIZATION = (
         "yoke_contracts.hook_runner.bash_paths:expand_home",
         "yoke_contracts.hook_runner.bash_paths:resolve_bash_path",
         "yoke_contracts.hook_runner.bash_paths:git_cygpath",
-        "yoke_contracts.hook_runner.bash_paths:_mount_path",
+        "yoke_contracts.hook_runner.bash_paths:_convert_mount_paths",
         "yoke_contracts.hook_runner.shell_parse:advance_cwd",
         "yoke_contracts.free_paths:free_path_prefixes",
         "yoke_contracts.machine_config.runtime:_machine_path",
