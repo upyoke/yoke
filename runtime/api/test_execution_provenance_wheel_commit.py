@@ -149,3 +149,30 @@ def test_wheel_ownership_reads_record_without_the_files_stat_sweep(
     assert install_binding.distribution_version_for_module(
         "yoke-contracts", module
     ) == "7.8.9"
+
+
+def test_windows_wheel_uses_local_metadata_and_still_requires_record_ownership(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    site = tmp_path / "site-packages"
+    module = site / "yoke_contracts" / "execution_provenance.py"
+    module.parent.mkdir(parents=True)
+    module.write_text("")
+    dist_info = site / "yoke_contracts-7.8.9.dist-info"
+    dist_info.mkdir()
+    (dist_info / "METADATA").write_text("Name: yoke-contracts\nVersion: 7.8.9\n")
+    (dist_info / install_binding.SCM_VERSION_FILENAME).write_text(f'{{"node": "g{COMMIT}"}}')
+    record = dist_info / "RECORD"
+    record.write_text("yoke_contracts/execution_provenance.py,sha256=x,1\n")
+
+    def no_discovery(_name):
+        raise AssertionError("native wheel metadata is already next to the loaded package")
+
+    monkeypatch.setattr(install_binding, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(install_binding, "_distribution", no_discovery)
+    assert install_binding.distribution_version_for_module("yoke-contracts", module) == "7.8.9"
+    assert install_binding.distribution_source_commit_for_module("yoke-contracts", module) == COMMIT
+    record.write_text("other/execution_provenance.py,sha256=x,1\n")
+    assert install_binding.distribution_source_commit_for_module("yoke-contracts", module) == ""
