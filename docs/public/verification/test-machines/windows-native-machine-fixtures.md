@@ -16,7 +16,8 @@ Exploratory walkers reach machine-wide Windows state through
   `az vm run-command invoke --command-id RunPowerShellScript` and prints its
   verify record: `grant-admin`, `system-proxy-root-ca` (a pinned, SHA-256
   checked mitmproxy on `127.0.0.1:18080` with its CA in `LocalMachine\Root`,
-  WinHTTP and machine-wide WinINET), `applocker`, `task-scheduler-restricted`
+  WinHTTP and machine-wide WinINET, including the connection settings that
+  WinINET and .NET's default proxy read), `applocker`, `task-scheduler-restricted`
   or `second-user`. A failure refuses `machine_fixture_failed` with the
   script's stderr and records.
 - `--elevated` runs as the test user with its `grant-admin` token and refuses
@@ -35,6 +36,14 @@ Every native Windows reset first runs every undo, in one run-command, then
 restores the profile and runs the probes. A failed undo fails the reset with
 its verify records and leaves the lab `machine_needs_repair`.
 
+After the proxy setup, a `routing-probe` record proves the route: over its own
+SSH session, the standard test user makes a default HTTPS request, with no
+proxy named, to the pinned mitmproxy download URL. The certificate must be
+signed by the fixture CA, matched by thumbprint. Otherwise the fixture refuses
+`machine_fixture_failed` with `proxy_fixture_not_routed` and what it saw. Undo
+`grant-admin` first: an administrator token is not the standard user. Undo
+removes the machine-wide WinINET connection values.
+
 The proxy fixture verifies trust by the thumbprint in its generated certificate
 file. Undo verifies removal of that thumbprint before deleting the file. Undo
 and the baseline probe detect the mitmproxy subject attributes in either order.
@@ -43,10 +52,10 @@ thumbprint and leaves it in place. Establish ownership through an authorized
 lab maintenance turn before changing that trust entry.
 
 The `machine-baseline` standard probe fails with `probe_machine_drift`
-when it finds AppLocker rules, WinHTTP or WinINET proxy settings, the fixture
-CA, a mitmproxy process or port, files under `C:\YokeQa\fixtures`, the Task
-Scheduler policy, an administrator test user, or a missing, disabled or
-administrator second user. The recovery is a plain
+when it finds AppLocker rules, WinHTTP or WinINET proxy settings, machine-wide
+WinINET connection values, the fixture CA, a mitmproxy process or port, files
+under `C:\YokeQa\fixtures`, the Task Scheduler policy, an administrator test
+user, or a missing, disabled or administrator second user. The recovery is a plain
 `yoke test-machine reset`. The probe cannot read the second user's profile;
 the `second-user` undo removes Yoke and uv from it as SYSTEM and fails with
 its record if either remains.

@@ -20,6 +20,7 @@ from yoke_contracts.machine_fixture_verify import verify_records
 from yoke_harness.baseline_probe_failure_causes import PROBE_EXIT_CODES
 from yoke_harness.native_windows import machine_baseline_probe as probe
 from yoke_harness.native_windows import machine_fixtures as fixtures
+from yoke_harness.native_windows.machine_fixture_routing import ROUTING_SCRIPT
 from yoke_harness.native_windows.profile import HELPERS as PROFILE_HELPERS
 
 pytestmark = [
@@ -88,6 +89,7 @@ def test_every_script_parses_with_the_powershell_ast(lab):
     }
     scripts["undo-all"] = fixtures.undo_all_script(context)
     scripts["machine-baseline"] = probe.gather_script()
+    scripts["routing-probe"] = ROUTING_SCRIPT
     for label, script in scripts.items():
         path = directory / f"{label}.ps1"
         path.write_text(script, encoding="utf-8")
@@ -180,15 +182,29 @@ Import-Certificate -FilePath $otherFile -CertStoreLocation Cert:\\LocalMachine\\
     assert _run(lab, "system-proxy-root-ca", "undo")["state"]["unattributed_ca"] == []
 
 
-def test_proxy_setup_verifies_the_actual_certificate_and_undo_removes_it(lab):
+def _default_https_signer(directory):
+    # Machine-wide settings route this account the same way as the test user.
+    observed = _powershell("$ErrorActionPreference='Stop'\n" + ROUTING_SCRIPT, directory, timeout=120)
+    assert observed.returncode == 0, observed.stderr
+    return json.loads(observed.stdout)["issuer_thumbprint"]
+
+
+def test_proxy_setup_routes_default_https_and_undo_restores_direct(lab):
     directory, _ = lab
     try:
         setup = _run(lab, "system-proxy-root-ca", "setup")["state"]
         assert setup["ca_trusted"] and len(setup["ca_thumbprint"]) == 40
         assert setup["listening"] and setup["winhttp"] and setup["wininet_machine"]
+        assert setup["wininet_connections"]
+        assert _default_https_signer(directory) == setup["ca_thumbprint"]
+        planted = probe.observe(probe.gather_script())
+        assert planted is not None
+        assert "wininet_machine_connections_present" in probe.drift(planted)
     finally:
         undo = _run(lab, "system-proxy-root-ca", "undo")["state"]
         assert undo["unattributed_ca"] == [] and not undo["ca_present"]
+        assert undo["wininet_connections"] == []
     thumbprint = setup["ca_thumbprint"]
+    assert _default_https_signer(directory) not in (None, thumbprint)
     owned = _powershell(f"Test-Path -LiteralPath 'Cert:\\LocalMachine\\Root\\{thumbprint}'", directory)
     assert owned.returncode == 0 and owned.stdout.strip() == "False"
