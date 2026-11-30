@@ -49,7 +49,9 @@ def _job(flags: int):
 
 def _start_in_job(tmp_path: Path, flags: int, *, server: bool):
     """Run a pg_ctl stand-in inside a job; it leaves a server-like grandchild."""
-    go, pid_file = tmp_path / "go", tmp_path / "server.pid"
+    from yoke_contracts.platform_process_windows import popen_in_job
+
+    pid_file = tmp_path / "server.pid"
     server_code = "import time; time.sleep(60)"
     pg_ctl = (
         "import pathlib,subprocess,sys; "
@@ -57,16 +59,15 @@ def _start_in_job(tmp_path: Path, flags: int, *, server: bool):
         f"pathlib.Path({str(pid_file)!r}).write_text(str(p.pid))"
     )
     helper = (
-        "import pathlib,sys,time\n"
-        f"while not pathlib.Path({str(go)!r}).exists(): time.sleep(.02)\n"
+        "import sys\n"
         "from yoke_core.domain import postgres_cluster_process as p\n"
         f"r=p._run([sys.executable,'-c',{pg_ctl!r}], server={server!r}, timeout=30)\n"
         "print(r.returncode, r.stderr)\n"
     )
     job = _job(flags)
-    process = subprocess.Popen([sys.executable, "-c", helper], stdout=subprocess.PIPE, text=True)
-    job.assign(process)
-    go.touch()
+    # Suspended until assigned: the venv launcher cannot start Python outside the job.
+    process = popen_in_job(
+        [sys.executable, "-c", helper], {"stdout": subprocess.PIPE, "text": True}, job)
     output, _ = process.communicate(timeout=60)
     return job, output, pid_file
 

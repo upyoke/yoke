@@ -10,6 +10,7 @@ import tarfile
 
 import pytest
 
+from yoke_contracts import platform_process_windows
 from yoke_contracts.owner_private_path import is_owner_private_directory
 from yoke_contracts.platform_fs import extended_length_path, remove_tree
 from yoke_core.domain import postgres_binaries, postgres_cluster_process
@@ -61,23 +62,26 @@ def test_helper_timeout_names_recovery(monkeypatch):
     assert "server.log" in result.stderr
 
 
-@pytest.mark.parametrize(("windows", "server", "flags"), [
-    (True, True, postgres_cluster_process.SERVER_CREATION_FLAGS),
-    (True, False, None),
-    (False, True, None),
+@pytest.mark.parametrize(("windows", "server", "outside"), [
+    (True, True, True), (True, False, False), (False, True, False),
 ])
-def test_only_the_windows_server_start_leaves_the_callers_job_and_console(monkeypatch, windows, server, flags):
-    seen = {}
+def test_only_the_windows_server_start_leaves_the_callers_job_and_console(monkeypatch, windows, server, outside):
+    calls = []
 
-    def run(argv, **kwargs):
-        seen.update(kwargs)
-        return subprocess.CompletedProcess(argv, 0)
+    def record(name):
+        def run(argv, **kwargs):
+            calls.append((name, kwargs))
+            return subprocess.CompletedProcess(argv, 0)
+        return run
     monkeypatch.setattr(postgres_cluster_process, "_WINDOWS", windows)
-    monkeypatch.setattr(postgres_cluster_process.terminal_detached_process, "run", run)
+    monkeypatch.setattr(postgres_cluster_process.terminal_detached_process, "run", record("detached"))
+    monkeypatch.setattr(platform_process_windows, "run_outside_jobs", record("outside"))
     postgres_cluster_process._run(["pg_ctl", "start"], server=server)
-    assert seen.get("creationflags") == flags
-    if flags is not None:
-        assert flags & 0x01000000 and flags & 0x08000000  # breakaway, own hidden console
+    ((name, kwargs),) = calls
+    assert name == ("outside" if outside else "detached")
+    assert kwargs.get("creationflags") == (0x08000000 if outside else None)  # own hidden console
+    if outside:
+        assert kwargs["stdin"] is subprocess.DEVNULL
 
 
 def test_denied_breakaway_is_a_named_refusal(monkeypatch):
@@ -87,6 +91,7 @@ def test_denied_breakaway_is_a_named_refusal(monkeypatch):
         raise error
     monkeypatch.setattr(postgres_cluster_process, "_WINDOWS", True)
     monkeypatch.setattr(postgres_cluster_process.terminal_detached_process, "run", denied)
+    monkeypatch.setattr(platform_process_windows, "run_outside_jobs", denied)
     result = postgres_cluster_process._run(["pg_ctl", "start"], server=True)
     assert result.returncode == 1
     assert result.stderr.startswith("postgres_job_breakaway_denied:")
