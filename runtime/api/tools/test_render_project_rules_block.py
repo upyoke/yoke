@@ -16,8 +16,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 def _seed(root: Path, source: str, agents: str) -> Path:
     (root / family.SOURCE).parent.mkdir(parents=True, exist_ok=True)
-    (root / family.SOURCE).write_text(source, encoding="utf-8")
-    (root / "AGENTS.md").write_text(agents, encoding="utf-8")
+    (root / family.SOURCE).write_text(source, encoding="utf-8", newline="\n")
+    (root / "AGENTS.md").write_text(agents, encoding="utf-8", newline="\n")
     return root / "AGENTS.md"
 
 
