@@ -104,8 +104,11 @@ A sweep fetches `origin/<target>` once, just before the first lane or branch
 it could remove, cancelled ones included. With nothing to clean up (every
 lane open, claimed, locked or dirty) it doesn't fetch, and no ref moves. A
 failed fetch stops the sweep there with `could not refresh origin/<target>`,
-and no lane or branch that needs the target is removed. Deleting a lane's
-remote branch still does its own fresh read of the target.
+and no lane or branch that needs the target is removed; cleanup that doesn't
+use the target still runs. A finished, clean lane that hasn't landed costs one
+fetch per sweep, because nothing else can show that it landed. Deleting the
+remote branch of a lane being cleaned up also fetches the target again, as
+that deletion's own safety check.
 
 The sweep prunes only worktrees registered beneath the repository's managed
 `.worktrees/` or `.claude/worktrees/` roots, each through the same per-lane
