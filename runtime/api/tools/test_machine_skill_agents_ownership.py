@@ -7,7 +7,6 @@ cleanup and uninstall all keep content that is not Yoke's.
 
 from __future__ import annotations
 
-import os
 import shutil
 from pathlib import Path
 
@@ -108,7 +107,7 @@ def test_cleanup_of_a_retired_agent_keeps_a_replacement(env) -> None:
     assert ledger.created_file_entry(yokes) not in recorded
 
 
-@pytest.mark.skipif(os.name == "nt", reason="creating symlinks needs a privilege")
+@pytest.mark.posix_only(reason="creating symlinks on Windows needs a privilege")
 def test_links_the_user_put_in_place_are_kept(env, tmp_path: Path) -> None:
     own = tmp_path / "dotfiles"
     own.mkdir()
