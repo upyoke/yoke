@@ -185,13 +185,22 @@ def test_machine_state_directory_left_at_umask_is_tightened(tmp_path: Path) -> N
 
 
 @pytest.mark.windows
-def test_windows_machine_state_directory_is_refused_not_repaired(
-    monkeypatch, tmp_path: Path
+@pytest.mark.parametrize(("owned", "others_unwritable"), [(True, True), (True, False), (False, False)])
+def test_windows_machine_state_directory_requires_owner_and_no_other_writers(
+    monkeypatch, tmp_path: Path, owned: bool, others_unwritable: bool
 ) -> None:
     _fake_acl(monkeypatch, directories=False)
     _as_windows(monkeypatch, machine_config_file)
+    monkeypatch.setattr(owner_private_path, "is_current_user_owned_path", lambda _p: owned)
+    monkeypatch.setattr(
+        owner_private_path, "is_others_unwritable_directory", lambda _p: others_unwritable
+    )
     monkeypatch.setattr(Path, "chmod", _raise("Windows ACLs are never chmodded"))
-    with pytest.raises(machine_config_file.MachineConfigFileError, match="SYSTEM"):
+    if others_unwritable:
+        assert machine_config_file.ensure_owner_only_directory(tmp_path) == tmp_path
+        return
+    reason = "remove other users' write access" if owned else "not owned by the current user"
+    with pytest.raises(machine_config_file.MachineConfigFileError, match=reason):
         machine_config_file.ensure_owner_only_directory(tmp_path)
 
 

@@ -13,15 +13,14 @@ how unattended launches use harness permissions.
 environment is active, API URLs, local paths. Secrets for capabilities live
 under `~/.yoke/secrets/` (not in the repo).
 
-A selected config's parent directory must belong to your account and prevent
-other users from writing. Shared read access and inherited Windows permissions
-are allowed when they grant no write access to other users. On Windows, remove
-other users' write access to repair an unsafe parent. Machine homes, secrets
-and lock files keep their stricter owner-private permissions. A Windows
-owner-private check rejects allow entries for other principals, including
-inherited entries that grant only read access. To repair the path, tighten
-its Windows permissions and remove the grant from the folder it inherits
-from, then rerun the command.
+The machine home and a selected config's parent directory must belong to your
+account and prevent other users from writing. Shared read access is allowed,
+including through inherited Windows permissions. Setup sets the machine home's
+permissions to `700` on macOS and Linux. On Windows, remove other users' write
+access to repair an unsafe directory. The config file, secrets and lock files
+require owner-private permissions. On Windows, these checks reject allow
+entries for other principals, including inherited read-only entries. Tighten
+the permissions and remove inherited grants at their source, then retry.
 
 A connection's `protected` boolean means it holds real data, regardless of its
 name or deployment target. Set it with `yoke connection set ENV --protected`;
