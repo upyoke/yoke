@@ -11,7 +11,9 @@ from runtime.api.cli.yoke_operations_cli_project_clone_outcome_test_support impo
     _git,
 )
 from yoke_cli.config import github_publish, onboard_local_checkout_identity
+from yoke_cli.config import project_clone_support as clone
 from yoke_cli.config import project_publish_support as publish
+from yoke_core.domain import direct_delivery
 
 
 def _repo(root: Path, *branches: str, current: str) -> Path:
@@ -145,3 +147,33 @@ def test_publishing_an_orphan_branch_never_moves_main(
     assert _git(root, "rev-parse", "main") == main
     assert _git(root, "show", "main:kept.txt") == "kept"
     assert pushed == ["pages"]
+
+
+def test_fork_lanes_and_delivery_never_push_to_the_source(tmp_path, monkeypatch):
+    root = _repo(tmp_path / "repo", "feature", current="main")
+    source, fork = tmp_path / "source.git", tmp_path / "fork.git"
+    for bare in (source, fork):
+        _git(tmp_path, "clone", "--bare", str(root), str(bare))
+    _git(root, "remote", "add", "origin", str(source))
+    _git(root, "fetch", "origin")
+    _git(root, "branch", "--set-upstream-to", "origin/main", "main")
+    _git(root, "switch", "feature")
+    before = _git(source, "for-each-ref")
+    monkeypatch.setattr(clone, "run_git", lambda cwd, *args, **_k: _git(cwd, *args))
+
+    clone.set_fork_remotes(root, fork_url=str(fork))
+    assert _git(root, "config", "branch.main.remote") == "upstream"
+    base = _git(root, "rev-parse", "main")
+    lane = tmp_path / "lane"
+    _git(root, "worktree", "add", "-b", "lane", str(lane), "main")
+    _git(lane, "commit", "--allow-empty", "-m", "lane work")
+    candidate = _git(lane, "rev-parse", "HEAD")
+    _git(lane, "push", "-u", "origin", "lane")
+    delivered = direct_delivery.push(
+        str(root), target="main", candidate=candidate, base=base
+    )
+
+    assert delivered.status == direct_delivery.DELIVERED
+    assert _git(fork, "rev-parse", "main") == candidate
+    assert _git(fork, "rev-parse", "lane") == candidate
+    assert _git(source, "for-each-ref") == before
