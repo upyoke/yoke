@@ -33,8 +33,7 @@ COMMAND_TIMEOUT_SECONDS = 300
 NOT_REMOVED = (
     "Not removed: uv, user-owned PATH entries, the Yoke GitHub App "
     "(remove it in GitHub settings), strategy documents under each project's "
-    ".yoke/strategy (commit or delete them). Push the project-uninstall commits "
-    "in your chosen checkouts."
+    ".yoke/strategy (commit or delete them)."
 )
 # uv's documented uninstall; it also removes every other uv tool and Python.
 UV_REMOVAL = (

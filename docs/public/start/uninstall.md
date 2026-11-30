@@ -136,8 +136,9 @@ that onboarding or install wrote is installer-owned; one made by
 to delete before you rerun. Shared roots, Git worktrees outside the lanes
 directory and unproven registration are preserved with named reasons. A Yoke
 lane worktree of an open item refuses with `project_uninstall_open_lanes` before
-anything changes; `--remove-lanes` removes clean lanes first, and `--check` runs
-every such refusal and changes nothing.
+anything changes. `--remove-lanes` removes clean lanes first. `--check`
+validates the checkout, recorded paths, hook settings, Git excludes and lane
+state without making changes.
 A checkout registered on one connection only is retired from that connection
 whichever connection is active, so projects from different universes that share
 a project number uninstall independently; a checkout registered on two
@@ -152,8 +153,9 @@ complete cleanup deletes the generated `.yoke/BOARD.md*` views and each
 strategy view install recorded creating that still matches its render, then
 names every `.yoke` path it leaves untracked: edited, pre-existing or
 unrecorded strategy views under `project_uninstall_strategy_views_kept`,
-anything else under `project_uninstall_local_files_kept`. `--check` plans the
-same removals and warnings.
+anything else under `project_uninstall_local_files_kept`. For a checkout
+whose local excludes would be removed, `--check` reports which generated
+strategy views would be removed or kept and warns about the ones it would keep.
 A partial cleanup exits nonzero and keeps its manifest and `.yoke/.gitignore`,
 so the checkout stays clean: resolve the named ownership or sharing issue, then
 rerun the same command. Credentials, other

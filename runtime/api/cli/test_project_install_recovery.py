@@ -196,3 +196,34 @@ def test_upgrade_removes_released_doc_and_preserves_local_edit(
         report = apply_bundle(tmp_path, make_bundle())
         assert rel in report["files_pruned"]
         assert not path.exists()
+
+
+@pytest.mark.parametrize("edited", [False, True])
+def test_recovery_plans_only_the_status_line_that_install_owns(
+    tmp_path, monkeypatch, edited
+):
+    from yoke_cli.project_install import recovery_checkout
+
+    monkeypatch.setattr(instruction_discovery.shutil, "which", lambda _: None)
+    rel = ".claude/settings.local.json"
+    key = "claude_settings_status_line"
+    prior = {"type": "command", "command": "old-yoke-status-line"}
+    wanted = {"type": "command", "command": "new-yoke-status-line"}
+    apply_bundle(tmp_path, {**make_bundle(), key: prior})
+    expected = wanted
+    if edited:
+        expected = {"type": "command", "command": "my-status-line"}
+        _file(tmp_path, rel, json.dumps({"statusLine": expected}, indent=2) + "\n")
+
+    bundle = {**make_bundle(), key: wanted}
+    apply_bundle(tmp_path, bundle, operation="refresh", retain_pending=True)
+
+    target = tmp_path / rel
+    assert json.loads(target.read_text())["statusLine"] == expected
+    states = recovery.pending_record(tmp_path)["checkout"]
+    if edited:
+        assert rel not in states
+    else:
+        assert recovery_checkout.state(target) in states[rel]
+    apply_bundle(tmp_path, bundle, operation="refresh")
+    assert json.loads(target.read_text())["statusLine"] == expected
