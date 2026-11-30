@@ -50,6 +50,9 @@ def safe_remote_url(value: Any) -> str:
                 host = f"[{host}]"
             port = parsed.port
             netloc = f"{host}:{port}" if port is not None else host
+            if parsed.scheme == "ssh" and parsed.username and parsed.password is None:
+                # An SSH login name is part of the origin a resumed run matches.
+                netloc = f"{parsed.username}@{netloc}"
             return urllib.parse.urlunsplit(
                 (
                     parsed.scheme,
