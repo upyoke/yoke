@@ -206,6 +206,17 @@ def announce_never_started_terminal(
     return message
 
 
+def announce_poll_ended(
+    requirement_id: int, *, run_id: str, stream: TextIO | None = None
+) -> None:
+    """Say the gate stopped polling, so a watch no longer interrupts it."""
+    _emit(
+        f"requirement={requirement_id} run={run_id} polling ended; "
+        "handling its result",
+        stream=stream,
+    )
+
+
 def announce_wait_not_recorded(
     requirement_id: int,
     warning: str,
@@ -234,6 +245,7 @@ __all__ = [
     "announce_dispatch",
     "announce_never_started_retry",
     "announce_never_started_terminal",
+    "announce_poll_ended",
     "announce_resume_probe_failed",
     "announce_resumed_candidate",
     "announce_run",

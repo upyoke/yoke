@@ -118,6 +118,7 @@ def await_with_one_redispatch(
         run_id=run_id,
         timeout_seconds=timeout_seconds,
     )
+    qa_case_ci_progress.announce_poll_ended(requirement_id, run_id=run_id)
     if _never_started(output) and recovery_blocked(output):
         output = ask_operator(repo=repo, run_id=run_id, output=output)
         return AwaitedWorkflowRun(run_id, run_url, source, exit_code, output)
@@ -170,6 +171,7 @@ def await_with_one_redispatch(
         run_id=replacement_id,
         timeout_seconds=timeout_seconds,
     )
+    qa_case_ci_progress.announce_poll_ended(requirement_id, run_id=replacement_id)
     if _never_started(replacement_output) and recovery_blocked(replacement_output):
         replacement_output = ask_operator(
             repo=repo, run_id=replacement_id, output=replacement_output,

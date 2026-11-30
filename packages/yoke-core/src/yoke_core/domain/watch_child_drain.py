@@ -1,8 +1,4 @@
-"""Select-loop drain for a watched child with stall diagnosis.
-
-Owns the quiet-period / progress-throttle / timeout wake cycle so the
-shared watcher runner stays under the authored-file line cap.
-"""
+"""Own a watched child's quiet, progress, timeout and message-yield wakes."""
 
 from __future__ import annotations
 
@@ -22,6 +18,7 @@ from yoke_core.domain.watch_throttle import (
 from yoke_core.domain.gate_stall_report import handle_quiet_period
 from yoke_core.domain.watch_progress_stall import ProgressEmitWatch
 from yoke_core.domain.watch_child_source import ChildSource
+from yoke_core.domain.watch_message_yield import PULSE_CHECK_SECONDS, MessageYield
 
 QUIET_HEARTBEAT_SECONDS_ENV = "YOKE_WATCH_QUIET_HEARTBEAT_SECONDS"
 
@@ -183,6 +180,7 @@ def drain_watched_child(
     raw_capture: Path,
     stall_abort_exit: int,
     outcome_only: bool = False,
+    message_yield: MessageYield | None = None,
 ) -> tuple[Optional[int], Optional[str], bool]:
     """Drain until exit, timeout or stall; return (early_exit, summary, timed_out)."""
     assert proc.stdout is not None
@@ -205,6 +203,8 @@ def drain_watched_child(
             due_in = digest.seconds_until_flush()
             if due_in is not None:
                 wait_seconds = min(wait_seconds, due_in)
+            if message_yield:
+                wait_seconds = min(wait_seconds, PULSE_CHECK_SECONDS)
             lines = source.read(wait_seconds)
             pump_tick()
             now = clock()
@@ -329,6 +329,8 @@ def drain_watched_child(
                     raw_f.write(stall_line)
                 elif not outcome_only:
                     emit_immediate(stall_line)
+            if message_yield and message_yield.reap_if_due(proc, lines or ()):
+                break
     _emit_classifier_held(
         classifier,
         now=clock(),

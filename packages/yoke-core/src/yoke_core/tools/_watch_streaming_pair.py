@@ -34,6 +34,9 @@ from yoke_core.tools._watch_timeout import watcher_timeout_ms
 from yoke_core.tools.watch_tail import WRAPPER_MODULE as WATCH_TAIL_MODULE
 
 
+#: The watches that end early in-turn when Fleet messages wait.
+MESSAGE_YIELD_KINDS = frozenset({"ci_run", "qa_case", "qa_plan"})
+
 STREAMING_WAIT_HELP = (
     "Print the safe streaming invocation for this caller and run nothing. "
     "A harness with a native idle-wake primitive gets the background + "
@@ -169,6 +172,9 @@ def print_in_turn_invocation(
     stream.write("# hands the call back before it finishes, the command is\n")
     stream.write("# still running: continue that same call rather than\n")
     stream.write("# starting a second one.\n")
+    if kind in MESSAGE_YIELD_KINDS:
+        stream.write("# On exit 75, act on the delivered message in this turn, then\n")
+        stream.write("# run the printed resume line; do not end your turn.\n")
     timeout = watcher_timeout_ms(kind, wrapper_args)
     if powershell:
         stream.write(f"# Tool timeout (ms): {timeout}. Run this line in its own shell call.\n")

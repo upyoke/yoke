@@ -310,11 +310,10 @@ def plan_execution_view(
 ) -> dict[str, Any]:
     """Return the secret-free resume contract exposed to a client."""
     execution = current_release_execution(conn, execution)
+    item_id = execution.get("item_id")
     return {
         "execution_id": str(execution["id"]),
-        "item_id": (
-            int(execution["item_id"]) if execution.get("item_id") is not None else None
-        ),
+        "item_id": int(item_id) if item_id is not None else None,
         "deployment_run_id": execution.get("deployment_run_id"),
         "standalone_plan_id": execution.get("standalone_plan_id"),
         "deployment_stage": execution.get("deployment_stage"),
@@ -331,6 +330,7 @@ def plan_execution_view(
         "requirements": list(execution["roster"]),
         "results": result_rows(conn, str(execution["id"])),
         "host_free_cases_ahead": True,  # recorded ahead while a host queues
+        "checkin_counts_messages": True,
     }
 
 __all__ = [

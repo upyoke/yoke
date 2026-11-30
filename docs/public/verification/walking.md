@@ -76,6 +76,8 @@ deployed QA.
 
 On exit 3, end your turn so the host-turn notice can resume the session. On
 exit 12, walk and record the returned bundle in this session's main thread.
+On exit 75, act on the delivered message in this turn, then run the printed
+resume line; do not end your turn.
 Rerun until terminal, then send the full [report](#report-and-verdict) and end
 the session:
 

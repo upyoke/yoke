@@ -281,7 +281,11 @@ def restore_confirmed_pause(path, *, call, target, actor, execution_id, project)
             raise ValueError(
                 "the saved request identity differs from its pause receipt"
             )
-        if saved["response"]["function"] != "qa.plan_execution.heartbeat":
+        # A message yield's own pause is also sent before its case begins.
+        if saved["response"]["function"] not in {
+            "qa.plan_execution.heartbeat",
+            "qa.plan_execution.pause",
+        }:
             raise ValueError("the saved request is not a check-in")
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise QaPlanExecutionError(

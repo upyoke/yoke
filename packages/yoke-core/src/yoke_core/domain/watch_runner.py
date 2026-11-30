@@ -37,6 +37,7 @@ from yoke_core.domain.watch_capture_binding import (  # noqa: F401
     misplaced_capture_flags, misplaced_capture_rejection,
     note_claimed_capture, refuse_claimed_capture,
 )
+from yoke_core.domain.watch_message_yield import MessageYield
 from yoke_core.domain.watch_output import (
     emit_immediate as _emit_immediate,
     emit_watcher_header,
@@ -76,6 +77,7 @@ _EXIT_STATUS_SIGNAL_BASE = 128
 #: ``timeout(1)``'s convention for "the deadline expired". Named so callers
 #: that must recognise a timed-out run do not restate the number.
 TIMEOUT_EXIT = 124
+MESSAGE_YIELD_EXIT = 75  # messages wait; act on them, then run the resume line
 STALL_ABORT_EXIT = 125  # nested-admission deadlock; capture names the reason
 PRINT_STREAMING_PAIR_FLAG = "--print-streaming-pair"
 
@@ -101,6 +103,7 @@ def run_watcher(
     digest_label: str | None = None,
     outcome_only: bool = False,
     append_raw_capture: bool = False,
+    message_yield: MessageYield | None = None,
 ) -> int:
     """Run *argv* under the shared capture and user-facing output contract.
 
@@ -127,11 +130,13 @@ def run_watcher(
 
     ``outcome_only`` suppresses routine output and defers summaries until success;
     the final result always names the raw capture.
+
+    ``message_yield`` lets an in-turn watch end early for waiting messages.
     """
     out: TextIO = stdout_stream or sys.stdout
     pump = liveness if liveness is not None else SessionLivenessPump(
         refresh_activity=lambda session_id: refresh_watcher_activity(
-            session_id, progress_capture=progress_capture
+            session_id, progress_capture=progress_capture, message_yield=message_yield
         )
     )
 
@@ -175,6 +180,10 @@ def run_watcher(
         if carried is not None:
             emit_immediate(carried)
 
+    child_env = _unbuffered_child_environment(env)
+    if message_yield:
+        child_env = message_yield.child_environment(child_env)
+
     try:
         emit_watcher_header(
             kind=kind,
@@ -201,7 +210,7 @@ def run_watcher(
                 bufsize=1,
                 encoding="utf-8", errors="backslashreplace",
                 cwd=cwd,
-                env=_unbuffered_child_environment(env),
+                env=child_env,
             )
         except (FileNotFoundError, OSError) as exc:
             err_line = f"# watch_{kind} launch_error: {exc}\n"
@@ -244,6 +253,7 @@ def run_watcher(
                     raw_capture=raw_capture,
                     stall_abort_exit=STALL_ABORT_EXIT,
                     outcome_only=outcome_only,
+                    message_yield=message_yield,
                 )
                 if early is not None:
                     if outcome_only:
@@ -257,6 +267,8 @@ def run_watcher(
                         )
                     return early
                 rc = TIMEOUT_EXIT if timed_out else proc.wait()
+                if message_yield and message_yield.yielded:
+                    rc = MESSAGE_YIELD_EXIT
         except process_group_reaping.ProcessGroupInterrupted as interruption:
             # The guard has already reaped the child's whole group, so the
             # databases that group held are released before this returns. Say
@@ -297,7 +309,7 @@ def run_watcher(
             )
         else:
             flush_digest()
-            if rc:
+            if rc and rc != MESSAGE_YIELD_EXIT:
                 raw_f.flush()
                 terminal_error = terminal_error_from_raw_capture(raw_capture)
                 if terminal_error:
@@ -321,6 +333,8 @@ def run_watcher(
             if metadata:
                 line = metadata if metadata.endswith("\n") else f"{metadata}\n"
                 emit_immediate(line)
+        if message_yield and rc == MESSAGE_YIELD_EXIT:
+            emit_immediate(message_yield.notice(kind, last_summary) or "")
         footer_extras = ""
         if gate.total_suppressed > 0:
             footer_extras = (

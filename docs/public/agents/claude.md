@@ -56,6 +56,10 @@ command it prints. `background-wake` arms the command and a Monitor tail;
 lists the wrappers. Main sessions and subagents follow different steps; if
 you are unsure which you are, follow the subagent steps.
 
+- An `in-turn` `ci-run`, `qa-case` or `qa-plan` watch exits 75 when a Fleet
+  message waits: `ci-run` at any time, `qa-case` only while it polls CI,
+  `qa-plan` only between cases. On exit 75, act on the delivered message in
+  this turn, then run the printed resume line; do not end your turn.
 - A Monitor defaults to five minutes. It is capped at thirty minutes in
   interactive sessions and ten in headless `-p` runs (`agent_wake` in the
   manifest). When it expires, re-arm the same tail: the command is still

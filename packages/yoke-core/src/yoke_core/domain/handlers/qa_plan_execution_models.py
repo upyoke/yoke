@@ -1,7 +1,7 @@
 """Typed payload and response models for ordered QA execution."""
 
 from typing import Any
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
 from yoke_core.domain import qa_plan_execution_abort_reason as abort_reasons
 
 
@@ -30,6 +30,11 @@ class PlanExecutionStateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     execution_id: str = Field(min_length=1)
+
+
+class PlanExecutionHeartbeatRequest(PlanExecutionStateRequest):
+    #: Count this session's deliverable messages created after this instant.
+    messages_since: AwareDatetime | None = None
 
 
 class PlanExecutionAdvanceRequest(PlanExecutionStateRequest):
@@ -75,6 +80,8 @@ class PlanExecutionStateResponse(BaseModel):
     results: list[dict[str, Any]]
     #: Absent from servers that only accept results at the cursor.
     host_free_cases_ahead: bool = False
+    #: Absent from servers whose check-in refuses ``messages_since``.
+    checkin_counts_messages: bool = False
     #: Present when a steering seat's abort recorded a stop for the runner.
     stop_request: dict[str, Any] | None = None
     #: Present on a settled abort: the hosts the owner's session still holds.
@@ -95,3 +102,4 @@ class PlanExecutionCheckinResponse(BaseModel):
     test_machine_lease_id: int | None = None
     heartbeat_at: Any
     timings_ms: dict[str, float] = Field(default_factory=dict)
+    deliverable_messages: int = 0

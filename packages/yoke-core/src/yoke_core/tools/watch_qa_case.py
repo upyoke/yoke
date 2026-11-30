@@ -49,7 +49,7 @@ Do NOT pass a full command-shape after ``--``. The wrapper rejects both
 
 from __future__ import annotations
 
-from yoke_core.tools import _watch_streaming_pair
+from yoke_core.tools import _watch_message_yield, _watch_streaming_pair
 
 import argparse
 import re
@@ -61,6 +61,11 @@ from yoke_core.domain.github_actions_run_stall import STALLED_DISPATCH_TOKEN
 from yoke_core.domain import watch_digest as _watch_digest
 from yoke_core.domain import watch_runner as _watch_runner
 from yoke_core.tools._watch_pytest_classify import classify_pytest_line
+from yoke_core.tools._watch_qa_case_phase import (
+    QA_CASE_ANNOUNCEMENT_RE,
+    QA_CASE_WORKFLOW_STATUS_RE,
+    CiPollPhase,
+)
 from yoke_core.domain.watch_throttle import Classification, LineClass
 
 WRAPPER_MODULE = "yoke_core.tools.watch_qa_case"
@@ -83,12 +88,6 @@ QA_CASE_URGENT_RE = re.compile(
     + re.escape(STALLED_DISPATCH_TOKEN)
     + r")",
 )
-# The workflow-state token is captured, not just matched: the classifier
-# wakes on a state change and stays silent while the state repeats, so it
-# needs the token itself rather than the fact that a poll happened.
-QA_CASE_WORKFLOW_STATUS_RE = re.compile(
-    r"^\s*Workflow status:\s*(?P<state>\S+)",
-)
 # The restated outcome line, then the machine-readable envelope the gate
 # prints last. The envelope is matched by its verdict key rather than its
 # first key, which is only ``artifact_id`` for the runners that produce
@@ -99,13 +98,6 @@ QA_CASE_WORKFLOW_STATUS_RE = re.compile(
 QA_CASE_SUMMARY_RE = re.compile(
     r"(^#\s*qa case run:\s*verdict=|^\{.*\"verdict\":)",
 )
-# The gate's own run announcements: which run is covering this case, how to
-# inspect it, how to cancel it, and any supplementary outcome detail. They
-# are one-shot orientation rather than repeating ticks, so they emit
-# immediately like a summary — but they are not the run's outcome and must
-# not stand in for it.
-QA_CASE_ANNOUNCEMENT_RE = re.compile(r"^#\s*qa case run:")
-
 # Public union pattern: one "is this a gate signal line?" check for
 # callers and tests, composed from the per-class regexes so each shape
 # has exactly one source of truth.
@@ -329,6 +321,7 @@ def main(argv: Sequence[str] | None = None, *, prog: str = DEFAULT_PROG) -> int:
         )
 
     raw_path, progress_path = _watch_runner.bind_capture_paths(ns, KIND)
+    flush = _watch_digest.resolve_flush_seconds(ns, flush_seconds)
 
     return _watch_runner.run_watcher(
         argv=_case_run_argv(case_args),
@@ -336,7 +329,14 @@ def main(argv: Sequence[str] | None = None, *, prog: str = DEFAULT_PROG) -> int:
         raw_capture=raw_path,
         progress_capture=progress_path,
         kind=KIND,
-        flush_seconds=_watch_digest.resolve_flush_seconds(ns, flush_seconds),
+        flush_seconds=flush,
+        message_yield=_watch_message_yield.in_turn_message_yield(
+            kind=KIND,
+            wrapper_module=WRAPPER_MODULE,
+            wrapper_args=case_args,
+            wrapper_options=_watch_digest.streaming_pair_options(flush_seconds),
+            readiness=CiPollPhase(),
+        ),
     )
 
 
