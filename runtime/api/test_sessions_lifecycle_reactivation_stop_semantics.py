@@ -113,7 +113,7 @@ class TestStopSemanticsBranches:
         assert result["active_claim_count"] == 1
         assert _ended_at(db, "sess-busy") is None
 
-    def test_wait_mode_unclaimed_stop_ends_and_records_waiting_posture(
+    def test_wait_mode_unclaimed_session_end_records_waiting_posture(
         self, session_test_db
     ) -> None:
         posture = pytest.importorskip("yoke_core.domain.session_turn_posture")
@@ -127,7 +127,7 @@ class TestStopSemanticsBranches:
         try:
             result = end_session_if_empty(conn, "sess-waiting")
             accepted = posture.accepted_hook_posture(
-                "Stop",
+                "SessionEnd",
                 final_outcome="allow",
                 timed_out=False,
                 failed=False,
