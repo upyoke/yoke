@@ -195,9 +195,13 @@ def test_reader_checks_the_open_file_before_any_byte_and_takes_no_late_input():
 
 def _sh_host(tmp_path, report, payload: bytes, max_bytes: int):
     """A /bin/sh stand-in that answers like the PowerShell reader."""
-    stream = tmp_path / "stream.b64"
+    # Its files stay out of the controller's directory: a killed stand-in may or
+    # may not have created stdin.bin by then.
+    host = tmp_path / "host"
+    host.mkdir()
+    stream = host / "stream.b64"
     stream.write_bytes(base64.b64encode(payload))
-    seen = tmp_path / "stdin.bin"
+    seen = host / "stdin.bin"
     line = shlex.quote(json.dumps(report))
     # Like portable OpenSSH, the session ends only once the reader's stdin does.
     command = f"printf '%s\\n' {line}; cat {stream}; cat > {seen}"
@@ -235,10 +239,11 @@ def test_a_report_the_controller_refuses_keeps_the_destination(tmp_path):
     # Even a host that streamed anyway publishes nothing.
     report = _report(final="\\\\?\\" + SCRATCH + r"\exec\token.txt")
     transport, _, _ = _sh_host(tmp_path, report, b"never copied", MAX)
-    destination = tmp_path / "kept.log"
+    destination = tmp_path / "controller" / "kept.log"
+    destination.parent.mkdir()
     destination.write_bytes(b"earlier copy")
     with pytest.raises(HostCopyRefused) as caught:
         transport.copy_file_to(LOG, destination, max_bytes=MAX, refused_root=SCRATCH)
     assert caught.value.code == "host_copy_path_in_mission_scratch"
     assert destination.read_bytes() == b"earlier copy"
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["kept.log", "stream.b64"]
+    assert [p.name for p in destination.parent.iterdir()] == ["kept.log"]

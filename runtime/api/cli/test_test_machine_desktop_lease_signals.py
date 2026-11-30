@@ -1,6 +1,5 @@
 """A stop signal inside an owned host lease still releases that lease."""
 
-import os
 import signal
 from types import SimpleNamespace
 
@@ -27,13 +26,27 @@ def _run(monkeypatch, lease, signum=None):
         reason="exec",
         detail={"active_lease": lease},
     ):
-        handlers = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)}
+        handlers = {
+            getattr(signal, name): signal.getsignal(getattr(signal, name))
+            for name in ("SIGTERM", "SIGHUP")
+            if hasattr(signal, name)
+        }
         if signum is not None:
-            os.kill(os.getpid(), signum)
+            # On Windows os.kill(SIGTERM) would terminate the test worker.
+            signal.raise_signal(signum)
     return events, handlers
 
 
-@pytest.mark.parametrize("signum", [signal.SIGTERM, signal.SIGHUP])
+@pytest.mark.parametrize(
+    "signum",
+    [
+        signal.SIGTERM,
+        pytest.param(
+            getattr(signal, "SIGHUP", None),
+            marks=pytest.mark.posix_only(reason="Windows has no SIGHUP"),
+        ),
+    ],
+)
 def test_stop_signal_in_owned_lease_exits_and_releases(monkeypatch, signum):
     before = signal.getsignal(signum)
     events = []

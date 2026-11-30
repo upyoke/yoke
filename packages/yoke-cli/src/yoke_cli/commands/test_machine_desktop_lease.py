@@ -75,7 +75,7 @@ def desktop_lease(
     borrowed = not operator_access and claim_id is None
     if borrowed:
         _heartbeat_walk(test_machine, actor)
-    # SIGTERM and SIGHUP unwind like Ctrl-C so the finally releases our lease.
+    # A stop signal unwinds like Ctrl-C so the finally releases our lease.
     previous = {} if claim_id is None else _exit_on_hangup()
     try:
         try:
@@ -102,14 +102,18 @@ def desktop_lease(
 
 
 def _exit_on_hangup():
-    """Make SIGTERM/SIGHUP raise SystemExit(128+signum); return the prior handlers."""
+    """Make stop signals raise SystemExit(128+signum); return the prior handlers.
+
+    Windows has no SIGHUP, so only SIGTERM is handled there.
+    """
+    handled = (signal.SIGTERM,)
+    if hasattr(signal, "SIGHUP"):
+        handled += (signal.SIGHUP,)
 
     def stop(signum, _frame):
         raise SystemExit(128 + signum)
 
-    return {
-        signum: signal.signal(signum, stop) for signum in (signal.SIGTERM, signal.SIGHUP)
-    }
+    return {signum: signal.signal(signum, stop) for signum in handled}
 
 
 def _heartbeat_walk(test_machine, actor):
