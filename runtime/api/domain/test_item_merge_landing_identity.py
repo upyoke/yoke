@@ -62,6 +62,7 @@ def deliver(repo, candidate):
         repo_root=str(repo), branch="ITEM-1", source_sha=candidate, target="main"
     )
     assert code == 0, output
+    return output
 
 
 def merge_locally_only(repo):
@@ -69,7 +70,7 @@ def merge_locally_only(repo):
     git(repo, "merge", "--ff-only", "--no-edit", "ITEM-1")
 
 
-def complete(repo, candidate):
+def complete(repo, candidate, output=""):
     return completion.complete(
         item_id=7,
         branch="ITEM-1",
@@ -80,6 +81,7 @@ def complete(repo, candidate):
         commit_sha=candidate,
         touched=("feature.txt",),
         already=False,
+        output=output,
     )
 
 
@@ -131,13 +133,13 @@ def test_normal_landing_records_the_fresh_remote_tip(checkout, monkeypatch):
     from yoke_core.domain import item_landings_close_out as landings
 
     repo, remote, candidate, records, stamps, _ = checkout
-    deliver(repo, candidate)
+    output = deliver(repo, candidate)
     target_sha = git(repo, "rev-parse", "main")
     sent = []
     monkeypatch.setattr(
         landings, "_record", lambda _item, payload: sent.append(payload) or ""
     )
-    result = complete(repo, candidate)
+    result = complete(repo, candidate, output)
     assert result.ok and result.pushed
     assert result.commit_sha == candidate
     assert result.merge_sha == target_sha == git(remote, "rev-parse", "main")

@@ -1,12 +1,11 @@
-"""Deliver a lane by pushing a merge built on the fetched target.
+"""Push a lane's checked merge and classify the host's answer.
 
-Direct delivery never changes the developer's local branches before the
-host accepts the result. The candidate is built from ``origin/<target>`` as
-fetched and the lane head, without checking anything out: a fast-forward
-when the lane already contains the target, otherwise a merge commit written
-with ``git merge-tree`` and ``git commit-tree``. Only the commit is pushed,
-as ``SHA:refs/heads/<target>``; the local default branch moves afterwards,
-by fast-forward, and only when the push was accepted.
+Direct delivery never changes the developer's local branches before the host
+accepts the result. The merge engine builds and checks the candidate on the
+lane's detached HEAD (:mod:`yoke_core.domain.direct_lane_merge`); only that
+commit is pushed, as ``SHA:refs/heads/<target>``. The local default branch and
+the lane branch move afterwards, by fast-forward, and only when the push was
+accepted.
 
 A push comes back one of three ways that need different answers:
 
@@ -34,11 +33,9 @@ from dataclasses import dataclass
 
 from yoke_core.domain import standalone_item_merge_git as git
 
-BUILT = "built"
 DELIVERED = "delivered"
 MOVED = "moved"
 REFUSED = "refused"
-CONFLICT = "conflict"
 FAILED = "failed"
 
 # How the merge engine reports direct delivery to the standalone boundary:
@@ -65,44 +62,6 @@ class Delivery:
     sha: str = ""
     base: str = ""
     message: str = ""
-
-
-def _merge_message(branch: str, target: str) -> str:
-    """Git's own default subject for merging ``branch`` into ``target``."""
-    suffix = "" if target in ("main", "master") else f" into {target}"
-    return f"Merge branch '{branch}'{suffix}"
-
-
-def build_candidate(
-    repo_root: str, *, branch: str, lane_sha: str, base_ref: str, target: str
-) -> Delivery:
-    """The commit that would land ``lane_sha`` on ``base_ref``; changes no ref."""
-    base = git.git_out(repo_root, "rev-parse", "--verify", f"{base_ref}^{{commit}}")
-    if not base:
-        return Delivery(FAILED, message=f"cannot read {base_ref} in {repo_root}")
-    if git.is_ancestor(repo_root, base, lane_sha):
-        return Delivery(BUILT, sha=lane_sha, base=base)
-    merged = git._git(repo_root, "merge-tree", "--write-tree", base, lane_sha)
-    if merged.returncode == 1:
-        paths = git.lane_merge_conflicts(repo_root, lane_sha, base)
-        return Delivery(
-            CONFLICT,
-            base=base,
-            message=f"{branch} conflicts with {base_ref} in: {', '.join(paths) or 'unlisted paths'}",
-        )
-    tree = (merged.stdout or "").strip().splitlines()
-    if merged.returncode != 0 or not tree:
-        detail = (merged.stderr or merged.stdout or "").strip()
-        return Delivery(FAILED, base=base, message=f"git merge-tree failed: {detail}")
-    commit = git._git(
-        repo_root, "commit-tree", tree[0].strip(), "-p", base, "-p", lane_sha,
-        "-m", _merge_message(branch, target),
-    )
-    sha = (commit.stdout or "").strip()
-    if commit.returncode != 0 or not sha:
-        detail = (commit.stderr or commit.stdout or "").strip()
-        return Delivery(FAILED, base=base, message=f"git commit-tree failed: {detail}")
-    return Delivery(BUILT, sha=sha, base=base)
 
 
 def _server_message(stderr: str) -> str:
@@ -145,6 +104,9 @@ def push(repo_root: str, *, target: str, candidate: str, base: str) -> Delivery:
         return Delivery(REFUSED, base=base, message=server or reason or status)
     if "[rejected]" in status:
         return Delivery(MOVED, base=base, message=status.strip())
+    if git.remote_head_of(repo_root, target) == candidate:
+        # The host took it and the answer was lost on the way back.
+        return Delivery(DELIVERED, sha=candidate, base=base)
     detail = (pushed.stderr or pushed.stdout or "").strip() or f"exit {pushed.returncode}"
     return Delivery(FAILED, base=base, message=detail)
 
@@ -188,22 +150,20 @@ REFUSAL_LABELS = (
     "direct_push_failed:",
     "direct_fetch_failed:",
     "merge_target_moved:",
-    "merge_conflict:",
-    "merge_build_failed:",
     "merge_local_apply_failed:",
-    "merge_lane_unreadable:",
 )
 
 
-# A review landing's refusals all carry a ``review_*`` label.
-_REVIEW_LABEL = re.compile(r"(?m)^review_[a-z_]+:")
+# A review landing's refusals all carry a ``review_*`` label, and a detached
+# lane's a ``direct_lane_*`` one.
+_PREFIXED_LABEL = re.compile(r"(?m)^(?:review|direct_lane)_[a-z_]+:")
 
 
 def delivery_refusal(output: str) -> str:
     """The engine's last delivery refusal block, server lines included; empty if none."""
     text = output or ""
-    reviewed = [match.start() for match in _REVIEW_LABEL.finditer(text)]
-    start = max([text.rfind(label) for label in REFUSAL_LABELS] + reviewed[-1:])
+    prefixed = [match.start() for match in _PREFIXED_LABEL.finditer(text)]
+    start = max([text.rfind(label) for label in REFUSAL_LABELS] + prefixed[-1:])
     if start < 0:
         return ""
     return text[start:].split("\nYOKE_REPO_ROOT=", 1)[0].strip()
@@ -218,14 +178,11 @@ __all__ = [
     "delivered_sha",
     "delivery_refusal",
     "engine_line",
-    "BUILT",
-    "CONFLICT",
     "DELIVERED",
     "Delivery",
     "FAILED",
     "MOVED",
     "REFUSED",
     "apply_locally",
-    "build_candidate",
     "push",
 ]

@@ -15,6 +15,7 @@ import pytest
 from runtime.api.merge_worktree_tests_ci_helpers import (
     bind_candidate_tree,
     existing_run,
+    merge_ctx,
     never,
     record_ci_runs,
     run_verification,
@@ -23,6 +24,7 @@ from runtime.api.merge_worktree_tests_ci_helpers import (
 
 from yoke_core.domain import qa_case_ci_covering_run as covering_run
 from yoke_core.domain.qa_case_execution import QaCaseExecutionError
+from yoke_core.engines import merge_worktree_direct_lane, merge_worktree_tests_ci
 
 
 def test_the_merge_run_carries_the_candidate_the_items_case_declared(
@@ -69,6 +71,41 @@ def test_a_run_that_cannot_be_shown_to_carry_the_candidate_is_not_adopted(
     raw = json.loads(recorded[0]["raw_result"])
     assert raw["ci_run_source"] == covering_run.DISPATCHED
     assert raw["ci_run_id"] == "55"
+
+
+@pytest.mark.parametrize("direct", [False, True])
+def test_a_direct_candidate_is_published_by_its_exact_sha(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, direct,
+) -> None:
+    """Publishing ``HEAD`` also saves the lane head; a full SHA saves nothing."""
+    head = "b" * 40
+    bind_candidate_tree(monkeypatch, tmp_path, head)
+    stub_lane(
+        monkeypatch,
+        dispatch=lambda **_kwargs: "55",
+        await_result=lambda **_kwargs: (0, "success"),
+    )
+    steps = []
+    monkeypatch.setattr(
+        "yoke_core.domain.qa_case_ci_lane.push_lane",
+        lambda *_a, **kwargs: steps.append(("pushed", kwargs["source_ref"])),
+    )
+    monkeypatch.setattr(
+        merge_worktree_direct_lane,
+        "note_published",
+        lambda _lane, sha: steps.append(("noted", sha)),
+    )
+    recorded = record_ci_runs(monkeypatch)
+    ctx = merge_ctx(tmp_path)
+    ctx.direct_lane_open = direct
+
+    assert merge_worktree_tests_ci.run_ci_verification(
+        ctx, scope="full", command="python3 verify_tree.py"
+    ) is None
+    assert steps == (
+        [("noted", head), ("pushed", head)] if direct else [("pushed", "HEAD")]
+    )
+    assert json.loads(recorded[0]["raw_result"])["verification_tree"]["head_sha"] == head
 
 
 def test_an_unresolvable_candidate_blocks_before_anything_is_published(

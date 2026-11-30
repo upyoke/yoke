@@ -189,7 +189,15 @@ def do_rebase_or_merge(ctx: MergeContext) -> Optional[Tuple[int, str]]:
         # Regenerate package-lock.json if needed
         if (Path(cwd) / "package.json").is_file():
             _print("Regenerating package-lock.json...")
+            lock = Path(cwd) / "package-lock.json"
+            before = lock.read_bytes() if lock.is_file() else None
             subprocess.run(["npm", "install"], cwd=cwd, capture_output=True)
+            if ctx.direct_lane_open:
+                # The rewrite is never in the commit a direct delivery pushes.
+                if before is not None:
+                    lock.write_bytes(before)
+                else:
+                    lock.unlink(missing_ok=True)
 
     from yoke_core.domain.authored_file_merge_preflight import enforce_authored_file_limit
     from yoke_core.domain.qa_case_execution import QaCaseExecutionError

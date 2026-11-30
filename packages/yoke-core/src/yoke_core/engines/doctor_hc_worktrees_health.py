@@ -14,7 +14,8 @@ sweep removes the ones proved finished, so ``--fix`` retires no item lane.
 
 Detached self-deploy driver trees are checked against their run status and
 retired under ``--fix`` once the run is over. Open items' landed lanes are
-listed apart while they await release close-out.
+listed apart while they await release close-out. A lane a dead merge left
+detached is reported, and ``--fix`` puts it back; a running merge's is not.
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ from yoke_core.engines.doctor_hc_unowned_branches import (
     unowned_branch_issues,
 )
 from yoke_core.engines.merge_worktree_cleanliness import assess_lane_residue
+from yoke_core.engines.merge_worktree_direct_lane import interrupted_lane
 
 import yoke_core.engines.doctor_report as _base
 
@@ -181,6 +183,13 @@ def hc_worktree_health(_conn, args: DoctorArgs, rec: RecordCollector) -> None:
             f"not answer ({assessor.authority_failure}), so every terminal lane "
             "is preserved; rerun this check once the control plane answers it"
         )
+
+    for path in paths:
+        repaired, problem = interrupted_lane(path, fix=args.fix)
+        if repaired:
+            fixed.append(f"- Fixed: {repaired}")
+        if problem:
+            issues.append(f"- Interrupted merge: {problem}")
 
     for entry in lane_entries:
         wt_path = entry["path"]

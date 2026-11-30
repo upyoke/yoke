@@ -144,14 +144,7 @@ def test_a_lane_the_engine_integrated_records_the_commit_it_pushed(
         ),
     )
 
-    def engine(**kwargs):
-        git(repo, "fetch", "origin", "main")
-        git(repo, "checkout", "ITEM-1")
-        git(repo, "merge", "--no-edit", "origin/main")
-        git(repo, "checkout", "main")
-        return integrate_candidate(**kwargs)
-
-    monkeypatch.setattr(boundary, "_run_merge_engine", engine)
+    monkeypatch.setattr(boundary, "_run_merge_engine", integrate_candidate)
     outcome = merge(repo)
 
     landed = git(remote, "rev-parse", "main")
@@ -213,11 +206,6 @@ def test_pin_only_target_advance_self_recovers(checkout, monkeypatch, pin_advanc
 
     def engine(**kwargs):
         attempts.append(kwargs["source_sha"])
-        # The real engine integrates origin into the lane before its checks.
-        git(repo, "fetch", "origin", "main")
-        git(repo, "checkout", "ITEM-1")
-        git(repo, "merge", "--no-edit", "origin/main")
-        git(repo, "checkout", "main")
         number = len(attempts)
         pin = (
             (lambda: _advance(other, "pin.txt", f"0.1.{number}\n", f"Pin prod Yoke 0.1.{number}"))

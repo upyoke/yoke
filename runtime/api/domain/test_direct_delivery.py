@@ -51,11 +51,8 @@ def _state(checkout: Path, remote: Path) -> tuple[str, str, str]:
 
 
 def _deliver(checkout: Path, lane: str) -> delivery.Delivery:
-    built = delivery.build_candidate(
-        str(checkout), branch="lane", lane_sha=lane, base_ref="origin/main", target="main"
-    )
-    assert built.status == delivery.BUILT
-    return delivery.push(str(checkout), target="main", candidate=built.sha, base=built.base)
+    base = git(checkout, "rev-parse", "origin/main")
+    return delivery.push(str(checkout), target="main", candidate=lane, base=base)
 
 
 def test_an_open_remote_takes_the_fast_forward_and_local_main_is_untouched(repo):
@@ -152,44 +149,27 @@ def test_a_ref_lock_failure_on_an_unmoved_target_is_a_refusal(repo):
     assert _state(checkout, remote) == before
 
 
-def test_a_diverged_target_gets_a_merge_commit_built_without_checkout(repo, tmp_path):
+def test_an_accepted_push_whose_answer_was_lost_is_delivered(repo, monkeypatch):
     checkout, remote, lane = repo
-    git(checkout, "switch", "-q", "-c", "side", "main")
-    side = _commit(checkout, "side")
-    git(checkout, "push", "-q", "origin", "side:main")
-    git(checkout, "fetch", "-q", "origin")
-    git(checkout, "switch", "-q", "main")
-    head_before = git(checkout, "rev-parse", "HEAD")
-    built = delivery.build_candidate(
-        str(checkout), branch="lane", lane_sha=lane, base_ref="origin/main", target="main"
-    )
-    assert built.status == delivery.BUILT and built.base == side
-    parents = git(checkout, "rev-list", "--parents", "-n1", built.sha).split()[1:]
-    assert parents == [side, lane]
-    assert git(checkout, "log", "-1", "--format=%s", built.sha) == "Merge branch 'lane'"
-    assert git(checkout, "rev-parse", "HEAD") == head_before
+    plain = delivery.git._git
 
+    def dropped(root, *args):
+        result = plain(root, *args)
+        if args[:1] == ("push",):
+            assert result.returncode == 0
+            return subprocess.CompletedProcess(args, 128, "", "fatal: the remote end hung up")
+        return result
 
-def test_a_conflicting_lane_names_its_paths_and_builds_nothing(repo):
-    checkout, remote, lane = repo
-    git(checkout, "switch", "-q", "-c", "side", "main")
-    _commit(checkout, "feature", "other\n")
-    git(checkout, "push", "-q", "origin", "side:main")
-    git(checkout, "fetch", "-q", "origin")
-    built = delivery.build_candidate(
-        str(checkout), branch="lane", lane_sha=lane, base_ref="origin/main", target="main"
-    )
-    assert built.status == delivery.CONFLICT and "feature" in built.message
+    monkeypatch.setattr(delivery.git, "_git", dropped)
+    assert _deliver(checkout, lane).status == delivery.DELIVERED
+    assert git(remote, "rev-parse", "main") == lane
 
 
 def test_no_remote_fast_forwards_the_checked_out_target(repo):
     checkout, remote, lane = repo
     git(checkout, "remote", "remove", "origin")
     base = git(checkout, "rev-parse", "main")
-    built = delivery.build_candidate(
-        str(checkout), branch="lane", lane_sha=lane, base_ref="main", target="main"
-    )
-    applied = delivery.apply_locally(str(checkout), target="main", candidate=built.sha, base=base)
+    applied = delivery.apply_locally(str(checkout), target="main", candidate=lane, base=base)
     assert applied.status == delivery.DELIVERED
     assert git(checkout, "rev-parse", "main") == lane
     assert git(checkout, "status", "--porcelain") == ""

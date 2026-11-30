@@ -13,6 +13,7 @@ from yoke_contracts.api.function_call import TargetRef
 from yoke_core.api.service_client_structured_api_adapter import call_dispatcher
 from yoke_core.domain.classify_dirty_files import is_yoke_managed_pattern
 from yoke_contracts.public_ref import unresolved_item_ref
+from yoke_core.domain.lane_published_candidates import published
 from yoke_core.domain.project_attribution import resolved_project
 
 if TYPE_CHECKING:  # the cycle-free half of the prepare<->preflight pair
@@ -62,6 +63,9 @@ def preflight_checks(ctx: MergeContext) -> Optional[Tuple[int, str]]:
 
     yoke_dirty = [f for f in all_dirty if is_yoke_managed_pattern(f)]
     user_dirty = [f for f in all_dirty if not is_yoke_managed_pattern(f)]
+    if ctx.args.direct:
+        # An automatic commit would move the lane before the host accepts it.
+        yoke_dirty, user_dirty = [], all_dirty
 
     # Auto-commit Yoke-managed files
     if yoke_dirty:
@@ -79,7 +83,8 @@ def preflight_checks(ctx: MergeContext) -> Optional[Tuple[int, str]]:
         )
 
     if user_dirty:
-        _print("  FAIL: Uncommitted non-Yoke files in worktree:", err=True)
+        kind = "files" if ctx.args.direct else "non-Yoke files"
+        _print(f"  FAIL: Uncommitted {kind} in worktree:", err=True)
         for uf in user_dirty:
             _print(f"    - {uf}", err=True)
         exit_code = 4
@@ -99,7 +104,9 @@ def preflight_checks(ctx: MergeContext) -> Optional[Tuple[int, str]]:
             capture=True,
         )
         behind_count = int(behind.stdout.strip()) if behind.returncode == 0 else 0
-        if behind_count > 0:
+        if behind_count > 0 and remote_head.stdout.strip() in published(ctx.worktree_path):
+            _print(f"  OK: origin/{ctx.args.branch} is an undelivered candidate Yoke published")
+        elif behind_count > 0:
             _print(
                 f"  FAIL: Worktree branch is {behind_count} commit(s) behind origin/{ctx.args.branch}",
                 err=True,

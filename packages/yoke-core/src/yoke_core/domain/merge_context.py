@@ -31,6 +31,11 @@ class MergeArgs:
     # The outer item command, including the evidence needed for close-out.
     resume_command: str = ""
 
+    @property
+    def direct(self) -> bool:
+        """Direct delivery: nothing local moves before the target accepts it."""
+        return self.standalone and self.local_merge
+
 
 @dataclass
 class MergeContext:
@@ -57,6 +62,9 @@ class MergeContext:
     #: A queue lane whose open request already carries an approval of the lane
     #: head: the target is not merged in again, which would lose the approval.
     keep_approved_head: bool = False
+    #: Direct delivery: the lane is detached, and the one commit its checks cover.
+    direct_lane_open: bool = False
+    candidate_sha: str = ""
 
     # File classification patterns.
     doc_files: list[str] = field(

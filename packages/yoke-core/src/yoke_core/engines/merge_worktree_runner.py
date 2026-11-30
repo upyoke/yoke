@@ -14,6 +14,10 @@ from yoke_core.engines.merge_worktree_base import target_ref
 from yoke_core.domain.merge_github_rest import validate_github_auth_for_merge
 from yoke_core.domain.merge_context import MergeArgs
 from yoke_core.domain.review_landing import REVIEW_WAITING_EXIT_CODE
+from yoke_core.engines import merge_worktree_direct_lane as direct_lane
+from yoke_core.engines.merge_worktree_recorded_source import (
+    record_lane_head_after_merge,
+)
 
 # Exit 6 means the full merge-lock TTL wait timed out, with its holder named.
 RECOVERABLE_MERGE_LOCK_EXIT_CODE = 6
@@ -222,6 +226,10 @@ def run(args: MergeArgs) -> int:
                 exit_code = resumed
                 return exit_code
 
+        # A direct delivery merges and checks on a detached HEAD.
+        if args.direct and direct_lane.enter(ctx):
+            return exit_code
+
         # Pre-merge main integration; the queue's merge group tests a kept head.
         integration_result = None if ctx.keep_approved_head else _pre_merge_integration(ctx)
         if integration_result:
@@ -264,16 +272,17 @@ def run(args: MergeArgs) -> int:
             exit_code = merge_result[0]
             return exit_code
 
-        from yoke_core.engines.merge_worktree_recorded_source import (
-            record_lane_head_after_merge,
-        )
-
-        record_lane_head_after_merge(ctx)
+        if args.direct:
+            direct_lane.seal(ctx)
+        else:
+            record_lane_head_after_merge(ctx)
 
         # Tests
         test_result = run_tests(ctx)
         if test_result:
             exit_code = test_result[0]
+            return exit_code
+        if args.direct and direct_lane.checked_commit_error(ctx):
             return exit_code
 
         # Local or PR path
@@ -284,6 +293,7 @@ def run(args: MergeArgs) -> int:
         return exit_code
 
     finally:
+        direct_lane.leave_unfinished(ctx)
         # Always release merge lock
         if lock_handle:
             try:
