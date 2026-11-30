@@ -194,9 +194,12 @@ def trial_merge(ctx: MergeContext) -> Optional[Tuple[int, list[ConflictInfo]]]:
     _print("Running trial merge...")
     cwd = ctx.worktree_path
 
-    detached = _run_git(
-        ["checkout", "--detach", ctx.args.branch], cwd=cwd, capture=True
-    )
+    # A direct delivery is already detached on its candidate and returns there.
+    home = [ctx.args.branch]
+    if ctx.direct_lane_open:
+        head = _run_git(["rev-parse", "HEAD"], cwd=cwd, capture=True)
+        home = ["--detach", head.stdout.strip()]
+    detached = _run_git(["checkout", "--detach", home[-1]], cwd=cwd, capture=True)
     if detached.returncode != 0:
         _print("Error: could not enter detached trial-merge state.", err=True)
         return (1, [])
@@ -228,9 +231,7 @@ def trial_merge(ctx: MergeContext) -> Optional[Tuple[int, list[ConflictInfo]]]:
 
             if non_auto:
                 aborted = _run_git(["merge", "--abort"], cwd=cwd, capture=True)
-                restored = _run_git(
-                    ["checkout", ctx.args.branch], cwd=cwd, capture=True
-                )
+                restored = _run_git(["checkout", *home], cwd=cwd, capture=True)
                 if aborted.returncode != 0 or restored.returncode != 0:
                     _print(
                         "Error: trial merge could not restore the real branch.",
@@ -276,7 +277,7 @@ def trial_merge(ctx: MergeContext) -> Optional[Tuple[int, list[ConflictInfo]]]:
             if merge_head.returncode == 0
             else None
         )
-        restored = _run_git(["checkout", ctx.args.branch], cwd=cwd, capture=True)
+        restored = _run_git(["checkout", *home], cwd=cwd, capture=True)
         if restored.returncode != 0:
             _print(
                 "Error: trial merge failed and the real branch was not restored.",
@@ -310,7 +311,7 @@ def trial_merge(ctx: MergeContext) -> Optional[Tuple[int, list[ConflictInfo]]]:
     if merge_head.returncode == 0:
         aborted = _run_git(["merge", "--abort"], cwd=cwd, capture=True)
         if aborted.returncode != 0:
-            restored = _run_git(["checkout", ctx.args.branch], cwd=cwd, capture=True)
+            restored = _run_git(["checkout", *home], cwd=cwd, capture=True)
             _print(
                 "Error: successful trial merge could not be aborted"
                 + (" or restore the real branch." if restored.returncode else "."),
@@ -318,7 +319,7 @@ def trial_merge(ctx: MergeContext) -> Optional[Tuple[int, list[ConflictInfo]]]:
             )
             return (1, [])
     elif merge_head.returncode != 1:
-        restored = _run_git(["checkout", ctx.args.branch], cwd=cwd, capture=True)
+        restored = _run_git(["checkout", *home], cwd=cwd, capture=True)
         _print(
             "Error: trial merge state could not be verified"
             + (
@@ -328,7 +329,7 @@ def trial_merge(ctx: MergeContext) -> Optional[Tuple[int, list[ConflictInfo]]]:
         )
         return (1, [])
 
-    restored = _run_git(["checkout", ctx.args.branch], cwd=cwd, capture=True)
+    restored = _run_git(["checkout", *home], cwd=cwd, capture=True)
     if restored.returncode != 0:
         _print("Error: trial merge could not restore the real branch.", err=True)
         return (1, [])

@@ -45,6 +45,7 @@ from yoke_core.domain.qa_case_ci_conclusion import (
 )
 from yoke_core.domain.qa_case_execution import QaCaseExecutionError
 from yoke_core.domain.merge_context import MergeContext
+from yoke_core.engines.merge_worktree_direct_lane import publish_ref
 from yoke_core.engines.merge_worktree_tests_ci_head import (
     covered_head_sha as _covered_head_sha,
 )
@@ -169,7 +170,8 @@ def run_ci_verification(
     try:
         repo = qa_case_ci_lane.repo_slug(cwd)
         qa_case_ci_lane.push_lane(
-            cwd, branch, project=project, target=ctx.args.target, source_ref="HEAD"
+            cwd, branch, project=project, target=ctx.args.target,
+            source_ref=publish_ref(ctx, tree.head_sha),
         )
         # Every GitHub call the gate makes stays inside this block: dispatch,
         # polling, and the head-sha read all need the same server-held App

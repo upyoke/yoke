@@ -98,6 +98,7 @@ def test_unrecorded_correction_lands_and_publishes_after_red_post_push(tmp_path,
     monkeypatch.setattr(lane_head_record, "record_lane_head", record)
     refreshed, error = lane.refresh_recorded_head(item, lambda: (item, ""))
     assert not error
+    git(root, "checkout", "main")
     outcome = merge(refreshed["worktrees"][0]["commit_sha"])
     assert outcome.ok and outcome.pushed and not outcome.already_merged
     assert outcome.commit_sha == repair

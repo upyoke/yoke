@@ -18,6 +18,7 @@ from collections.abc import Mapping
 from typing import TextIO
 
 from yoke_contracts.refusal_recovery import compose_refusal
+from yoke_core.domain.direct_lane_merge import open_refusal
 from yoke_core.domain.project_attribution import (
     UnattributedProjectError,
     required_project,
@@ -46,6 +47,8 @@ def local_lane_head(lane: Mapping[str, object]) -> tuple[str, str]:
         return "", ""
     except OSError:
         return "", _unreadable(checkout)
+    if merging := open_refusal(str(checkout)):
+        return "", merging
     try:
         if Path(_git(checkout, "rev-parse", "--show-toplevel")).resolve() != checkout.resolve():
             return "", _unreadable(checkout)

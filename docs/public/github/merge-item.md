@@ -65,18 +65,49 @@ landing asks one resolver per repository, each time, and remembers nothing:
 - Otherwise push directly: the policy allows it, the checkout has no remote,
   or no sign-in can read the policy.
 
-A direct push builds the merge on the freshly fetched target without checking
-anything out and pushes that commit to the target branch. Your local default
-branch fast-forwards only after the host accepts it.
+A direct push merges the freshly fetched target and runs the checks in the
+item's lane folder, on a detached HEAD, and pushes exactly the commit it
+checked. Until the host accepts that commit, your main checkout is not
+touched (nothing is checked out or committed there) and the lane branch does
+not move. Afterwards the lane returns to its branch, and your local default
+branch and the lane branch fast-forward to the landed commit. "Nothing
+changed locally" covers the main checkout and the final local result, not the
+lane folder's files while the merge runs: after a refused push, a failed
+check or a moved target, Yoke puts the lane back and verifies that its
+branch, head and status match the start. Two remote-tracking refs can still
+move: the fetch before the merge updates `origin/<target>`, and publishing
+for CI updates `origin/<lane>`. A refusal moves no ref: after
+`merge_target_moved`, Yoke reads what landed without updating
+`origin/<target>`. The lane needs its own folder, and Yoke commits
+nothing for you first: uncommitted files in the lane stop the merge.
 
-- `merge_target_moved`: the target moved during the push. Nothing changed.
-  Refresh the lane, re-verify and rerun; an advance made only of release pins
-  is rebuilt automatically.
+When CI runs the checks, the merged commit is published as `origin/<lane>`.
+It stays there if the landing fails. A rerun recognizes the commits Yoke
+published and continues from the latest one when it adds only the target to
+your lane; anyone else's commit there still stops the merge.
+
+- `merge_target_moved`: the target moved during the checks or the push. The
+  host took nothing, and nothing changed locally. Fetch, refresh the lane,
+  re-verify and rerun; an advance made only of release pins is rebuilt
+  automatically.
 - `direct_push_refused`: the host refused the update. Its own message is
   shown and nothing changed locally. Rerun with `--pr`, open the request with
   `gh` or `glab`, or merge it on the host yourself. Yoke never switches to
   review on its own. Hosts other than GitHub and GitLab with protected
   branches are not supported for delivery.
+- `direct_lane_differs`: the lane is back on its branch, but its head or
+  status differs from the start, for example because the checks wrote files.
+  Yoke lists the differences and discards nothing.
+- `direct_lane_busy`: another merge is still checking this lane. Leave the
+  lane alone until it ends, then rerun.
+
+If a merge dies and leaves its lane detached, rerunning `yoke merge item`
+puts the lane back before anything reads it; if the host had already accepted
+the commit, the lane branch moves forward to it instead.
+`yoke doctor run --only worktree-health` reports such a lane, and `--fix`
+puts it back. Yoke never discards a commit or a pending merge it cannot prove
+is its own: `direct_lane_unknown_commit` and `direct_lane_merge_pending` name
+what it found and how to keep it.
 
 Clone, fetch, push and the policy read all use the same sign-in, set on each
 command and never written to Git config: Yoke's GitHub App where it reaches

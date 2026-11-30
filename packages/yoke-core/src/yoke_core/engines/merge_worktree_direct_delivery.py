@@ -1,10 +1,11 @@
 """Standalone direct delivery: push the landed merge, then move local main.
 
-The engine has already integrated the fetched target into the lane and run
-its checks. This step builds the candidate on ``origin/<target>``, offers it
-to the host, and only after the host accepts it fast-forwards the local
-default branch. Every refusal leaves the developer's branches exactly as
-they were and says so.
+The engine has already merged the fetched target and run its checks on the
+lane's detached HEAD. This step offers that exact commit to the host and
+builds nothing: a target that moved since is a retry, never an unchecked
+merge. Only after the host accepts it do the local default branch and the
+lane branch fast-forward. Every refusal first returns the lane to where it
+started, and says nothing changed only once that is verified.
 
 The boundary that called the engine reads two exit codes: one for a target
 that moved under the push (it may refresh and retry), one for a host that
@@ -24,6 +25,7 @@ from yoke_core.domain.direct_delivery import (
     TARGET_MOVED_EXIT_CODE,
 )
 from yoke_core.domain.merge_context import MergeContext
+from yoke_core.engines.merge_worktree_direct_lane import leave
 
 
 def _parent():
@@ -51,100 +53,101 @@ def _refuse(label: str, text: str, code: int) -> int:
 
 
 def deliver(ctx: MergeContext) -> int:
-    """Build, push and only then fast-forward. Returns the engine exit code."""
+    """Push the checked commit and only then fast-forward. Returns the engine exit code."""
     from yoke_core.engines.main_checkout_sync import fast_forward_main_checkout
+    from yoke_core.engines.merge_worktree_recorded_source import (
+        record_lane_head_after_merge,
+    )
 
     mw = _parent()
     _print = mw._print
     args = ctx.args
     repo_root = str(ctx.repo_root)
     command = args.resume_command or f"yoke merge item {args.branch}"
-    lane_sha = git.head_of(repo_root, args.branch)
-    if not lane_sha:
-        return _refuse(
-            "merge_lane_unreadable",
-            f"cannot read {args.branch} in {repo_root}; nothing changed. Restore the "
-            f"lane branch, then rerun `{command}`.",
-            1,
-        )
+    candidate = ctx.candidate_sha
     remote = git.has_remote(repo_root)
     base_ref = f"origin/{args.target}" if remote else args.target
-    built = delivery.build_candidate(
-        repo_root, branch=args.branch, lane_sha=lane_sha, base_ref=base_ref,
-        target=args.target,
-    )
-    if built.status == delivery.CONFLICT:
-        return _refuse(
-            "merge_conflict",
-            f"{built.message}; nothing changed. Refresh the lane onto {base_ref}, "
-            f"resolve the conflict, then rerun `{command}`.",
-            1,
+
+    def refuse(label: str, text: str, recovery: str, code: int = 1) -> int:
+        # The lane goes back first, so the answer reports what was verified.
+        problem = leave(ctx)
+        unchanged = (
+            f"Local {args.target} did not change, but the lane needs attention: {problem}"
+            if problem
+            else "Nothing changed locally."
         )
-    if built.status != delivery.BUILT and remote and not git.git_out(
-        repo_root, "rev-parse", "--verify", base_ref
-    ):
-        # The engine fetched before its checks and built on that fetch, so a
-        # target that moved later is a rejected push, never an unverified
-        # merge. Fetch again here only to name why the target is unreadable.
+        return _refuse(label, f"{text}\n{unchanged} {recovery}", code)
+
+    base = git.git_out(repo_root, "rev-parse", "--verify", f"{base_ref}^{{commit}}")
+    if not base:
+        # The engine already fetched; fetch again only to name why it failed.
         fetched = git._git(repo_root, "fetch", "origin", args.target)
-        if fetched.returncode != 0:
-            detail = (fetched.stderr or fetched.stdout or "").strip()
-            return _refuse(
-                "direct_fetch_failed",
-                f"fetching origin {args.target} failed: {detail}\nNothing changed. "
-                f"Fix the cause named above, then rerun `{command}`.",
-                1,
-            )
-    if built.status != delivery.BUILT:
-        return _refuse(
-            "merge_build_failed",
-            f"{built.message}; nothing changed. Fix it, then rerun `{command}`.", 1,
+        detail = (fetched.stderr or fetched.stdout or "").strip()
+        return refuse(
+            "direct_fetch_failed",
+            f"cannot read {base_ref}: {detail or 'the target does not exist'}",
+            f"Fix the cause named above, then rerun `{command}`.",
         )
-    _print(f"{BASE_MARKER}{built.base}")
+    if not git.is_ancestor(repo_root, base, candidate):
+        # Another session fetched a newer target during the checks. Merging it
+        # now would deliver a commit nothing checked.
+        checked = git.git_out(repo_root, "merge-base", candidate, base)
+        _print(f"{BASE_MARKER}{checked}")
+        return refuse(
+            "merge_target_moved",
+            f"{base_ref} moved past {checked[:12]} during this merge's checks; "
+            "nothing was pushed.",
+            f"Fetch {args.target}. Refresh the lane, re-verify, then rerun `{command}`.",
+            TARGET_MOVED_EXIT_CODE,
+        )
+    _print(f"{BASE_MARKER}{base}")
     if not remote:
         landed = delivery.apply_locally(
-            repo_root, target=args.target, candidate=built.sha, base=built.base
+            repo_root, target=args.target, candidate=candidate, base=base
         )
         if landed.status != delivery.DELIVERED:
-            return _refuse(
-                "merge_local_apply_failed",
-                f"{landed.message}; nothing changed. Fix it, then rerun `{command}`.", 1,
+            return refuse(
+                "merge_local_apply_failed", landed.message,
+                f"Fix it, then rerun `{command}`.",
             )
-        _print(f"{DELIVERED_MARKER}{built.sha}")
-        _print(f"Landed {args.branch} on local {args.target} (no remote) at {built.sha[:12]}.")
+        _print(f"{DELIVERED_MARKER}{candidate}")
+        _print(f"Landed {args.branch} on local {args.target} (no remote) at {candidate[:12]}.")
     else:
-        _print(f"Pushing {built.sha[:12]} to origin {args.target}...")
+        _print(f"Pushing {candidate[:12]} to origin {args.target}...")
         sent = delivery.push(
-            repo_root, target=args.target, candidate=built.sha, base=built.base
+            repo_root, target=args.target, candidate=candidate, base=base
         )
         if sent.status == delivery.MOVED:
-            return _refuse(
+            return refuse(
                 "merge_target_moved",
-                f"origin/{args.target} moved past {built.base[:12]} while this merge "
-                f"was built ({sent.message}); nothing changed locally or on the host. "
-                f"Refresh the lane, re-verify, then rerun `{command}`.",
+                f"origin/{args.target} moved past {base[:12]} while this merge "
+                f"was checked and pushed ({sent.message}); the host took nothing.",
+                f"Fetch {args.target}. Refresh the lane, re-verify, then rerun `{command}`.",
                 TARGET_MOVED_EXIT_CODE,
             )
         if sent.status == delivery.REFUSED:
-            return _refuse(
+            return refuse(
                 "direct_push_refused",
-                f"origin refused the push to {args.target}:\n{sent.message}\n"
-                f"Nothing changed locally. {review_recovery(command)}",
+                f"origin refused the push to {args.target}:\n{sent.message}",
+                review_recovery(command),
                 PUSH_REFUSED_EXIT_CODE,
             )
         if sent.status != delivery.DELIVERED:
-            return _refuse(
+            return refuse(
                 "direct_push_failed",
-                f"pushing to origin {args.target} failed: {sent.message}\nNothing "
-                "changed locally. Fix the cause named above, then rerun "
-                f"`{command}`.",
-                1,
+                f"pushing to origin {args.target} failed: {sent.message}",
+                f"Fix the cause named above, then rerun `{command}`.",
             )
-        _print(f"{DELIVERED_MARKER}{built.sha}")
-        _print(f"origin accepted {built.sha[:12]} as {args.target}.")
+        _print(f"{DELIVERED_MARKER}{candidate}")
+        _print(f"origin accepted {candidate[:12]} as {args.target}.")
         warning = fast_forward_main_checkout(repo_root, args.target)
         if warning:
             _print(f"WARNING: {warning}", err=True)
+    # The landing stands whatever happens to the lane from here on.
+    if problem := leave(ctx, landed=True):
+        _print(f"WARNING: {args.target} landed; {problem}", err=True)
+    else:
+        record_lane_head_after_merge(ctx)
     return 0
 
 

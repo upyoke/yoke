@@ -145,12 +145,9 @@ def merge_standalone_branch(
         if (
             not outcome.error.startswith("merge_target_moved:")
             or attempt == refresh.PIN_REFRESH_ATTEMPTS
-            or not refresh.pin_only_advance(repo_root, target, since=base)
+            or not (pins := refresh.pin_only_advance(repo_root, target, since=base))
         ):
             return replace(outcome, warnings=tuple(warnings) + outcome.warnings)
-        pins = git.git_out(
-            repo_root, "log", "--format=%s", f"{base}..origin/{target}"
-        )
         warnings.append(
             f"origin/{target} advanced only by release pins; rebuilding over: {pins}"
         )

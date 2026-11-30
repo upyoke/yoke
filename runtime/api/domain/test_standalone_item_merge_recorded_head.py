@@ -174,14 +174,12 @@ def test_merge_keeps_the_resolved_commit_sha_as_the_tested_identity(
     (repo / "target.txt").write_text("target moved on independently\n")
     _git(repo, "add", "target.txt")
     _git(repo, "commit", "-q", "-m", "target progress")
-    _git(repo, "checkout", "-q", "lane")
     monkeypatch.setattr(merge_boundary.receipts, "load", lambda *_a, **_k: None)
     monkeypatch.setattr(merge_boundary.receipts, "record", lambda *_a, **_k: None)
     monkeypatch.setattr(merge_boundary, "stamp_merged_at", lambda *_a, **_kwargs: None)
 
     def merge_folds_target_in(**kwargs):
         assert kwargs["source_sha"] == stale
-        _git(repo, "merge", "-q", "--no-edit", "main")
         return integrate_candidate(**kwargs)
 
     monkeypatch.setattr(merge_boundary, "_run_merge_engine", merge_folds_target_in)

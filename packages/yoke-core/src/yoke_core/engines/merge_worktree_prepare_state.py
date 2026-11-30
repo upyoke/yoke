@@ -32,6 +32,9 @@ def check_and_clean_root_dirty_state(ctx: MergeContext) -> Optional[Tuple[int, s
         repo_path=ctx.repo_root,
         exclude_worktrees=True,
     )
+    if ctx.args.direct:
+        # Committing them would move local main before the host accepts anything.
+        yoke_files = []
     if not yoke_files and not user_files:
         return None
 
@@ -200,6 +203,15 @@ def _pre_merge_integration(ctx: MergeContext) -> Optional[Tuple[int, str]]:
 
 
 def _integration_refused(ctx: MergeContext, result) -> Tuple[int, str]:
+    if ctx.direct_lane_open:
+        _parent()._run_git(["merge", "--abort"], cwd=ctx.worktree_path, capture=True)
+        message = (
+            "merge_integration_refused: git integration or its commit hook refused: "
+            f"{result.stderr or result.stdout}. Merge {target_ref(ctx)} on the lane "
+            "branch, fix the named refusal, commit, re-verify, then rerun the merge."
+        )
+        _parent()._print(message, err=True)
+        return (1, message)
     message = (
         "merge_integration_refused: git integration or its commit hook refused: "
         f"{result.stderr or result.stdout}. The engine's integration is preserved "

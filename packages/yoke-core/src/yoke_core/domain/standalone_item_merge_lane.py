@@ -12,9 +12,11 @@ is not landing.
 
 from __future__ import annotations
 
+import sys
 from typing import Any, Optional
 
 from yoke_contracts.refusal_recovery import compose_refusal
+from yoke_core.domain.direct_lane_merge import DirectLaneError, open_refusal, recover
 
 _ACTIVE = "active"
 _RELEASED = "released"
@@ -123,6 +125,8 @@ def stale_head_note(item: dict[str, Any], *, as_json: bool = True) -> str:
     lane = merge_source_lane(item)
     if lane is None:
         return ""
+    if interrupted := open_refusal(str(lane.get("path") or "")):
+        return interrupted
     head, error = local_lane_head(lane)
     recorded = str(lane.get("commit_sha") or "")
     if error or not head or head == recorded:
@@ -140,6 +144,13 @@ def refresh_recorded_head(item: dict[str, Any], resolve_item):
     lane = merge_source_lane(item)
     if lane is None:
         return item, ""
+    try:
+        # A merge that died left its lane detached; settle it before any read.
+        recovered = recover(str(lane.get("path") or ""))
+    except (DirectLaneError, OSError) as exc:
+        return item, str(exc)
+    if recovered:
+        print(recovered, file=sys.stderr)
     project = str((item.get("project") or {}).get("slug") or "")
     head, error = reconcile_lane_head(project, lane)
     if error or not head:

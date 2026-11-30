@@ -43,37 +43,49 @@ def merge(repo: Path, *, item_id: int = 7, branch: str = "ITEM-1"):
 
 
 def integrate_candidate(*, after_fetch=None, **kwargs) -> tuple[int, str]:
-    """Stub the engine's checks; land through its real direct delivery.
+    """Stub the engine's checks; merge and land through its real detached lane.
 
-    The engine fetches the target before it builds anything, then hands the
-    lane to :func:`deliver`, which pushes a candidate built on the fetched
-    target and moves local branches only after the host accepts it. The exit
-    code and captured stdout are what the standalone boundary reads.
+    Like the engine, this fetches the target, merges it on the lane's detached
+    HEAD, seals that commit and hands it to :func:`deliver`. The lane folder
+    lives only for this call, so suites keep using one checkout. The exit code
+    and captured stdout are what the standalone boundary reads.
     ``after_fetch`` runs between the fetch and the push: what another landing
     does to the host while this merge's checks run.
     """
     from yoke_core.domain.merge_context import MergeArgs, MergeContext
+    from yoke_core.engines import merge_worktree_direct_lane as direct_lane
+    from yoke_core.engines.merge_worktree_base import target_ref
     from yoke_core.engines.merge_worktree_direct_delivery import deliver
 
     repo = Path(kwargs["repo_root"])
     if git(repo, "remote"):
         git(repo, "fetch", "origin", kwargs["target"])
-    if after_fetch is not None:
-        after_fetch()
+    lane = repo.parent / f"lane-{kwargs['branch']}"
+    git(repo, "worktree", "add", "-q", str(lane), kwargs["branch"])
     ctx = MergeContext(
         args=MergeArgs(
             branch=kwargs["branch"],
             source_sha=kwargs["source_sha"],
             target=kwargs["target"],
             standalone=True,
+            local_merge=True,
             resume_command=kwargs.get("resume_command", ""),
         ),
         repo_root=str(repo),
         yoke_repo_root=str(repo),
+        worktree_path=str(lane),
     )
     out = io.StringIO()
-    with redirect_stdout(out), redirect_stderr(io.StringIO()):
-        code = deliver(ctx)
+    try:
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            assert direct_lane.enter(ctx) == 0, out.getvalue()
+            git(lane, "merge", "--no-edit", target_ref(ctx))
+            direct_lane.seal(ctx)
+            if after_fetch is not None:
+                after_fetch()
+            code = deliver(ctx)
+    finally:
+        git(repo, "worktree", "remove", "--force", str(lane))
     return code, out.getvalue()
 
 

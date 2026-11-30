@@ -187,6 +187,10 @@ naming the lane, and the Progress Log record lists it under `not deleted`.
 
 ### Health-check report
 
+A direct merge checks its lane on a detached HEAD. The health check skips a
+lane whose merge is still running. It reports one a dead merge left detached,
+and `--fix` puts it back on its branch.
+
 `yoke watch doctor -- --only HC-worktree-health` reports terminal item lanes
 still on disk, under the same proof, and removes none of them; the relay's
 periodic lane sweep does that. A lane proved finished is reported as
