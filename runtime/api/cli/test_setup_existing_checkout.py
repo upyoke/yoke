@@ -1,4 +1,4 @@
-"""Setup adopts an existing checkout's own origin and default branch."""
+"""Setup adopts an existing checkout's own origin."""
 
 from __future__ import annotations
 
