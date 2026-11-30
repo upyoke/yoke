@@ -1,6 +1,6 @@
-"""Stop is a turn-boundary cleanup, reactivation is expected.
+"""Empty-session cleanup preserves holdings, and reactivation is expected.
 
-Proves the four semantic branches of the Stop cleanup contract:
+Proves the four semantic branches of the cleanup contract:
 1. No-claim sessions end fast (``status=ended``).
 2. Active claims block cleanup (``status=has_claims``).
 3. Chainable checkpoints defer cleanup (``status=chain_pending``).
@@ -113,7 +113,7 @@ class TestStopSemanticsBranches:
         assert result["active_claim_count"] == 1
         assert _ended_at(db, "sess-busy") is None
 
-    def test_wait_mode_unclaimed_stop_ends_and_records_waiting_posture(
+    def test_wait_mode_unclaimed_session_end_records_waiting_posture(
         self, session_test_db
     ) -> None:
         posture = pytest.importorskip("yoke_core.domain.session_turn_posture")
@@ -127,7 +127,7 @@ class TestStopSemanticsBranches:
         try:
             result = end_session_if_empty(conn, "sess-waiting")
             accepted = posture.accepted_hook_posture(
-                "Stop",
+                "SessionEnd",
                 final_outcome="allow",
                 timed_out=False,
                 failed=False,

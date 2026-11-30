@@ -3,8 +3,10 @@
 ``session_dispatch`` is delegated to the relay client, but on no-checkout
 machines the client-side evaluation no-ops (not a Yoke target) — when
 this server half didn't exist, no such relayed session could ever end and
-the active set grew monotonically. Stop / SessionEnd
-run the bounded claims/chain-guarded end cleanup here; SessionStart runs
+the active set grew monotonically. SessionEnd
+runs the bounded holdings-guarded end cleanup here. Stop ends only a turn,
+so it ends no session: where no SessionEnd fires, a verified process death
+or the stale sweep ends it. SessionStart runs
 the stale-session reap so abandoned actives get swept somewhere. The
 client-side dispatch runs that same reap for a control plane it can open
 (:mod:`yoke_core.hooks.session_start_stale_cleanup`), so a machine whose
@@ -25,7 +27,7 @@ def run_remote_session_lifecycle(
 ) -> None:
     """Run the lifecycle side effect for one relayed event, never raising."""
     try:
-        if event_name in ("Stop", "SessionEnd"):
+        if event_name == "SessionEnd":
             from yoke_core.hooks.session_end_cleanup import (
                 run_session_end_cleanup_in_process,
             )

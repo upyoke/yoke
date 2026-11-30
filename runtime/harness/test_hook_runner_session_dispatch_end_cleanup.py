@@ -1,4 +1,4 @@
-"""Tests for direct Stop / SessionEnd cleanup."""
+"""Tests for direct SessionEnd cleanup."""
 
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ def test_cleanup_success_calls_domain_cleanup_in_process() -> None:
         captured["session_id"] = session_id
 
     ok = _sec.run_session_end_cleanup(
-        "/repo", "sess-ok", executor="codex", event_source="Stop",
+        "/repo", "sess-ok", executor="codex", event_source="SessionEnd",
         timeout_override_ms=500, _connect=fake_connect, _cleanup=fake_cleanup,
     )
 
@@ -89,13 +89,13 @@ def test_db_connect_error_emits_failure(_capture_failures: list) -> None:
         raise psycopg.OperationalError("connection failed")
 
     ok = _sec.run_session_end_cleanup(
-        "/repo", "sess-locked", executor="codex", event_source="Stop",
+        "/repo", "sess-locked", executor="codex", event_source="SessionEnd",
         timeout_override_ms=250, _connect=fake_connect,
     )
 
     assert ok is False
     assert _capture_failures[-1]["reason"] == "OperationalError"
-    assert _capture_failures[-1]["hook_event"] == "Stop"
+    assert _capture_failures[-1]["hook_event"] == "SessionEnd"
     assert _capture_failures[-1]["extra"]["timeout_ms"] == 250
 
 

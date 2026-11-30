@@ -148,7 +148,7 @@ def emit_chain_end_deferred(
     blocking_item: Optional[str] = None,
     gate_point: Optional[str] = None,
 ) -> None:
-    """Emit ``ChainEndDeferred`` when a Stop path declines to end a session.
+    """Emit ``ChainEndDeferred`` when a stopping turn leaves claimed work.
 
     The promised-work gate adds ``reason`` / ``cap_reached`` on the same
     event so doctor resolution can tell a reinjection from a cap. A

@@ -168,8 +168,10 @@ def test_hooks_evaluate_wire_identity_registers_full_metadata(client, hooks_db) 
         conn.close()
 
 
-def test_hooks_evaluate_stop_ends_claimless_relayed_session(client, hooks_db) -> None:
-    """Remote lifecycle tail ends claimless relayed sessions server-side."""
+def test_hooks_evaluate_only_session_end_ends_claimless_relayed_session(
+    client, hooks_db
+) -> None:
+    """A relayed Stop leaves a claimless session live; SessionEnd ends it."""
     from yoke_core.domain import db_helpers
 
     session_id = "relayed-stop-end-session"
@@ -187,28 +189,26 @@ def test_hooks_evaluate_stop_ends_claimless_relayed_session(client, hooks_db) ->
     )
     assert client.post("/v1/hooks/evaluate", json=register).status_code == 200
 
-    stop = _request_body(
-        event_name="Stop",
-        executor="claude",
-        stdin=json.dumps(
-            {"cwd": "/client/repo", "session_id": session_id, "project_id": 1}
-        ),
-    )
-    response = client.post("/v1/hooks/evaluate", json=stop)
-    assert response.status_code == 200
-
-    conn = db_helpers.connect()
-    try:
-        row = conn.execute(
-            "SELECT ended_at FROM harness_sessions WHERE session_id = %s",
-            (session_id,),
-        ).fetchone()
-        assert row is not None
-        assert row["ended_at"] is not None, (
-            "relayed Stop must end a claimless session server-side"
+    for event_name, ends in (("Stop", False), ("SessionEnd", True)):
+        body = _request_body(
+            event_name=event_name,
+            executor="claude",
+            stdin=json.dumps(
+                {"cwd": "/client/repo", "session_id": session_id, "project_id": 1}
+            ),
         )
-    finally:
-        conn.close()
+        assert client.post("/v1/hooks/evaluate", json=body).status_code == 200
+
+        conn = db_helpers.connect()
+        try:
+            row = conn.execute(
+                "SELECT ended_at FROM harness_sessions WHERE session_id = %s",
+                (session_id,),
+            ).fetchone()
+        finally:
+            conn.close()
+        assert row is not None
+        assert (row["ended_at"] is not None) is ends, event_name
 
 
 def test_hooks_evaluate_session_start_reaps_stale_actives(client, hooks_db) -> None:

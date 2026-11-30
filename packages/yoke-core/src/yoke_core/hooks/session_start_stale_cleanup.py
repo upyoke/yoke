@@ -9,7 +9,7 @@ all: a claimless session stayed active for hours past its eligibility until
 an operator ran the sweep by hand. This is that same guarded janitor, on the
 same startup event, for the local half.
 
-Bounded and best-effort by contract, exactly like the Stop / SessionEnd
+Bounded and best-effort by contract, exactly like the SessionEnd
 cleanup beside it: lifecycle work must never break hook transport.
 Eligibility, TTLs, holdings, in-flight grounding, and the pre-release
 liveness recheck all stay inside ``clean_stale_harness_sessions`` — nothing

@@ -133,7 +133,8 @@ event (laptop sleep, app reload, idle timeout) never destroys mid-flight
 claims: the hook runs the non-destructive `end_session_if_empty`, which ends a
 session only when it holds nothing — no active claim, session-owned document
 lock, keep-alive hold, pending launch delivery, or in-flight wake delivery.
-A session holding any of those is reported as skipped and stays live. Destructive ends are
+A session holding any of those is reported as skipped and stays live. A turn's
+Stop hook never ends a session, with or without a claim. Destructive ends are
 explicit operator calls (`session-end --release-claims`); releases record
 `agent_presence_evidence` on the terminal events. On reactivation, conditional
 auto-reacquire restores prior session_ended claims within

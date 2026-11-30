@@ -1,4 +1,4 @@
-"""Bounded Stop / SessionEnd cleanup helper.
+"""Bounded SessionEnd cleanup helper.
 
 The hook path should stay simple: run the existing ``end_session_if_empty``
 domain primitive now and preserve claims plus chain checkpoints.
@@ -20,7 +20,7 @@ CLEANUP_TIMEOUT_DEFAULT_MS = 2500
 
 
 def resolve_cleanup_timeout_ms(*, override_ms: Optional[int] = None) -> int:
-    """Resolve the Stop / SessionEnd cleanup DB busy timeout."""
+    """Resolve the SessionEnd cleanup DB busy timeout."""
 
     if override_ms is not None and override_ms > 0:
         return int(override_ms)
@@ -64,7 +64,7 @@ def run_session_end_cleanup_in_process(
     _cleanup=domain_end_session_if_empty,
     _clock=None,
 ) -> bool:
-    """Server-side ``end_session_if_empty`` for relayed Stop / SessionEnd.
+    """Server-side ``end_session_if_empty`` for a relayed SessionEnd.
 
     Remote evaluation skips ``session_dispatch`` (delegated to the relay
     client), and on no-checkout machines the client-side evaluation
