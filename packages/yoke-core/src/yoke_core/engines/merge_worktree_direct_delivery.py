@@ -19,6 +19,7 @@ from yoke_core.domain import direct_delivery as delivery
 from yoke_core.domain import standalone_item_merge_git as git
 from yoke_core.domain.direct_delivery import (
     BASE_MARKER,
+    DELIVERED_MARKER,
     PUSH_REFUSED_EXIT_CODE,
     TARGET_MOVED_EXIT_CODE,
 )
@@ -109,6 +110,7 @@ def deliver(ctx: MergeContext) -> int:
                 "merge_local_apply_failed",
                 f"{landed.message}; nothing changed. Fix it, then rerun `{command}`.", 1,
             )
+        _print(f"{DELIVERED_MARKER}{built.sha}")
         _print(f"Landed {args.branch} on local {args.target} (no remote) at {built.sha[:12]}.")
     else:
         _print(f"Pushing {built.sha[:12]} to origin {args.target}...")
@@ -138,6 +140,7 @@ def deliver(ctx: MergeContext) -> int:
                 f"`{command}`.",
                 1,
             )
+        _print(f"{DELIVERED_MARKER}{built.sha}")
         _print(f"origin accepted {built.sha[:12]} as {args.target}.")
         warning = fast_forward_main_checkout(repo_root, args.target)
         if warning:

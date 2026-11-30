@@ -96,6 +96,62 @@ def test_a_concurrent_landing_is_a_rejection_that_leaves_local_main_alone(repo, 
     assert _state(checkout, remote) == before
 
 
+def _land_during_push(checkout: Path, remote: Path, tmp_path: Path) -> str:
+    """Another clone lands after the push reads the remote's old tip."""
+    other = tmp_path / "other"
+    subprocess.run(["git", "clone", "-q", str(remote), str(other)], check=True)
+    for key, value in (("user.name", "Other"), ("user.email", "o@example.invalid")):
+        git(other, "config", key, value)
+    landed = _commit(other, "concurrent")
+    hook = checkout / ".git" / "hooks" / "pre-push"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(
+        "#!/bin/sh\nunset GIT_DIR GIT_WORK_TREE\n"
+        f"git -C '{other}' push -q origin main\n"
+    )
+    hook.chmod(0o755)
+    return landed
+
+
+def test_a_target_that_moves_during_the_push_is_moved_not_refused(repo, tmp_path):
+    """The remote advertised the old tip, so its own ref lock loses the race."""
+    checkout, remote, lane = repo
+    landed = _land_during_push(checkout, remote, tmp_path)
+    before_main = git(checkout, "rev-parse", "main")
+    sent = _deliver(checkout, lane)
+    assert sent.status == delivery.MOVED, sent
+    assert sent.base in sent.message and landed in sent.message
+    assert git(remote, "rev-parse", "main") == landed
+    assert git(checkout, "rev-parse", "main") == before_main
+    assert git(checkout, "status", "--porcelain") == ""
+
+
+def test_a_policy_refusal_stays_a_refusal_when_the_target_also_moved(repo, tmp_path):
+    checkout, remote, lane = repo
+    landed = _land_during_push(checkout, remote, tmp_path)
+    hook = remote / "hooks" / "pre-receive"
+    hook.write_text(
+        "#!/bin/sh\nread old new ref\n"
+        f'[ "$new" = "{lane}" ] || exit 0\n'
+        "echo 'main is protected' >&2\nexit 1\n"
+    )
+    hook.chmod(0o755)
+    sent = _deliver(checkout, lane)
+    assert sent.status == delivery.REFUSED
+    assert "main is protected" in sent.message
+    assert git(remote, "rev-parse", "main") == landed
+
+
+def test_a_ref_lock_failure_on_an_unmoved_target_is_a_refusal(repo):
+    checkout, remote, lane = repo
+    (remote / "refs" / "heads" / "main.lock").write_text("")
+    before = _state(checkout, remote)
+    sent = _deliver(checkout, lane)
+    assert sent.status == delivery.REFUSED, sent
+    assert "main.lock" in sent.message
+    assert _state(checkout, remote) == before
+
+
 def test_a_diverged_target_gets_a_merge_commit_built_without_checkout(repo, tmp_path):
     checkout, remote, lane = repo
     git(checkout, "switch", "-q", "-c", "side", "main")

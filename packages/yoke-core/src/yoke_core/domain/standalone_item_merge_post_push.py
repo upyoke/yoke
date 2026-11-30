@@ -15,6 +15,7 @@ from yoke_core.domain.standalone_post_push_ci import (
     superseding_push_sha,
 )
 from yoke_core.domain import standalone_item_merge_git as git
+from yoke_core.domain.direct_delivery import delivered_sha
 from yoke_core.domain.merge_github_authority import github_merge_enabled
 from yoke_core.domain.standalone_item_merge_publication_message import (
     refusal_message,
@@ -239,7 +240,9 @@ def complete(
             merge_sha = review_landed_sha
         else:
             merge_sha = verified_target_sha(repo_root, target, commit_sha)
-            merge_sha = verified_landing_identity(repo_root, merge_sha, commit_sha)
+            merge_sha = verified_landing_identity(
+                repo_root, merge_sha, commit_sha, delivered_sha(output)
+            )
         disconnected = (
             not github_merge_enabled(project) if git.has_remote(repo_root) else True
         )

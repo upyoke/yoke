@@ -4,9 +4,10 @@ Every clone, fetch and push names a remote, and that remote's repository
 decides which credential Git may present, in this order:
 
 1. Yoke's stored GitHub App access, when this machine holds the App
-   authorization *and* that authorization can read the repository. A
-   repository the App installation does not cover would answer 403 or 404
-   to the App token, so the token is never offered there.
+   authorization *and* one of its App installations covers the repository.
+   Reading a repository proves nothing, because GitHub serves every public
+   one to the App token, yet refuses that token's push where the App is not
+   installed. The token is never offered there.
 2. ``gh auth git-credential`` for an HTTPS GitHub remote whose host the
    GitHub CLI is signed in to.
 3. ``glab auth git-credential`` for an HTTPS remote whose host the GitLab CLI
@@ -130,12 +131,15 @@ def provider_signed_in(tool: str, host: str) -> tuple[bool, str]:
 
 
 def app_reaches(api_url: str, repository: str, token: str) -> bool:
-    """Whether the App user token can read ``repository`` on ``api_url``.
+    """Whether an App installation the user can reach covers ``repository``.
 
-    404 and 403 mean the App installation does not cover the repository. Any
-    other answer is unreadable and raises, so an outage never silently moves
-    a repository off the App.
+    The repository read only resolves its current id and owner (a renamed
+    remote still matches); 403 or 404 there means the App cannot see it. The
+    installation list decides coverage. An unreadable answer raises, so an
+    outage never silently moves a repository off the App.
     """
+    from yoke_cli.config import github_app_user_api as user_api
+
     key = (api_url, repository.casefold())
     if key in _app_reach:
         return _app_reach[key]
@@ -149,8 +153,13 @@ def app_reaches(api_url: str, repository: str, token: str) -> bool:
     )
     try:
         with urllib.request.urlopen(request, timeout=PROBE_TIMEOUT_SECONDS) as response:
-            json.load(response)
-            reaches = True
+            described = json.load(response)
+        reaches = user_api.installation_covers(
+            api_url=api_url,
+            access_token=token,
+            repository_id=described["id"],
+            owner_id=described["owner"]["id"],
+        )
     except urllib.error.HTTPError as exc:
         if exc.code not in (403, 404):
             raise SignInUnreadable(
@@ -158,9 +167,9 @@ def app_reaches(api_url: str, repository: str, token: str) -> bool:
                 f"can reach {repository}"
             ) from exc
         reaches = False
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, user_api.GitHubAppUserApiError) as exc:
         raise SignInUnreadable(
-            f"Yoke could not check whether its GitHub App can reach {repository}: {exc}"
+            f"Yoke could not check whether its GitHub App covers {repository}: {exc}"
         ) from exc
     _app_reach[key] = reaches
     return reaches

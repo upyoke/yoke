@@ -32,9 +32,12 @@ environment, so a failed command's attribution line reports what the run
 actually did rather than what a later re-derivation would guess:
 
 1. *Yoke's App access* — a configured-GitHub URL, stored App authorization,
-   and that authorization can read the repository (`GET /repos/{repo}`
-   answers 200; 403 or 404 means the installation does not cover it, any
-   other answer refuses rather than switching). The command runs in the
+   and an App installation that covers the repository. Reading the repository
+   proves nothing, because GitHub serves every public one to the App token.
+   `GET /repos/{repo}` only resolves its current id and owner (403 or 404
+   means not covered). An active installation on that owner must then cover
+   all of its repositories or list this one. An unreadable answer refuses
+   rather than switching. The command runs in the
    hermetic environment the clone path uses: the stored token as a
    URL-scoped `http.extraheader`, injected through `GIT_CONFIG_*` so it
    reaches neither argv, `.git/config`, nor the stored remote; ambient
