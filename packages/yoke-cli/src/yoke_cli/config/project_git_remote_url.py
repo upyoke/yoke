@@ -57,6 +57,13 @@ def is_configured_github_remote(
 def _is_ssh_or_local_path(raw: str) -> bool:
     if not raw or any(ord(char) < 0x20 or ord(char) == 0x7F for char in raw):
         return False
+    # An "@" after a ":" can hide a password, even when encoded. Skip the ":" in
+    # ssh:// or a drive prefix.
+    rest = re.sub(r"^(?:ssh://|[a-z]:(?=[/\\]))", "", raw, flags=re.IGNORECASE)
+    while (decoded := urllib.parse.unquote(rest)) != rest:
+        rest = decoded
+    if "@" in rest.partition(":")[2]:
+        return False
     if "://" in raw:
         try:
             parsed = urllib.parse.urlsplit(raw)
@@ -66,15 +73,13 @@ def _is_ssh_or_local_path(raw: str) -> bool:
         return (
             parsed.scheme.casefold() == "ssh"
             and bool(parsed.hostname and parsed.path.strip("/"))
-            and parsed.password is None
-            and ":" not in urllib.parse.unquote(parsed.username or "")
-            and not (parsed.query or parsed.fragment or "@" in parsed.path)
+            and not (parsed.query or parsed.fragment)
+            and "@" not in rest.partition("/")[2]  # can hide a login
         )
-    if re.match(r"[A-Za-z]:[/\\]|[^:/\\]*[/\\]", raw) or ":" not in raw:
+    if re.match(r"(?:[A-Za-z]:|\.\.?|~)?[/\\]", raw) or ":" not in raw:
         return True  # a POSIX, relative, Windows drive or UNC path
-    # SCP-style SSH. A second ":" is a transport helper, and a later "@" can
-    # hide a password.
-    return re.fullmatch(r"(?:[^@:/\\\s]+@)?[^@:/\\\s]+:[^@:][^@]*", raw) is not None
+    # SCP-style SSH. A second ":" is a transport helper.
+    return re.fullmatch(r"(?:[^@:/\\\s]+@)?[^@:/\\\s]+:[^:].*", raw) is not None
 
 
 def _clean_public_https_remote(raw: str, *, configured_origin: str) -> str:

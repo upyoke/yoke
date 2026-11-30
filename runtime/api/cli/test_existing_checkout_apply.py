@@ -99,6 +99,7 @@ def test_a_missing_existing_checkout_is_never_cloned(applied, tmp_path):
     [
         "/srv/origin.git", "../origin.git", r"C:\repos\origin.git",
         "C:/repos/origin.git", r"\\server\share\origin.git",
+        "/srv/me@corp/origin.git", "C:/Users/me@corp/origin.git",
         "git@gitlab.com:acme/widgets.git", "ssh://git@gitlab.com:2222/acme/widgets.git",
     ],
 )
@@ -118,6 +119,10 @@ def test_existing_origin_is_kept_for_apply_and_resume(origin):
         "~u:x/hunter2@h:a/w.git",
         ".u:x/hunter2@h:a/w.git",
         "ssh://u:12/hunter2@h/a/w.git",
+        "ssh://u:12/hunter2%2540h/a/w.git", "ssh://x:/hunter2@h/a/w.git",
+        "ssh://hunter2/x@h/a/w.git", r"DOMAIN\user:hunter2@h:a/w.git",
+        "u/x:hunter2@h:a/w.git", "~u/x:hunter2@h:a/w.git",
+        "~u/hunter2@h:a/w.git", "./u:hunter2@h:a/w.git",
     ],
 )
 def test_unsafe_existing_origins_stay_refused(origin):
