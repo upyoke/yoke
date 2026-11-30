@@ -38,6 +38,20 @@ in `help/SKILL.md` when `SKILL.md` is missing. A link is never Yoke's.
 `yoke uninstall` removes Yoke's copies. It removes an agents folder only if
 Yoke created that folder and it is now empty.
 
+## When an install needs a retry
+
+For each named agent, skill folder or Claude rules pointer, Yoke holds the
+harness settings ledger lock while it checks ownership, writes the path and
+saves any new record. An install that finds the lock busy leaves the path as
+it was. Run `yoke doctor run --only harness-setup --fix` again after the other
+operation finishes. Session-start hooks report their rules-pointer failures
+and let the session continue.
+
+If the ledger save fails after a write, Yoke keeps the new files and reports
+which paths have no record. Uninstall leaves those paths in place. Address the
+reported save error and move the affected files or folders aside if needed,
+then run the doctor fix again.
+
 ## Outside a project: yoke-global
 
 The other user-level skill is `yoke-global`, for a session opened outside

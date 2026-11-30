@@ -37,14 +37,19 @@ import os
 from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from yoke_contracts import platform_file_lock
+from yoke_contracts.filesystem_safety import atomic_replace_bytes, retry_sharing_violations
 from yoke_contracts.machine_config.runtime import yoke_home
+from yoke_contracts.refusal_recovery import compose_refusal
 
 _MISSING = object()
 
 LEDGER_NAME = "harness-settings-written.json"
+INSTALL_FAILED = "harness_file_install_failed"
+SAVE_FAILED = "harness_file_record_failed"
+RETRY_INSTALL = "run `yoke doctor run --only harness-setup --fix` to retry"
 
 
 def ledger_path() -> Path:
@@ -189,7 +194,87 @@ def mutation():
         if entries != before:
             tmp = path.with_suffix(path.suffix + ".yoke-tmp")
             tmp.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8", newline="\n")
-            os.replace(tmp, path)
+            retry_sharing_violations(lambda: os.replace(tmp, path))
+
+
+class UnownedPath(Exception):
+    """The path already exists and this installer has no authority to change it."""
+
+
+class InstallPathError(OSError):
+    def __init__(self, reason: str, detail: str, recovery: str = RETRY_INSTALL):
+        self.reason = reason
+        super().__init__(compose_refusal(f"{reason}: {detail}", recovery=recovery))
+
+
+def _create_file(path: Path, data: bytes) -> None:
+    with path.open("xb") as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def install_path(
+    path: Path,
+    content: bytes | Mapping[str, bytes],
+    current: Callable[[], bool],
+    *,
+    replaced: Callable[[Path], bool] | None = None,
+    update_folder: Callable[[], bool | None] | None = None,
+    record_matching: bool = False,
+) -> bool:
+    """Check, write and record one path under the existing nonwaiting lock.
+
+    An owned folder updater returns true when it updates in place, or false
+    after removing the old folder so creation can continue. Only yoke-global
+    records matching paths that it did not write in this pass.
+    """
+    if not record_matching and current():
+        return False
+    entry = created_file_entry(path) if isinstance(content, bytes) else created_dir_entry(path)
+    pending: list[dict] = []
+    try:
+        with mutation() as entries:
+            ready = current()
+            if ready and not record_matching:
+                return False
+            parents = []
+            if not ready:
+                if os.path.lexists(path):
+                    if entry not in entries or (replaced is not None and replaced(path)):
+                        raise UnownedPath(path)
+                    if isinstance(content, bytes):
+                        atomic_replace_bytes(path, content)
+                        return True
+                    if update_folder is not None and update_folder():
+                        return True
+                for parent in path.parents:
+                    if os.path.lexists(parent):
+                        break
+                    parents.append(parent)
+                for parent in reversed(parents):
+                    parent.mkdir()
+                if isinstance(content, bytes):
+                    _create_file(path, content)
+                else:
+                    path.mkdir()
+                    for name, data in content.items():
+                        child = path / name
+                        child.parent.mkdir(parents=True, exist_ok=True)
+                        _create_file(child, data)
+            pending = [item for item in (entry, *map(created_parent_dir_entry, parents))
+                       if item not in entries]
+            entries.extend(pending)
+    except (OSError, ValueError) as exc:
+        if pending:
+            paths = ", ".join(item["file"] for item in pending)
+            raise InstallPathError(
+                SAVE_FAILED, f"{paths} left without a record in {ledger_path()} ({exc})",
+                f"repair the ledger save error, move the named files or folders aside if needed, then {RETRY_INSTALL}",
+            ) from exc
+        note = f"record lock busy: {exc}" if isinstance(exc, BlockingIOError) else str(exc)
+        raise InstallPathError(INSTALL_FAILED, f"could not install {path} ({note})") from exc
+    return not ready
 
 
 __all__ = [

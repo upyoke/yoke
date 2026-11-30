@@ -13,10 +13,12 @@ session-start hook install both from the installed Yoke package
 folder exists. Each agent gets the rules pointer line, and its `.yoke/docs/`
 and `.claude/agents/references/` paths are rewritten to the package's
 `docs/public/` and `runtime/harness/claude/agents/references/`, so it needs no
-project files. Every file and folder is recorded in the harness settings
-ledger so `yoke uninstall` removes it; an agent a later release stops shipping
-is removed on the next install. Each of these steps first checks that the
-content is still Yoke's (`yoke_contracts.skill_agents_ownership`).
+project files. The installer holds the harness settings ledger lock while it
+checks ownership, writes each path and saves any new record for uninstall.
+If the lock is busy, retry the install. A failed save names the paths left
+without a record. An agent a later release stops shipping is removed on the
+next install while its content is still Yoke's
+(`yoke_contracts.skill_agents_ownership`).
 
 | Key | Type | Description |
 |-----|------|-------------|

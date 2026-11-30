@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
+from yoke_contracts.harness_settings_ledger import INSTALL_FAILED, SAVE_FAILED
 from yoke_contracts.harness_machine_hooks import (
     HARNESS_MACHINE_HOOKS,
     HarnessMachineHooks,
@@ -58,6 +59,7 @@ class MachineHookResult:
     path: str
     outcome: str
     detail: str = ""
+    personal_failure: str = ""
 
     @property
     def failed(self) -> bool:
@@ -214,9 +216,7 @@ def ensure_harness(
         return MachineHookResult(spec.harness_id, str(path), not_installed(spec))
     document, reason = load_user_config(path)
     if document is None:
-        return MachineHookResult(
-            spec.harness_id, str(path), MALFORMED, malformed_detail(path, reason)
-        )
+        return MachineHookResult(spec.harness_id, str(path), MALFORMED, malformed_detail(path, reason))
     outcome = UNCHANGED if path.is_file() and is_current(spec, document) else INSTALLED
     unrecorded = ""
     if outcome == INSTALLED:
@@ -228,9 +228,10 @@ def ensure_harness(
         if failure:
             return MachineHookResult(spec.harness_id, str(path), TRUST_FAILED, failure)
     from yoke_harness.hooks.machine_personal_files import ensure_personal_files
-
-    notes = [unrecorded, *ensure_personal_files(spec, environ)]
-    return MachineHookResult(spec.harness_id, str(path), outcome, "; ".join(filter(None, notes)))
+    personal = ensure_personal_files(spec, environ)
+    failure = next((line for line in personal if line.startswith((INSTALL_FAILED, SAVE_FAILED))), "")
+    notes = "; ".join(filter(None, [unrecorded, *personal]))
+    return MachineHookResult(spec.harness_id, str(path), outcome, notes, failure)
 
 
 def _record_created(path: Path, existed: bool, had_hooks: bool) -> str:
@@ -270,9 +271,8 @@ def ensure_machine_hooks_for_executor(executor: str, *, hook: str) -> None:
         if spec is None:
             return
         result = ensure_harness(spec, trust_when_unchanged=False)
-        start = hook.lower() == "sessionstart"  # skill and agents load at session start
-        skill = ensure_skill_and_agents(harnesses=[spec.harness_id]).warning if start else ""
-        detail = "; ".join(filter(None, [result.detail if result.failed else "", skill]))
+        skill = ensure_skill_and_agents(harnesses=[spec.harness_id]).warning if hook.lower() == "sessionstart" else ""
+        detail = "; ".join(filter(None, [result.detail if result.failed else result.personal_failure, skill]))
     except Exception as exc:  # noqa: BLE001 — hook transport must stay open
         detail = f"machine-wide hooks were not checked: {exc}"
     if detail:
