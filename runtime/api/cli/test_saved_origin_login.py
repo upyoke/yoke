@@ -56,3 +56,38 @@ def test_saved_origin_keeps_only_the_plain_git_login(origin, saved):
 
 def test_a_saved_origin_with_a_bad_port_keeps_no_login():
     assert "FAKE" not in safe_remote_url("ssh://FAKETOKEN:FAKEPW@host:bad/acme/w.git")
+
+
+@pytest.mark.parametrize(
+    ("origin", "saved"),
+    [
+        ("FAKETOKEN@h:a/w.git", "h:a/w.git"),
+        ("~FAKETOKEN@h:a/w.git", "h:a/w.git"),
+        (".FAKETOKEN@h:a/w.git", "h:a/w.git"),
+        ("Git@h:a/w.git", "h:a/w.git"),
+        ("git:FAKEPW@h:a/w.git", "h:a/w.git"),
+        ("git:FAKE@PW@h:a/w.git", "h:a/w.git"),
+        ("git@h:a/w.git", "git@h:a/w.git"),
+        ("h:a/w.git", "h:a/w.git"),
+    ],
+)
+def test_saved_scp_origin_keeps_only_the_plain_git_login(origin, saved):
+    assert safe_remote_url(origin) == saved
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        r"C:\Users\me@corp\a:b\origin.git",
+        "C:/Users/me@corp/a:b/origin.git",
+        r"\\server\me@corp:1\origin.git",
+        "/srv/me@corp:1/origin.git",
+        "../me@corp:1/origin.git",
+        "~/me@corp:1/origin.git",
+        "repos/me@corp:1/origin.git",
+        "me@corp/origin.git",
+        "/srv/a:b/origin.git",
+    ],
+)
+def test_saved_local_path_is_unchanged(path):
+    assert safe_remote_url(path) == path
