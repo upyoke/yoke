@@ -54,9 +54,8 @@ budgeting, without the JSON envelope. Compare them with the actual emitted
 body where available. Cursor transcripts do not retain hook bodies: collect
 its marker values explicitly. A missing, empty or invalid marker is incomplete
 emission evidence; inspect hook stderr and repair its named failure before a
-fresh receiving run. The marker proves Yoke produced the body before its hook
-client's deadline. The reply can still be lost, so native receipt and readable
-teaching still need the receiving session's evidence.
+fresh receiving run. The marker proves emission before the client's deadline;
+native receipt and teaching still need the receiving session's evidence.
 
 At `--timeout-seconds` (default 60, at most 900) a `--gui-session` command's
 whole process tree is stopped; a Yoke `setup`, `connect` or `onboard` that may
