@@ -13,9 +13,8 @@ from yoke_contracts import terminal_detached_process
 from yoke_contracts.windows_preflight import launch_denial
 
 _WINDOWS = os.name == "nt"
-#: Win32 creation flags for the server start; named here so non-Windows tests
-#: can see them: CREATE_BREAKAWAY_FROM_JOB | CREATE_NO_WINDOW.
-SERVER_CREATION_FLAGS = 0x01000000 | 0x08000000
+#: Win32 CREATE_NO_WINDOW; named here so non-Windows tests can see it.
+CREATE_NO_WINDOW = 0x08000000
 
 #: Windows loader status STATUS_DLL_NOT_FOUND.
 LOADER_STATUS = 0xC0000135
@@ -32,7 +31,7 @@ LOADER_HINT = (
 #: that dies when the invoking command's session closes.
 BREAKAWAY_DENIED = (
     "postgres_job_breakaway_denied: Windows refused to start pg_ctl outside "
-    "this command's job (WinError 5), so the server would stop when the "
+    "this command's job, so the server would stop when the "
     "command's session closes. Run `yoke local-postgres start` from an "
     "interactive terminal on this machine, or from a remote shell whose job "
     "allows breakaway, before the command that needs the database."
@@ -70,12 +69,19 @@ def _run(
     # ``server`` marks the pg_ctl start whose postmaster must outlive the
     # caller. Windows OpenSSH runs each command in a job it terminates when the
     # session closes, and the postmaster inherits pg_ctl's job and console. So
-    # on Windows pg_ctl leaves the job (no effect outside one) and gets its own
+    # on Windows pg_ctl starts only where no known job close kills it, with its own
     # hidden console: every backend the postmaster later starts attaches to
     # that console, and one left on the closed SSH console dies with
     # 0xC0000142 and takes the server down.
-    if server and _WINDOWS:
-        kw["creationflags"] = SERVER_CREATION_FLAGS
+    run = terminal_detached_process.run
+    survives_job = server and _WINDOWS
+    if survives_job:
+        from yoke_contracts.platform_process_windows import (
+            JOB_INSPECTION_FAILED, run_surviving_job_close,
+        )
+
+        run = run_surviving_job_close
+        kw.update(creationflags=CREATE_NO_WINDOW, stdin=subprocess.DEVNULL)
     selected_env = dict(env if env is not None else _env())
     if _WINDOWS:
         bin_dir = Path(argv[0]).parent
@@ -88,7 +94,7 @@ def _run(
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as out, \
             tempfile.TemporaryFile(mode="w+", encoding="utf-8") as err:
         try:
-            result = terminal_detached_process.run(
+            result = run(
                 argv, env=selected_env, text=True, stdout=out, stderr=err,
                 timeout=kw.pop("timeout", 90), **kw,
             )
@@ -96,8 +102,10 @@ def _run(
             # A launch application control denies is a named refusal, not a traceback.
             if (denied := launch_denial(exc, str(argv[0]))) is not None:
                 return subprocess.CompletedProcess(argv, 1, "", denied)
-            if "creationflags" in kw and getattr(exc, "winerror", None) == 5:
+            if survives_job and getattr(exc, "winerror", None) == 5:
                 return subprocess.CompletedProcess(argv, 1, "", BREAKAWAY_DENIED)
+            if survives_job and str(exc).startswith(JOB_INSPECTION_FAILED):
+                return subprocess.CompletedProcess(argv, 1, "", str(exc))
             raise
         except subprocess.TimeoutExpired:
             return subprocess.CompletedProcess(

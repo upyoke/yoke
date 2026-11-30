@@ -10,6 +10,7 @@ import tarfile
 
 import pytest
 
+from yoke_contracts import platform_process_windows
 from yoke_contracts.owner_private_path import is_owner_private_directory
 from yoke_contracts.platform_fs import extended_length_path, remove_tree
 from yoke_core.domain import postgres_binaries, postgres_cluster_process
@@ -61,23 +62,26 @@ def test_helper_timeout_names_recovery(monkeypatch):
     assert "server.log" in result.stderr
 
 
-@pytest.mark.parametrize(("windows", "server", "flags"), [
-    (True, True, postgres_cluster_process.SERVER_CREATION_FLAGS),
-    (True, False, None),
-    (False, True, None),
+@pytest.mark.parametrize(("windows", "server", "outside"), [
+    (True, True, True), (True, False, False), (False, True, False),
 ])
-def test_only_the_windows_server_start_leaves_the_callers_job_and_console(monkeypatch, windows, server, flags):
-    seen = {}
+def test_only_the_windows_server_start_leaves_the_callers_job_and_console(monkeypatch, windows, server, outside):
+    calls = []
 
-    def run(argv, **kwargs):
-        seen.update(kwargs)
-        return subprocess.CompletedProcess(argv, 0)
+    def record(name):
+        def run(argv, **kwargs):
+            calls.append((name, kwargs))
+            return subprocess.CompletedProcess(argv, 0)
+        return run
     monkeypatch.setattr(postgres_cluster_process, "_WINDOWS", windows)
-    monkeypatch.setattr(postgres_cluster_process.terminal_detached_process, "run", run)
+    monkeypatch.setattr(postgres_cluster_process.terminal_detached_process, "run", record("detached"))
+    monkeypatch.setattr(platform_process_windows, "run_surviving_job_close", record("outside"))
     postgres_cluster_process._run(["pg_ctl", "start"], server=server)
-    assert seen.get("creationflags") == flags
-    if flags is not None:
-        assert flags & 0x01000000 and flags & 0x08000000  # breakaway, own hidden console
+    ((name, kwargs),) = calls
+    assert name == ("outside" if outside else "detached")
+    assert kwargs.get("creationflags") == (0x08000000 if outside else None)  # own hidden console
+    if outside:
+        assert kwargs["stdin"] is subprocess.DEVNULL
 
 
 def test_denied_breakaway_is_a_named_refusal(monkeypatch):
@@ -87,11 +91,46 @@ def test_denied_breakaway_is_a_named_refusal(monkeypatch):
         raise error
     monkeypatch.setattr(postgres_cluster_process, "_WINDOWS", True)
     monkeypatch.setattr(postgres_cluster_process.terminal_detached_process, "run", denied)
+    monkeypatch.setattr(platform_process_windows, "run_surviving_job_close", denied)
     result = postgres_cluster_process._run(["pg_ctl", "start"], server=True)
     assert result.returncode == 1
     assert result.stderr.startswith("postgres_job_breakaway_denied:")
     with pytest.raises(PermissionError):
         postgres_cluster_process._run(["psql"])
+
+
+@pytest.mark.parametrize(("flags", "refused"), [("0", False), ("1024", False), ("8192", True), ("", True)])
+def test_server_start_reads_the_job_its_probe_stayed_in(monkeypatch, flags, refused):
+    calls = []
+
+    def run(argv, **kwargs):
+        calls.append((argv, kwargs["creationflags"]))
+        return subprocess.CompletedProcess(argv, 0, flags, "")
+
+    def win_error(code):
+        error = PermissionError(13, "Access is denied")
+        error.winerror = code
+        return error
+    monkeypatch.setattr(platform_process_windows.subprocess, "run", run)
+    monkeypatch.setattr(platform_process_windows.ctypes, "WinError", win_error, raising=False)
+    if refused:
+        with pytest.raises(OSError):
+            platform_process_windows.run_surviving_job_close(["pg_ctl"], creationflags=0x08000000)
+    else:
+        platform_process_windows.run_surviving_job_close(["pg_ctl"], creationflags=0x08000000)
+    # A refusal never starts the server; otherwise it starts exactly as the probe did.
+    assert [argv[0] for argv, _ in calls[1:]] == ([] if refused else ["pg_ctl"])
+    assert {seen for _, seen in calls} == {0x01000000 | 0x08000000}
+
+
+def test_unreadable_job_is_a_named_refusal(monkeypatch):
+    def unreadable(*args, **kwargs):
+        raise OSError(f"{platform_process_windows.JOB_INSPECTION_FAILED}: probe failed; retry")
+    monkeypatch.setattr(postgres_cluster_process, "_WINDOWS", True)
+    monkeypatch.setattr(platform_process_windows, "run_surviving_job_close", unreadable)
+    result = postgres_cluster_process._run(["pg_ctl", "start"], server=True)
+    assert result.returncode == 1
+    assert result.stderr.startswith("process_job_inspection_failed:")
 
 
 def test_missing_dll_hint_names_vc_runtime_first(monkeypatch):
