@@ -4,6 +4,6 @@
  "status": "observed",
  "page": "projects",
  "position": 2,
- "summary": "Install and snapshot sync compare an existing origin with the project GitHub binding on the client. Different repositories and forks refuse; missing origin and unbound projects remain supported. Register only warns and saves local routing without a server read.",
- "sources": ["docs/public/projects/index.md", "packages/yoke-cli/src/yoke_cli/project_repository_identity.py"]
+ "summary": "Install and snapshot sync compare an existing origin with the project GitHub binding on the client. Different repositories and forks refuse; missing origin and unbound projects remain supported. Register only warns and saves local routing without a server read. Setup keeps an existing checkout's SSH or local-path origin unchanged and never clones it. It refuses origins with a password, query or fragment, transport helpers and file:// URLs. A path that starts with / is never read as a GitHub repository; a relative path such as repos/origin.git still is. New clones keep the HTTPS or GitHub URL rule. A saved run keeps only the plain git login in an ssh:// origin and removes every other, so those origins cannot resume.",
+ "sources": ["docs/public/projects/index.md", "packages/yoke-cli/src/yoke_cli/project_repository_identity.py", "packages/yoke-cli/src/yoke_cli/config/project_git_remote_url.py", "packages/yoke-cli/src/yoke_cli/config/onboard_apply_report_metadata.py", "runtime/api/cli/test_setup_existing_checkout.py", "runtime/api/cli/test_saved_origin_login.py"]
 }

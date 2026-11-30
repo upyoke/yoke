@@ -1,0 +1,8 @@
+{
+ "id": "existing-checkout-setup-delivery-proof",
+ "title": "Prove existing-checkout Setup on a released build",
+ "status": "observed",
+ "text": "Source tests cover SSH and local-path origins through Setup's Review with Apply faked, project Apply with the server call and install faked, and the logins a saved run keeps. Still owed: native Windows proof with drive-path and SSH origins, and Linux and native Windows proof on a released build.",
+ "surfaces": ["setup-agent", "setup-tui"],
+ "sources": ["docs/public/projects/index.md", "runtime/api/cli/test_setup_existing_checkout.py", "runtime/api/cli/test_existing_checkout_apply.py"]
+}
