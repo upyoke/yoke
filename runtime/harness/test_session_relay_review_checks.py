@@ -11,12 +11,13 @@ from yoke_contracts.session_control.function_ids import (
 from yoke_contracts.session_control.review_watch import (
     CHECKOUT_MISSING,
     NETWORK_UNREACHABLE,
+    READER_CRASHED,
     REVIEW_NETWORK_WAIT_SECONDS,
 )
 from yoke_harness import session_relay_review_checks as checks
 
 INVENTORY = SimpleNamespace(relay_id="machine:m", machine_id="m", project_ids=(7,))
-CHECK = {"item_id": 5, "project_id": 7, "public_ref": "ALPHA-5", "lease_id": "L",
+CHECK = {"project_id": 7, "public_ref": "ALPHA-5", "lease_id": "L",
          "provider": "gh", "number": "12", "source": "ALPHA-5", "target": "main"}
 SIGNED_OUT = ReviewHostError("review_host_unreachable", "gh: authentication failed (exit 1)")
 
@@ -121,3 +122,35 @@ def test_a_crash_never_breaks_the_relay_poll():
         raise RuntimeError("boom")
 
     assert checks.run_review_checks(explode, INVENTORY)["state"] == "failed"
+
+
+def test_one_crashed_read_is_reported_and_the_others_still_read():
+    other = {**CHECK, "public_ref": "ALPHA-6", "lease_id": "M"}
+    claim = SimpleNamespace(success=True, result={"checks": [CHECK, other]})
+    clock = Clock()
+    answers = iter([RuntimeError("boom"), _request()])
+
+    def read(*_):
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    dispatcher = Dispatcher(claim)
+    outcome = checks.check_review_requests(
+        dispatcher, INVENTORY, read=read, reachable=lambda _host: True, sleep=clock.sleep,
+        clock=clock, checkouts=lambda: {7: Path("/repo")},
+        provider_host=lambda _root: "github.com",
+    )
+    crashed, good = dispatcher.reports[0]["results"]
+    assert outcome["failed"] == 1
+    assert (crashed["public_ref"], crashed["lease_id"]) == ("ALPHA-5", "L")
+    assert crashed["error_code"] == READER_CRASHED
+    assert "RuntimeError: boom" in crashed["error"]
+    assert good["public_ref"] == "ALPHA-6" and good["request"]["number"] == "12"
+
+
+def test_a_claim_reply_the_relay_cannot_read_names_the_field():
+    claim = SimpleNamespace(success=True, result={"checks": [{"project_id": 7}]})
+    outcome = checks.run_review_checks(Dispatcher(claim), INVENTORY)
+    assert outcome["state"] == "failed" and "public_ref" in outcome["error"]

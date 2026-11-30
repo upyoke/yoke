@@ -128,6 +128,23 @@ def watch_stalled_event(
     )
 
 
+def reads_unanswered_event(
+    *, public_ref: str, where: str, machine_id: str, taken: str, since: str
+) -> ReviewEvent:
+    """The holder's notice that a running relay takes reads but reports none."""
+    return ReviewEvent(
+        f"unanswered:{since}", WATCH_STALLED,
+        f"Review notices for {public_ref} are paused: the relay on machine "
+        f"{machine_id} took the read of {where} at {taken} but sent back no result, "
+        f"and none has arrived since {since}. That relay is running, so starting it "
+        "will not help: its review check is failing. The cause is in the `relay "
+        "review` lines of that machine's relay.stderr.log, in the state directory "
+        "`yoke relay status` shows. Update Yoke there; the next good read reports "
+        "anything that changed meanwhile. Until then check the request on the host "
+        "yourself.",
+    )
+
+
 __all__ = [
     "APPROVED",
     "CHANGES_REQUESTED",
@@ -138,6 +155,7 @@ __all__ = [
     "ReviewEvent",
     "WATCH_STALLED",
     "read_failing_event",
+    "reads_unanswered_event",
     "review_events",
     "watch_stalled_event",
 ]

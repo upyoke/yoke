@@ -12,6 +12,9 @@ whether the provider's host is reachable; while it is not, the read waits
 and retries, for at most :data:`REVIEW_NETWORK_WAIT_SECONDS`, and a network
 that never comes up is reported as that cause rather than as a sign-in
 failure.
+
+A crash while reading one request is reported as that read's failure, so
+the item's holder is told the cause the same way as for any failed read.
 """
 
 from __future__ import annotations
@@ -31,7 +34,9 @@ from yoke_contracts.session_control.function_ids import (
 from yoke_contracts.session_control.review_watch import (
     CHECKOUT_MISSING,
     NETWORK_UNREACHABLE,
+    READER_CRASHED,
     REVIEW_NETWORK_WAIT_SECONDS,
+    ReviewCheck,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -109,8 +114,12 @@ class _Network:
         return cause
 
 
+def _result(check: ReviewCheck) -> dict[str, Any]:
+    return {"public_ref": check.public_ref, "lease_id": check.lease_id}
+
+
 def read_check(
-    check: Mapping[str, Any],
+    check: ReviewCheck,
     checkouts: Mapping[int, Path],
     network: _Network,
     *,
@@ -118,19 +127,16 @@ def read_check(
     provider_host: Callable[[str], str] = _provider_host,
 ) -> dict[str, Any]:
     """One leased check's result: the request as the host says, or why not."""
-    result: dict[str, Any] = {
-        "item_id": int(check["item_id"]),
-        "lease_id": str(check["lease_id"]),
-    }
-    checkout = checkouts.get(int(check["project_id"]))
+    result = _result(check)
+    checkout = checkouts.get(check.project_id)
     if checkout is None:
         result["error_code"] = CHECKOUT_MISSING
         result["error"] = (
-            f"this machine has no checkout of {check.get('public_ref')}'s project; "
+            f"this machine has no checkout of {check.public_ref}'s project; "
             "add one with `yoke project install` so its relay can read the request"
         )
         return result
-    repo_root, provider, number = str(checkout), str(check["provider"]), str(check["number"])
+    repo_root, provider, number = str(checkout), check.provider, check.number
     attempts = 0
     while True:
         attempts += 1
@@ -149,6 +155,37 @@ def read_check(
             result["error_code"] = NETWORK_UNREACHABLE
             result["error"] = f"{cause}. Last {provider} answer: {failure}"[:2000]
             return result
+
+
+def _read_all(
+    checks: list[ReviewCheck],
+    network: _Network,
+    *,
+    read: ReadRequest,
+    checkouts: Callable[[], Mapping[int, Path]],
+    provider_host: Callable[[str], str],
+) -> list[dict[str, Any]]:
+    """Every check's result; one that crashes reports how and spares the rest."""
+    local: Mapping[int, Path] | None = None
+    results: list[dict[str, Any]] = []
+    for check in checks:
+        try:
+            if local is None:
+                local = checkouts()
+            results.append(
+                read_check(check, local, network, read=read, provider_host=provider_host)
+            )
+        except Exception as exc:  # noqa: BLE001 - reported to the item's holder
+            cause = f"{type(exc).__name__}: {exc}"[:250]  # the advice below must fit too
+            results.append({
+                **_result(check),
+                "error_code": READER_CRASHED,
+                "error": (
+                    f"this machine's relay crashed reading it ({cause}); update Yoke "
+                    "there, and report it with `yoke feedback --to yoke` if it repeats"
+                ),
+            })
+    return results
 
 
 def check_review_requests(
@@ -180,14 +217,14 @@ def check_review_requests(
         _LOGGER.warning("relay review checks refused (%s): %s", code,
                         getattr(error, "message", ""))
         return {"state": "claim_failed", "error_code": code}
-    checks = [c for c in (getattr(response, "result", None) or {}).get("checks") or ()
-              if isinstance(c, Mapping)]
+    claimed = (getattr(response, "result", None) or {}).get("checks") or ()
+    checks = [ReviewCheck.model_validate(check) for check in claimed]
     if not checks:
         return {"state": "none", "checked": 0}
-    network = _Network(reachable, sleep, clock)
-    local = checkouts()
-    results = [read_check(c, local, network, read=read, provider_host=provider_host)
-               for c in checks]
+    results = _read_all(
+        checks, _Network(reachable, sleep, clock),
+        read=read, checkouts=checkouts, provider_host=provider_host,
+    )
     report = dispatcher(
         function_id=RELAY_REVIEW_CHECKS_REPORT_FUNCTION_ID,
         target=TargetRef(kind="global"),
@@ -202,8 +239,12 @@ def check_review_requests(
         return {"state": "report_failed", "error_code": code, "checked": len(results)}
     failed = [r for r in results if r.get("error_code")]
     for entry in failed:
-        _LOGGER.warning("review read failed for item %s (%s): %s", entry["item_id"],
+        _LOGGER.warning("review read failed for %s (%s): %s", entry["public_ref"],
                         entry["error_code"], entry.get("error", ""))
+    refused = (getattr(report, "result", None) or {}).get("refused") or ()
+    for entry in refused:
+        _LOGGER.warning("relay review report refused for %s: %s",
+                        entry.get("public_ref"), entry.get("reason"))
     return {"state": "reported", "checked": len(results), "failed": len(failed)}
 
 
@@ -212,8 +253,9 @@ def run_review_checks(dispatcher: Callable[..., Any], inventory: Any) -> dict[st
     try:
         return check_review_requests(dispatcher, inventory)
     except Exception as exc:  # noqa: BLE001 - the next poll reads them again
-        _LOGGER.warning("relay review checks failed: %s", exc)
-        return {"state": "failed", "error": str(exc)}
+        cause = f"{type(exc).__name__}: {exc}"
+        _LOGGER.warning("relay review checks failed: %s", cause)
+        return {"state": "failed", "error": cause}
 
 
 __all__ = [
