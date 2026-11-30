@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from runtime.api.cli.yoke_operations_cli_project_clone_outcome_test_support import (
