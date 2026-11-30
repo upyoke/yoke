@@ -5,8 +5,11 @@ from __future__ import annotations
 import ctypes
 from ctypes import wintypes
 import subprocess
+import sys
 
 import psutil
+
+JOB_INSPECTION_FAILED = "process_job_inspection_failed"
 
 
 class Job:
@@ -101,34 +104,48 @@ def popen_in_job(argv, kwargs, job):
     return process
 
 
-def run_outside_jobs(argv, *, creationflags=0, timeout=None, **kwargs):
-    """Run *argv* outside every job, or raise WinError 5 before it executes.
+#: Prints the limit flags of the innermost job holding this process, or 0.
+#: Class 9 is the 144-byte extended limit record, with its flags at byte 16.
+_JOB_FLAGS_PROBE = """
+import ctypes, sys
+from ctypes import wintypes as w
+k = ctypes.WinDLL("kernel32")
+k.GetCurrentProcess.restype = w.HANDLE
+k.IsProcessInJob.argtypes = [w.HANDLE, w.HANDLE, ctypes.POINTER(w.BOOL)]
+k.QueryInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD, ctypes.c_void_p]
+held, record = w.BOOL(), ctypes.create_string_buffer(144)
+if not k.IsProcessInJob(k.GetCurrentProcess(), None, ctypes.byref(held)):
+    sys.exit("IsProcessInJob failed")
+if held.value and not k.QueryInformationJobObject(None, 9, record, 144, None):
+    sys.exit("QueryInformationJobObject failed")
+print(int.from_bytes(record.raw[16:20], "little"))
+"""
+
+
+def run_surviving_job_close(argv, *, creationflags=0, **kwargs):
+    """Run *argv* outside the caller's kill-on-close job, or raise WinError 5.
 
     CREATE_BREAKAWAY_FROM_JOB alone is no proof: from nested jobs a child can
     leave an inner job, stay in an outer one and still start without an error.
-    The child starts suspended, so a refused one never runs.
+    Only a process can read its own job's limits, so a probe started the same
+    way reports them before *argv* runs. A job without kill-on-close is
+    harmless. Windows does not show the probe any job outside its innermost.
     """
-    api = ctypes.WinDLL("kernel32", use_last_error=True)
-    api.CloseHandle.argtypes = [wintypes.HANDLE]
-    api.CloseHandle.restype = wintypes.BOOL
-    api.IsProcessInJob.argtypes = [
-        wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)]
-    api.IsProcessInJob.restype = wintypes.BOOL
-    flags = creationflags | 0x01000000 | 4  # CREATE_BREAKAWAY_FROM_JOB | CREATE_SUSPENDED
-    process = subprocess.Popen(argv, creationflags=flags, **kwargs)
-    try:
-        in_job = wintypes.BOOL()
-        if not api.IsProcessInJob(int(process._handle), None, ctypes.byref(in_job)):
-            raise OSError("process_job_inspection_failed: run as its owner and retry")
-        if in_job.value:
-            raise ctypes.WinError(5)  # ERROR_ACCESS_DENIED, as an unnested job answers
-        _resume(process, api)
-        process.wait(timeout=timeout)
-    except BaseException:
-        process.kill()
-        process.wait()
-        raise
-    return subprocess.CompletedProcess(argv, process.returncode)
+    flags = creationflags | 0x01000000  # CREATE_BREAKAWAY_FROM_JOB
+    # The base interpreter: a venv launcher would add a job of its own.
+    probe = subprocess.run(
+        [sys._base_executable, "-I", "-S", "-c", _JOB_FLAGS_PROBE],
+        creationflags=flags, stdin=subprocess.DEVNULL, capture_output=True,
+        text=True, timeout=30,
+    )
+    if probe.returncode or not probe.stdout.strip().isdigit():
+        raise OSError(
+            f"{JOB_INSPECTION_FAILED}: the job probe exited {probe.returncode}: "
+            f"{probe.stderr.strip()}; run as the process owner and retry"
+        )
+    if int(probe.stdout) & 0x2000:  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        raise ctypes.WinError(5)  # ERROR_ACCESS_DENIED, as an unnested job answers
+    return subprocess.run(argv, creationflags=flags, **kwargs)
 
 
 def _resume(process, api):

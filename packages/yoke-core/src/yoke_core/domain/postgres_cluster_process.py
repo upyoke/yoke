@@ -69,16 +69,18 @@ def _run(
     # ``server`` marks the pg_ctl start whose postmaster must outlive the
     # caller. Windows OpenSSH runs each command in a job it terminates when the
     # session closes, and the postmaster inherits pg_ctl's job and console. So
-    # on Windows pg_ctl runs outside every job, or not at all, and gets its own
+    # on Windows pg_ctl starts only where no known job close kills it, with its own
     # hidden console: every backend the postmaster later starts attaches to
     # that console, and one left on the closed SSH console dies with
     # 0xC0000142 and takes the server down.
     run = terminal_detached_process.run
-    outside_jobs = server and _WINDOWS
-    if outside_jobs:
-        from yoke_contracts.platform_process_windows import run_outside_jobs
+    survives_job = server and _WINDOWS
+    if survives_job:
+        from yoke_contracts.platform_process_windows import (
+            JOB_INSPECTION_FAILED, run_surviving_job_close,
+        )
 
-        run = run_outside_jobs
+        run = run_surviving_job_close
         kw.update(creationflags=CREATE_NO_WINDOW, stdin=subprocess.DEVNULL)
     selected_env = dict(env if env is not None else _env())
     if _WINDOWS:
@@ -100,8 +102,10 @@ def _run(
             # A launch application control denies is a named refusal, not a traceback.
             if (denied := launch_denial(exc, str(argv[0]))) is not None:
                 return subprocess.CompletedProcess(argv, 1, "", denied)
-            if outside_jobs and getattr(exc, "winerror", None) == 5:
+            if survives_job and getattr(exc, "winerror", None) == 5:
                 return subprocess.CompletedProcess(argv, 1, "", BREAKAWAY_DENIED)
+            if survives_job and str(exc).startswith(JOB_INSPECTION_FAILED):
+                return subprocess.CompletedProcess(argv, 1, "", str(exc))
             raise
         except subprocess.TimeoutExpired:
             return subprocess.CompletedProcess(
