@@ -15,6 +15,7 @@ record that still exists names a launch whose instruction never reached a
 registered session. A record whose capture records a fatal exit, or whose
 recorded pid is no longer the recorded process, names the shape this reports
 on every harness because every harness writes the same record and capture.
+Relays share these records, so each leaves a sibling relay's launches alone.
 
 After registration the launch handle still names the creating process. Send
 its measured exit even when a newer process keeps the session live. Only
@@ -36,6 +37,7 @@ from yoke_harness.session_launch_containment import (
 )
 from yoke_harness.session_relay_liveness_batches import deliver_liveness_batches
 from yoke_harness.session_relay_native_account import native_account
+from yoke_harness.session_relay_record_ownership import sibling_ownership
 from yoke_harness.session_relay_report_delivery import RELAY_REPORT_TIMEOUT_SECONDS
 from yoke_harness.session_relay_termination import read_local_record
 
@@ -57,9 +59,10 @@ def _captured_registered_exits(
 ) -> dict[str, tuple[Path, dict[str, Any]]]:
     """Read finalized captures independently of the session's other processes."""
     ready: dict[str, tuple[Path, dict[str, Any]]] = {}
+    sibling_owned = sibling_ownership(state_dir)
     for path in sorted(native_handle_directory().glob("*.json")):
         record = read_local_record(path)
-        if not record or record.get("native_exit_reported"):
+        if not record or record.get("native_exit_reported") or sibling_owned(record):
             continue
         launch_id = record.get("launch_id")
         session_id = record.get("target_session_id")
@@ -87,10 +90,13 @@ def unregistered_launch_deaths(
     diagnostic_state_dir: Path | None = None,
     start_time_of: StartTimeOf = process_start_time,
 ) -> tuple[UnregisteredLaunchDeath, ...]:
-    """Return launches with a fatal capture or a verified gone native."""
+    """Return this relay's launches with a fatal capture or a gone native."""
     deaths: list[UnregisteredLaunchDeath] = []
+    sibling_owned = sibling_ownership(diagnostic_state_dir or state_dir)
     for _path, payload in supervised_records(state_dir):
         if str(payload.get("supervision_kind") or "launch") != "launch":
+            continue
+        if sibling_owned(payload):
             continue
         launch_id = str(payload.get("launch_id") or "").strip()
         pid = payload.get("pid")
