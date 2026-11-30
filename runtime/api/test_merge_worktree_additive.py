@@ -162,6 +162,7 @@ class TestAdditiveConflictResolution:
         _set_registered_full_command("python3 union_target.py")
         target_before = _git(repo, "rev-parse", "main").stdout.strip()
         origin_before = _git(repo, "rev-parse", "origin/main").stdout.strip()
+        lane_before = _git(wt, "rev-parse", "HEAD").stdout.strip()
 
         result = run_merge(
             merge_env,
@@ -171,7 +172,11 @@ class TestAdditiveConflictResolution:
         assert result.exit_code == 1
         assert "additive conflict" in result.stdout
         assert "TypeError" in result.stdout + result.stderr
-        integrated = branch_target.read_text()
+        # The checks ran on the detached candidate; the lane then went back.
+        assert _git(wt, "branch", "--show-current").stdout.strip() == TEST_BRANCH
+        assert _git(wt, "rev-parse", "HEAD").stdout.strip() == lane_before
+        assert _git(wt, "status", "--porcelain").stdout.strip() == ""
+        integrated = _git(wt, "show", "HEAD@{1}:union_target.py").stdout
         ast.parse(integrated)
         assert '"feature"' in integrated
         assert '"target"' in integrated

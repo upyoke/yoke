@@ -74,8 +74,11 @@ branch and the lane branch fast-forward to the landed commit. "Nothing
 changed locally" covers the main checkout and the final local result, not the
 lane folder's files while the merge runs: after a refused push, a failed
 check or a moved target, Yoke puts the lane back and verifies that its
-branch, head and status match the start. Git objects and fetched
-remote-tracking refs stay. The lane needs its own folder, and Yoke commits
+branch, head and status match the start. Two remote-tracking refs can still
+move: the fetch before the merge updates `origin/<target>`, and publishing
+for CI updates `origin/<lane>`. A refusal moves no ref: after
+`merge_target_moved`, Yoke reads what landed without updating
+`origin/<target>`. The lane needs its own folder, and Yoke commits
 nothing for you first: uncommitted files in the lane stop the merge.
 
 When CI runs the checks, the merged commit is published as `origin/<lane>`.
@@ -84,8 +87,9 @@ published and continues from the latest one when it adds only the target to
 your lane; anyone else's commit there still stops the merge.
 
 - `merge_target_moved`: the target moved during the checks or the push. The
-  host took nothing, and nothing changed locally. Refresh the lane, re-verify and rerun; an advance made only of release pins
-  is rebuilt automatically.
+  host took nothing, and nothing changed locally. Fetch, refresh the lane,
+  re-verify and rerun; an advance made only of release pins is rebuilt
+  automatically.
 - `direct_push_refused`: the host refused the update. Its own message is
   shown and nothing changed locally. Rerun with `--pr`, open the request with
   `gh` or `glab`, or merge it on the host yourself. Yoke never switches to

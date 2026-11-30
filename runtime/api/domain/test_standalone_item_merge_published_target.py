@@ -107,8 +107,10 @@ def test_target_advance_refuses_then_refreshed_lane_lands(checkout, monkeypatch)
     # Nothing changed locally or on the host but the other landing.
     assert git(repo, "rev-parse", "main") == local_main
     assert not reads.is_ancestor(str(repo), first.commit_sha, "origin/main")
-    assert git(other, "rev-parse", "HEAD") == git(repo, "rev-parse", "origin/main")
+    assert git(other, "rev-parse", "HEAD") == git(remote, "rev-parse", "main")
+    assert git(repo, "rev-parse", "origin/main") == local_main
 
+    git(repo, "fetch", "origin", "main")
     git(repo, "checkout", "ITEM-1")
     git(repo, "rebase", "origin/main")
     git(repo, "checkout", "main")

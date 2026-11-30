@@ -97,7 +97,7 @@ def deliver(ctx: MergeContext) -> int:
             "merge_target_moved",
             f"{base_ref} moved past {checked[:12]} during this merge's checks; "
             "nothing was pushed.",
-            f"Refresh the lane, re-verify, then rerun `{command}`.",
+            f"Fetch {args.target}. Refresh the lane, re-verify, then rerun `{command}`.",
             TARGET_MOVED_EXIT_CODE,
         )
     _print(f"{BASE_MARKER}{base}")
@@ -122,7 +122,7 @@ def deliver(ctx: MergeContext) -> int:
                 "merge_target_moved",
                 f"origin/{args.target} moved past {base[:12]} while this merge "
                 f"was checked and pushed ({sent.message}); the host took nothing.",
-                f"Refresh the lane, re-verify, then rerun `{command}`.",
+                f"Fetch {args.target}. Refresh the lane, re-verify, then rerun `{command}`.",
                 TARGET_MOVED_EXIT_CODE,
             )
         if sent.status == delivery.REFUSED:

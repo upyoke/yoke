@@ -99,6 +99,33 @@ def test_a_target_that_moves_during_the_checks_is_never_merged_unchecked(
     assert git(landing.remote, "rev-parse", "main") == landing.checked[-1]
 
 
+def test_a_target_that_moves_during_the_push_changes_no_ref_at_all(landing):
+    """The release-pin check reads the new target without moving origin/main."""
+    hook = landing.repo / ".git" / "hooks" / "pre-push"
+    hook.parent.mkdir(exist_ok=True)
+    (landing.other / "race.txt").write_text("x\n")
+    git(landing.other, "add", "race.txt")
+    git(landing.other, "commit", "-q", "-m", "race")
+    hook.write_text(
+        "#!/bin/sh\nunset GIT_DIR GIT_WORK_TREE\n"
+        f"git -C '{landing.other.as_posix()}' push -q origin HEAD:main\n",
+        newline="\n",
+    )
+    hook.chmod(0o755)
+
+    def refs():
+        return (
+            git(landing.repo, "for-each-ref"),
+            git(landing.repo, "status", "--porcelain", "--branch"),
+        )
+
+    before, refs_before = landing.state(), refs()
+    outcome = landing.merge()
+    assert outcome.error.startswith("merge_target_moved:"), outcome
+    assert landing.state() == before and refs() == refs_before
+    assert git(landing.remote, "log", "-1", "--format=%s", "main") == "race"
+
+
 def test_a_conflict_returns_the_lane(landing):
     landing.advance("feature.txt", "theirs\n")
     before = landing.state()
