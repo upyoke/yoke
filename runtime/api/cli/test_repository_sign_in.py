@@ -104,12 +104,14 @@ def test_a_failed_provider_sign_in_names_its_own_recovery(monkeypatch):
 
 
 def _fake_tool(bin_dir: Path, name: str, log: Path, host: str) -> None:
+    """A shell script Git's own ``sh`` runs on every OS: LF lines, ``/`` paths."""
     script = bin_dir / name
     script.write_text(
         "#!/bin/sh\n"
-        f'echo "{name} $*" >> "{log}"\n'
+        f'echo "{name} $*" >> "{log.as_posix()}"\n'
         f'if [ "$1 $2" = "auth status" ]; then [ "$4" = "{host}" ]; exit $?; fi\n'
-        'if [ "$3" = "get" ]; then echo username=x-token; echo password=fixture; fi\n'
+        'if [ "$3" = "get" ]; then echo username=x-token; echo password=fixture; fi\n',
+        newline="\n",
     )
     script.chmod(0o755)
 
@@ -122,7 +124,12 @@ def test_git_trace_shows_only_the_selected_helper(
     tmp_path, monkeypatch, isolated, url, host, tool
 ):
     monkeypatch.setattr(cg, "resolve_token", lambda _url: "")
-    monkeypatch.setattr(sign_in, "provider_signed_in", REAL_PROVIDER_SIGNED_IN)
+    if os.name == "nt":
+        # Windows starts only real executables by name, so the script fakes
+        # cannot answer the sign-in probe. Git's sh still runs them as helpers.
+        _signed_in(monkeypatch, (tool, host))
+    else:
+        monkeypatch.setattr(sign_in, "provider_signed_in", REAL_PROVIDER_SIGNED_IN)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     log = tmp_path / "calls.log"
@@ -131,9 +138,11 @@ def test_git_trace_shows_only_the_selected_helper(
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     decoy = tmp_path / "decoy.log"
     global_config = tmp_path / "gitconfig"
+    # A backslash in a Git config value is an escape, so the path uses slashes.
+    marker = decoy.as_posix()
     global_config.write_text(
-        f"[credential]\n\thelper = \"!echo decoy >> '{decoy}'; true\"\n"
-        f"[credential \"https://{host}\"]\n\thelper = \"!echo scoped >> '{decoy}'; true\"\n"
+        f"[credential]\n\thelper = \"!echo decoy >> '{marker}'; true\"\n"
+        f"[credential \"https://{host}\"]\n\thelper = \"!echo scoped >> '{marker}'; true\"\n"
     )
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(global_config))
     with cg.git_environment(["fetch", url]) as env:
@@ -141,8 +150,9 @@ def test_git_trace_shows_only_the_selected_helper(
         filled = subprocess.run(
             ["git", "credential", "fill"],
             input=f"protocol=https\nhost={host}\n\n",
-            capture_output=True, text=True, env=env, check=True,
+            capture_output=True, text=True, env=env,
         )
+    assert filled.returncode == 0, filled.stderr
     assert "password=fixture" in filled.stdout
     assert f"{tool} auth git-credential" in filled.stderr
     assert not decoy.exists()
