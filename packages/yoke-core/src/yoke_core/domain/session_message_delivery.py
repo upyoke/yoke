@@ -110,6 +110,20 @@ def expire_due_recipients(conn: Any, *, now: datetime | None = None) -> int:
         raise
 
 
+def _leasable_receipt(marker: str) -> str:
+    """The receipts a hook may lease at one instant, bound as three parameters.
+
+    In order they are the session, then the instant twice: once for message
+    expiry and once for an abandoned lease.
+    """
+    return (
+        f"r.session_id={marker} AND r.state='pending' "
+        f"AND m.cancelled_at IS NULL AND m.expires_at>{marker} "
+        "AND (r.injection_lease_id IS NULL "
+        f"OR r.injection_lease_expires_at<={marker})"
+    )
+
+
 def _lease_candidates(
     conn: Any,
     *,
@@ -130,10 +144,7 @@ def _lease_candidates(
         "m.sender_actor_id,m.sender_session_id,m.sender_surface,m.created_at "
         "FROM session_message_recipients r "
         "JOIN session_messages m ON m.message_id=r.message_id "
-        f"WHERE r.session_id={marker} AND r.state='pending' "
-        "AND m.cancelled_at IS NULL AND m.expires_at>" + marker + " "
-        "AND (r.injection_lease_id IS NULL "
-        "OR r.injection_lease_expires_at<=" + marker + ") "
+        f"WHERE {_leasable_receipt(marker)} "
         "ORDER BY m.created_at,r.message_id LIMIT " + marker + lock,
         (
             session_id,
@@ -153,6 +164,29 @@ def _pending_receipt_count(conn: Any, *, session_id: str, now: datetime) -> int:
         f"WHERE r.session_id={marker} AND r.state='pending' "
         f"AND m.cancelled_at IS NULL AND m.expires_at>{marker}",
         (session_id, instant_parameter(conn, now)),
+    ).fetchone()
+    return int(row[0])
+
+
+def deliverable_message_count(
+    conn: Any, *, session_id: str, created_after: datetime
+) -> int:
+    """Count the new messages this session's next tool hook would deliver.
+
+    A watch that holds the turn open asks this to decide whether ending the
+    call would deliver anything. Only messages created after *created_after*
+    count, so one a hook cannot deliver never ends a second watch. Reminders
+    do not count.
+    """
+    if not _eligible_hook_event(conn, session_id, "PostToolUse"):
+        return 0
+    marker = _p(conn)
+    now = instant_parameter(conn, utc_now())
+    row = conn.execute(
+        "SELECT COUNT(*) FROM session_message_recipients r "
+        "JOIN session_messages m ON m.message_id=r.message_id "
+        f"WHERE {_leasable_receipt(marker)} AND m.created_at>{marker}",
+        (session_id, now, now, instant_parameter(conn, created_after)),
     ).fetchone()
     return int(row[0])
 
@@ -274,6 +308,7 @@ def lease_for_hook(
 
 __all__ = [
     "complete_hook_lease",
+    "deliverable_message_count",
     "expire_due_recipients",
     "lease_for_hook",
 ]

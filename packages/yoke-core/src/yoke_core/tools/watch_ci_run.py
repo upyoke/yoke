@@ -16,7 +16,7 @@ coalesce.
 
 from __future__ import annotations
 
-from yoke_core.tools import _watch_streaming_pair
+from yoke_core.tools import _watch_message_yield, _watch_streaming_pair
 
 import argparse
 import re
@@ -113,7 +113,9 @@ def _parse_args(
             "Exit codes: 0 every run succeeded, 1 a run concluded otherwise, "
             "2 the ref does not resolve, 3 still running at the deadline, "
             "4 diagnosed project GitHub auth failure, 5 no run appeared, "
-            "6 child command or response failure (error text names the recovery)."
+            "6 child command or response failure (error text names the recovery), "
+            "75 Fleet messages wait: act on them in this turn, then run the "
+            "printed resume line."
         ),
         allow_abbrev=False,
     )
@@ -193,6 +195,7 @@ def main(argv: Sequence[str] | None = None, *, prog: str = DEFAULT_PROG) -> int:
         )
 
     raw_path, progress_path = _watch_runner.bind_capture_paths(ns, KIND)
+    flush = _watch_digest.resolve_flush_seconds(ns, flush_seconds)
 
     return _watch_runner.run_watcher(
         argv=_engine_argv(passthrough),
@@ -200,7 +203,14 @@ def main(argv: Sequence[str] | None = None, *, prog: str = DEFAULT_PROG) -> int:
         raw_capture=raw_path,
         progress_capture=progress_path,
         kind=KIND,
-        flush_seconds=_watch_digest.resolve_flush_seconds(ns, flush_seconds),
+        flush_seconds=flush,
+        message_yield=_watch_message_yield.in_turn_message_yield(
+            kind=KIND,
+            wrapper_module=WRAPPER_MODULE,
+            wrapper_args=passthrough,
+            wrapper_options=_watch_digest.streaming_pair_options(flush_seconds),
+            ready=True,
+        ),
     )
 
 

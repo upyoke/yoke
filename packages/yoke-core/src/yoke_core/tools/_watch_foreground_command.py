@@ -108,6 +108,22 @@ def bound_wrapper_command(
     return f"cd {shlex.quote(cwd)} && {_bash_command(argv, connection)}{trailing_space}"
 
 
+def resume_command(
+    *,
+    kind: str,
+    wrapper_module: str,
+    wrapper_args: Sequence[str],
+    wrapper_options: Sequence[str],
+) -> str:
+    """Print a yielded watch again: each run needs its own capture pair."""
+    argv, connection = _invocation(wrapper_module)
+    argv.extend([*wrapper_options, "--print-streaming-pair", "--", *wrapper_args])
+    cwd = str(_anchor_directory(kind))
+    if caller_uses_powershell():
+        return _powershell_command(cwd, argv, connection)
+    return f"cd {shlex.quote(cwd)} && {_bash_command(argv, connection)}"
+
+
 def _powershell_command(cwd: str, argv: list[str], connection: str) -> str:
     # Windows PowerShell's native argument binder drops empty arguments and
     # embedded double quotes. The installed shim also adds cmd.exe parsing.

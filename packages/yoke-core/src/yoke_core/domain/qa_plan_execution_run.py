@@ -2,12 +2,8 @@
 
 from __future__ import annotations
 
-from yoke_core.domain.qa_plan_execution_result_state import plan_recovery
-
 from yoke_contracts.qa_case_starting_state import is_host_command, needs_test_machine
 from yoke_core.domain.agent_mission_controller import execute_controller_mission
-
-
 from yoke_core.domain.qa_plan_execution_abort_reason import member_removed
 from yoke_core.domain.qa_plan_failed_run_walk import (
     close_failed_run,
@@ -19,7 +15,9 @@ from yoke_core.domain.qa_plan_execution_result_state import (
     aggregate_state as _aggregate_state,
     case_failed,
     plan_order as _plan_order,
+    plan_recovery,
 )
+from yoke_core.domain.qa_plan_message_yield import pause_for_messages, take_yield_instant
 from yoke_core.domain.qa_plan_execution_continuation import continuation_abort_reason
 from yoke_core.domain.machine_qa_case_machine import resolve_case_machine
 from yoke_core.domain.qa_plan_command_case import begin_command_host, command_liveness
@@ -56,9 +54,17 @@ def execute_begun_plan(
         stop_if_told,
     )
 
+    yield_since = take_yield_instant(execution)
     deliveries = []
     recorded_results = begun.recorded_results
     results = [dict(result) for result in recorded_results]
+    walk = {
+        "call": _call_plan_function,
+        "execution": execution,
+        "target": target,
+        "actor": resolved_actor,
+        "results": results,
+    }
     state = "passed"
     failed_cases: list[int] = []
     raised = False
@@ -83,16 +89,18 @@ def execute_begun_plan(
             **command_liveness(requirement, _check_in),
         )
 
-    def _check_in():
+    def _check_in(messages_since=""):
+        counted = {"messages_since": messages_since} if messages_since else {}
         checked = _call_plan_function(
             function_id="qa.plan_execution.heartbeat",
             target=target,
-            payload={"execution_id": execution_id},
+            payload={"execution_id": execution_id, **counted},
             actor=resolved_actor,
         )
         if checked.get("delivery"):
             deliveries.append(checked["delivery"])
         stop_if_told(checked, execution)
+        return int(checked.get("deliverable_messages") or 0) if counted else 0
 
     def _record(ordinal, normalized):
         _call_plan_function(
@@ -117,7 +125,12 @@ def execute_begun_plan(
         order = _plan_order(requirement)
         phase = "checkin"
         try:
-            _check_in()
+            recorded_here = len(results) > len(recorded_results)
+            waiting = _check_in(yield_since if recorded_here else "")
+            if waiting and (
+                yielded := pause_for_messages(waiting, cursor=ordinal, **walk)
+            ):
+                return yielded
             phase = "case"
             case_machine = resolve_case_machine(requirement, begun.selected_machine)
             machine_options = {"test_machine": case_machine} if case_machine else {}
@@ -182,14 +195,7 @@ def execute_begun_plan(
         except BaseException as exc:
             if unknown := communication_unknown(exc):
                 return paused_result(
-                    error=unknown,
-                    call=_call_plan_function,
-                    execution=execution,
-                    target=target,
-                    actor=resolved_actor,
-                    phase=phase,
-                    cursor=ordinal,
-                    results=results,
+                    error=unknown, phase=phase, cursor=ordinal, **walk
                 )
             if checkin_busy(exc) or (phase == "checkin" and checkin_refused(exc)):
                 return {
@@ -306,14 +312,7 @@ def execute_begun_plan(
                 }:
                     raise
                 return paused_result(
-                    error=unknown,
-                    call=_call_plan_function,
-                    execution=execution,
-                    target=target,
-                    actor=resolved_actor,
-                    phase="review",
-                    cursor=len(requirements),
-                    results=results,
+                    error=unknown, phase="review", cursor=len(requirements), **walk
                 )
             if not walk_failed:
                 raise

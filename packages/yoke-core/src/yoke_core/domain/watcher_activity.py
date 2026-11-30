@@ -5,12 +5,22 @@ from pathlib import Path
 from yoke_contracts.api.function_call import ActorContext, TargetRef
 from yoke_contracts.refusal_recovery import compose_refusal
 
+from yoke_core.domain.watch_message_yield import MessageYield
+
 from yoke_contracts.runtime_ports.structured_dispatch import get_structured_dispatch
 structured_api = get_structured_dispatch()
 
 
-def refresh_watcher_activity(session_id: str, *, progress_capture: Path) -> bool:
+def refresh_watcher_activity(
+    session_id: str,
+    *,
+    progress_capture: Path,
+    message_yield: MessageYield | None = None,
+) -> bool:
     """Send a pulse only from the loop running the bound watcher command.
+
+    *message_yield* adds its message count request to the pulse and reads
+    the answer. A server that predates the count answers without one.
 
     The capture binding already belongs to this wrapper. Failure is visible in
     that same progress capture so a successful command cannot conceal lost
@@ -20,11 +30,13 @@ def refresh_watcher_activity(session_id: str, *, progress_capture: Path) -> bool
         response = structured_api.call_dispatcher(
             function_id="sessions.watcher_activity",
             target=TargetRef(kind="global"),
-            payload={},
+            payload=message_yield.pulse_payload() if message_yield else {},
             actor=ActorContext(session_id=session_id),
             intent="running watcher activity",
         )
         if response.success:
+            if message_yield:
+                message_yield.note_pulse(response.result or {})
             return True
         reason = str(response.error.message if response.error else "unknown refusal")
     except Exception as exc:  # noqa: BLE001 - command continues with visible lost evidence

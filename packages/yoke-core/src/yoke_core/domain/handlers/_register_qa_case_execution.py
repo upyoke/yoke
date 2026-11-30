@@ -110,7 +110,7 @@ def register(registry) -> None:
         (
             "qa.plan_execution.heartbeat",
             _plan.handle_plan_execution_heartbeat,
-            _plan.PlanExecutionStateRequest,
+            _plan.PlanExecutionHeartbeatRequest,
         ),
         (
             "qa.plan_execution.advance",

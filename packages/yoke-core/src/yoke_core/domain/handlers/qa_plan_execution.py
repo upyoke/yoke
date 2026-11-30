@@ -15,6 +15,7 @@ from yoke_contracts.api.function_call import (
 
 from yoke_core.domain.handlers.qa_plan_execution_models import (
     PlanExecutionBeginRequest,
+    PlanExecutionHeartbeatRequest,
     PlanExecutionStateRequest,
     PlanExecutionAdvanceRequest,
     PlanExecutionAbortRequest,
@@ -148,7 +149,7 @@ def handle_plan_execution_heartbeat(
     from yoke_core.domain.qa_plan_execution_reentry import checkin_view
 
     started = monotonic()
-    parsed = _parse(PlanExecutionStateRequest, request.payload)
+    parsed = _parse(PlanExecutionHeartbeatRequest, request.payload)
     if isinstance(parsed, HandlerOutcome):
         return parsed
     owned = _owned_execution(request, parsed)
@@ -165,6 +166,16 @@ def handle_plan_execution_heartbeat(
             "validation": (validated - started) * 1000,
             "liveness_write": (monotonic() - validated) * 1000,
         }
+        if parsed.messages_since is not None:
+            from yoke_core.domain.session_message_delivery import (
+                deliverable_message_count,
+            )
+
+            result["deliverable_messages"] = deliverable_message_count(
+                conn,
+                session_id=str(request.actor.session_id),
+                created_after=parsed.messages_since,
+            )
     except (ValueError, LockNotAvailable, QueryCanceled) as exc:
         conn.rollback()
         return _error(

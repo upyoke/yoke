@@ -11,6 +11,9 @@ from typing import Any, List, Optional
 
 from yoke_core.domain.qa_case_execution_cli import WAITING_RETRY_EXIT
 from yoke_core.domain.qa_plan_execution_cli_help import QA_PLAN_RUN_EPILOG
+from yoke_core.domain.qa_plan_message_yield import resume_arguments
+from yoke_core.domain.watch_message_yield import MESSAGE_PENDING_STATE
+from yoke_core.domain.watch_runner import MESSAGE_YIELD_EXIT
 from yoke_contracts.qa_requirement_replacement import add_replaces_argument
 from yoke_core.domain.qa_plan_execution import (
     QaPlanExecutionError,
@@ -185,7 +188,9 @@ def run(args: List[str]) -> int:
         and (not parsed.plan or not parsed.project)
     ):
         parser.error("standalone run requires --plan PLAN --project P")
-    laneless_walk = parsed.item and parsed.transition and parsed.partition
+    laneless_walk = parsed.item and parsed.transition and (
+        parsed.partition or parsed.resume_execution_id
+    )
     if bool(parsed.expected_branch) != bool(parsed.expected_sha) and not standalone and not (
         laneless_walk and parsed.expected_sha
     ):
@@ -245,6 +250,8 @@ def run(args: List[str]) -> int:
     except QaPlanExecutionError as exc:
         print(f"yoke qa plan run: {exc}", file=sys.stderr)
         return 2
+    if result.get("state") == MESSAGE_PENDING_STATE:
+        result["resume_args"] = resume_arguments(parsed, result["execution_id"])
     return report_plan_result(result)
 
 
@@ -265,6 +272,8 @@ def report_plan_result(result: dict[str, Any]) -> int:
             file=sys.stderr,
         )
     state = result.get("state")
+    if state == MESSAGE_PENDING_STATE:
+        return MESSAGE_YIELD_EXIT
     if state in {"waiting", "outcome_unknown"}:
         return WAITING_RETRY_EXIT
     if state in {"walking", "awaiting_walk_review"}:
