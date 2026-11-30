@@ -100,6 +100,13 @@ close-out and lane creation at the worktree cap run the same sweep, and only
 one sweep runs in a checkout at a time; one that finds another running skips
 with `another lane sweep is running in this checkout`.
 
+A sweep fetches `origin/<target>` once, just before the first lane or branch
+it could remove, cancelled ones included. With nothing to clean up (every
+lane open, claimed, locked or dirty) it doesn't fetch, and no ref moves. A
+failed fetch stops the sweep there with `could not refresh origin/<target>`,
+and no lane or branch that needs the target is removed. Deleting a lane's
+remote branch still does its own fresh read of the target.
+
 The sweep prunes only worktrees registered beneath the repository's managed
 `.worktrees/` or `.claude/worktrees/` roots, each through the same per-lane
 proof a landing applies. A candidate must have one exact terminal DB owner
@@ -129,9 +136,14 @@ item and branch. Preserved folders retain their active rows.
 Removal is resumable, because `git worktree remove` deletes files one by one
 and drops git's record last: killed midway, it stranded a registered,
 half-deleted tree. Every removal path instead renames the worktree to a
-`.removing-<name>-<id>` tombstone in its managed root (one atomic step), runs
-`git worktree prune`, then deletes the tombstone. Any later sweep or
-`HC-worktree-health --fix` finishes a tombstone an interruption left behind.
+`.removing-<name>-<id>` tombstone in its managed root (one atomic step),
+removes that worktree's record alone, then deletes the tombstone. Any later
+sweep or `HC-worktree-health --fix` finishes a tombstone an interruption left
+behind. Git's record still holds the folder's old path, and Git reuses freed
+record names, so a retry removes a record only when its path matches the
+tombstone's name and root and nothing is at that path. If the record now
+belongs to a worktree that is there, only the tombstone goes. Otherwise the
+tombstone is kept and the reason named.
 A removal runs to completion once started rather than under a caller's
 shrinking deadline; a doctor check starts one only with at least 10 seconds of
 its budget left and otherwise defers it with the reason named. A tree whose
@@ -220,10 +232,13 @@ ignore rules cover — and is deleted with the tree when the tombstone removal
 finishes. Ignored content you need to keep belongs in the main checkout, which
 cleanup never touches. There is no list of generated paths to declare.
 
-Each sweep first runs `git worktree prune` once, inside the sweep lock, so a
-registration whose folder is gone is dropped wherever it lived (for example an
-ad-hoc worktree under `/tmp`); git keeps locked and still-initializing
-registrations. The sweep then lists the folders under `.worktrees/` and
+Inside the sweep lock, each sweep removes the record of every missing,
+unlocked worktree under `.worktrees/` or `.claude/worktrees/`, one at a time
+with `git worktree remove`. Locked and still-initializing records stay. So
+does the record of a worktree anywhere else, such as one you made under `/tmp`
+or on an unmounted drive, so Git works there again once its folder is back.
+Once such a worktree is gone for good, remove its record yourself with
+`git worktree remove <path>`. The sweep then lists the folders under `.worktrees/` and
 `.claude/worktrees/`, reads the registry fresh, and removes a folder git does
 not register when every path in it is ignored by the main checkout's rules
 (asked through `git check-ignore --no-index`, without entering ignored

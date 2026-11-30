@@ -120,7 +120,7 @@ def test_a_tombstone_already_gone_is_removed_without_a_warning(lane, monkeypatch
     assert tombstones(repo) == []
 
 
-def test_a_kill_between_rename_and_prune_is_finished_by_the_next_sweep(lane):
+def test_a_kill_between_rename_and_record_removal_is_finished_by_the_next_sweep(lane):
     repo, path = lane
     path.rename(path.parent / f"{worktree_removal.TOMBSTONE_PREFIX}YOK-1-dead")
 
@@ -137,12 +137,12 @@ def test_an_expiring_check_deadline_cannot_cut_a_removal_short(lane, monkeypatch
     monkeypatch.setattr(worktree_removal, "REMOVAL_MIN_BUDGET_S", 0.05)
     real_git = worktree_removal._git
 
-    def slow_prune(repo_root, *args):
-        if "prune" in args:
+    def slow_record_removal(repo_root, *args):
+        if "remove" in args:
             time.sleep(0.5)
         return real_git(repo_root, *args)
 
-    monkeypatch.setattr(worktree_removal, "_git", slow_prune)
+    monkeypatch.setattr(worktree_removal, "_git", slow_record_removal)
 
     # Removal time stays off the check clock, so the verdicts after it survive.
     with doctor_budget.check_budget():

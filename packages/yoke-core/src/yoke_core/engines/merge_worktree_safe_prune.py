@@ -25,11 +25,9 @@ The sweep also retires a self-deploy run's detached driver tree through
 ``deploy_run_worktree_retirement`` once the run is over, before the item
 pass; only that pass judges driver trees, so the item pass skips them.
 
-Each sweep first runs ``git worktree prune`` once, so a registration whose
-folder is gone — under a managed root or anywhere else, such as ``/tmp`` —
-is dropped (git keeps locked and still-initializing ones). It then removes
-unregistered folders under the managed roots that hold only ignored files
-(``worktree_stray_folder_prune``), without asking the control plane.
+The sweep fetches ``origin/<target>`` once, before its first possible removal
+that needs it. It also removes records of missing, unlocked managed worktrees
+and no others, then unregistered managed folders holding only ignored files.
 """
 
 from __future__ import annotations
@@ -54,7 +52,11 @@ from yoke_core.engines.merge_landed_lane_cleanup import (
     prune_landed_lane,
     release_lane_row,
 )
-from yoke_core.engines.worktree_removal import finish_tombstones
+from yoke_core.engines.merge_worktree_cleanliness import assess_lane_residue
+from yoke_core.engines.worktree_removal import (
+    finish_tombstones,
+    remove_missing_managed_records,
+)
 from yoke_core.engines.worktree_stray_folder_prune import prune_stray_folders
 
 
@@ -164,20 +166,13 @@ def _sweep(
     git: Callable[..., Any], say: Callable[..., Any], repo_root: str, target: str
 ) -> WorktreeSweep:
     root = Path(repo_root).resolve()
-    if git(["fetch", "origin", target], cwd=repo_root, capture=True).returncode:
-        return _skipped(say, f"could not refresh origin/{target}")
     entries = registered_worktrees(git, repo_root)
     if entries is None:
         return _skipped(say, "worktree registry unavailable")
-    # One prune drops every registration whose folder is gone; the absent
-    # entries read above still release their lane rows in the item pass.
-    pruned = git(["worktree", "prune"], cwd=repo_root, capture=True)
-    if pruned.returncode:
-        say(
-            "WARNING: git worktree prune failed; registrations whose folder is "
-            f"gone stay until the next sweep: {(pruned.stderr or '').strip()}",
-            err=True,
-        )
+    # The absent entries read above still release their lane rows below.
+    stuck = remove_missing_managed_records(root)
+    for path, reason in stuck.items():
+        say(f"WARNING: missing worktree record kept: {path}: {reason}", err=True)
 
     removed: list[str] = []
     preserved: list[PreservedLane] = []
@@ -185,6 +180,18 @@ def _sweep(
     def keep(path: Path, reason: str) -> None:
         say(f"Preserving worktree {path}: {reason}")
         preserved.append(PreservedLane(str(path), reason))
+
+    fetched: list[bool] = []
+
+    def target_is_current() -> bool:
+        if not fetched:
+            fetch = git(["fetch", "origin", target], cwd=repo_root, capture=True)
+            fetched.append(fetch.returncode == 0)
+        return fetched[0]
+
+    def stale() -> WorktreeSweep:
+        why = f"could not refresh origin/{target}"
+        return _skipped(say, why, tuple(removed), tuple(preserved))
 
     # Interrupted removals' tombstones and deploy-run driver trees retire
     # first: the item pass below can return early on unreachable authority.
@@ -224,6 +231,8 @@ def _sweep(
             keep(entry.path, _KEPT_VERDICTS.get(reason, reason or "not prunable"))
             continue
         if cancelled_ref := verdict.get("cancelled_item_ref"):
+            if not target_is_current():
+                return stale()
             lane = discard_and_record(
                 repo_root, entry.branch, target, cancelled_ref, run_git=git, emit=say
             )
@@ -249,12 +258,20 @@ def _sweep(
         absent, kept = not entry.path.is_dir(), ()
         try:
             if not absent:
+                residue = assess_lane_residue(git, entry.path)
+                if not residue.removable_once_landed:
+                    keep(entry.path, residue.reason)
+                    continue
+                if not target_is_current():
+                    return stale()
                 kept = _prune_lane(git, say, repo_root, entry.branch, target, item_ref)
         except (FileNotFoundError, NotADirectoryError):
             if entry.path.is_dir():
                 raise
             absent = True
-        if absent:
+        if absent and entry.path in stuck:
+            keep(entry.path, stuck[entry.path])
+        elif absent:
             # The branch pass below proves the branch on its own.
             say(f"Pruned registration for an absent worktree: {entry.path}")
             release_lane_row(item_ref, entry.branch, emit=say)
@@ -285,6 +302,8 @@ def _sweep(
         assert verdict is not None  # not unavailable -> a dict
         if not verdict.get("prunable"):
             continue
+        if not target_is_current():
+            return stale()
         if cancelled_ref := verdict.get("cancelled_item_ref"):
             discard_and_record(
                 repo_root, branch, target, cancelled_ref, run_git=git, emit=say
@@ -294,10 +313,10 @@ def _sweep(
         try:
             kept = _prune_lane(git, say, repo_root, branch, target, None)
         except (FileNotFoundError, NotADirectoryError):
-            # Its folder vanished after this sweep's one registry prune.
+            # Its folder vanished after this sweep removed missing records.
             kept = (
                 "its worktree folder vanished mid-sweep; the next sweep "
-                "prunes the registration and retires the branch",
+                "removes its record and retires the branch",
             )
         for reason in kept:
             say(f"Preserving branch {branch}: {reason}")
