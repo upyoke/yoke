@@ -264,6 +264,12 @@ def test_skills_and_agents_converge_for_each_installed_harness(machine, monkeypa
         for r in again.rows
         if r.facet in ("global_skill", "skill_agents") and r.harness_id == "claude-code"
     ] == ["already_set", "already_set"]
+    agent = home / ".claude/agents/yoke-engineer.md"
+    agent.write_text("mine", encoding="utf-8")
+    fixed = setup.reconcile_harness_setup(paths=[])
+    (row,) = [r for r in fixed.rows if r.facet == "skill_agents" and r.outcome == "refused"]
+    assert f"skill_agents_path_not_owned: {agent}" in row.line()
+    assert agent.read_text(encoding="utf-8") == "mine"
 
 
 @pytest.mark.parametrize("lane_differs", [False, True])

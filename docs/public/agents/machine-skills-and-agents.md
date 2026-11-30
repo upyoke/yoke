@@ -17,9 +17,26 @@ pointer, and its doc and reference paths point into the installed package.
 Setup, `yoke doctor run --only harness-setup --fix` and every session start
 keep them current, so a release update reaches them at the next session.
 Cursor CLI does not dispatch personal named agents; each manifest's
-`personal_agents` field records that. `yoke uninstall` removes them; a path
-Yoke did not write refuses as `skill_agents_path_not_owned`, with the same
-recovery as below.
+`personal_agents` field records that.
+
+Yoke changes or removes an agent or the skill folder only while it is still
+Yoke's: Yoke recorded the path, and the content still has text Yoke ships. For
+an agent, that is the `Yoke rules: read` line. For the skill folder, it is the
+`# Yoke — Command Router` heading in `SKILL.md`, or the `# /yoke help` heading
+in `help/SKILL.md` when `SKILL.md` is missing. A link is never Yoke's.
+
+- **Your own file, folder or link at one of these paths** stays. Install and
+  repair refuse with `skill_agents_path_not_owned` and name the path: move it
+  aside, then run `yoke doctor run --only harness-setup --fix`, which works
+  outside a project. `yoke uninstall` and the cleanup of agents a release no
+  longer ships also keep it.
+- **Edits to Yoke's copies** do not last. Repair restores an edited agent that
+  still has its `Yoke rules: read` line. It also restores the whole skill
+  folder, which removes files you added there. For your own version, use a
+  different name.
+
+`yoke uninstall` removes Yoke's copies. It removes an agents folder only if
+Yoke created that folder and it is now empty.
 
 ## Outside a project: yoke-global
 

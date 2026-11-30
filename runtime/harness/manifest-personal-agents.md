@@ -15,7 +15,8 @@ and `.claude/agents/references/` paths are rewritten to the package's
 `docs/public/` and `runtime/harness/claude/agents/references/`, so it needs no
 project files. Every file and folder is recorded in the harness settings
 ledger so `yoke uninstall` removes it; an agent a later release stops shipping
-is removed on the next install.
+is removed on the next install. Each of these steps first checks that the
+content is still Yoke's (`yoke_contracts.skill_agents_ownership`).
 
 | Key | Type | Description |
 |-----|------|-------------|
@@ -29,8 +30,8 @@ is removed on the next install.
 | `verified_on_surface` | string | Session surface where that was observed. Empty until observed. |
 | `evidence` | string | What was observed, and when. |
 
-A file or folder already at an install path that Yoke did not record is never
-overwritten: install reports `skill_agents_path_not_owned` with the path and
+A file, folder or link at an install path that Yoke did not record, or that no
+longer holds Yoke's content, is never overwritten or removed: install reports `skill_agents_path_not_owned` with the path and
 the recovery step (move it aside, then run
 `yoke doctor run --only harness-setup --fix`). A package without the skill or
 agents reports `skill_agents_not_shipped`: reinstall Yoke.

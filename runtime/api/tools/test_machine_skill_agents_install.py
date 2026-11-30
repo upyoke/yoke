@@ -96,10 +96,10 @@ def test_second_install_is_a_no_op(home: Path) -> None:
 def test_repair_rewrites_edited_files_and_drops_retired_agents(home: Path) -> None:
     install.ensure_skill_and_agents(_env(home))
     agent = home / ".codex/agents/yoke-engineer.toml"
-    agent.write_text("stale", encoding="utf-8")
+    agent.write_text(agent.read_text(encoding="utf-8") + "# edited\n", encoding="utf-8")
     (home / ".agents/skills/yoke/stray.md").write_text("x", encoding="utf-8")
     retired = home / ".claude/agents/yoke-retired.md"
-    retired.write_text("old", encoding="utf-8")
+    retired.write_bytes((home / ".claude/agents/yoke-engineer.md").read_bytes())
     ledger.record(ledger.created_file_entry(retired))
     assert install.skill_and_agents_ready("codex", _env(home))[0] is False
 
@@ -107,6 +107,7 @@ def test_repair_rewrites_edited_files_and_drops_retired_agents(home: Path) -> No
 
     assert not result.reason, result.lines
     assert agent.read_text(encoding="utf-8").startswith("# Generated")
+    assert "# edited" not in agent.read_text(encoding="utf-8")
     assert not (home / ".agents/skills/yoke/stray.md").exists()
     assert not retired.exists()
     assert ledger.created_file_entry(retired) not in ledger.read()
