@@ -11,16 +11,19 @@ reads standing in for the control plane.
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
 
+from runtime.api.engines._merge_prune_test_helpers import _repo
 from yoke_core.engines import doctor_hc_worktrees_health as hc
 from yoke_core.engines import doctor_worktree_lane_authority as lane_authority
 from yoke_core.engines import doctor_worktree_terminal_lanes as terminal_lanes
 from yoke_core.engines import merge_landed_lane_cleanup as lane_cleanup
 from yoke_core.engines.doctor_https_compose import UnavailableControlPlane
 from yoke_core.engines.doctor_report import DoctorArgs, RecordCollector
+from yoke_core.engines.merge_worktree_cleanliness import MISSING_GIT_FILE
 
 
 _LANE = {
@@ -257,3 +260,30 @@ def test_historical_lane_count_does_not_launch_one_git_read_per_row(
     monkeypatch.setattr(hc._base, "_run", run)
     assert _run_check(DoctorArgs(project="platform")).results[0].result == "PASS"
     assert len(calls) <= 3
+
+
+def test_a_lane_without_its_git_file_is_reported_with_that_reason(
+    monkeypatch, tmp_path
+) -> None:
+    """Real git and the real residue check; only the control plane is faked."""
+    repo, worktree, _branch = _repo(tmp_path)
+    (worktree / ".git").unlink()
+    monkeypatch.setattr(hc._base, "_resolve_repo_root", lambda: str(repo))
+    # Doctor lists worktrees from the working directory: stay in this repository.
+    monkeypatch.chdir(repo)
+    real_run = hc._base._run
+
+    def run_here(cmd, cwd=None, **kwargs):
+        where = cmd[cmd.index("-C") + 1] if "-C" in cmd else cwd or Path.cwd()
+        assert Path(where).resolve().is_relative_to(tmp_path.resolve()), cmd
+        return real_run(cmd, cwd=cwd, **kwargs)
+
+    monkeypatch.setattr(hc._base, "_run", run_here)
+    _install_relay(
+        monkeypatch, {"relay": []}, inventory={"lanes": []}, verdict={}
+    )
+
+    [result] = _run_check(DoctorArgs(project="platform")).results
+
+    assert f"holds content cleanup preserves ({MISSING_GIT_FILE})" in result.detail
+    assert worktree.is_dir()
