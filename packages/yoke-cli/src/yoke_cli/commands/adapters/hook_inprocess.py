@@ -32,6 +32,7 @@ def evaluate_inprocess(
     *,
     dry_run: bool,
     cursor_invocation: bool,
+    deadline_monotonic: float,
     http_opener: Callable[..., Any] | None = None,
     evaluator: str = "inprocess",
     warm_duration_ms: int = 0,
@@ -40,7 +41,11 @@ def evaluate_inprocess(
     client_started_monotonic: float | None = None,
     on_complete: Callable[[], None] | None = None,
 ) -> int:
-    """Run the existing hook chain after the caller context is established."""
+    """Run the existing hook chain after the caller context is established.
+
+    ``deadline_monotonic`` is when the hook client stops listening. It only
+    bounds Orientation's claim; evaluation keeps its own time limits.
+    """
     from yoke_contracts.hook_runner.folder_scope import folder_scope
 
     scope = folder_scope(stdin_data)
@@ -106,7 +111,9 @@ def evaluate_inprocess(
     stdin_data = stamp_shell_kind(stdin_data, detect_executor())
 
     if scope == "unregistered":
-        extra_context = _session_orientation(event_name, stdin_data, cursor=cursor_invocation)
+        extra_context = _session_orientation(
+            event_name, stdin_data, deadline_monotonic, cursor=cursor_invocation
+        )
         def evaluate_local() -> int:
             return evaluate_hook_event(
                 event_name,
@@ -132,6 +139,7 @@ def evaluate_inprocess(
     extra_context = _session_orientation(
         event_name,
         stdin_data,
+        deadline_monotonic,
         cursor=cursor_invocation,
     )
 
@@ -169,6 +177,7 @@ def evaluate_inprocess(
 def _session_orientation(
     event_name: str,
     stdin_data: str,
+    deadline_monotonic: float,
     *,
     cursor: bool,
 ) -> str:
@@ -192,6 +201,7 @@ def _session_orientation(
             module.orientation_for_hook(
                 event_name,
                 stdin_data,
+                deadline_monotonic=deadline_monotonic,
                 cursor=cursor,
             )
             or ""
@@ -232,7 +242,7 @@ def _finish_orientation(printed: str, exit_code: int | None) -> None:
 
 
 def _evaluate_confirming_orientation(evaluate: Callable[[], int]) -> int:
-    """Retire an orientation only after this request actually printed it."""
+    """Retire an orientation only if this request printed it before its deadline."""
     try:
         from yoke_contracts.hook_process_context import active_output_capture
 

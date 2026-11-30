@@ -207,6 +207,7 @@ def orientation_for_hook(
     event_name: str,
     stdin_data: str,
     *,
+    deadline_monotonic: float,
     cursor: bool = False,
 ) -> Optional[str]:
     """Return orientation context for one harness startup event, or ``None``.
@@ -219,7 +220,7 @@ def orientation_for_hook(
     :mod:`yoke_core.domain.global_orientation` instead of the project block.
     """
     try:
-        block = _orientation_for_hook(event_name, stdin_data, cursor=cursor)
+        block = _orientation_for_hook(event_name, stdin_data, deadline_monotonic, cursor)
     except Exception:
         block = None
     if not block:
@@ -230,7 +231,7 @@ def orientation_for_hook(
 def _orientation_for_hook(
     event_name: str,
     stdin_data: str,
-    *,
+    deadline_monotonic: float,
     cursor: bool,
 ) -> Optional[str]:
     from yoke_core.domain.json_helper import loads_text
@@ -276,7 +277,7 @@ def _orientation_for_hook(
         session_orientation_redelivery_events(cursor=cursor)
     ):
         return None
-    lost_earlier = claim_orientation_attempt(session_id)
+    lost_earlier = claim_orientation_attempt(session_id, deadline_monotonic)
     if lost_earlier is None:
         return None
     block = render_scoped_orientation(payload, Path(cwd))

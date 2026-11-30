@@ -18,6 +18,7 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
+from runtime.hook_deadline_test_support import fresh_deadline
 from yoke_contracts.hook_evaluator_protocol import (
     HOOK_OBSERVATION_BATCH_CAPABILITY,
     HookEvaluatorRequest,
@@ -108,6 +109,7 @@ def _tool_event(
     response, _target = server.evaluate(
         HookEvaluatorRequest(
             revision="unknown",
+            deadline_monotonic=fresh_deadline(),
             event_name=event_name,
             stdin=stdin,
             environment={},

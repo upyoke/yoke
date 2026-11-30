@@ -152,8 +152,12 @@ def test_age_stamp_and_request_round_trip():
     request = HookEvaluatorRequest(
         event_name="Stop", stdin="{}", dry_run=False, pid=1, ppid=1, cwd="/",
         environment={}, revision="r", client_started_monotonic=started,
+        deadline_monotonic=started + 10,
     )
     assert HookEvaluatorRequest.from_mapping(request.to_mapping()) == request
     legacy = request.to_mapping()
     legacy.pop("client_started_monotonic")
     assert HookEvaluatorRequest.from_mapping(legacy).client_started_monotonic is None
+    for invalid in (None, True, "10", float("nan"), float("inf")):
+        frame = {**request.to_mapping(), "deadline_monotonic": invalid}
+        assert HookEvaluatorRequest.from_mapping(frame).deadline_monotonic is None

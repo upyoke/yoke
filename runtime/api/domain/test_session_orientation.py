@@ -1,9 +1,8 @@
 """Client-side session orientation for a managed project's main session.
 The server skips the orientation policy over https because it cannot see
 the client machine, and the source-repo renderer is absent from a managed
-project. These regressions pin the client-side replacement: it orients each
-harness at startup exactly once, stays silent on other events, never raises,
-and carries the shared message-trust block.
+project. These regressions pin the client-side replacement: it orients each harness at
+startup exactly once, never raises, and carries the shared message-trust block.
 """
 
 from __future__ import annotations
@@ -14,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from runtime.hook_deadline_test_support import orient
 from yoke_contracts.project_contract.install_manifest import INSTALL_MANIFEST_REL
 from yoke_contracts.project_contract.installed_layer import (
     INSTALLED_LAYER_RECEIPT_REL,
@@ -61,13 +61,13 @@ def isolated_markers(tmp_path_factory, monkeypatch) -> None:
         SCRATCH_ROOT_ENV_KEY,
         str(tmp_path_factory.mktemp("markers")),
     )
-    delivery._composed_session.set(None)
+    delivery._request_claim.set(None)
     monkeypatch.setenv("CURSOR_INVOKED_AS", "cursor-agent")
     monkeypatch.setattr("yoke_harness.hooks.identity.detect_executor", lambda: "claude-code")
 
 
 def test_first_prompt_gets_oriented(project: Path) -> None:
-    out = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    out = orient("UserPromptSubmit", _payload(project))
 
     assert out is not None
     assert so.ORIENTATION_HEADING in out
@@ -78,9 +78,9 @@ def test_first_prompt_gets_oriented(project: Path) -> None:
 def test_only_the_first_prompt_of_a_session_is_oriented(project: Path) -> None:
     # Orientation is startup context, not a per-turn banner: repeating it
     # every prompt would crowd out the conversation it is meant to seed.
-    first = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    first = orient("UserPromptSubmit", _payload(project))
     so.confirm_orientation_delivery(first)
-    second = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    second = orient("UserPromptSubmit", _payload(project))
 
     assert first is not None
     assert second is None
@@ -88,13 +88,13 @@ def test_only_the_first_prompt_of_a_session_is_oriented(project: Path) -> None:
 
 def test_other_hook_events_are_not_oriented(project: Path) -> None:
     for event in ("PreToolUse", "PostToolUse", "SessionStart", "Stop"):
-        assert so.orientation_for_hook(event, _payload(project)) is None
+        assert orient(event, _payload(project)) is None
 
 
 def test_cursor_session_start_gets_shared_orientation_without_cwd(
     project: Path,
 ) -> None:
-    out = so.orientation_for_hook(
+    out = orient(
         "SessionStart",
         _cursor_payload(project),
         cursor=True,
@@ -112,24 +112,24 @@ def test_cursor_first_prompt_orients_the_picked_windows_project(project, monkeyp
     monkeypatch.setattr(so, "_git_line", lambda _root, args: "main" if args[0] == "branch" else "")
     payload = json.loads(_cursor_payload(project))
     payload["workspace_roots"] = ["/" + project.as_posix()]
-    assert so.orientation_for_hook("SessionStart", json.dumps(payload), cursor=True) is None
+    assert orient("SessionStart", json.dumps(payload), cursor=True) is None
     payload["hook_event_name"] = "beforeSubmitPrompt"
-    out = so.orientation_for_hook("UserPromptSubmit", json.dumps(payload), cursor=True)
+    out = orient("UserPromptSubmit", json.dumps(payload), cursor=True)
     assert out is not None
     assert f"Root: {project.resolve()}" in out
     assert "Current branch: main" in out
     so.confirm_orientation_delivery(out)
-    assert so.orientation_for_hook("UserPromptSubmit", json.dumps(payload), cursor=True) is None
+    assert orient("UserPromptSubmit", json.dumps(payload), cursor=True) is None
 
 
 def test_cursor_prompt_submit_stays_silent_after_session_start(project: Path) -> None:
     # A first prompt with no sessionStart orients (the IDE's new-window chat);
     # once sessionStart's block landed, the prompt hook adds nothing.
     so.confirm_orientation_delivery(
-        so.orientation_for_hook("SessionStart", _payload(project), cursor=True)
+        orient("SessionStart", _payload(project), cursor=True)
     )
     assert (
-        so.orientation_for_hook(
+        orient(
             "UserPromptSubmit",
             _payload(project),
             cursor=True,
@@ -160,7 +160,7 @@ def test_cursor_session_start_carries_every_shared_machine_advisory(
         lambda: "install advisory",
     )
 
-    out = so.orientation_for_hook(
+    out = orient(
         "SessionStart",
         _cursor_payload(project),
         cursor=True,
@@ -192,7 +192,7 @@ def test_orientation_shows_each_machine_advisory_once(
         lambda: "install advisory",
     )
 
-    out = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    out = orient("UserPromptSubmit", _payload(project))
 
     assert out is not None
     assert out.count("interpreter advisory") == 1
@@ -202,7 +202,7 @@ def test_orientation_shows_each_machine_advisory_once(
 def test_cursor_session_start_carries_the_startup_block(project: Path) -> None:
     (project / "AGENTS.md").write_text("# House rules\n", encoding="utf-8")
 
-    out = so.orientation_for_hook(
+    out = orient(
         "SessionStart",
         _cursor_payload(project),
         cursor=True,
@@ -215,7 +215,7 @@ def test_cursor_session_start_carries_the_startup_block(project: Path) -> None:
 @pytest.mark.usefixtures("isolated_project_markers")
 def test_cwd_outside_a_managed_project_gets_global_orientation(tmp_path: Path) -> None:
     # No .yoke dir: global orientation leads the session to a project folder.
-    out = so.orientation_for_hook("UserPromptSubmit", _payload(tmp_path))
+    out = orient("UserPromptSubmit", _payload(tmp_path))
     assert out is not None and "outside every Yoke project" in out
     assert "`yoke-global`" in out
 
@@ -227,7 +227,7 @@ def test_cwd_outside_a_managed_project_gets_global_orientation(tmp_path: Path) -
 def test_unusable_payloads_degrade_to_silence(stdin_data: str) -> None:
     # A hook must never break the agent that called it, so every unusable
     # payload returns None rather than raising.
-    assert so.orientation_for_hook("UserPromptSubmit", stdin_data) is None
+    assert orient("UserPromptSubmit", stdin_data) is None
 
 
 def test_orientation_survives_a_checkout_without_git(
@@ -235,7 +235,7 @@ def test_orientation_survives_a_checkout_without_git(
     monkeypatch,
 ) -> None:
     monkeypatch.setattr(so, "_git_line", lambda root, args: "")
-    out = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    out = orient("UserPromptSubmit", _payload(project))
 
     assert out is not None
     assert "Current branch:" not in out
@@ -249,7 +249,7 @@ def test_startup_block_is_delivered_with_installed_rules(
     # names where generated schema truth comes from.
     (project / "AGENTS.md").write_text("# House rules\n", encoding="utf-8")
 
-    out = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    out = orient("UserPromptSubmit", _payload(project))
 
     assert out is not None
     assert "Main-session startup block (main_agent)" in out
@@ -272,7 +272,7 @@ def test_orientation_warns_when_installed_teaching_is_behind(
         lambda: "0.1.1+launch.25",
     )
 
-    out = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    out = orient("UserPromptSubmit", _payload(project))
 
     assert out is not None
     assert "operating layer 0.1.1+launch.24 is behind" in out
@@ -293,7 +293,7 @@ def test_orientation_warns_for_install_predating_tracked_receipts(
         lambda: "0.1.1+launch.25",
     )
 
-    out = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    out = orient("UserPromptSubmit", _payload(project))
 
     assert out is not None
     assert "operating layer 0.1.1+launch.24 is behind" in out
@@ -322,7 +322,7 @@ def test_orientation_stays_silent_without_older_comparable_teaching(
         lambda: running_version,
     )
 
-    out = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    out = orient("UserPromptSubmit", _payload(project))
 
     assert out is not None
     assert "operating layer" not in out

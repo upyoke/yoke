@@ -131,7 +131,7 @@ def session(monkeypatch, tmp_path):
     monkeypatch.setenv("YOKE_SCRATCH_ROOT", str(tmp_path / "scratch"))
     monkeypatch.setenv("YOKE_EXECUTOR", "claude-code")
     monkeypatch.delenv("YOKE_HOOK_TOTAL_TIMEOUT_MS", raising=False)
-    delivery._composed_session.set(None)
+    delivery._request_claim.set(None)
 
     def payload(gate: Path | None = None) -> str:
         return json.dumps(

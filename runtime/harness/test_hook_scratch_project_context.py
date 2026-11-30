@@ -5,6 +5,7 @@ from threading import Barrier
 
 import pytest
 
+from runtime.hook_deadline_test_support import fresh_deadline
 from yoke_core.domain import project_scratch_dir as scratch
 from yoke_core.domain import session_orientation_delivery as orientation
 from yoke_core.hooks import codex_payload, helpers_markers
@@ -23,7 +24,7 @@ def test_all_lifecycle_marker_owners_use_bound_project(monkeypatch, tmp_path):
         helpers_markers.write_done_item_marker(42)
         assert helpers_markers.read_current_item_marker() == "42"
         assert helpers_markers.read_done_item_marker() == "42"
-        assert orientation.claim_orientation_attempt("session") is False
+        assert orientation.claim_orientation_attempt("session", fresh_deadline()) is False
         orientation.confirm_orientation_delivery("orientation body")
         assert orientation.orientation_delivered("session")
     assert not (tmp_path / "9").exists()

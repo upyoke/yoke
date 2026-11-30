@@ -12,7 +12,7 @@ from pathlib import Path
 from yoke_contracts import hook_resident_paths
 from yoke_cli.hook_resident_start import _start_resident
 from yoke_contracts.hook_resident_transport import connect_pipe, uses_named_pipe
-from yoke_contracts.hook_budget import TOTAL_TIMEOUT_ENV, hook_budget_ms
+from yoke_contracts.hook_budget import TOTAL_TIMEOUT_ENV, hook_deadline
 from yoke_contracts.execution_provenance import collect_execution_provenance
 from yoke_contracts.hook_evaluator_protocol import (
     HookClientWallReport,
@@ -56,18 +56,6 @@ class ResidentUnavailable(RuntimeError):
         super().__init__(f"{code}: {detail}")
 
 
-def _budget_deadline(
-    environment: dict[str, str], client_started_monotonic: float | None
-) -> float:
-    """When this hook process's budget ends, measured from its own start."""
-    started = (
-        time.monotonic()
-        if client_started_monotonic is None
-        else client_started_monotonic
-    )
-    return started + hook_budget_ms(environment) / 1000.0
-
-
 def _request(
     event_name: str,
     stdin_data: str,
@@ -75,6 +63,12 @@ def _request(
     client_timing_id: str,
     client_started_monotonic: float | None = None,
 ) -> HookEvaluatorRequest:
+    environment = dict(os.environ)
+    started = (
+        time.monotonic()
+        if client_started_monotonic is None
+        else client_started_monotonic
+    )
     return HookEvaluatorRequest(
         event_name=event_name,
         stdin=stdin_data,
@@ -82,10 +76,11 @@ def _request(
         pid=os.getpid(),
         ppid=os.getppid(),
         cwd=os.getcwd(),
-        environment=dict(os.environ),
+        environment=environment,
         revision=str(collect_execution_provenance().get("source_sha") or "unknown"),
         client_timing_id=client_timing_id,
         client_started_monotonic=client_started_monotonic,
+        deadline_monotonic=hook_deadline(environment, started),
     )
 
 
@@ -228,7 +223,7 @@ def evaluate_with_resident(
     request = _request(
         event_name, stdin_data, dry_run, client_timing_id, client_started_monotonic
     )
-    deadline = _budget_deadline(request.environment, client_started_monotonic)
+    deadline = request.deadline_monotonic
     started = time.monotonic()
     launched: subprocess.Popen | None = None
     start_attempted = False

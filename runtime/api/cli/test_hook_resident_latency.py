@@ -13,6 +13,7 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
+from runtime.hook_deadline_test_support import fresh_deadline
 from yoke_cli.transport import https
 from yoke_cli.transport.http_request_context import active_http_opener, use_http_opener
 from yoke_contracts import fleet_watcher_observation as fleet
@@ -167,7 +168,7 @@ def test_resident_activates_pool_for_ancillary_function_calls(tmp_path):
         return 0
     server.evaluate_inprocess = evaluate
     request = HookEvaluatorRequest(
-        revision="test", event_name="Stop", stdin="{}", environment={},
+        revision="test", deadline_monotonic=fresh_deadline(), event_name="Stop", stdin="{}", environment={},
         cwd=str(tmp_path), pid=1, ppid=1, dry_run=False,
     )
     result, _ = server.evaluate(request)

@@ -45,10 +45,16 @@ def hook_budget_ms(environment: Mapping[str, str]) -> int:
     return min(value, harness_budget_ceiling_ms())
 
 
+def hook_deadline(environment: Mapping[str, str], started_monotonic: float) -> float:
+    """The system-monotonic moment the hook process started then must answer by."""
+    return started_monotonic + hook_budget_ms(environment) / 1000.0
+
+
 __all__ = [
     "HARNESS_TIMEOUT_HEADROOM_MS",
     "TOTAL_TIMEOUT_DEFAULT_MS",
     "TOTAL_TIMEOUT_ENV",
     "harness_budget_ceiling_ms",
     "hook_budget_ms",
+    "hook_deadline",
 ]

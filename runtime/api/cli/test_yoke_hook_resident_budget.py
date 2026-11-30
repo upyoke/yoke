@@ -160,6 +160,7 @@ def test_a_cold_resident_listens_before_loading_and_answers_once_ready(
             cwd=str(paths.state_dir),
             environment={},
             revision="unknown",
+            deadline_monotonic=time.monotonic() + 10,
         )
         send_frame(peer, request.to_mapping())
         # Loading finishes after the caller queued; the queued call is answered.
@@ -266,3 +267,10 @@ def test_a_loading_resident_keeps_the_default_stop_signal(paths, monkeypatch) ->
     # A stop during the slow import ends the process instead of waiting it out.
     assert seen == [before]
     assert not paths.socket.exists()
+
+
+def test_the_request_carries_the_deadline_the_client_stops_at(monkeypatch) -> None:
+    monkeypatch.setenv("YOKE_HOOK_TOTAL_TIMEOUT_MS", "4000")
+    request = client._request("UserPromptSubmit", "{}", False, "", 100.0)
+    assert request.deadline_monotonic == 104.0
+    assert HookEvaluatorRequest.from_mapping(request.to_mapping()) == request

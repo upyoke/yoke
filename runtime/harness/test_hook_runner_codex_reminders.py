@@ -9,6 +9,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from runtime.hook_deadline_test_support import fresh_deadline, orient
 from yoke_cli.commands.adapters import hook_inprocess as client
 from yoke_contracts.hook_inline_context import INLINE_CONTEXT_BYTES
 from yoke_contracts.session_model_facts import SessionModelFacts
@@ -35,7 +36,7 @@ def lifecycle(monkeypatch, tmp_path, capsys):
     (root / ".yoke").mkdir(parents=True)
     monkeypatch.setenv("YOKE_SCRATCH_ROOT", str(tmp_path / "scratch"))
     monkeypatch.setenv("YOKE_EXECUTOR", "codex")
-    delivery._composed_session.set(None)
+    delivery._request_claim.set(None)
     monkeypatch.setattr("yoke_harness.hooks.identity.detect_executor", lambda: "codex")
     monkeypatch.setattr(local_entry, "detect_executor", lambda: "codex")
     monkeypatch.setattr(client, "_touch_detached_resume", lambda: None)
@@ -120,7 +121,8 @@ def lifecycle(monkeypatch, tmp_path, capsys):
     def invoke(event, **extra):
         payload = {"session_id": "session", "cwd": str(state.root), "transcript_path": str(transcript), **extra}
         rc = client.evaluate_inprocess(
-            event, json.dumps(payload), dry_run=False, cursor_invocation=False
+            event, json.dumps(payload), dry_run=False, cursor_invocation=False,
+            deadline_monotonic=fresh_deadline(),
         )
         assert rc == 0
         captured = capsys.readouterr()
@@ -228,7 +230,7 @@ def test_invalid_or_denied_emission_never_confirms(
 ):
     from yoke_harness.hooks.decision_render import render_context_stdout
 
-    body = orientation.orientation_for_hook(
+    body = orient(
         "UserPromptSubmit",
         json.dumps({"session_id": "session", "cwd": str(lifecycle.root)}),
     )

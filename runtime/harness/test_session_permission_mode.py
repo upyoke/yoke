@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from runtime.hook_deadline_test_support import fresh_deadline
 from yoke_harness.hooks import session_permission_mode as modes
 
 SESSION = "11111111-1111-4111-8111-111111111111"
@@ -135,7 +136,8 @@ def test_every_hook_route_records_mode_before_evaluation(monkeypatch, route):
     )
     assert (
         hook_inprocess.evaluate_inprocess(
-            "PreToolUse", payload, dry_run=False, cursor_invocation=False
+            "PreToolUse", payload, dry_run=False, cursor_invocation=False,
+            deadline_monotonic=fresh_deadline(),
         )
         == 0
     )
