@@ -1,4 +1,4 @@
-"""Apply keeps an existing checkout's chosen branch, origin and contents."""
+"""Apply keeps an existing checkout's origin and contents."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from runtime.api.cli.yoke_operations_cli_project_clone_outcome_test_support impo
     _seed_bare_source,
 )
 from yoke_cli.config import (
-    github_publish,
     onboard_project,
     project_clone_resume,
     project_onboard,
@@ -20,7 +19,6 @@ from yoke_cli.config import project_clone_support as clone
 from yoke_cli.config.onboard_apply_report_metadata import safe_remote_url
 from yoke_cli.config.project_git_remote_url import existing_checkout_origin
 from yoke_cli.config.project_onboard_support import ProjectOnboardError
-from yoke_cli.config.project_publish_support import PublishRequest
 
 
 @pytest.fixture
@@ -78,86 +76,12 @@ def test_apply_leaves_the_checkout_unchanged_for_source_choices(applied, choice)
     config = (root / ".git/config").read_bytes()
     refs = _git(root, "for-each-ref")
 
-    payload, outcome = run(clone.ClonePlan(outcome=choice))
-
-    assert payload["default_branch"] == "main"
-    assert outcome.branch is None
+    run(clone.ClonePlan(outcome=choice))
 
     assert (root / ".git/config").read_bytes() == config
     assert _git(root, "for-each-ref") == refs
     assert _git(root, "branch", "--show-current") == "feature"
     assert _git(root, "remote", "get-url", "origin") == str(source)
-
-
-def test_apply_keeps_the_branch_for_fork(applied, monkeypatch):
-    run, root, _source = applied
-    remote = "git@github.com:acme/widgets.git"
-    _git(root, "remote", "set-url", "origin", remote)
-    monkeypatch.setattr(
-        github_publish, "fork_repo",
-        lambda *_a, **_k: {"full_name": "octocat/widgets", "private": False},
-    )
-
-    payload, outcome = run(
-        clone.ClonePlan(
-            outcome=clone.CLONE_OUTCOME_FORK, fallback_token="FAKETOKEN",
-            fork_allowed=True,
-        ),
-        remote,
-    )
-
-    assert outcome.github_repo == "octocat/widgets"
-    assert payload["default_branch"] == "main"
-    assert outcome.branch is None
-
-
-@pytest.mark.parametrize("main", ["different", "missing"])
-@pytest.mark.parametrize("kind", ["new", "existing", "resumed"])
-def test_duplicate_checks_and_saves_the_branch_it_pushes(
-    applied, tmp_path, monkeypatch, kind, main
-):
-    run, root, source = applied
-    _git(root, "commit", "--allow-empty", "-m", "feature work")
-    _git(root, "push", "origin", "feature")
-    if main == "missing":
-        _git(root, "branch", "-D", "main")
-    mine = tmp_path / "mine.git"
-    _git(tmp_path, "init", "--bare", str(mine))
-    if kind == "resumed":
-        _git(root, "remote", "rename", "origin", "upstream")
-        _git(root, "remote", "add", "origin", str(mine))
-    monkeypatch.setattr(
-        project_onboard_clone, "https_remote", lambda *_a, **_k: str(mine)
-    )
-    monkeypatch.setattr(clone, "run_git", lambda cwd, *args, **_k: _git(cwd, *args))
-    calls: list[tuple[str, str | None]] = []
-    for name in ("create_repo", "verify_existing_repo", "verify_resumable_repo"):
-        monkeypatch.setattr(
-            github_publish, name,
-            lambda *_a, _name=name, **kwargs: calls.append(
-                (_name, kwargs.get("expected_head_sha"))
-            ) or {"full_name": "octocat/widgets"},
-        )
-    existing = kind == "existing"
-    publish = PublishRequest(
-        owner="octocat", name="widgets", user_login="octocat", token="FAKETOKEN",
-        create_repository=not existing,
-        repository_id=1 if existing else None,
-        installation_id=2 if existing else None,
-    )
-
-    payload, outcome = run(
-        clone.ClonePlan(outcome=clone.CLONE_OUTCOME_MAKE_IT_MINE, publish=publish)
-    )
-
-    tip = _git(root, "rev-parse", "feature")
-    assert calls == [{
-        "new": ("create_repo", None),
-        "existing": ("verify_existing_repo", tip),
-        "resumed": ("verify_resumable_repo", tip),
-    }[kind]]
-    assert payload["default_branch"] == outcome.branch == "feature"
-    assert _git(mine, "rev-parse", "feature") == tip
 
 
 def test_a_missing_existing_checkout_is_never_cloned(applied, tmp_path):

@@ -79,7 +79,7 @@ def prompt(
         title="Project details.",
         subtitle="Enter advances fields; Enter on the last field validates the form.",
         detail_lines=(
-            (f"Default branch: {branch_from_source}",)
+            (f"Default branch: {branch_from_source} (from source repository)",)
             if branch_from_source
             else ()
         ),

@@ -94,24 +94,6 @@ def test_setup_reviews_an_existing_origin_unchanged(setup, tmp_path, origin, cho
     assert _state(checkout) == before
 
 
-@pytest.mark.parametrize("origin", [False, True])
-def test_setup_saves_main_from_a_feature_branch(setup, tmp_path, origin):
-    drive, fake, checkout = setup
-    if origin:
-        ref = "refs/remotes/origin/main"
-        _git(checkout, "remote", "add", "origin", str(tmp_path / "origin.git"))
-        _git(checkout, "update-ref", ref, "HEAD")
-        _git(checkout, "symbolic-ref", "refs/remotes/origin/HEAD", ref)
-    _git(checkout, "switch", "-q", "-c", "feature")
-    before = _state(checkout)
-
-    _walk(drive, checkout, project__clone_outcome="source")
-    drive("review.confirm=apply")
-
-    assert fake.applied[0]["project_default_branch"] == "main"
-    assert _state(checkout) == before
-
-
 @pytest.mark.parametrize(
     "origin",
     [

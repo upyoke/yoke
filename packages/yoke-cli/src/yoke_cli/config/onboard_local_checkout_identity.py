@@ -9,12 +9,11 @@ from yoke_cli.config import existing_project_lookup
 from yoke_cli.config import onboard_wizard_github_state as github_state
 from yoke_cli.config import project_clone_resume
 from yoke_cli.config import project_git_transport
-from yoke_cli.config import project_local_git
 from yoke_cli.config.project_publish_support import is_git_repo
 
 
 def inspect(result: Any, value: str) -> tuple[str | None, str | None]:
-    """Record default branch/GitHub repo and return raw remote + web origin."""
+    """Record current branch/GitHub repo and return raw remote + web origin."""
 
     checkout = Path(value).expanduser()
     inside_git_checkout = is_git_repo(checkout)
@@ -26,8 +25,8 @@ def inspect(result: Any, value: str) -> tuple[str | None, str | None]:
         raise RuntimeError(
             "Select the exact Git worktree root, not a nested folder inside it."
         )
-    branch = project_local_git.default_branch(
-        checkout, project_git_transport.git_current_branch(checkout),
+    branch = project_git_transport.git_current_branch(
+        checkout
     ) if exact_git_root else None
     remote = project_clone_resume.remote_url(
         checkout, "origin",

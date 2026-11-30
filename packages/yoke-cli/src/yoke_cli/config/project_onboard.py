@@ -227,7 +227,6 @@ def import_project(
             default_branch=default_branch,
             plan=plan,
             clone_reused=clone_reused,
-            existing_checkout=existing_checkout,
         )
     from yoke_cli.config.onboard_install_receipts import record_destination
 
