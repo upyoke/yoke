@@ -133,7 +133,7 @@ GUARD_CATALOG: Tuple[GuardSpec, ...] = (
         "lint_subagent_background",
         f"{_MODULE_PREFIX}lint_subagent_background",
         False,
-        "Refuse background/Monitor backgrounding tools in subagent context.",
+        "Refuse background tools in subagents and ScheduleWakeup in headless relay sessions.",
         check_id="subagent_background",
     ),
     GuardSpec(

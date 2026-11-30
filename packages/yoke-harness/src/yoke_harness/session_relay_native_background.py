@@ -16,6 +16,11 @@ wrapper that started it. A shell with nothing under it is named by itself.
 A name carries only the program and its leading plain words, never options
 or credential-shaped arguments.
 
+Custody names the process the relay started. For a Claude or Cursor native
+that is the supervisor, whose child is the native, so the search starts one
+level lower. Codex custody and an interactive holder name the native itself.
+The process's own command line says which one it is.
+
 Whether those children are background commands or the current tool call is
 not decided here: only the control plane's turn posture says if the turn
 has ended. This module only lists the children.
@@ -32,6 +37,7 @@ from typing import Any, Iterable
 from yoke_contracts import platform_process
 from yoke_contracts.platform_process import ProcessInfo
 from yoke_contracts.self_host_bootstrap_output import redact_api_tokens
+from yoke_harness import session_relay_native_supervisor
 
 SHELL_BASENAMES = frozenset(
     {"sh", "bash", "zsh", "dash", "fish", "ksh", "pwsh", "powershell", "cmd"}
@@ -93,10 +99,32 @@ def _named_under(
     return current
 
 
+def _is_supervisor(entry: ProcessInfo) -> bool:
+    return entry.cmdline[1:3] == ("-m", session_relay_native_supervisor.__name__)
+
+
+def _under_native(
+    pid: int, supervisors: set[int], by_parent: dict[int, list[ProcessInfo]]
+) -> list[ProcessInfo]:
+    """The native's own children, looking through any supervisor above it.
+
+    A Windows virtual environment starts Python through a launcher with the
+    same arguments, so one supervisor can sit directly under another.
+    """
+    below = by_parent.get(pid, [])
+    if pid not in supervisors:
+        return below
+    return [
+        entry
+        for child in below
+        for entry in _under_native(child.pid, supervisors, by_parent)
+    ]
+
+
 def background_children(
     pid: int, processes: Iterable[ProcessInfo] | None = None
 ) -> tuple[BackgroundChild, ...]:
-    """Name the shell commands running under native ``pid``, oldest pid first.
+    """Name the shell commands under custody ``pid``'s native, lowest pid first.
 
     An unreadable process table names nothing. That is reported as no
     children rather than raised, because custody still holds the wake on
@@ -113,7 +141,9 @@ def background_children(
     for entry in table:
         by_parent[entry.ppid].append(entry)
     found: list[BackgroundChild] = []
-    for child in sorted(by_parent.get(pid, ()), key=lambda e: e.pid):
+    supervisors = {entry.pid for entry in table if _is_supervisor(entry)}
+    below = _under_native(pid, supervisors, by_parent)
+    for child in sorted(below, key=lambda e: e.pid):
         if not _is_shell(child):
             continue
         named = _named_under(child, by_parent)

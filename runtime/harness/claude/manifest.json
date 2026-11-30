@@ -179,7 +179,7 @@
     "timer_wake": "supported",
     "timer_wake_mechanism": "ScheduleWakeup",
     "verified_on_surface": "claude-cli",
-    "evidence": "Monitor and ScheduleWakeup are first-class model-facing tools. Every stdout line a Monitor filter matches resumes the turn, which is what the main-session long-command rule is built on. A Monitor ends at its timeout_ms deadline (default 5 minutes, capped at 30 interactive or 10 in text-prompt headless runs) with one expiry notice and its watcher killed; re-arming the same tail then continues the watch. Ending the current turn closes the Monitor reader; see docs/archive/decisions/monitor-wake-resumes-current-turn.md.",
+    "evidence": "Monitor and ScheduleWakeup are first-class model-facing tools. Every stdout line a Monitor filter matches resumes the turn, which is what the main-session long-command rule is built on. A Monitor ends at its timeout_ms deadline (default 5 minutes, capped at 30 interactive or 10 in text-prompt headless runs) with one expiry notice and its watcher killed; re-arming the same tail then continues the watch. A pending ScheduleWakeup keeps a headless process alive, so Yoke refuses it in relay-launched sessions; use `yoke sessions wake schedule`. Ending the current turn closes the Monitor reader; see docs/archive/decisions/monitor-wake-resumes-current-turn.md.",
     "idle_wake_subscription_limits_seconds": {
       "interactive": 1800,
       "headless": 600

@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
+from yoke_contracts.hook_runner.client_facts import HEADLESS_LAUNCH_KEY, client_fact
 from yoke_core.domain import lint_subagent_background as lint
 from yoke_core.hooks.guard_denial_record import guard_audit_outcome
 from yoke_core.hooks.types import HookContext, Outcome
@@ -83,6 +84,56 @@ class TestMainSessionFailsOpen(unittest.TestCase):
         with patch.dict(os.environ, _STRAY_ENV):
             verdict = lint.evaluate_payload(_payload("Monitor"))
         self.assertIsNone(verdict)
+
+
+class TestHeadlessTimer(unittest.TestCase):
+    def _headless(self, tool_name, *, headless=True, **kwargs):
+        return {
+            **_payload(tool_name, **kwargs),
+            **client_fact(HEADLESS_LAUNCH_KEY, headless),
+        }
+
+    def test_schedule_wakeup_is_denied_with_the_yoke_redirect(self):
+        decision = lint.evaluate(_context(self._headless("ScheduleWakeup")))
+        self.assertIs(decision.outcome, Outcome.DENY)
+        self.assertTrue(decision.block)
+        self.assertIn("yoke sessions wake schedule --at", decision.message)
+        self.assertIn("relay-launched headless session", decision.message)
+        self.assertNotIn("subagent turn", decision.message)
+
+    def test_interactive_session_keeps_schedule_wakeup(self):
+        for payload in (
+            _payload("ScheduleWakeup"),
+            self._headless("ScheduleWakeup", headless=False),
+        ):
+            self.assertIsNone(lint.evaluate_payload(payload))
+
+    def test_headless_session_keeps_its_other_background_tools(self):
+        for payload in (
+            self._headless("Monitor"),
+            self._headless("TaskOutput"),
+            self._headless("Bash", command="make", run_in_background=True),
+        ):
+            self.assertIsNone(lint.evaluate_payload(payload))
+
+    def test_stop_arms_no_timer_and_is_allowed(self):
+        payload = self._headless("ScheduleWakeup")
+        payload["tool_input"]["stop"] = True
+        self.assertIsNone(lint.evaluate_payload(payload))
+
+    def test_suppression_token_does_not_unblock(self):
+        _reason, _tool, outcome = lint.evaluate_payload(
+            self._headless("ScheduleWakeup", reason=lint.SUPPRESSION_TOKEN)
+        )
+        self.assertEqual(outcome, "suppression_attempted")
+
+    def test_headless_subagent_gets_the_subagent_reason(self):
+        _subagent(self)
+        reason, _tool, _outcome = lint.evaluate_payload(
+            self._headless("ScheduleWakeup")
+        )
+        self.assertIn("subagent turn", reason)
+        self.assertNotIn("yoke sessions wake schedule", reason)
 
 
 class TestSubagentContextDenies(unittest.TestCase):

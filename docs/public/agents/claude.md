@@ -72,6 +72,10 @@ you are unsure which you are, follow the subagent steps.
 - Never wait in a shell loop that sleeps around `gh` or a Yoke read; the
   polling lint refuses it. To wait for messages or a state change, run
   `yoke sessions touch --mode parked --reason <why>` and end the turn.
+- In a relay-launched session, `ScheduleWakeup` is refused because its timer
+  keeps the process alive and holds your messages. Use
+  `yoke sessions wake schedule --at INSTANT --reason TEXT`, then park and end
+  the turn.
 - To keep a claim through a stop, arm the Monitor first, then run
   `yoke sessions touch --mode parked --reason claim` as the turn's last action.
 - A subagent runs foreground Bash through to the end. It never uses background

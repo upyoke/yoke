@@ -175,14 +175,20 @@ def test_an_ended_turn_names_the_background_child_holding_it(fleet):
 
 
 def test_an_ended_turn_without_named_children_still_says_so(fleet):
-    """A relay that predates the child fields names none, and says that."""
+    """No child was found, so the line names none and no task to end."""
     _posture(fleet, "waiting", "2026-08-26T08:01:00Z")
     from yoke_core.domain.steering_fleet_report_render_undelivered import (
         undelivered_line,
     )
 
     line = undelivered_line(_held(fleet, evidence={"running_native_pid": 4001})[0])
-    assert "turn ended at 2026-08-26T08:01:00.000000Z; process held by background task(s)" in line
+    assert (
+        "turn ended at 2026-08-26T08:01:00.000000Z; "
+        "process outlived its turn with no background child" in line
+    )
+    assert "background task" not in line
+    assert "ending" not in line
+    assert f"yoke sessions terminate {ANSWERER}" in line
 
 
 @pytest.mark.parametrize(

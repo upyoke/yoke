@@ -100,7 +100,7 @@ CHECK_OUTPUT_TITLES = {
     "lint_watcher_module_form": "Use the current watcher command",
     "lint_headless_watcher_timeout": "Set the required watcher timeout",
     "lint_if_status_capture": "Capture the failed command’s actual exit status",
-    "lint_subagent_background": "Subagents must finish within their own turn",
+    "lint_subagent_background": "Do not leave work or a timer holding an ended turn",
     "lint_subagent_fleet_messaging": "Leave fleet message changes to the parent agent",
     "lint_session_cwd": "Use the folder authorized for this session",
     "lint_lane_main_write": "Write implementation files in your claimed worktree",
