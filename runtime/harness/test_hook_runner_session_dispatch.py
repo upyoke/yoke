@@ -189,35 +189,6 @@ class TestEndSessionCommand(unittest.TestCase):
         refresh.assert_not_called()
         cleanup.assert_not_called()
 
-    def test_session_start_syncs_the_main_checkout(self) -> None:
-        from yoke_core.hooks import session_dispatch
-        from yoke_core.hooks.types import HookContext
-
-        ctx = HookContext(
-            event_name="SessionStart",
-            executor_family="claude",
-            executor_surface="claude",
-            payload={"session_id": "sess-start"},
-        )
-        with (
-            mock.patch(
-                "yoke_core.hooks.session_dispatch._root_and_db",
-                return_value=("/Users/x/yoke", "/Users/x/yoke/data/yoke.db"),
-            ),
-            mock.patch(
-                "yoke_core.hooks.session_dispatch._is_yoke_target",
-                return_value=True,
-            ),
-            mock.patch(
-                "yoke_harness.hooks.session_lifecycle.sync_session_main_checkout",
-            ) as sync,
-            mock.patch(
-                "yoke_core.hooks.session_dispatch._run_claude_session_start",
-            ),
-        ):
-            session_dispatch.evaluate(ctx)
-        sync.assert_called_once_with("/Users/x/yoke")
-
 
 if __name__ == "__main__":
     unittest.main()

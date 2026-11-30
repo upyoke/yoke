@@ -229,10 +229,6 @@ def evaluate(context: HookContext) -> HookDecision:
                 else ""
             )
         if context.event_name == "SessionStart":
-            from yoke_contracts.runtime_ports.hook_session_lifecycle import get_hook_session_lifecycle
-            sync_session_main_checkout = get_hook_session_lifecycle().sync_session_main_checkout
-
-            sync_session_main_checkout(root)
             if context.executor_family == "codex":
                 stdout = _run_codex_session_start(context, root)
             elif context.executor_family == "cursor":
