@@ -115,6 +115,9 @@ def test_existing_origin_is_kept_for_apply_and_resume(origin):
         "ssh://git:hunter2@gitlab.com/acme/widgets.git",
         "git:hunter2@gitlab.com:acme/widgets.git",
         "git@gitlab.com:acme/widgets.git\nnext",
+        "~u:x/hunter2@h:a/w.git",
+        ".u:x/hunter2@h:a/w.git",
+        "ssh://u:12/hunter2@h/a/w.git",
     ],
 )
 def test_unsafe_existing_origins_stay_refused(origin):

@@ -68,9 +68,9 @@ def _is_ssh_or_local_path(raw: str) -> bool:
             and bool(parsed.hostname and parsed.path.strip("/"))
             and parsed.password is None
             and ":" not in urllib.parse.unquote(parsed.username or "")
-            and not (parsed.query or parsed.fragment)
+            and not (parsed.query or parsed.fragment or "@" in parsed.path)
         )
-    if re.match(r"(?:[A-Za-z]:)?[/\\.~]", raw) or ":" not in raw:
+    if re.match(r"[A-Za-z]:[/\\]|[^:/\\]*[/\\]", raw) or ":" not in raw:
         return True  # a POSIX, relative, Windows drive or UNC path
     # SCP-style SSH. A second ":" is a transport helper, and a later "@" can
     # hide a password.
