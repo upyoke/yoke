@@ -24,6 +24,8 @@ from yoke_contracts.install_binding import source_checkout_root
 
 #: The rules file, relative to the install-bundle tree root.
 RULES_RELATIVE_PATH = "docs/public/agents/rules.md"
+#: How every pointer line starts; it also marks an agent as Yoke's.
+RULES_POINTER_PREFIX = "Yoke rules: read `"
 #: The packaged tree a built yoke-core wheel carries.
 PACKAGED_TREE_PACKAGE = "yoke_core.install_bundle_tree"
 #: Overrides the tree root, as the install bundle does.
@@ -78,7 +80,7 @@ def shipped_rules_path() -> Optional[Path]:
 def rules_pointer_line(path: Path) -> str:
     """The one orientation line that points a session at the rules."""
     return (
-        f"Yoke rules: read `{path}` before project work; it holds the judgment "
+        f"{RULES_POINTER_PREFIX}{path}` before project work; it holds the judgment "
         "rules no command can check. Give every child agent this path."
     )
 
@@ -100,6 +102,7 @@ __all__ = [
     "CLAUDE_PERSONAL_RULES_FILE",
     "CURSOR_SANDBOX_READ_CHANNEL",
     "ORIENTATION_CHANNEL",
+    "RULES_POINTER_PREFIX",
     "RULES_RELATIVE_PATH",
     "claude_personal_rules_text",
     "rules_pointer_line",

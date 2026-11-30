@@ -60,7 +60,7 @@ def summary_lines(fragment: Any) -> tuple[str, ...]:
         return ()
     return (
         f"The yoke skill and named agents were not fully installed: {fragment.get('reason')}",
-        *(str(line) for line in fragment.get("lines") or () if "Yoke did not" in str(line)),
+        *(str(line) for line in fragment.get("refused") or ()),
         str(fragment.get("recovery")),
     )
 

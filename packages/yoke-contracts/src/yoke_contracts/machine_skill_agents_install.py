@@ -18,9 +18,11 @@ needs no Yoke files for ``/yoke`` or a named agent to work.
 Every folder and file Yoke writes is recorded in the harness settings ledger
 (skill folders as ``created_dir``, agent files as ``created_file``, folders it
 had to create as ``created_parent_dir``), so ``yoke uninstall`` removes them.
-A path already present that Yoke did not record is never overwritten: the
-result names ``skill_agents_path_not_owned``, the path and the recovery. An
-agent an earlier release installed and this one no longer ships is removed.
+A path is Yoke's only while it is recorded and still holds Yoke's content
+(:mod:`yoke_contracts.skill_agents_ownership`). Anything else is never
+overwritten: the result names ``skill_agents_path_not_owned``, the path and
+the recovery. An agent this release no longer ships is removed, unless a
+person replaced it; their file stays and its record is dropped.
 A harness whose home is absent is skipped; its home is never created.
 """
 
@@ -52,7 +54,8 @@ from yoke_contracts.harness_personal_agents import (
     HarnessPersonalAgents,
     personal_agents_for_harness,
 )
-from yoke_contracts.platform_links import is_link, remove_link
+from yoke_contracts.platform_links import is_link
+from yoke_contracts.skill_agents_ownership import replaced_by_user
 
 NOT_OWNED = "skill_agents_path_not_owned"
 NOT_SHIPPED = "skill_agents_not_shipped"
@@ -78,19 +81,29 @@ class SkillAgentsResult:
     lines: List[str] = field(default_factory=list)
     reason: str = ""
     recovery: str = ""
+    refused: List[str] = field(default_factory=list)
 
     @property
     def warning(self) -> str:
         if not self.reason:
             return ""
-        return f"yoke skill and named agents not fully installed: {self.reason}: {self.recovery}"
+        return (
+            f"yoke skill and named agents not fully installed: {self.reason}: "
+            f"{'; '.join(self.refused)}; {self.recovery}"
+        )
 
     def to_json(self) -> dict:
-        return {"lines": self.lines, "reason": self.reason, "recovery": self.recovery}
+        return {
+            "lines": self.lines,
+            "reason": self.reason,
+            "recovery": self.recovery,
+            "refused": self.refused,
+        }
 
     def refuse(self, reason: str, recovery: str, line: str) -> None:
         self.reason = self.reason or reason
         self.recovery = self.recovery or recovery
+        self.refused.append(line)
         self.lines.append(line)
 
 
@@ -205,12 +218,12 @@ def _record(result: SkillAgentsResult, entries: List[dict]) -> None:
 def _install_skill(folder: Path, files: Mapping[str, bytes], owned: List[dict], result: SkillAgentsResult) -> None:
     if _tree_matches(folder, files):
         return
-    if os.path.lexists(folder) and ledger.created_dir_entry(folder) not in owned:
-        result.refuse(NOT_OWNED, RECOVERY_NOT_OWNED, f"{folder} exists and Yoke did not create it; the yoke skill is not installed there")
+    if os.path.lexists(folder) and (
+        ledger.created_dir_entry(folder) not in owned or replaced_by_user(folder)
+    ):
+        result.refuse(NOT_OWNED, RECOVERY_NOT_OWNED, f"{folder} is not Yoke's; the yoke skill is not installed there")
         return
-    if is_link(folder):
-        remove_link(folder)
-    elif folder.is_dir():
+    if folder.is_dir():
         shutil.rmtree(folder)
     parents = _missing_parents(folder)
     for rel, data in files.items():
@@ -229,8 +242,10 @@ def _install_agents(harness_id: str, files: Mapping[str, str], owned: List[dict]
         target = folder / name
         if _file_matches(target, text):
             continue
-        if os.path.lexists(target) and ledger.created_file_entry(target) not in owned:
-            result.refuse(NOT_OWNED, RECOVERY_NOT_OWNED, f"{target} exists and Yoke did not write it; that named agent is not installed")
+        if os.path.lexists(target) and (
+            ledger.created_file_entry(target) not in owned or replaced_by_user(target)
+        ):
+            result.refuse(NOT_OWNED, RECOVERY_NOT_OWNED, f"{target} is not Yoke's; that named agent is not installed")
             continue
         folder.mkdir(parents=True, exist_ok=True)
         atomic_replace_bytes(target, text.encode("utf-8"))
@@ -254,9 +269,13 @@ def _remove_retired(harness_id: str, folder: Path, files: Mapping[str, str], res
             and Path(str(e.get("file"))).name not in files
         ]
         for entry in retired:
-            Path(entry["file"]).unlink(missing_ok=True)
+            target = Path(entry["file"])
             entries.remove(entry)
-            result.lines.append(f"{harness_id}: removed retired agent {entry['file']}")
+            if replaced_by_user(target):
+                result.lines.append(f"{harness_id}: kept {target}: it no longer holds what Yoke installed")
+                continue
+            target.unlink(missing_ok=True)
+            result.lines.append(f"{harness_id}: removed retired agent {target}")
 
 
 def ensure_skill_and_agents(
