@@ -12,7 +12,7 @@ capture the native's own words go to, and this module turns it into the
 terminal report the attempt has been waiting for. It is harness-agnostic on
 purpose: the supervisor that wrote the capture is the same one on every
 harness. Custody is shared by every relay on the machine, so each relay
-settles only resumes no sibling relay started.
+leaves a resume that a sibling started or whose owner it cannot check.
 """
 
 from __future__ import annotations
@@ -39,8 +39,8 @@ from yoke_harness.session_relay_native_diagnostics import (
     read_native_capture,
 )
 from yoke_harness.session_relay_record_ownership import (
-    SiblingOwned,
-    sibling_ownership,
+    HeldBack,
+    records_held_back,
 )
 from yoke_harness.session_relay_report_delivery import deliver_terminal_report
 from yoke_harness.session_relay_report_retry import is_permanent_report_rejection
@@ -134,7 +134,7 @@ def _finished(record: SupervisedResume) -> FinishedNativeResume | None:
 def supervised_resumes(
     state_dir: Path | None = None,
     *,
-    skip: SiblingOwned = lambda _record: False,
+    skip: HeldBack = lambda _record: False,
 ) -> tuple[SupervisedResume, ...]:
     """Project the machine's records onto the resumes ``skip`` does not refuse."""
     resumes: list[SupervisedResume] = []
@@ -172,7 +172,7 @@ def supervised_resumes(
 def finished_native_resumes(
     *,
     state_dir: Path | None = None,
-    skip: SiblingOwned = lambda _record: False,
+    skip: HeldBack = lambda _record: False,
 ) -> tuple[FinishedNativeResume, ...]:
     """Return every resume ``skip`` allows whose process has finished running."""
     finished = (_finished(record) for record in supervised_resumes(state_dir, skip=skip))
@@ -193,11 +193,12 @@ def settle_finished_native_resumes(
 
     Hooks and containment share the machine cache, while captures and failed
     report retries live under the selected relay instance's state directory.
-    A sibling relay's resume is left for that relay, whose server leased it.
+    A resume that a sibling started, or whose owner cannot be checked, is left
+    alone: only the server that leased it can settle it.
     """
     settled: list[str] = []
     for finished in finished_native_resumes(
-        state_dir=custody_state_dir, skip=sibling_ownership(state_dir)
+        state_dir=custody_state_dir, skip=records_held_back(state_dir)
     ):
         report = deliver_terminal_report(
             dispatcher,

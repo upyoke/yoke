@@ -7,10 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from yoke_contracts.machine_config.relay_instance import RelayInstanceError
-from yoke_harness import session_relay_record_ownership
 from yoke_harness.session_relay_native_diagnostics import NATIVE_DIAGNOSTIC_DIR_NAME
-from yoke_harness.session_relay_record_ownership import sibling_ownership
+from yoke_harness.session_relay_record_ownership import records_held_back
 
 
 pytestmark = pytest.mark.windows
@@ -33,7 +31,7 @@ def _capture(state: Path) -> Path:
 
 
 def _owned(state_dir: Path, capture: object) -> bool:
-    return sibling_ownership(state_dir)({"capture_path": capture})
+    return records_held_back(state_dir)({"capture_path": capture})
 
 
 def test_the_capture_folder_names_the_owner(instances) -> None:
@@ -66,7 +64,7 @@ def test_a_path_that_names_no_relay_is_not_a_siblings(instances) -> None:
         str(_capture(sibling / ".." / OWN)),
     ):
         assert not _owned(instances / OWN, capture), capture
-    assert not sibling_ownership(instances / OWN)({})
+    assert not records_held_back(instances / OWN)({})
 
 
 def test_a_relay_outside_the_instance_root_has_no_siblings(instances, tmp_path) -> None:
@@ -112,13 +110,14 @@ def test_windows_short_names_do_not_change_the_owner(instances) -> None:
             assert _owned(state, str(_capture(folder))) is foreign
 
 
-def test_an_unknown_own_folder_fails_instead_of_claiming(instances, monkeypatch) -> None:
-    def unresolved() -> Path:
-        raise RelayInstanceError("no connection selected")
+def test_a_folder_comparison_error_is_not_taken_as_proof(instances, monkeypatch) -> None:
+    elsewhere = instances.parent.parent / "other home" / "relay-instances" / SIBLING
+    (elsewhere / NATIVE_DIAGNOSTIC_DIR_NAME).mkdir(parents=True)
 
-    monkeypatch.setattr(session_relay_record_ownership, "relay_state_dir", unresolved)
-    check = sibling_ownership(None)
-    with pytest.raises(RelayInstanceError, match="no connection selected"):
-        check({"capture_path": str(_capture(instances / SIBLING))})
-    # A path that names no relay never needs this relay's own folder.
-    assert not check({"capture_path": str(instances / CAPTURE)})
+    def denied(*_paths):
+        raise PermissionError("injected: folder unreadable")
+
+    monkeypatch.setattr(os.path, "samefile", denied)
+    assert _owned(instances / OWN, str(_capture(elsewhere)))
+    # An identical path needs no comparison, so this relay's own record is kept its own.
+    assert not _owned(instances / OWN, str(_capture(instances / OWN)))

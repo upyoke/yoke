@@ -14,8 +14,9 @@ custody check reads it); captures from ``diagnostic_state_dir``. One pass
 reads one process-table snapshot: a ``ps`` per record held the relay's next
 claim behind a minute-long scan. Records are pruned once custody is gone and
 the control plane accounts for them; reports carry launch id and last line.
-Relays share these records: a session with any record a sibling relay owns
-is that relay's to report, but still counts in the running-process checks.
+Relays share these records: one whose handle or custody a sibling owns, or
+whose owner cannot be checked, skips its whole session here. Such records
+still count in the running-process checks.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from yoke_contracts.machine_config import reader as machine_config
 from yoke_contracts.process_ancestry import process_start_time
 from yoke_contracts.process_start_snapshot import process_start_reader
 from yoke_harness.session_process_custody import custody_state
-from yoke_harness.session_relay_record_ownership import sibling_owned_sessions
+from yoke_harness.session_relay_record_ownership import sessions_held_back
 from yoke_harness.session_relay_record_pruning import prune_dead_session_records
 from yoke_contracts.session_identity import ANCHORS_DIR_NAME
 from yoke_harness.cursor_native_result_usage import (
@@ -202,13 +203,13 @@ def verified_dead_sessions(
         ):
             by_session.setdefault(record.session_id, []).append(record)
         handles = _records_in(session_launch_handles.native_handle_directory())
-        sibling_sessions = sibling_owned_sessions(
+        held_sessions = sessions_held_back(
             (record for _path, record in (*handles, *supervised_records(state_dir))),
             diagnostic_state_dir,
         )
         dead: list[VerifiedDeadSession] = []
         for session_id, records in sorted(by_session.items()):
-            if session_id in sibling_sessions:
+            if session_id in held_sessions:
                 continue
             if any(record.running for record in records):
                 continue

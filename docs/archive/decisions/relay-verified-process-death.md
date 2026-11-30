@@ -12,7 +12,8 @@ and the staleness precondition by
 Each poll cycle, a relay scans the machine's session process records and
 reports to its control plane every session whose recorded pid is no longer
 the recorded process, except a session whose launch handle or custody record
-[belongs to a sibling relay](#relays-on-one-machine-share-records). The control plane applies a report only when
+[belongs to a sibling relay, or whose owner cannot be
+checked](#relays-on-one-machine-share-records). The control plane applies a report only when
 the session belongs to the reporting machine and sits in a project that
 relay is authorized for. A report naming the launch the machine started
 applies immediately; one resting on a hook-written anchor alone still waits
@@ -113,10 +114,20 @@ record or handle is skipped whole, so a shared anchor cannot end it either.
 Missing, legacy and unrecognized paths are handled by whichever relay reads
 them. Duplicate-wake checks and containment still read every record.
 
+When a relay cannot check the owner, including when it cannot find its own
+state folder, it keeps the record, logs `relay_record_owner_unchecked` and
+continues the poll. Spending another relay's record loses it for good.
+
 - An anchor does not name its owner, so a session known only by its anchor is
   still open to every relay.
 - A relay build without this check can still delete a sibling's records.
-- Records of an uninstalled relay may stay; no other relay may spend them.
+- The folder name comes from the config path and connection name, and siblings
+  share one home. After any of these changes, including a linked home, or while
+  a relay is removed, revoked or cannot connect, its old records can get stuck
+  and sessions with them can go unreported. Some normal sign-ins save the same
+  server under a new connection name, so this can happen with one server. No
+  relay takes over those records. `yoke connect` can repair revoked access, but
+  that does not always restart the relay.
 
 ## Why the report is not authority
 

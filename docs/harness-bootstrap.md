@@ -234,7 +234,7 @@ Permanent report rejections include settled conflict, expired lease, closed job,
 missing/mismatched attempt and invalid payload. Launch reports quarantine after
 three permanent rejections without retaining claims; wake reports quarantine
 immediately and release that relay's finished resume custody; a relay never
-reports or releases a sibling relay's records. Preserve refusal evidence and
+reports or releases records a sibling owns or whose owner it can't check. Preserve refusal evidence and
 do not replay quarantined reports. Retained server-settled reports do not degrade
 relay health; their metadata and count remain evidence. Active report failures
 still read retrying, and unsettled or incompletely listed quarantines require

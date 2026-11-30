@@ -10,7 +10,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from yoke_harness import session_launch_handles, session_relay_launch_settlement
+from yoke_contracts.machine_config.relay_instance import RelayInstanceError
+from yoke_harness import (
+    session_launch_containment,
+    session_launch_handles,
+    session_relay_health,
+    session_relay_launch_settlement,
+    session_relay_native_diagnostics,
+    session_relay_record_ownership,
+    session_relay_report_delivery,
+)
 from yoke_harness.session_launch_containment import (
     record_supervised_native,
     release_supervised_native,
@@ -32,6 +41,7 @@ from yoke_harness.session_relay_resume_settlement import settle_finished_native_
 pytestmark = pytest.mark.windows
 
 ATTEMPT = "11111111-1111-4111-8111-111111111111"
+LEGACY = "99999999-9999-4999-8999-999999999999"
 SESSION = "22222222-2222-4222-8222-222222222222"
 INVENTORY = SimpleNamespace(relay_id="machine:m", machine_id="m", project_ids=(1,))
 
@@ -68,14 +78,8 @@ def machine(tmp_path, monkeypatch):
     native_diagnostic_path(
         diagnostic_reference(SESSION), state_dir=folders.foreign, create=True
     )
-    monkeypatch.setattr(
-        session_launch_handles, "native_handle_directory", lambda: folders.handles
-    )
-    monkeypatch.setattr(
-        session_relay_launch_settlement,
-        "native_handle_directory",
-        lambda: folders.handles,
-    )
+    for module in (session_launch_handles, session_relay_launch_settlement):
+        monkeypatch.setattr(module, "native_handle_directory", lambda: folders.handles)
     return folders
 
 
@@ -273,3 +277,74 @@ def test_a_sibling_native_still_holds_the_session_machine_wide(machine) -> None:
     finally:
         process.kill()
         process.wait()
+
+
+def _own_folder_lookup_fails(machine, monkeypatch):
+    def unresolved() -> Path:
+        raise RelayInstanceError("injected: no connection selected")
+
+    monkeypatch.setattr(session_relay_record_ownership, "relay_state_dir", unresolved)
+    # Only the ownership check loses the folder; reporting still has one.
+    for module in (
+        session_relay_health,
+        session_relay_native_diagnostics,
+        session_relay_report_delivery,
+    ):
+        monkeypatch.setattr(module, "relay_state_dir", lambda: machine.foreign)
+    return None
+
+
+def _path_fails(target: Path, machine, monkeypatch):
+    resolve = Path.resolve
+
+    def denied(self, strict=False):
+        if self == target:
+            raise PermissionError("injected: folder unreadable")
+        return resolve(self, strict=strict)
+
+    monkeypatch.setattr(Path, "resolve", denied)
+    return machine.foreign
+
+
+def _own_folder_path_fails(machine, monkeypatch):
+    return _path_fails(machine.foreign, machine, monkeypatch)
+
+
+def _capture_path_fails(machine, monkeypatch):
+    return _path_fails(machine.owner / "native-diagnostics", machine, monkeypatch)
+
+
+# A legacy record beside the unchecked one shows that the pass continues.
+@pytest.mark.parametrize(
+    "fail", [_own_folder_lookup_fails, _own_folder_path_fails, _capture_path_fails]
+)
+@pytest.mark.parametrize("path", ["settlement", "launches", "liveness"])
+def test_an_unchecked_owner_keeps_the_record_and_continues(
+    machine, monkeypatch, fail, path
+) -> None:
+    record, _process = _record(machine, "launch" if path == "launches" else "resume")
+    payload = json.loads(record.read_text(encoding="utf-8"))
+    other_session = "44444444-4444-4444-8444-444444444444"
+    legacy = supervision_record_path(LEGACY, machine.custody)
+    payload |= {"launch_id": LEGACY, "capture_path": None}
+    payload["native_session_id"] = other_session
+    legacy.write_text(json.dumps(payload), encoding="utf-8")
+    custody = record.parent
+    monkeypatch.setattr(
+        session_launch_containment, "_directory", lambda _state=None: custody
+    )
+    machine.custody = None  # Liveness falls back to this before this relay's folder.
+    relay = fail(machine, monkeypatch)
+    if path == "settlement":
+        server = _Server()
+        assert _settle(machine, relay, server) == (LEGACY,)
+        assert [call["job_id"] for call in server.calls] == [LEGACY]
+    elif path == "launches":
+        server = _Server(result={"closed_launches": [LEGACY]})
+        assert _launches(machine, relay, server) == (LEGACY,)
+    else:
+        server = _Server(result={"ended": [other_session]})
+        assert _liveness(machine, relay, server) == (other_session,)
+        assert [s["session_id"] for s in server.calls[0]["sessions"]] == [other_session]
+    assert len(server.calls) == 1
+    assert record.exists() and not legacy.exists()
