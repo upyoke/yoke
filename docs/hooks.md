@@ -11,7 +11,7 @@ Print-only shell calls (`-h`, `--help`, `--version` as the only arguments) skip 
 |---|---|
 | SessionStart hook (session registration, emits `HarnessSessionStarted`) | `yoke hook evaluate SessionStart` |
 | UserPromptSubmit hook (startup orientation and its re-delivery, emits `HarnessSessionSentFirstUserPromptSubmit`; idempotent re-registration safety net) | `yoke hook evaluate UserPromptSubmit` |
-| Session end (guarded end-if-empty; live claims or a resumable chain keep the session active) | `yoke hook evaluate SessionEnd` |
+| Session end (guarded end-if-empty; live claims keep the session active) | `yoke hook evaluate SessionEnd` |
 | Pre-tool guardrail deniers (Bash / DB-command lint, policy deny). Guards return a plain deny reason in `HookDecision.message` and check identity in `audit_fields["check_id"]`; `guard_denial_identity` binds the footer and registered id, and `decision_render` alone builds each harness envelope; guards never read their warn/deny mode: `yoke_core.hooks.mode_gate` alone applies `.yoke/lint-config`, stamping `policy_mode` and turning a warn-configured deny into a non-blocking warn. The runner records each denial, warn or declared `suppression_attempted` outcome as one `HarnessToolCallDenied` row (`yoke_core.hooks.guard_denial_record`). The row names the same registered check id the rendered denial shows. | `yoke_core.domain.lint_db_cmd` (DB-command branches retain `lint-sqlite-cmd`; nested-Claude branches use `lint-nested-claude-cli` — classified on the caller's harness family by `yoke_core.domain.lint_nested_claude_cli` and keyed to its own `lint_db_cmd_nested_claude_cli` setting — or `lint-remote-claude-cli`), `yoke_core.domain.lint_main_commit`, `yoke_core.domain.lint_tc_label`, `yoke_core.domain.lint_write_path` |
 | Pre-tool observer (emits `HarnessToolCallStarted`, whose captured instant is the start endpoint PostToolUse measures `duration_ms` from) | `yoke_core.domain.observe_pre` |
 | Post-tool telemetry (emits `HarnessToolCallCompleted` / `HarnessToolCallFailed` / `HarnessToolCallStructuredExit` / `HarnessLifecycleMutationDetected`, runs anomaly detection, measures `duration_ms` between the two captured endpoints) | `yoke_core.domain.observe` for `PostToolUse` |
@@ -20,14 +20,14 @@ Print-only shell calls (`-h`, `--help`, `--version` as the only arguments) skip 
 
 The `yoke hook evaluate` CLI is the stable boundary project hook configs call; the spelling is identical on every transport. Other Python modules above are internal policy/telemetry owners executed behind the runner, not copy-paste hook config commands.
 
-`Stop` and `SessionEnd` call `end_session_if_empty`: they preserve an active
-session when it still owns unreleased work claims, a session-owned strategy
-document lock, a keep-alive hold, an in-flight wake delivery, or a resumable
-chain checkpoint. They do not drain claims. The keep-alive hold is how a
+`Stop` ends a turn, never a session. `SessionEnd` calls `end_session_if_empty`,
+which preserves a session that still owns unreleased work claims, a
+session-owned strategy document lock, a keep-alive hold, or a pending delivery.
+It does not drain claims. Where `SessionEnd` does not fire, a verified process
+exit or the stale sweep ends the session. The keep-alive hold is how a
 session that legitimately holds nothing — one whose whole job is to be a live
-wake target — survives this path: `yoke sessions keepalive hold <session-id>
---reason ...` leases it against idle reaping, and the lease expires on its own
-rather than pinning the session forever.
+wake target — survives idle reaping: `yoke sessions keepalive hold <session-id>
+--reason ...` leases it, and the lease expires on its own.
 
 ## Transport and resident
 

@@ -192,9 +192,9 @@ Run the same shepherd proof sequence as wrapper-only mode Step 7, but now with h
 - [ ] Hook-injected orientation makes bootstrap step unnecessary
 - [ ] Session lifecycle: the session identity resolves through `yoke sessions identity --json`
 
-### Step 5: Stop hook (direct cleanup)
+### Step 5: Stop hook (turn end)
 
-`Stop` is wired into `runtime/harness/codex/hooks.json` and dispatches through the identity-pinned command shape `env YOKE_EXECUTOR=codex YOKE_PROVIDER=openai PYTHONPATH=... python3 -m yoke_core.hooks Stop`, with the same shared runner entrypoint Claude uses. The dispatch routes to `yoke_core.hooks.session_dispatch._run_stop`, runs bounded `session-end-if-empty`, and returns `{}`.
+`Stop` is wired into `runtime/harness/codex/hooks.json` and dispatches through the identity-pinned command shape `env YOKE_EXECUTOR=codex YOKE_PROVIDER=openai PYTHONPATH=... python3 -m yoke_core.hooks Stop`, with the same shared runner entrypoint Claude uses. `yoke_core.hooks.session_dispatch` returns `{}` and ends no session.
 
 Inside a hook-enhanced Codex session, allow the assistant to finish a turn so Codex emits `Stop`. Then, from the operator shell, capture the most recent lifecycle telemetry for this session:
 
@@ -205,12 +205,11 @@ yoke events query --session <session_id> --event-name ChainEndDeferred --json
 **Verify:**
 - [ ] The hook command in `runtime/harness/codex/hooks.json` includes `YOKE_EXECUTOR=codex`, `YOKE_PROVIDER=openai`, and resolves to `python3 -m yoke_core.hooks Stop`
 - [ ] `yoke_core.hooks Stop` exits 0 (no chain failure surfaced back into Codex)
-- [ ] **Codex `Stop` allow stdout is exactly `{}`** — the JSON contract is preserved even when direct cleanup times out or the service client is missing
+- [ ] **Codex `Stop` allow stdout is exactly `{}`**
 - [ ] For a Yoke-relay-launched `codex-cli` (`codex exec`) or `codex-desktop` (app-server) session holding a live mid-lifecycle claim, Stop allows immediately, queues one explicit stopped-session wake whose message names the held item, and records `ChainEndDeferred` with `reason=relay_continuation_wake_queued`; the relay resumes the worker after the turn ends. Within the reinjection cooldown or after the ceiling, the Stop records `reason=reinjection_cap_reached` and mails steering instead of waking; a refused wake records `reason=relay_continuation_wake_refused` at WARN and mails steering the named refusal
 - [ ] For an operator-opened interactive Codex session with the same claim state, the first Stop can still hold with `{"decision":"block","reason":...}` and record `reason=promised_work_reinjected`; a second eligible Stop before any completed tool use allows with `reason=reinjection_cap_reached`
-- [ ] Exactly one of `HarnessSessionEnded` or `ChainEndDeferred` is present when the session was eligible for cleanup
-- [ ] `HarnessSessionHookFailed` is absent for a clean run and present only when direct cleanup cannot complete or turn evidence is unavailable
-- [ ] Caveat preserved: Codex `Stop` is a **turn-boundary cleanup**, not an archive trigger. The next prompt may legitimately re-register the same stable Codex thread/session id and clear `ended_at`.
+- [ ] `HarnessSessionHookFailed` is absent for a clean run and present only when turn evidence is unavailable
+- [ ] With the CLI still open and no claim held, `yoke sessions list` shows the session live after the turn. After the CLI exits, the session ends once the relay proves the process gone and the stale TTL passes, or when the stale sweep reaches it.
 
 ## Automated Test Coverage
 

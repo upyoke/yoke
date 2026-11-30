@@ -1,6 +1,6 @@
-"""Stop is a turn-boundary cleanup, reactivation is expected.
+"""Empty-session cleanup preserves holdings, and reactivation is expected.
 
-Proves the four semantic branches of the Stop cleanup contract:
+Proves the four semantic branches of the cleanup contract:
 1. No-claim sessions end fast (``status=ended``).
 2. Active claims block cleanup (``status=has_claims``).
 3. Chainable checkpoints defer cleanup (``status=chain_pending``).

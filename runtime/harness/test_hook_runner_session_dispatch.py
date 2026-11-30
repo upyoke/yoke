@@ -1,8 +1,8 @@
 """Hook-runner session_dispatch coverage for the SessionEnd defense.
 
 Legacy-surface guard — old per-event files removed.
-Runner lifecycle path exercised end-to-end (Stop/SessionEnd route
-through ``_end_session`` with the new chain-end rationale).
+Runner lifecycle path exercised end-to-end (SessionEnd runs the
+empty-session cleanup; Stop ends only the turn).
 """
 
 from __future__ import annotations
@@ -124,7 +124,7 @@ class TestOrientationProjectAuthority(unittest.TestCase):
 
 
 class TestEndSessionCommand(unittest.TestCase):
-    """Stop and SessionEnd both use the non-destructive empty-session cleanup."""
+    """Only SessionEnd runs the non-destructive empty-session cleanup."""
 
     def test_session_end_cleanup_uses_domain_end_if_empty(self) -> None:
         from yoke_core.hooks import session_end_cleanup
@@ -142,7 +142,7 @@ class TestEndSessionCommand(unittest.TestCase):
             "/repo",
             "sess-stop",
             executor="codex",
-            event_source="Stop",
+            event_source="SessionEnd",
             _connect=lambda _timeout_ms: FakeConn(),
             _cleanup=fake_cleanup,
         )
@@ -150,7 +150,7 @@ class TestEndSessionCommand(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(captured["session_id"], "sess-stop")
 
-    def test_stop_skips_model_refresh_and_runs_cleanup(self) -> None:
+    def test_stop_skips_model_refresh_and_cleanup(self) -> None:
         from yoke_core.hooks import session_dispatch
         from yoke_core.hooks.types import HookContext
 
@@ -187,12 +187,7 @@ class TestEndSessionCommand(unittest.TestCase):
 
         self.assertEqual(decision.audit_fields["stdout"], "{}\n")
         refresh.assert_not_called()
-        cleanup.assert_called_once_with(
-            "/Users/x/yoke",
-            "sess-stop",
-            executor="codex",
-            event_source="Stop",
-        )
+        cleanup.assert_not_called()
 
     def test_session_start_syncs_the_main_checkout(self) -> None:
         from yoke_core.hooks import session_dispatch

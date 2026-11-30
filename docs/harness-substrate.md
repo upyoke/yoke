@@ -158,7 +158,9 @@ Before served attestation, explicit replay may use stored launch request.
 Afterward, omissions are current truth: never fill them from old requests or
 machine preferences, and never translate unsupported knobs silently.
 
-`Stop`/`SessionEnd` use non-destructive `end_session_if_empty`. Transient sleep,
+`Stop` ends only the turn: an idle claimless session stays live. `SessionEnd`
+uses non-destructive `end_session_if_empty`. Where it does not fire, a verified
+process exit or the stale sweep ends the session. Transient sleep,
 reload/disconnect/idle signals cannot release ownership. Holds include claims,
 document locks, keepalive, pending launch delivery and in-flight wake delivery.
 A caller can keep a claimless wake target alive with a bounded

@@ -176,8 +176,8 @@ events fire on the non-interactive terminal surface, where `subagentStart` /
   includes `window_close`) is unmeasured. Route through the same
   non-destructive `end_session_if_empty` path as Claude's transient-end
   defense; never assert "agent gone" from `sessionEnd` alone.
-- **Stale TTL**: fleet machinery now ends Codex and Cursor sessions at every
-  stop, so one `session_stale_ttl_minutes` base applies on every harness.
+- **Stale TTL**: a turn's stop ends no session. One
+  `session_stale_ttl_minutes` base applies on every harness.
   Sessions with active holdings use `session_stale_ttl_with_holdings_minutes`.
 
 ## Tool surface mapping

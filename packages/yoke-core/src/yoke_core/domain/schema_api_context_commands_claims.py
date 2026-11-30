@@ -203,7 +203,7 @@ CLAIMS_COMMANDS: list[dict] = [
             "`yoke claims work release --all-mine` for every liveness-bound "
             "claim this session still holds; sticky resource claims survive). "
             "The harness owns session "
-            "lifetime — Stop / SessionEnd hooks run the hook-runner "
+            "lifetime — the SessionEnd hook runs the hook-runner "
             "cleanup helper; subagents never terminate sessions "
             "themselves (the pre-tool lint `lint_no_agent_session_end` "
             "refuses agent-dispatched shutdown-helper invocations). "

@@ -204,16 +204,11 @@ def _run_claude_prompt_submit(record: HookContext, root: str) -> str:
     return _render_claude_orientation(session_id, root, err, executor, facts)
 
 
-def _run_stop(record: HookContext, root: str, db_path: str) -> str:
+def _run_session_end(record: HookContext, root: str) -> str:
     from yoke_core.hooks import telemetry
 
-    raw = _payload_json(record.payload)
-    if record.executor_family == "codex" and _field(
-        record.payload, "stop_hook_active"
-    ).lower() in {"true", "1"}:
-        return "{}\n"
-    session_id = telemetry.resolve_direct_session_id(raw)
-    if session_id and root and _is_yoke_target(root, db_path):
+    session_id = telemetry.resolve_direct_session_id(_payload_json(record.payload))
+    if session_id:
         _end_session_if_empty(
             root,
             session_id,
@@ -260,8 +255,12 @@ def evaluate(context: HookContext) -> HookDecision:
 
                 return _decision(_cursor_dispatch.run_prompt_submit(context, root))
             return _decision(_run_claude_prompt_submit(context, root))
-        if context.event_name in {"Stop", "SessionEnd"}:
-            return _decision(_run_stop(context, root, db_path))
+        if context.event_name == "Stop":
+            # A turn ended, not the process: an idle session stays live until
+            # SessionEnd, a verified process death or the stale sweep ends it.
+            return _decision("{}\n" if context.executor_family == "codex" else "")
+        if context.event_name == "SessionEnd":
+            return _decision(_run_session_end(context, root))
     except Exception:
         return _decision()
     return _decision()
