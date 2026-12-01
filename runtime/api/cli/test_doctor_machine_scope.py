@@ -187,35 +187,76 @@ def test_session_readiness_outside_a_session(outside_project, monkeypatch, capsy
     assert {row["severity"] for row in session_rows} == ({"N/A", "FAIL"} if expected == "FAIL" else {"N/A"})
 
 
-def test_harness_setup_fix_reports_a_rules_file_left_without_a_record(
-    outside_project, bare_machine, monkeypatch, capsys
+@pytest.mark.parametrize("surface", ["doctor", "setup"])
+@pytest.mark.parametrize("owner", ["rules", "global", "skill", "agent", "retired_cleanup"])
+def test_harness_setup_reports_ownership_failures(
+    outside_project, bare_machine, monkeypatch, capsys, surface, owner
 ):
+    from yoke_cli.config import harness_posture_install
     from yoke_contracts import harness_settings_ledger as ledger
+    from yoke_contracts import machine_skill_agents_install as agents
     from yoke_contracts.agent_rules_pointer import CLAUDE_PERSONAL_RULES_FILE
     from yoke_core.engines import doctor_hc_harness_setup
 
+    for key, path in {
+        "YOKE_HOME": bare_machine / ".yoke", "YOKE_MACHINE_HOME": bare_machine / ".yoke",
+        "USERPROFILE": bare_machine, "XDG_CACHE_HOME": bare_machine / "cache",
+        "LOCALAPPDATA": bare_machine / "local", "APPDATA": bare_machine / "roaming",
+    }.items():
+        assert path.resolve().is_relative_to(bare_machine.parent.resolve())
+        monkeypatch.setenv(key, str(path))
     monkeypatch.chdir(bare_machine)
-    monkeypatch.setenv("YOKE_HOME", str(bare_machine / ".yoke"))
-    monkeypatch.setenv("YOKE_MACHINE_HOME", str(bare_machine / ".yoke"))
-    monkeypatch.setenv("USERPROFILE", str(bare_machine))
-    monkeypatch.setenv("XDG_CACHE_HOME", str(bare_machine / "cache"))
     monkeypatch.setattr(doctor_hc_harness_setup, "connected_state_path", lambda: None)
     assert ledger.ledger_path().resolve().is_relative_to(bare_machine.parent.resolve())
-    target = bare_machine / ".claude" / CLAUDE_PERSONAL_RULES_FILE
-    replace = ledger.os.replace
 
-    def refuse_save(source, path):
-        if path == ledger.ledger_path() and ledger.created_file_entry(target) in json.loads(
-            source.read_text(encoding="utf-8")
-        ):
-            raise OSError("simulated rules ownership save failure")
-        return replace(source, path)
+    harness = "claude-code"
+    facet = "skill_agents"
+    if owner == "rules":
+        target = bare_machine / ".claude" / CLAUDE_PERSONAL_RULES_FILE
+        facet = "machine_hooks"
+    elif owner == "global":
+        (bare_machine / ".claude").rmdir()
+        (bare_machine / ".codex").mkdir()
+        monkeypatch.setattr(doctor_hc_harness_setup, "codex_home_without_codex", lambda: "")
+        target = bare_machine / ".agents" / "skills" / "yoke-global"
+        harness, facet = "codex", "global_skill"
+    elif owner == "skill":
+        target = agents.skill_folder(harness)
+    else:
+        target = agents.agents_dir(harness) / "yoke-engineer.md"
+    assert target.resolve().is_relative_to(bare_machine.resolve())
 
-    monkeypatch.setattr(ledger.os, "replace", refuse_save)
-    status = doctor.doctor_run(["--only", "harness-setup", "--fix", "--json"])
-    [row] = json.loads(capsys.readouterr().out)["result"]["results"]
+    if owner == "retired_cleanup":
+        def refuse_cleanup(*_):
+            raise BlockingIOError("simulated retired-agent ledger lock failure")
 
-    assert target.is_file() and ledger.created_file_entry(target) not in ledger.read()
-    assert status == 1
-    assert row["severity"] == "FAIL"
-    assert "left without a record" in row["detail"] and str(target) in row["detail"]
+        monkeypatch.setattr(agents, "_remove_retired", refuse_cleanup)
+        expected = "simulated retired-agent ledger lock failure"
+    else:
+        entry = (ledger.created_dir_entry(target) if owner in {"global", "skill"}
+                 else ledger.created_file_entry(target))
+        replace = ledger.os.replace
+
+        def refuse_save(source, path):
+            if path == ledger.ledger_path() and entry in json.loads(source.read_text(encoding="utf-8")):
+                raise OSError("simulated ownership save failure")
+            return replace(source, path)
+
+        monkeypatch.setattr(ledger.os, "replace", refuse_save)
+        expected = "left without a record"
+
+    if surface == "doctor":
+        status = doctor.doctor_run(["--only", "harness-setup", "--fix", "--json"])
+        [row] = json.loads(capsys.readouterr().out)["result"]["results"]
+        assert status == 1 and row["severity"] == "FAIL"
+        detail = row["detail"]
+    else:
+        result = harness_posture_install.apply_reported()
+        [row] = [row for row in result.rows if row.harness_id == harness and row.facet == facet]
+        assert result.failed and row.outcome == "failed"
+        detail = row.detail
+
+    assert target.exists()
+    if owner != "retired_cleanup":
+        assert entry not in ledger.read() and str(target) in detail
+    assert expected in detail

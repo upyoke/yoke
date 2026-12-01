@@ -43,11 +43,13 @@ from yoke_contracts import platform_file_lock
 from yoke_contracts.filesystem_safety import atomic_replace_bytes, retry_sharing_violations
 from yoke_contracts.machine_config.runtime import yoke_home
 from yoke_contracts.refusal_recovery import compose_refusal
+from yoke_contracts.skill_agents_ownership import replaced_by_user
 
 _MISSING = object()
 
 LEDGER_NAME = "harness-settings-written.json"
 INSTALL_FAILED = "harness_file_install_failed"
+CLEANUP_FAILED = "retired_agent_cleanup_failed"
 SAVE_FAILED = "harness_file_record_failed"
 RETRY_INSTALL = "run `yoke doctor run --only harness-setup --fix` to retry"
 
@@ -207,8 +209,10 @@ class InstallPathError(OSError):
         super().__init__(compose_refusal(f"{reason}: {detail}", recovery=recovery))
 
 
-def _create_file(path: Path, data: bytes) -> None:
+def _create_file(path: Path, data: bytes, created: list[Path] | None = None) -> None:
     with path.open("xb") as stream:
+        if created is not None:
+            created.append(path)
         stream.write(data)
         stream.flush()
         os.fsync(stream.fileno())
@@ -219,20 +223,19 @@ def install_path(
     content: bytes | Mapping[str, bytes],
     current: Callable[[], bool],
     *,
-    replaced: Callable[[Path], bool] | None = None,
     update_folder: Callable[[], bool | None] | None = None,
     record_matching: bool = False,
 ) -> bool:
-    """Check, write and record one path under the existing nonwaiting lock.
+    """Check, write and record one path under the nonwaiting ledger lock.
 
-    An owned folder updater returns true when it updates in place, or false
-    after removing the old folder so creation can continue. Only yoke-global
-    records matching paths that it did not write in this pass.
+    A folder updater returns true after an in-place update or false after
+    removing the old folder. Only yoke-global records matching paths.
     """
     if not record_matching and current():
         return False
     entry = created_file_entry(path) if isinstance(content, bytes) else created_dir_entry(path)
     pending: list[dict] = []
+    created: list[Path] = []
     try:
         with mutation() as entries:
             ready = current()
@@ -241,7 +244,7 @@ def install_path(
             parents = []
             if not ready:
                 if os.path.lexists(path):
-                    if entry not in entries or (replaced is not None and replaced(path)):
+                    if entry not in entries or replaced_by_user(path):
                         raise UnownedPath(path)
                     if isinstance(content, bytes):
                         atomic_replace_bytes(path, content)
@@ -254,10 +257,12 @@ def install_path(
                     parents.append(parent)
                 for parent in reversed(parents):
                     parent.mkdir()
+                    created.append(parent)
                 if isinstance(content, bytes):
-                    _create_file(path, content)
+                    _create_file(path, content, created)
                 else:
                     path.mkdir()
+                    created.append(path)
                     for name, data in content.items():
                         child = path / name
                         child.parent.mkdir(parents=True, exist_ok=True)
@@ -266,14 +271,21 @@ def install_path(
                        if item not in entries]
             entries.extend(pending)
     except (OSError, ValueError) as exc:
-        if pending:
-            paths = ", ".join(item["file"] for item in pending)
-            raise InstallPathError(
-                SAVE_FAILED, f"{paths} left without a record in {ledger_path()} ({exc})",
-                f"repair the ledger save error, move the named files or folders aside if needed, then {RETRY_INSTALL}",
-            ) from exc
+        saving = bool(pending)
+        if created and not saving:
+            pending = [entry if item == path else created_parent_dir_entry(item)
+                       for item in reversed(created)]
+            pending = [item for item in pending if item not in entries]
         note = f"record lock busy: {exc}" if isinstance(exc, BlockingIOError) else str(exc)
-        raise InstallPathError(INSTALL_FAILED, f"could not install {path} ({note})") from exc
+        detail = f"could not save {ledger_path()} ({note})" if saving else f"could not install {path} ({note})"
+        recovery = ["repair the ledger save error"] if saving else []
+        if pending:
+            detail += ". " + ". ".join(f"{item['file']} left without a record" for item in pending)
+            if entry in pending and not (saving and record_matching):
+                recovery.append(f"move {path} aside")
+        recovery.append(RETRY_INSTALL)
+        reason = SAVE_FAILED if saving else INSTALL_FAILED
+        raise InstallPathError(reason, detail, ", then ".join(recovery)) from exc
     return not ready
 
 

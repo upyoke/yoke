@@ -47,10 +47,11 @@ it was. Run `yoke doctor run --only harness-setup --fix` again after the other
 operation finishes. Session-start hooks report their rules-pointer failures
 and let the session continue.
 
-If the ledger save fails after a write, Yoke keeps the new files and reports
-which paths have no record. Uninstall leaves those paths in place. Address the
-reported save error and move the affected files or folders aside if needed,
-then run the doctor fix again.
+If a write or ledger save leaves an unrecorded path, Yoke names it.
+Address the reported error. Move only the named agent, skill folder or rules
+file aside when Yoke says it has no record, then run the doctor fix again.
+Leave any parent folders in place. A matching `yoke-global` folder can be
+recorded on retry after a failed save, so leave it in place.
 
 ## Outside a project: yoke-global
 

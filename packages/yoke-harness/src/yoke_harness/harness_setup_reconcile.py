@@ -17,7 +17,7 @@ from yoke_contracts.codex_hook_trust_store import (
     retrust_recovery,
 )
 from yoke_contracts.global_skill_install import ensure_global_skill, global_skill_ready
-from yoke_contracts.harness_settings_ledger import SAVE_FAILED
+from yoke_contracts.harness_settings_ledger import CLEANUP_FAILED, SAVE_FAILED
 from yoke_contracts.codex_lane_hook_trust import inspect_hook_trust, mirror_hook_trust
 from yoke_contracts.harness_folder_trust import (
     claude_state_path,
@@ -193,7 +193,7 @@ def _facet(
         output = ""
         if apply:
             output = str(write() or "")
-            if SAVE_FAILED in output:
+            if any(reason in output for reason in (CLEANUP_FAILED, SAVE_FAILED)):
                 return HarnessSetupRow(str(target), harness, name, "failed", output)
             ready, detail = inspect()
         outcome = "written" if ready else "refused"
