@@ -110,10 +110,7 @@ def test_failed_save_keeps_and_names_unrecorded_path(install, monkeypatch):
     assert "simulated ledger save failure" in warning
     assert "left without a record" in warning
     assert f"move {install.path.parent} aside" not in warning
-    if install.path.name == "yoke-global":
-        assert f"move {install.path} aside" not in warning
-    else:
-        assert f"move {install.path} aside" in warning
+    assert f"move {install.path} aside" in warning
 
 
 def test_persons_path_appearing_after_check_is_preserved(install, home, monkeypatch):
@@ -302,12 +299,7 @@ def test_write_failure_names_a_path_this_attempt_created(install, monkeypatch):
         raise OSError("simulated write failure")
 
     monkeypatch.setattr(ledger.os, "fsync", refuse_flush)
-    if install.path.name == "yoke-global":
-        # Fsync can fail after the bytes match. The global installer still
-        # reports the failed write in its result lines and checks other copies.
-        warning = "\n".join(global_skill.ensure_global_skill().lines)
-    else:
-        warning = install.run()
+    warning = install.run()
     assert install.file.parent.exists() and install.entry not in ledger.read()
     assert f"{install.path} left without a record" in warning
     assert f"move {install.path} aside" in warning

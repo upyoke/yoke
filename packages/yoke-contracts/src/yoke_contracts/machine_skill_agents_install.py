@@ -97,7 +97,7 @@ class SkillAgentsResult:
 
     def not_tried(self, path: Path) -> None:
         self.refuse(ledger.SAVE_FAILED, ledger.RETRY_INSTALL,
-                    f"{path}: not tried after the ownership record failed")
+                    f"{path}: not tried after an earlier failure")
 
     def to_json(self) -> dict:
         return {

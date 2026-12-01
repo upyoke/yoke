@@ -209,10 +209,9 @@ class InstallPathError(OSError):
         super().__init__(compose_refusal(f"{reason}: {detail}", recovery=recovery))
 
 
-def _create_file(path: Path, data: bytes, created: list[Path] | None = None) -> None:
+def _create_file(path: Path, data: bytes, created: list[Path]) -> None:
     with path.open("xb") as stream:
-        if created is not None:
-            created.append(path)
+        created.append(path)
         stream.write(data)
         stream.flush()
         os.fsync(stream.fileno())
@@ -257,7 +256,6 @@ def install_path(
                     parents.append(parent)
                 for parent in reversed(parents):
                     parent.mkdir()
-                    created.append(parent)
                 if isinstance(content, bytes):
                     _create_file(path, content, created)
                 else:
@@ -266,26 +264,23 @@ def install_path(
                     for name, data in content.items():
                         child = path / name
                         child.parent.mkdir(parents=True, exist_ok=True)
-                        _create_file(child, data)
+                        _create_file(child, data, created)
             pending = [item for item in (entry, *map(created_parent_dir_entry, parents))
                        if item not in entries]
             entries.extend(pending)
     except (OSError, ValueError) as exc:
-        saving = bool(pending)
-        if created and not saving:
-            pending = [entry if item == path else created_parent_dir_entry(item)
-                       for item in reversed(created)]
-            pending = [item for item in pending if item not in entries]
+        if created and entry not in entries:
+            pending = [entry]
         note = f"record lock busy: {exc}" if isinstance(exc, BlockingIOError) else str(exc)
-        detail = f"could not save {ledger_path()} ({note})" if saving else f"could not install {path} ({note})"
-        recovery = ["repair the ledger save error"] if saving else []
+        detail = f"could not install {path} or save its record in {ledger_path()} ({note})"
+        recovery = RETRY_INSTALL
+        if entry in pending:
+            recovery = f"move {path} aside, then {RETRY_INSTALL}" if created else "run `yoke setup` again"
         if pending:
             detail += ". " + ". ".join(f"{item['file']} left without a record" for item in pending)
-            if entry in pending and not (saving and record_matching):
-                recovery.append(f"move {path} aside")
-        recovery.append(RETRY_INSTALL)
-        reason = SAVE_FAILED if saving else INSTALL_FAILED
-        raise InstallPathError(reason, detail, ", then ".join(recovery)) from exc
+            recovery = f"fix the reported error, then {recovery}"
+        reason = SAVE_FAILED if pending else INSTALL_FAILED
+        raise InstallPathError(reason, detail, recovery) from exc
     return not ready
 
 
