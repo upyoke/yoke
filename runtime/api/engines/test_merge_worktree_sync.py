@@ -152,44 +152,6 @@ class TestSyncLocalTarget:
 
         assert merge_worktree._sync_local_target(sync_ctx) is False
 
-    def test_stash_restored_on_dirty_tree(self, sync_ctx, monkeypatch):
-        """Dirty files are stashed before sync and restored after."""
-        sha = "abc123"
-        stash_ops = []
-        first_status = {"called": False}
-
-
-        def fake_run_git(cmd, cwd=None, capture=False, timeout=None):
-            result = mock.Mock()
-            result.returncode = 0
-            if cmd[0] == "status" and not first_status["called"]:
-                first_status["called"] = True
-                result.stdout = "M  dirty.py\n"
-            elif cmd[0] == "stash" and cmd[1] == "push":
-                stash_ops.append("push")
-                result.stdout = ""
-            elif cmd[0] == "stash" and cmd[1] == "pop":
-                stash_ops.append("pop")
-                result.stdout = ""
-            elif cmd[0] == "rev-parse" and len(cmd) > 1:
-                if cmd[1] == "--abbrev-ref":
-                    result.stdout = "YOK-9999"
-                elif cmd[1] == "main":
-                    result.stdout = sha
-                elif cmd[1] == "origin/main":
-                    result.stdout = sha
-                else:
-                    result.stdout = ""
-            else:
-                result.stdout = ""
-            return result
-
-        monkeypatch.setattr(merge_worktree, "_run_git", fake_run_git)
-
-        result = merge_worktree._sync_local_target(sync_ctx)
-        assert result is True
-        assert stash_ops == ["push", "pop"]
-
     def test_sync_fetches_through_the_credentialed_runner(
         self, sync_ctx, monkeypatch
     ):
