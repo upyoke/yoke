@@ -268,7 +268,7 @@ def test_apply_registers_machine_before_relay(monkeypatch, tmp_path, reused):
     monkeypatch.setattr(
         runtime.onboard_machine_registry,
         "register_this_machine",
-        lambda config_path: events.append("register") or {"registered": True},
+        lambda config_path, *, environment=None: events.append("register") or {"registered": True},
     )
 
     def install_relay(**kwargs):
