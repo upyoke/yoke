@@ -152,7 +152,6 @@ def test_rules_failure_is_visible_during_session_start(home, capsys, monkeypatch
     if failure == "busy":
         with ledger.mutation():
             machine_hooks.ensure_machine_hooks_for_executor("claude-code", hook="SessionStart")
-        assert not target.exists()
     else:
         mkdir, replace = Path.mkdir, ledger.os.replace
 
@@ -172,6 +171,8 @@ def test_rules_failure_is_visible_during_session_start(home, capsys, monkeypatch
     diagnostic = capsys.readouterr().err
     assert str(target) in diagnostic
     assert "retry" in diagnostic.lower() or "run `yoke" in diagnostic
+    if failure == "busy":
+        assert not target.exists()
 
 
 def test_retired_agent_cleanup_lock_refusal_preserves_other_refusals(home, monkeypatch):
