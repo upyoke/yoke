@@ -34,3 +34,20 @@ jobs:
         run: uv run python -m pytest tests/installer/test_native_windows_installer.py tests/installer/test_windows_user_path.py tests/installer/test_windows_machine_config_lock.py
       - name: Install, upgrade twice and report status from native shells
         run: uv run python -m runtime.api.tools.prove_public_installer
+      - name: Probe CPython temporary directory access from PowerShell
+        if: matrix.os == 'windows-2025'
+        shell: pwsh
+        run: |
+          # Match the interpreter selection in packaging/public-installer/install.ps1.
+          $version = uv python find --no-project --show-version 3.12
+          if ($LASTEXITCODE -ne 0) {
+            uv python install 3.12
+            if ($LASTEXITCODE -ne 0) { throw 'Could not install the probe interpreter.' }
+            $version = uv python find --no-project --show-version 3.12
+          }
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') {
+            throw 'Could not resolve the exact probe interpreter.'
+          }
+          $env:PYTHONPATH = Join-Path $PWD 'packages/yoke-contracts/src'
+          uv run --isolated --no-project --python $version python -m runtime.api.tools.prove_windows_mkdtemp_permissions
+          if ($LASTEXITCODE -ne 0) { throw 'The temporary directory probe did not confirm the suspected ACL behavior.' }
