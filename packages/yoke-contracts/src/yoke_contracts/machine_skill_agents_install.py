@@ -95,6 +95,10 @@ class SkillAgentsResult:
     def save_failed(self) -> bool:
         return any(line.startswith(ledger.SAVE_FAILED) for line in self.refused)
 
+    def not_tried(self, path: Path) -> None:
+        self.refuse(ledger.SAVE_FAILED, ledger.RETRY_INSTALL,
+                    f"{path}: not tried after the ownership record failed")
+
     def to_json(self) -> dict:
         return {
             "lines": self.lines,
@@ -200,9 +204,7 @@ def _file_matches(path: Path, text: str) -> bool:
 
 def _install(path, content, current, result, label, update_folder=None) -> bool:
     try:
-        return ledger.install_path(
-            path, content, current, replaced=replaced_by_user, update_folder=update_folder,
-        )
+        return ledger.install_path(path, content, current, update_folder=update_folder)
     except ledger.UnownedPath:
         result.refuse(NOT_OWNED, RECOVERY_NOT_OWNED, f"{path} is not Yoke's; {label} is not installed there")
     except ledger.InstallPathError as exc:
@@ -223,8 +225,7 @@ def _install_agents(harness_id: str, files: Mapping[str, str], result: SkillAgen
         target = folder / name
         if result.save_failed:
             if not _file_matches(target, text):
-                note = f"{target}: not tried after the ownership record failed"
-                result.refuse(ledger.SAVE_FAILED, ledger.RETRY_INSTALL, note)
+                result.not_tried(target)
         elif _install(target, text.encode("utf-8"), lambda: _file_matches(target, text),
                       result, "that named agent"):
             written += 1
@@ -232,9 +233,10 @@ def _install_agents(harness_id: str, files: Mapping[str, str], result: SkillAgen
         try:
             _remove_retired(harness_id, folder, files, result)
         except (OSError, ValueError) as exc:
-            result.refuse(ledger.INSTALL_FAILED, ledger.RETRY_INSTALL,
-                          str(ledger.InstallPathError(ledger.INSTALL_FAILED,
-                              f"could not remove retired agents in {folder} ({exc})")))
+            failure = ledger.InstallPathError(
+                ledger.CLEANUP_FAILED, f"could not remove retired agents in {folder} ({exc})",
+            )
+            result.refuse(failure.reason, ledger.RETRY_INSTALL, str(failure))
     if written:
         result.lines.append(f"{harness_id}: installed {written} named agents in {folder}")
 
@@ -279,10 +281,14 @@ def ensure_skill_and_agents(
     except (OSError, ValueError) as exc:
         result.refuse(NOT_SHIPPED, RECOVERY_NOT_SHIPPED, f"yoke skill and named agents are not shipped with this Yoke: {exc}")
         return result
-    for folder in dict.fromkeys(skill_folder(h, environ) for h in installed):
+    folders = iter(dict.fromkeys(skill_folder(h, environ) for h in installed))
+    for folder in folders:
         _install_skill(folder, skill, result)
         if result.save_failed:
             break
+    for skipped in folders:
+        if not _tree_matches(skipped, skill):
+            result.not_tried(skipped)
     for harness_id in installed:
         _install_agents(harness_id, agents[harness_id], result, environ)
     return result

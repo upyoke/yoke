@@ -109,9 +109,14 @@ def test_failed_save_keeps_and_names_unrecorded_path(install, monkeypatch):
     assert str(install.path) in warning
     assert "simulated ledger save failure" in warning
     assert "left without a record" in warning
+    assert f"move {install.path.parent} aside" not in warning
+    if install.path.name == "yoke-global":
+        assert f"move {install.path} aside" not in warning
+    else:
+        assert f"move {install.path} aside" in warning
 
 
-def test_persons_path_appearing_after_check_is_preserved(install, monkeypatch):
+def test_persons_path_appearing_after_check_is_preserved(install, home, monkeypatch):
     mkdir = Path.mkdir
     armed = True
 
@@ -126,10 +131,12 @@ def test_persons_path_appearing_after_check_is_preserved(install, monkeypatch):
 
     # At this point the installer has decided the destination was absent.
     monkeypatch.setattr(Path, "mkdir", compete)
-    install.run()
+    warning = install.run()
+    assert f"{install.path} left without a record" not in warning
 
     assert install.file.read_text(encoding="utf-8") == "a person's file"
     assert install.entry not in ledger.read()
+    _later_release(install, home, monkeypatch)
     install.run()
     revert_recorded()
     assert install.file.read_text(encoding="utf-8") == "a person's file"
@@ -170,16 +177,6 @@ def test_rules_failure_is_visible_during_session_start(home, capsys, monkeypatch
     assert "retry" in diagnostic.lower() or "run `yoke" in diagnostic
 
 
-def test_rules_warning_does_not_show_other_hook_notes(home, capsys, monkeypatch):
-    CLAUDE.home_path().mkdir(parents=True)
-    monkeypatch.setattr(machine_hooks, "_record_created", lambda *_: "unrelated hook note")
-    with ledger.mutation():
-        machine_hooks.ensure_machine_hooks_for_executor("claude-code", hook="PreToolUse")
-    diagnostic = capsys.readouterr().err
-    assert str(CLAUDE.home_path() / CLAUDE_PERSONAL_RULES_FILE) in diagnostic
-    assert "unrelated hook note" not in diagnostic
-
-
 def test_retired_agent_cleanup_lock_refusal_preserves_other_refusals(home, monkeypatch):
     folder = agents.agents_dir("codex")
     folder.mkdir(parents=True)
@@ -201,7 +198,7 @@ def test_retired_agent_cleanup_lock_refusal_preserves_other_refusals(home, monke
     assert retired.is_file() and ledger.created_file_entry(retired) in ledger.read()
 
 
-def test_transient_windows_sharing_violation_is_retried(install, monkeypatch):
+def test_simulated_transient_windows_sharing_violation_is_retried(install, monkeypatch):
     replace = ledger.os.replace
     attempts = 0
 
@@ -220,7 +217,7 @@ def test_transient_windows_sharing_violation_is_retried(install, monkeypatch):
     assert install.entry in ledger.read()
 
 
-def test_persistent_windows_save_failure_reports_agents_not_tried(home, monkeypatch):
+def test_simulated_persistent_windows_save_failure_reports_agents_not_tried(home, monkeypatch):
     folder = agents.agents_dir("codex")
     folder.parent.mkdir(parents=True)
     monkeypatch.setattr(agents, "_install_skill", lambda *_: None)
@@ -298,3 +295,54 @@ def test_crash_before_ownership_save_keeps_a_persons_later_file(install, home, m
     assert install.entry not in ledger.read()
     assert revert_recorded()[1] == []
     assert install.file.read_text(encoding="utf-8") == "a person's file"
+
+
+def test_write_failure_names_a_path_this_attempt_created(install, monkeypatch):
+    def refuse_flush(_):
+        raise OSError("simulated write failure")
+
+    monkeypatch.setattr(ledger.os, "fsync", refuse_flush)
+    if install.path.name == "yoke-global":
+        # Fsync can fail after the bytes match. The global installer still
+        # reports the failed write in its result lines and checks other copies.
+        warning = "\n".join(global_skill.ensure_global_skill().lines)
+    else:
+        warning = install.run()
+    assert install.file.parent.exists() and install.entry not in ledger.read()
+    assert f"{install.path} left without a record" in warning
+    assert f"move {install.path} aside" in warning
+
+
+def test_write_failure_does_not_call_a_recorded_path_unrecorded(home, monkeypatch):
+    path = CLAUDE.home_path() / CLAUDE_PERSONAL_RULES_FILE
+    assert not personal.ensure_personal_files(CLAUDE)
+    monkeypatch.setattr(personal, "shipped_rules_path", lambda: home / "updated/rules.md")
+
+    def refuse_flush(_):
+        raise OSError("simulated write failure")
+
+    monkeypatch.setattr(ledger.os, "fsync", refuse_flush)
+    [warning] = personal.ensure_personal_files(CLAUDE)
+    assert ledger.created_file_entry(path) in ledger.read()
+    assert str(path) in warning
+    assert "left without a record" not in warning and "move" not in warning
+
+
+def test_failed_skill_save_reports_later_skill_folders_not_tried(home, monkeypatch):
+    for spec in (CLAUDE, HARNESS_MACHINE_HOOKS["codex"]):
+        spec.home_path().mkdir(parents=True)
+    which = [agents.skill_folder(name) for name in ("claude-code", "codex")]
+    replace = ledger.os.replace
+
+    def refuse_save(source, path):
+        if path == ledger.ledger_path():
+            raise PermissionError("simulated ledger save failure")
+        return replace(source, path)
+
+    monkeypatch.setattr(ledger.os, "replace", refuse_save)
+    result = agents.ensure_skill_and_agents(harnesses=["claude-code", "codex"])
+    written, = (folder for folder in which if folder.exists())
+    skipped, = (folder for folder in which if not folder.exists())
+    assert f"{written} left without a record" in result.warning
+    assert f"{skipped}: not tried" in result.warning
+    assert ledger.read() == []

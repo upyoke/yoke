@@ -294,3 +294,23 @@ def test_a_stale_claude_copy_is_reported_then_refreshed(home: Path) -> None:
     assert not result.reason
     assert stale.read_text(encoding="utf-8") == install.skill_text()
     assert install.global_skill_ready("claude-code", {"HOME": str(home)}) == (True, "")
+
+@pytest.mark.parametrize("recorded", [False, True], ids=["unrecorded", "recorded"])
+def test_busy_ledger_keeps_matching_global_skill_and_checks_claude_copy(home, recorded):
+    env = {"HOME": str(home), "CODEX_HOME": str(home / ".codex")}
+    shared = install.shared_skill_dir(home)
+    copy = install.copy_path("claude-code", home)
+    for folder in (shared, copy):
+        folder.mkdir(parents=True)
+        (folder / "SKILL.md").write_text(install.skill_text(), encoding="utf-8")
+        if recorded:
+            ledger.record(ledger.created_dir_entry(folder))
+
+    with ledger.mutation():
+        result = install.ensure_global_skill(env)
+
+    assert not result.refused
+    assert all(any(str(folder) in line and "record lock busy" in line
+                   for line in result.lines) for folder in (shared, copy))
+    assert all((ledger.created_dir_entry(folder) in ledger.read()) == recorded
+               for folder in (shared, copy))

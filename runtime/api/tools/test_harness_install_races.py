@@ -9,39 +9,60 @@ import sys
 import pytest
 
 from yoke_contracts import machine_skill_agents_install as agents
+from yoke_contracts.agent_rules_pointer import CLAUDE_PERSONAL_RULES_FILE
+from yoke_contracts.harness_global_skill import copy_path, shared_skill_dir
 
 ROUNDS = 60
-WORKER = """
+WORKER = r"""
 import sys
 from pathlib import Path
-from yoke_contracts import machine_skill_agents_install as owner
-
-root, harness, release, gate = sys.argv[1:]
-for spec in owner.HARNESS_PERSONAL_AGENTS:
-    assert owner.agents_dir(spec).resolve().is_relative_to(Path(root).resolve())
+from time import monotonic, sleep
+from yoke_contracts import global_skill_install as global_skill
 from yoke_contracts import harness_settings_ledger as ledger
+from yoke_contracts import machine_skill_agents_install as owner
+from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
+from yoke_harness.hooks import machine_personal_files as personal
+
+root, harness, release, gate, mode = sys.argv[1:]
+spec = HARNESS_MACHINE_HOOKS[harness]
+for config in HARNESS_MACHINE_HOOKS.values():
+    assert config.home_path().resolve().is_relative_to(Path(root).resolve())
+assert global_skill.user_home().resolve() == Path(root).resolve()
+for name in owner.HARNESS_PERSONAL_AGENTS:
+    assert owner.agents_dir(name).resolve().is_relative_to(Path(root).resolve())
+    assert owner.skill_folder(name).resolve().is_relative_to(Path(root).resolve())
 assert ledger.ledger_path().resolve().is_relative_to(Path(root).resolve())
 
 if release == "updated":
     skill_files = owner.skill_files
     agent_files = owner.agent_files
+    skill_text = global_skill.skill_text
+    global_skill.skill_text = lambda: skill_text() + "\n# release update\n"
+    personal.shipped_rules_path = lambda: Path(root) / "updated/rules.md"
     owner.skill_files = lambda tree: {
-        name: data + b"\\n<!-- release update -->\\n"
+        name: data + b"\n<!-- release update -->\n"
         for name, data in skill_files(tree).items()
     }
     owner.agent_files = lambda harness, tree: {
-        name: text + "\\n# release update\\n"
+        name: text + "\n# release update\n"
         for name, text in agent_files(harness, tree).items()
     }
 
-from time import monotonic, sleep
 deadline = monotonic() + 20
 while not Path(gate).is_file():
     if monotonic() >= deadline:
         raise TimeoutError("test worker start gate did not open")
     sleep(0.001)
-result = owner.ensure_skill_and_agents(harnesses=[harness])
-print(result.warning)
+warnings = [
+    owner.ensure_skill_and_agents(harnesses=[harness]).warning,
+    global_skill.ensure_global_skill().warning,
+    *personal.ensure_personal_files(spec),
+]
+print("\n".join(filter(None, warnings)))
+if mode == "retry":
+    assert owner.skill_and_agents_ready(harness)[0], warnings
+    assert global_skill.global_skill_ready(harness)[0], warnings
+    assert not personal.ensure_personal_files(spec, apply=False), warnings
 """
 
 
@@ -69,12 +90,12 @@ def _environment(profile):
     return env
 
 
-def _install(profile, harnesses, release, gate):
+def _install(profile, harnesses, release, gate, *, mode="install"):
     env = _environment(profile)
     assert profile.resolve().is_relative_to(gate.parent.resolve())
     workers = [
         subprocess.Popen(
-            [sys.executable, "-c", WORKER, str(profile), harness, release, str(gate)],
+            [sys.executable, "-c", WORKER, str(profile), harness, release, str(gate), mode],
             cwd=profile, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         )
         for harness in harnesses
@@ -93,14 +114,25 @@ def _install(profile, harnesses, release, gate):
                 worker.communicate()
 
 
-def _unrecorded(profile, harnesses):
+def _paths(profile, harnesses):
     env = _environment(profile)
     record = Path(env["YOKE_HOME"]) / "harness-settings-written.json"
-    paths = {record["file"] for record in json.loads(record.read_text())} if record.exists() else set()
-    targets = {agents.skill_folder(harness, env) for harness in harnesses}
+    recorded = {Path(entry["file"]) for entry in json.loads(record.read_text())} if record.exists() else set()
+    targets = {
+        shared_skill_dir(profile), copy_path("claude-code", profile),
+        profile / ".claude" / CLAUDE_PERSONAL_RULES_FILE,
+    }
     for harness in harnesses:
-        targets.update(agents.agents_dir(harness, env).glob("*"))
-    return {path for path in targets if path.exists() and str(path) not in paths}
+        targets.add(agents.skill_folder(harness, env))
+        folder = agents.agents_dir(harness, env)
+        targets.update(folder / name for name in agents.agent_files(harness, agents.shipped_tree_root()))
+    expected = targets | {
+        parent for target in targets for parent in target.parents
+        if parent.is_relative_to(profile) and parent not in {
+            profile, profile / ".claude", profile / ".codex",
+        }
+    }
+    return expected, recorded
 
 
 @pytest.mark.parametrize("update", [False, True], ids=["install", "update"])
@@ -122,12 +154,15 @@ def test_overlapping_harness_writes_keep_ownership(tmp_path, update, capsys):
         )
         process_errors += sum(status != 0 for status, _, _ in results)
         warnings += sum(bool(out.strip()) for _, out, _ in results)
-        unrecorded_rounds += bool(_unrecorded(profile, harnesses))
+        expected, recorded = _paths(profile, harnesses)
+        unrecorded_rounds += any(path.exists() and path not in recorded for path in expected)
         for harness in harnesses:
             [(status, out, _)] = _install(
-                profile, [harness], release, tmp_path / f"retry-{harness}-{index}",
+                profile, [harness], release, tmp_path / f"retry-{harness}-{index}", mode="retry",
             )
-            retry_errors += bool(status or out.strip() or _unrecorded(profile, [harness]))
+            retry_errors += bool(status or out.strip())
+        expected, recorded = _paths(profile, harnesses)
+        retry_errors += any(not path.exists() or path not in recorded for path in expected)
     counts = (
         f"{ROUNDS} rounds: {unrecorded_rounds} with unrecorded paths, "
         f"{process_errors} process errors, {warnings} warnings, {retry_errors} retry errors"

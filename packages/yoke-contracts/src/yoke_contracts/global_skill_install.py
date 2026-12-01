@@ -166,6 +166,9 @@ def _install_folder(folder: Path, text: str, result: GlobalSkillResult) -> bool:
     except ledger.UnownedPath:
         return _refuse(folder, result)
     except ledger.InstallPathError as exc:
+        if exc.reason == ledger.INSTALL_FAILED and _is_current(folder, text):
+            result.lines.append(str(exc))
+            return True
         result.reason, result.recovery = exc.reason, str(exc)
         result.lines.append(result.warning)
         return False
