@@ -43,9 +43,9 @@ Yoke created that folder and it is now empty.
 For each named agent, skill folder or Claude rules pointer, Yoke holds the
 harness settings ledger lock while it checks ownership, writes the path and
 saves any new record. An install that finds the lock busy leaves the path as
-it was. Run `yoke doctor run --only harness-setup --fix` again after the other
-operation finishes. Rules-pointer failures can appear on any hook. The
-session continues.
+it was. For `yoke-global`, run `yoke setup` again after the other operation
+finishes. For other paths, run `yoke doctor run --only harness-setup --fix`
+again. Rules-pointer failures can appear on any hook. The session continues.
 
 If a write or ledger save leaves a newly created agent, skill folder or rules
 file without a record, Yoke names the path. Address the error, move that path

@@ -210,7 +210,7 @@ class InstallPathError(OSError):
 
 
 def _create_file(path: Path, data: bytes, created: list[Path]) -> None:
-    with path.open("xb") as stream:
+    with open(path, "xb", opener=lambda name, flags: os.open(name, flags, 0o644)) as stream:
         created.append(path)
         stream.write(data)
         stream.flush()
@@ -273,9 +273,9 @@ def install_path(
             pending = [entry]
         note = f"record lock busy: {exc}" if isinstance(exc, BlockingIOError) else str(exc)
         detail = f"could not install {path} or save its record in {ledger_path()} ({note})"
-        recovery = RETRY_INSTALL
-        if entry in pending:
-            recovery = f"move {path} aside, then {RETRY_INSTALL}" if created else "run `yoke setup` again"
+        recovery = "run `yoke setup` again" if record_matching else RETRY_INSTALL
+        if entry in pending and created:
+            recovery = f"move {path} aside, then {RETRY_INSTALL}"
         if pending:
             detail += ". " + ". ".join(f"{item['file']} left without a record" for item in pending)
             recovery = f"fix the reported error, then {recovery}"
