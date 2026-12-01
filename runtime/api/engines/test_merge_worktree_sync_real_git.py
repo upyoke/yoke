@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from yoke_contracts.testing.real_home_isolation import set_home
 from yoke_core.domain.classify_dirty_files import classify_dirty_files
 from yoke_core.domain.merge_context import MergeArgs, MergeContext
 from yoke_core.engines import merge_worktree
@@ -21,7 +22,7 @@ def scratch(tmp_path_factory, monkeypatch):
     root = tmp_path_factory.mktemp("merge-sync").resolve()
     home = root / "home"
     home.mkdir()
-    monkeypatch.setenv("HOME", str(home))
+    set_home(monkeypatch, home)
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
