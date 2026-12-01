@@ -296,8 +296,17 @@ def test_a_stale_claude_copy_is_reported_then_refreshed(home: Path) -> None:
     assert install.global_skill_ready("claude-code", {"HOME": str(home)}) == (True, "")
 
 @pytest.mark.parametrize("recorded", [False, True], ids=["unrecorded", "recorded"])
-def test_busy_ledger_keeps_matching_global_skill_and_checks_claude_copy(home, recorded):
+def test_busy_ledger_keeps_matching_global_skill_and_checks_claude_copy(home, recorded, monkeypatch):
+    from yoke_cli.config import onboard_global_skill
+
     env = {"HOME": str(home), "CODEX_HOME": str(home / ".codex")}
+    for key, path in {
+        "HOME": home, "USERPROFILE": home, "CODEX_HOME": home / ".codex",
+        "YOKE_HOME": home / ".yoke", "YOKE_MACHINE_HOME": home / ".yoke",
+        "XDG_CONFIG_HOME": home / "config", "XDG_CACHE_HOME": home / "cache",
+    }.items():
+        monkeypatch.setenv(key, str(path))
+    assert ledger.ledger_path().resolve().is_relative_to(home.parent.resolve())
     shared = install.shared_skill_dir(home)
     copy = install.copy_path("claude-code", home)
     for folder in (shared, copy):
@@ -311,6 +320,12 @@ def test_busy_ledger_keeps_matching_global_skill_and_checks_claude_copy(home, re
 
     assert not result.refused
     assert all(any(str(folder) in line and "record lock busy" in line
+                   and "run `yoke setup` again" in line
                    for line in result.lines) for folder in (shared, copy))
     assert all((ledger.created_dir_entry(folder) in ledger.read()) == recorded
                for folder in (shared, copy))
+
+    report = {}
+    onboard_global_skill.apply(progress=None, report=report)
+    assert report["global_skill"]["reason"] == ""
+    assert all(ledger.created_dir_entry(folder) in ledger.read() for folder in (shared, copy))
