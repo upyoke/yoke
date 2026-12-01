@@ -87,6 +87,10 @@ def test_approval_repair_error_leaves_sign_in_usable_for_apply(
         approval.setattr(writer, "same_server_credentials", fail_check)
         stored = saved_approval(server, approval, screen=True)
         assert server.token("acme") == ACME_TOKEN
+        assert credential_repair.repair_after_rotation("acme", path=server.config) == (
+            "Yoke could not repair this server's other connections: RuntimeError. "
+            "Fix that, then run `yoke connect` again.",
+        )
     assert apply_registry()["machine_registry"]["registered"]
     assert server.token("prod") == server.token("acme") == server.active
     assert server.path("acme").samefile(stored.token_file)

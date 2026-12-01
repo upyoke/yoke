@@ -104,6 +104,7 @@ def test_apply_repairs_when_using_a_saved_api_token(
         check_identity=False,
     )
     assert report["machine_registry"]["registered"]
+    assert "notices" not in report["machine_registry"]
     assert server.token("prod") == server.token("acme") == server.active
     assert not old.exists()
 
