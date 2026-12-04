@@ -11,7 +11,6 @@ import pytest
 
 from yoke_contracts.test_machine_types import HostActionResult
 from yoke_harness.native_windows import console, console_setup, console_status, desktop
-from yoke_harness.native_windows.private_root import GUARDS
 
 ACTIVE = HostActionResult(True, {"desktop_session": "windows_console"})
 DISCONNECTED = HostActionResult(
@@ -22,7 +21,7 @@ DISCONNECTED = HostActionResult(
 
 
 def test_return_task_triggers_on_console_and_remote_disconnect():
-    script = console_setup.console_settings_script(GUARDS)
+    script = console_setup.console_settings_script()
     assert re.search(r"foreach \(\$change in 2,4\)", script)
     assert "$trigger.StateChange=$change" in script
     assert "$trigger.Delay='PT2S'" in script
@@ -30,7 +29,7 @@ def test_return_task_triggers_on_console_and_remote_disconnect():
 
 
 def test_return_script_moves_only_a_disconnected_session():
-    script = console_setup.console_settings_script(GUARDS)
+    script = console_setup.console_settings_script()
     [encoded] = re.findall(r"FromBase64String\('([^']+)'\)", script)
     program = base64.b64decode(encoded).decode()
     assert program == console_setup.RETURN_TO_CONSOLE
@@ -104,8 +103,7 @@ def test_successful_capture_never_probes_the_console(monkeypatch):
 
 def _program():
     [encoded] = re.findall(
-        r"FromBase64String\('([^']+)'\)", console_setup.console_settings_script(GUARDS)
-    )
+        r"FromBase64String\('([^']+)'\)", console_setup.console_settings_script())
     return base64.b64decode(encoded).decode()
 
 
@@ -123,18 +121,27 @@ def test_task_records_its_start_before_add_type_and_its_result_in_finally():
 
 def test_every_status_write_replaces_the_record_from_the_same_folder():
     writer = console_setup.STATUS_WRITER
+    refuse = writer.index("windows_console_status_path_invalid")
+    assert "$existing.PSIsContainer -or ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)" in writer
+    assert refuse < writer.index("Move-Item")
     assert "Join-Path 'C:\\ProgramData\\YokeQaConsole' ('status-'" in writer
     assert "Move-Item -LiteralPath $temp -Destination 'C:\\ProgramData\\YokeQaConsole\\status.json' -Force" in writer
     assert writer in _program()
 
 
 def test_provisioning_locks_the_status_folder_and_records_the_registration():
-    script = console_setup.console_settings_script(GUARDS)
-    assert script.startswith(GUARDS)
+    script = console_setup.console_settings_script()
+    assert "function Assert-YokePrivateObject" not in script  # the caller defines it
     assert "$statusRoot='C:\\ProgramData\\YokeQaConsole'" in script
+    # The folder never exists with ProgramData's inherited Users rights.
+    assert "[IO.Directory]::CreateDirectory($statusRoot,$statusAcl)" in script
+    assert "New-Item -ItemType Directory -Path $statusRoot" not in script
+    assert "$statusAcl.SetAccessRuleProtection($true,$false)" in script
     assert "Assert-YokePrivateObject $statusRoot $true" in script
     assert "/setowner '*S-1-5-18'" in script
-    assert "$acl.SetAccessRuleProtection($true,$false)" in script
+    children = script.index("Get-ChildItem -LiteralPath $statusRoot -Force")
+    assert script.index("windows_console_status_acl_failed") < children
+    assert "Assert-YokePrivateObject $child.FullName $false" in script
     assert "$grants=[ordered]@{'S-1-5-18'='FullControl';'S-1-5-32-544'='FullControl';$sid='ReadAndExecute'}" in script
     assert "$definition.Settings.ExecutionTimeLimit='PT2M'" in script
     registered = script.index("Write-YokeConsoleStatus ([ordered]@{version=2;registered=")
@@ -160,12 +167,16 @@ def test_status_record_describes_the_last_run(record, current, summary):
     assert console_status.describe(text) == console_status.ConsoleTaskStatus(current, summary)
 
 
-def test_unreadable_status_names_the_ssh_failure():
+def test_unreadable_status_is_a_read_error_not_a_stale_task(monkeypatch):
     control = Control()
     control._run = lambda script, **kw: subprocess.CompletedProcess([], 255, "", "Connection reset")
     status = console_status.read_task_status(control)
-    assert not status.current
-    assert status.summary.startswith("console-return task status could not be read over SSH (exit 255): Connection reset")
+    assert not status.current and status.read_failed
+    assert status.summary == "console-return task status could not be read over SSH (exit 255): Connection reset"
+    monkeypatch.setattr(console, "probe_console", lambda control, wsl: ACTIVE)
+    result = console.verify_console(control, lambda: HostActionResult(True, {}))
+    assert result.error_code == "windows_console_task_status_unreadable"
+    assert result.evidence == {"diagnostic": status.summary, "recovery": console_status.READ_RECOVERY}
 
 
 @pytest.mark.parametrize("wsl", [False, True])

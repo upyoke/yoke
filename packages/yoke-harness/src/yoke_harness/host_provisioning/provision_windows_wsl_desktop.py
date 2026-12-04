@@ -251,21 +251,25 @@ def configure_windows_console(password: str) -> None:
     from private_root import GUARDS
     from stdin_frame import READ_FRAME_SCRIPT, frame_bytes
 
+    # The setup script exceeds Windows' 32,767-character command line, so a small
+    # bootstrap reads it from the first stdin frame and the password from the second.
     script = (
         "$ErrorActionPreference='Stop'; $name=$env:USERNAME\n"
-        + READ_FRAME_SCRIPT
         + "$password=[Text.Encoding]::UTF8.GetString((Read-YokeFrame))\n"
-        + VALIDATE_ACCOUNT_PASSWORD
-        + SCRIPT
-        + console_settings_script(GUARDS)
+        + VALIDATE_ACCOUNT_PASSWORD + SCRIPT + GUARDS + console_settings_script()
+    )
+    bootstrap = (
+        "$ErrorActionPreference='Stop'\n" + READ_FRAME_SCRIPT
+        + "& ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString((Read-YokeFrame))))\n"
     )
     argv = [
         "powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand",
-        base64.b64encode(script.encode("utf-16-le")).decode("ascii"),
+        base64.b64encode(bootstrap.encode("utf-16-le")).decode("ascii"),
     ]
+    frames = frame_bytes(script.encode()) + frame_bytes(password.encode())
     try:
         result = subprocess.run(
-            argv, input=frame_bytes(password.encode()), capture_output=True, text=True, timeout=120,
+            argv, input=frames, capture_output=True, text=True, timeout=120,
         )
     except subprocess.TimeoutExpired:
         raise desktop.ProvisionFailure(

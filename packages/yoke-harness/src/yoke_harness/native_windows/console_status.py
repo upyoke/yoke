@@ -18,6 +18,9 @@ STALE_RECOVERY = (
     "Rerun Windows desktop provisioning for this lab, reboot the host once, "
     "then rerun yoke test-machine verify."
 )
+READ_RECOVERY = (
+    "Check that SSH to the host works for the lab account, then rerun yoke test-machine verify."
+)
 READ = (
     f"$path={quote(STATUS_PATH)}\n"
     f"if (Test-Path -LiteralPath $path -PathType Leaf) {{ [IO.File]::ReadAllText($path) }} "
@@ -29,6 +32,8 @@ READ = (
 class ConsoleTaskStatus:
     current: bool
     summary: str
+    # True when SSH could not read the record, so its age is unknown.
+    read_failed: bool = False
 
 
 def read_task_status(control):
@@ -39,7 +44,8 @@ def read_task_status(control):
         return ConsoleTaskStatus(
             False,
             f"console-return task status could not be read over SSH (exit "
-            f"{result.returncode}): {detail}; check SSH to the host and rerun",
+            f"{result.returncode}): {detail}",
+            read_failed=True,
         )
     return describe(result.stdout.strip())
 

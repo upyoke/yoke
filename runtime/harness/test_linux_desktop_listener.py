@@ -201,3 +201,32 @@ def test_host_provisioning_scripts_import_only_stdlib_and_siblings():
             )
             for name in names:
                 assert name.split(".")[0] in allowed, (path.name, name)
+
+
+def test_windows_console_setup_streams_its_script_past_the_command_line_limit(wsl, monkeypatch):
+    """powershell.exe gets a small bootstrap; the setup script and password ride stdin."""
+    import base64
+
+    for name in ("autologon", "console_setup", "private_root", "stdin_frame"):
+        path = SCRIPTS.parent / "native_windows" / f"{name}.py"
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        monkeypatch.setitem(sys.modules, name, module)
+        spec.loader.exec_module(module)
+    calls = []
+    monkeypatch.setattr(wsl.subprocess, "run", lambda argv, **kw: calls.append((argv, kw))
+                        or subprocess.CompletedProcess(argv, 0, "", ""))
+    wsl.configure_windows_console("fixture-password")
+    [(argv, kw)] = calls
+    assert len(subprocess.list2cmdline(argv)) < 8000  # Windows refuses past 32,767
+    bootstrap = base64.b64decode(argv[-1]).decode("utf-16-le")
+    assert "[ScriptBlock]::Create" in bootstrap and "RegisterTaskDefinition" not in bootstrap
+    frames = kw["input"]
+    size = int(frames[:8], 16)
+    script = base64.b64decode(frames[9:9 + size]).decode()
+    # Inline as -EncodedCommand (UTF-16, base64) it would not fit the command line.
+    assert len(base64.b64encode(script.encode("utf-16-le"))) > 32767
+    assert "RegisterTaskDefinition" in script
+    assert script.index("function Assert-YokePrivateObject") < script.index("Assert-YokePrivateObject $statusRoot")
+    assert frames[9 + size:] == sys.modules["stdin_frame"].frame_bytes(b"fixture-password")
+    assert "fixture-password" not in repr(argv)

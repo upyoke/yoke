@@ -98,6 +98,12 @@ def verify_console(control, check_bridge, *, wsl=False):
         return HostActionResult(
             False, {**console.evidence, "console_return_task": task.summary}, console.error_code
         )
+    if task.read_failed:
+        return HostActionResult(
+            False,
+            {"diagnostic": task.summary, "recovery": console_status.READ_RECOVERY},
+            "windows_console_task_status_unreadable",
+        )
     if not task.current:
         return HostActionResult(
             False,

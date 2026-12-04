@@ -12,11 +12,15 @@ EXECUTION_TIME_LIMIT = "PT2M"
 # whole: a temporary file in the same folder replaces status.json.
 STATUS_WRITER = r"""
 function Write-YokeConsoleStatus($record) {
+ $existing=Get-Item -LiteralPath 'STATUS_PATH' -Force -ErrorAction SilentlyContinue
+ if ($existing -and ($existing.PSIsContainer -or ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+  throw 'windows_console_status_path_invalid: STATUS_PATH is a folder or link; preserve it for inspection, remove it as administrator and rerun provisioning'
+ }
  $temp=Join-Path 'STATUS_DIRECTORY' ('status-'+[guid]::NewGuid().ToString('N')+'.tmp')
  [IO.File]::WriteAllText($temp,(ConvertTo-Json -InputObject $record -Compress),[Text.UTF8Encoding]::new($false))
  Move-Item -LiteralPath $temp -Destination 'STATUS_PATH' -Force
 }
-""".replace("STATUS_DIRECTORY", STATUS_DIRECTORY).replace("STATUS_PATH", STATUS_PATH)
+""".replace("STATUS_PATH", STATUS_PATH).replace("STATUS_DIRECTORY", STATUS_DIRECTORY)
 
 
 VALIDATE_ACCOUNT_PASSWORD = r"""
@@ -113,31 +117,34 @@ if ($statusFailure) { throw $statusFailure }
 """.replace("TASK_VERSION", str(CONSOLE_TASK_VERSION))
 
 
-def console_settings_script(private_guards):
-    """Return the setup script; private_guards defines Assert-YokePrivateObject."""
+def console_settings_script():
+    """Return the setup script.
+
+    The caller defines Assert-YokePrivateObject (private_root.GUARDS) earlier in
+    the same PowerShell script.
+    """
     # Task Scheduler retains a static action restricted to SYSTEM and Administrators.
     # The only embedded input is the local account SID resolved by the administrator.
-    return private_guards + STATUS_WRITER + r"""
+    return STATUS_WRITER + r"""
 $sid=(Get-LocalUser -Name $name).SID.Value
 $statusRoot='STATUS_DIRECTORY'
+$grants=[ordered]@{'S-1-5-18'='FullControl';'S-1-5-32-544'='FullControl';$sid='ReadAndExecute'}
+$statusAcl=New-Object Security.AccessControl.DirectorySecurity
+$statusAcl.SetAccessRuleProtection($true,$false)
+foreach ($grant in $grants.GetEnumerator()) {
+ $statusAcl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+  [Security.Principal.SecurityIdentifier]::new($grant.Key),[Security.AccessControl.FileSystemRights]$grant.Value,
+  [Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit','None','Allow'))
+}
 if (!(Test-Path -LiteralPath $statusRoot)) {
  Assert-YokePrivateObject (Split-Path -Parent $statusRoot) $true
- New-Item -ItemType Directory -Path $statusRoot -ErrorAction Stop | Out-Null
+ # Created with its final DACL, so ProgramData's inherited Users rights never apply.
+ $null=[IO.Directory]::CreateDirectory($statusRoot,$statusAcl)
 }
 Assert-YokePrivateObject $statusRoot $true
 & icacls.exe $statusRoot /setowner '*S-1-5-18' /Q | Out-Null
 if ($LASTEXITCODE) { throw "windows_console_status_owner_failed: icacls exited $LASTEXITCODE; make SYSTEM the owner of $statusRoot and rerun provisioning" }
-$folder=Get-Item -LiteralPath $statusRoot
-$acl=$folder.GetAccessControl('Access')
-$acl.SetAccessRuleProtection($true,$false)
-foreach ($rule in @($acl.GetAccessRules($true,$false,[Security.Principal.SecurityIdentifier]))) { $null=$acl.RemoveAccessRuleSpecific($rule) }
-$grants=[ordered]@{'S-1-5-18'='FullControl';'S-1-5-32-544'='FullControl';$sid='ReadAndExecute'}
-foreach ($grant in $grants.GetEnumerator()) {
- $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
-  [Security.Principal.SecurityIdentifier]::new($grant.Key),[Security.AccessControl.FileSystemRights]$grant.Value,
-  [Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit','None','Allow'))
-}
-$folder.SetAccessControl($acl)
+(Get-Item -LiteralPath $statusRoot).SetAccessControl($statusAcl)
 $actual=Get-Acl -LiteralPath $statusRoot
 $rules=@($actual.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
 $sync=[Security.AccessControl.FileSystemRights]::Synchronize
@@ -146,6 +153,8 @@ if ($actual.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne 'S-1-5-1
       ($_.FileSystemRights -bor $sync) -ne ([Security.AccessControl.FileSystemRights]$grants[$_.IdentityReference.Value] -bor $sync) }).Count) {
  throw "windows_console_status_acl_failed: $statusRoot needs owner SYSTEM and a protected DACL of SYSTEM and Administrators Full plus the lab account Read; repair it and rerun provisioning"
 }
+# Only SYSTEM and Administrators may have left files here; refuse links and planted objects.
+foreach ($child in @(Get-ChildItem -LiteralPath $statusRoot -Force)) { Assert-YokePrivateObject $child.FullName $false }
 $profilePath=(Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid").ProfileImagePath
 $hive="Registry::HKEY_USERS\$sid"
 $loaded=!(Test-Path $hive)
