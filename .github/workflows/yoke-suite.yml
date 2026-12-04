@@ -238,6 +238,9 @@ jobs:
           New-ItemProperty -Path $unlock -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWord -Force | Out-Null
           python -c "from pathlib import Path; from tempfile import TemporaryDirectory; d = TemporaryDirectory(); p = Path(d.name); (p / 'link').symlink_to(p, target_is_directory=True); assert (p / 'link').is_symlink()"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install current Defender definitions
+        if: matrix.os == 'windows'
+        uses: ./.github/actions/windows-defender-signatures
       - name: Save Windows ripgrep cache
         if: matrix.os == 'windows' && steps.ripgrep-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

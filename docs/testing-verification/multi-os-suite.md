@@ -30,6 +30,14 @@ printed run ID. When a lane changes
 uses that branch's workflow definition.
 
 Windows shards provision Git Bash and enable Developer Mode for symlinks.
+They also install current Defender definitions before the tests
+(`.github/actions/windows-defender-signatures`, which
+`native-windows-provisioning.yml` uses too). On a freshly booted runner,
+Windows Update otherwise installs them a few minutes into the job, and while
+Defender reloads every new process start stalls for up to a minute with the
+machine idle, so PowerShell, ssh and git fixtures time out. If the update
+fails, the job continues with a `defender_signature_update_failed` warning
+that names the recovery.
 Windows uses the pinned ripgrep release. On a cache miss, the workflow checks
 the archive SHA256 against the published pin before extracting and caching
 `rg.exe`. The provisioning log records the verified digest or the cache hit

@@ -26,6 +26,7 @@ from runtime.api.cli.hook_transport_test_support import resident_test_paths
 from yoke_cli import hook_resident_client as client
 from yoke_cli.commands.adapters import hooks
 from yoke_contracts import hook_resident_paths
+from yoke_contracts.hook_budget import TOTAL_TIMEOUT_DEFAULT_MS
 from yoke_core.domain import session_orientation_delivery as delivery
 
 HEADING = "## Yoke Orientation"
@@ -35,10 +36,20 @@ WAIT_SECONDS = 20.0
 pytestmark = [pytest.mark.windows, pytest.mark.usefixtures("bound_project_context")]
 
 ROUTES = pytest.mark.parametrize("route", ["hosted", "local"])
+# How long each client waits before giving up. The resident claims a request
+# within 0.11-0.17 s on a developer machine running six tests at once; this
+# leaves over twenty times that for a loaded CI runner.
+CLIENT_WAIT_SECONDS = 4.0
+DEFAULT_BUDGET_SECONDS = TOTAL_TIMEOUT_DEFAULT_MS / 1000
 # (budget setting, how long ago the hook process started): each leaves the
-# client about the same time to wait, from the default and a shortened budget.
+# client CLIENT_WAIT_SECONDS to wait, from the default and a shortened budget.
 BUDGETS = pytest.mark.parametrize(
-    "budget_ms,age", [(None, 8.5), ("1500", 0.0)], ids=["default", "shortened"]
+    "budget_ms,age",
+    [
+        (None, DEFAULT_BUDGET_SECONDS - CLIENT_WAIT_SECONDS),
+        (str(int(CLIENT_WAIT_SECONDS * 1000)), 0.0),
+    ],
+    ids=["default", "shortened"],
 )
 
 
@@ -261,7 +272,12 @@ def test_a_late_finish_leaves_a_newer_live_claim_alone(
 
 @ROUTES
 @pytest.mark.parametrize(
-    "budget_ms,age", [(None, 7.0), ("4000", 1.0)], ids=["default", "shortened"]
+    "budget_ms,age",
+    [
+        (None, DEFAULT_BUDGET_SECONDS - CLIENT_WAIT_SECONDS),
+        (str(int((CLIENT_WAIT_SECONDS + 1.0) * 1000)), 1.0),
+    ],
+    ids=["default", "shortened"],
 )
 @pytest.mark.parametrize("newer_confirms_first", [False, True])
 def test_a_late_inprocess_fallback_is_not_delivered(
@@ -301,7 +317,7 @@ def test_a_late_inprocess_fallback_is_not_delivered(
             hooks.hook_evaluate, ["UserPromptSubmit"]
         ) == 0
 
-    budget_left = (int(budget_ms or 10000) / 1000) - age
+    budget_left = (int(budget_ms or TOTAL_TIMEOUT_DEFAULT_MS) / 1000) - age
     ends = time.monotonic() + budget_left
     marker = delivery._delivered_marker(SESSION)
     confirmed_by_newer: list[bytes] = []
