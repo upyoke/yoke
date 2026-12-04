@@ -186,10 +186,13 @@ opened with `gh` or `glab` can be read only with your sign-in, so your
 machine's relay reads them while an item of yours waits in review. Right
 after login the relay waits up to two minutes for the host to become
 reachable before it reports `review_network_unreachable`. Three failed
-reads in a row tell the holder the cause, and ten minutes without a read
-from any of your relays tell the holder that notices are paused
-(`yoke relay status` shows the relay). Either way the next good read reports
-whatever changed meanwhile.
+reads in a row tell the holder the cause; a crash while reading counts, as
+`review_reader_crashed` with its error. Ten minutes without a read tell the
+holder that notices are paused. If a relay took the read but sent back no
+result, the notice names its machine and says the cause is in that relay's
+`relay.stderr.log`, in the state directory `yoke relay status` shows.
+Otherwise it says to start the relay. `yoke relay status` does not report
+failed review reads. The next good read reports whatever changed meanwhile.
 
 A project that declares the merge queue lands lanes only through it. The
 queue entry waits until an approval covers the lane head whenever the branch
