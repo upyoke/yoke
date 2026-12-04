@@ -14,6 +14,7 @@ from runtime.api.cli.project_onboarding_test_helpers import (
     write_https_config,
 )
 from yoke_cli.config import onboard
+from yoke_cli.project_install.released_bundle_files import ReleasedBundleFiles
 from yoke_contracts import onboard_destinations as onboard_destinations
 from yoke_cli.config import onboard_project
 from yoke_cli.config import project_clone_support
@@ -29,6 +30,25 @@ def test_project_import_clones_existing_remote_binds_identity_and_installs(
 ) -> None:
     monkeypatch.setenv("YOKE_MACHINE_HOME", str(tmp_path / "machine-home"))
     remote = seed_remote(tmp_path)
+    source = tmp_path / "remote-source"
+    agents = {
+        ".claude/agents/yoke-qa-walker.md": "released Claude agent",
+        ".codex/agents/yoke-qa-walker.toml": "released Codex agent",
+        ".cursor/agents/yoke-qa-walker.md": "released Cursor agent",
+    }
+    monkeypatch.setattr(
+        ReleasedBundleFiles, "proves", lambda self, rel, text: agents.get(rel) == text
+    )
+    for rel, content in agents.items():
+        target = source / rel
+        target.parent.mkdir(parents=True)
+        target.write_bytes(content.encode())
+    run_git(source, "add", "--", *agents)
+    run_git(
+        source, "-c", "user.name=Yoke Tests", "-c", "user.email=tests@example.invalid",
+        "commit", "-m", "Track the team's agents",
+    )
+    run_git(source, "push", str(remote), "trunk")
     allow_local_clone(monkeypatch)
     checkout = tmp_path / "checkouts" / "imported"
 
@@ -59,6 +79,8 @@ def test_project_import_clones_existing_remote_binds_identity_and_installs(
                 "trunk",
                 "--public-item-prefix",
                 "IMP",
+                "--existing-yoke-layer",
+                "keep",
                 "--github-adoption",
                 "disabled",
                 "--config",
@@ -97,6 +119,9 @@ def test_project_import_clones_existing_remote_binds_identity_and_installs(
         {"checkout": str(checkout.resolve()), "project_id": 42, "publication_read_only": True}
     ]
     assert (checkout / ".yoke/install-manifest.json").is_file()
+    assert git_output(checkout, "status", "--porcelain", "--", *agents) == ""
+    for rel, content in agents.items():
+        assert (checkout / rel).read_bytes() == content.encode()
 
 
 def test_onboard_existing_project_clone_uses_project_id_without_create(

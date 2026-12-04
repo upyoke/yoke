@@ -12,8 +12,8 @@ team's ``.claude/settings.json``, so this seeds it only when neither file
 sets the key and never overwrites a status line a team or person authored —
 which gives up the attestation, so the install report names that trade.
 
-The manifest records whether this pass seeded the key, so uninstall removes
-exactly what Yoke put there and never anyone else's.
+The manifest records the seeded value. Refresh and uninstall leave a status
+line that the operator changed.
 """
 
 from __future__ import annotations
@@ -68,14 +68,25 @@ def _validate(managed: Any) -> Dict[str, Any]:
     return dict(managed)
 
 
-def _seeded(seeded: bool) -> Dict[str, Any]:
-    return {"file": CLAUDE_LOCAL_SETTINGS_REL, "seeded": seeded}
+def _seeded(value: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    record = {"file": CLAUDE_LOCAL_SETTINGS_REL, "seeded": value is not None}
+    if value is not None:
+        record["value"] = value
+    return record
 
 
-def seeded_here(payload: Optional[Dict[str, Any]], prior_record: Any) -> bool:
-    """Whether the local file holds the status line an earlier pass seeded."""
-    owned = bool(local_record(prior_record).get("seeded"))
-    return owned and payload is not None and _SETTINGS_FIELD in payload
+def seeded_here(
+    payload: Optional[Dict[str, Any]], prior_record: Any, managed: Any = None
+) -> bool:
+    """Recognize an unchanged seed, confirming older records on refresh."""
+    record = local_record(prior_record)
+    expected = record.get("value", managed)
+    return (
+        bool(record.get("seeded"))
+        and expected is not None
+        and payload is not None
+        and payload.get(_SETTINGS_FIELD) == expected
+    )
 
 
 def _seeds(
@@ -93,7 +104,7 @@ def apply_settings_status_line(
     """Seed Yoke's status line when the project has none of its own.
 
     Returns ``(record, report)``. The record names whether this pass seeded
-    the key, so uninstall removes precisely that.
+    the key and the value it wrote.
     """
     if not managed:
         return {}, {"actions": [], "changed": False}
@@ -108,11 +119,7 @@ def apply_settings_status_line(
     actions: List[str] = []
 
     if not _seeds(payload, team_settings(repo_root)):
-        # Either Yoke's own line from an earlier install (converge it to the
-        # current command, since the record says the key is ours) or one a
-        # team or person wrote (leave it, and say so — a silently ignored
-        # status line is how an operator concludes the attestation is broken).
-        if seeded_here(payload, prior_record):
+        if seeded_here(payload, prior_record, wanted):
             changed = payload.get(_SETTINGS_FIELD) != wanted
             if changed:
                 payload[_SETTINGS_FIELD] = wanted
@@ -124,12 +131,12 @@ def apply_settings_status_line(
                 actions.append(
                     f"Exists: {CLAUDE_LOCAL_SETTINGS_REL} (Yoke status line up to date)"
                 )
-            return _seeded(True), {"actions": actions, "changed": changed}
+            return _seeded(wanted), {"actions": actions, "changed": changed}
         actions.append(
             "Kept: the project's own Claude statusLine (Claude allows one, "
             "so served context_window_tokens stays unattested for this project)"
         )
-        return _seeded(False), {"actions": actions, "changed": False}
+        return _seeded(), {"actions": actions, "changed": False}
 
     payload = dict(payload or {})
     payload[_SETTINGS_FIELD] = wanted
@@ -138,7 +145,7 @@ def apply_settings_status_line(
         f"Updated: {CLAUDE_LOCAL_SETTINGS_REL} (set statusLine; it records the served "
         "context window and prints model, window and usage)"
     )
-    return _seeded(True), {"actions": actions, "changed": True}
+    return _seeded(wanted), {"actions": actions, "changed": True}
 
 
 def preview_settings_status_line(
@@ -168,8 +175,8 @@ def remove_settings_status_line(
     repo_root: Path,
     record: Optional[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """Uninstall pass: remove the status line only if this pass seeded it."""
-    if not local_record(record).get("seeded"):
+    """Uninstall pass: remove the status line if it still holds the recorded value."""
+    if not local_record(record).get("value"):
         return {"removed": False}
     assert_resolved_targets_within(
         repo_root,
@@ -178,7 +185,7 @@ def remove_settings_status_line(
     )
     target = repo_root / CLAUDE_LOCAL_SETTINGS_REL
     payload = _load(target)
-    if payload is None or _SETTINGS_FIELD not in payload:
+    if not seeded_here(payload, record):
         return {"removed": False}
     payload.pop(_SETTINGS_FIELD, None)
     _write(target, payload)

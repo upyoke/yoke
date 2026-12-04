@@ -71,6 +71,7 @@ def test_complete_cleanup_removes_home_and_hands_off_cli(machine, tmp_path):
     assert "handed off" in output[-4]
     assert str(tmp_path / "uv-tools" / "yoke-cli-releases") in output[-4]
     assert output[-2].startswith(steps.NOT_REMOVED) and output[-1] == steps.UV_REMOVAL
+    assert "Push the project-uninstall commits" not in output[-2]
     assert f"`yoke machine retire {machine_id} --confirm`" in output[-2]
     assert "uv cache clean" in steps.UV_REMOVAL and "uv tool dir" in steps.UV_REMOVAL
 

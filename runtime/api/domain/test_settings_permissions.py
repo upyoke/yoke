@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from yoke_cli.project_install.settings_permissions import (
     apply_settings_permissions,
     preview_settings_permissions,
@@ -105,11 +107,38 @@ def test_refresh_removes_entry_yoke_stopped_rendering(tmp_path) -> None:
     assert "removed 1 retired Yoke permission(s)" in report["actions"][0]
 
 
-def test_refresh_keeps_operator_entry_matching_no_record(tmp_path) -> None:
-    _write_settings(tmp_path, {"hooks": {}, "permissions": {"allow": ["Custom(x)"]}})
+def test_refresh_and_uninstall_keep_preexisting_rendered_entries(tmp_path) -> None:
+    _write_settings(tmp_path, {"permissions": {"allow": ["Write(**)", "Bash", "Custom(x)"]}})
     record, _ = apply_settings_permissions(tmp_path, _MANAGED)
-    apply_settings_permissions(tmp_path, _retire_write(_MANAGED), record)
-    assert "Custom(x)" in _read_settings(tmp_path)["permissions"]["allow"]
+    record, _ = apply_settings_permissions(tmp_path, _retire_write(_MANAGED), record)
+
+    assert _read_settings(tmp_path)["permissions"]["allow"] == [
+        "Write(**)", "Bash", "Custom(x)", "Edit(**)", "Read(*)", "Monitor"
+    ]
+    assert record["rendered_allow"] == ["Edit(**)", "Read(*)", "Monitor"]
+    remove_settings_permissions(tmp_path, record)
+    assert _read_settings(tmp_path) == {"permissions": {"allow": ["Write(**)", "Bash", "Custom(x)"]}}
+
+
+@pytest.mark.parametrize("operator_value", [True, False, None])
+def test_uninstall_removes_auto_memory_only_if_the_seeded_false_remains(
+    tmp_path, operator_value
+) -> None:
+    record, _ = apply_settings_permissions(tmp_path, _MANAGED)
+    settings = _read_settings(tmp_path)
+    if operator_value is None:
+        del settings["autoMemoryEnabled"]
+    else:
+        settings["autoMemoryEnabled"] = operator_value
+    _write_settings(tmp_path, settings)
+
+    result = remove_settings_permissions(tmp_path, record)
+
+    assert result["unset_auto_memory"] is (operator_value is False)
+    if operator_value is True:
+        assert _read_settings(tmp_path) == {"autoMemoryEnabled": True}
+    else:
+        assert result["deleted_file"]
 
 
 def test_first_refresh_with_prior_record_lacking_rendered_set_removes_nothing(

@@ -43,7 +43,7 @@ def test_a_project_with_no_status_line_gets_yokes(tmp_path: Path) -> None:
 
     record, report = apply_settings_status_line(tmp_path, _MANAGED)
 
-    assert record == {"file": _SETTINGS, "seeded": True}
+    assert record == {"file": _SETTINGS, "seeded": True, "value": _MANAGED}
     assert report["changed"]
     assert _read_settings(tmp_path)["statusLine"] == _MANAGED
 
@@ -73,46 +73,62 @@ def test_the_kept_line_says_what_the_project_gives_up(tmp_path: Path) -> None:
 
 
 def test_a_refresh_converges_yokes_own_line(tmp_path: Path) -> None:
-    """The command changes between releases; the seeded slot follows it."""
-    _write_settings(
-        tmp_path,
-        {"statusLine": {"type": "command", "command": "stale"}},
-    )
+    previous = {"type": "command", "command": "previous-yoke-status-line"}
+    record, _ = apply_settings_status_line(tmp_path, previous)
 
-    record, report = apply_settings_status_line(tmp_path, _MANAGED, {"file": _SETTINGS, "seeded": True})
+    record, report = apply_settings_status_line(tmp_path, _MANAGED, record)
 
-    assert record == {"file": _SETTINGS, "seeded": True}
     assert report["changed"]
     assert _read_settings(tmp_path)["statusLine"] == _MANAGED
-
-
-def test_a_second_install_of_the_same_command_writes_nothing(
-    tmp_path: Path,
-) -> None:
-    _write_settings(tmp_path, {"statusLine": dict(_MANAGED)})
-
-    _record, report = apply_settings_status_line(tmp_path, _MANAGED, {"file": _SETTINGS, "seeded": True})
-
-    assert not report["changed"]
-
-
-def test_uninstall_removes_only_a_line_this_install_seeded(
-    tmp_path: Path,
-) -> None:
-    _write_settings(tmp_path, {"hooks": {}, "statusLine": dict(_MANAGED)})
-
-    assert remove_settings_status_line(tmp_path, {"file": _SETTINGS, "seeded": True}) == {"removed": True}
+    assert remove_settings_status_line(tmp_path, record) == {"removed": True}
     assert "statusLine" not in _read_settings(tmp_path)
 
 
-def test_uninstall_leaves_an_operators_status_line_alone(tmp_path: Path) -> None:
+@pytest.mark.parametrize("legacy", [False, True])
+def test_refresh_keeps_an_edit_to_the_seeded_line(tmp_path: Path, legacy: bool) -> None:
+    record, _ = apply_settings_status_line(tmp_path, _MANAGED)
+    if legacy:
+        record = {"file": _SETTINGS, "seeded": True}
     theirs = {"type": "command", "command": "mine.sh"}
     _write_settings(tmp_path, {"statusLine": theirs})
 
-    assert remove_settings_status_line(tmp_path, {"file": _SETTINGS, "seeded": False}) == {
+    record, report = apply_settings_status_line(tmp_path, _MANAGED, record)
+
+    assert not report["changed"]
+    assert _read_settings(tmp_path)["statusLine"] == theirs
+    assert remove_settings_status_line(tmp_path, record) == {"removed": False}
+
+
+def test_refresh_confirms_a_legacy_seed_only_when_it_matches(tmp_path: Path) -> None:
+    _write_settings(tmp_path, {"statusLine": dict(_MANAGED)})
+    legacy = {"file": _SETTINGS, "seeded": True}
+
+    record, report = apply_settings_status_line(tmp_path, _MANAGED, legacy)
+
+    assert not report["changed"]
+    assert record == {**legacy, "value": _MANAGED}
+    assert remove_settings_status_line(tmp_path, record) == {"removed": True}
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_uninstall_keeps_an_edit_to_the_seeded_line(tmp_path: Path, legacy: bool) -> None:
+    record, _ = apply_settings_status_line(tmp_path, _MANAGED)
+    if legacy:
+        record = {"file": _SETTINGS, "seeded": True}
+    theirs = {"type": "command", "command": "mine.sh"}
+    _write_settings(tmp_path, {"statusLine": theirs})
+
+    assert remove_settings_status_line(tmp_path, record) == {"removed": False}
+    assert _read_settings(tmp_path)["statusLine"] == theirs
+
+
+def test_uninstall_keeps_an_unconfirmed_legacy_seed(tmp_path: Path) -> None:
+    _write_settings(tmp_path, {"statusLine": dict(_MANAGED)})
+
+    assert remove_settings_status_line(tmp_path, {"file": _SETTINGS, "seeded": True}) == {
         "removed": False
     }
-    assert _read_settings(tmp_path)["statusLine"] == theirs
+    assert _read_settings(tmp_path)["statusLine"] == _MANAGED
 
 
 def test_preview_reports_the_seed_without_writing(tmp_path: Path) -> None:

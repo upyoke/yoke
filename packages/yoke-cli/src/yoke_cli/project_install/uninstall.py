@@ -60,9 +60,9 @@ def uninstall(
     authorize de-installing the source checkout; manifests without the
     mode key are copy manifests (pre-mode installed state).
 
-    *check* runs every refusal this checkout can raise before a change and
-    changes nothing, so ``yoke uninstall`` can preflight each project before
-    it tears down anything a project step needs.
+    *check* validates the checkout, recorded paths, hook settings, Git
+    excludes and lane state, and reports which generated strategy views a
+    complete cleanup would keep or remove. It makes no changes.
     """
     from yoke_cli.project_install.install_recovery import PENDING_REL
 

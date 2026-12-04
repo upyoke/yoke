@@ -17,10 +17,17 @@ from pathlib import Path
 
 import pytest
 
-from yoke_cli.project_install.files import prune_files
-from yoke_cli.project_install.install_recovery import plan
+from runtime.api.cli.project_install_recovery_test_support import (
+    _commit,
+    _file,
+    _git,
+)
+from yoke_cli.project_install import instruction_discovery
+from yoke_cli.project_install.bundle_apply import apply_bundle
+from yoke_cli.project_install.files import sha256_text
 from yoke_cli.project_install.released_bundle_files import ReleasedBundleFiles
 from yoke_core.domain.agents_render import AGENTS
+from yoke_core.domain.project_install_test_helpers import make_bundle
 from yoke_core.hooks.bootstrap import load_spec
 
 
@@ -110,7 +117,6 @@ def test_recommended_files_no_agents_bloat(bootstrap_spec: dict) -> None:
     )
 
 
-
 @pytest.mark.parametrize(
     "rel",
     (
@@ -119,22 +125,44 @@ def test_recommended_files_no_agents_bloat(bootstrap_spec: dict) -> None:
         ".cursor/agents/yoke-qa-walker.md",
     ),
 )
-def test_install_recovery_prunes_only_proven_retired_adapters(tmp_path, monkeypatch, rel):
+@pytest.mark.parametrize("ownership", ["tracked", "unrecorded", "recorded"])
+def test_install_and_refresh_prune_only_recorded_untracked_adapters(
+    tmp_path, monkeypatch, rel, ownership
+):
+    content = "released adapter"
     monkeypatch.setattr(
         ReleasedBundleFiles, "proves",
-        lambda self, path, content: path == rel and content == "released adapter",
+        lambda self, path, text: path == rel and text == content,
     )
-    target = tmp_path / rel
-    target.parent.mkdir(parents=True)
-    target.write_text("local agent", encoding="utf-8")
-    result = plan(tmp_path, {"files": []}, {})
-    assert prune_files(tmp_path, result["prior_files"], ())[0] == []
-    assert target.read_text(encoding="utf-8") == "local agent"
+    monkeypatch.setattr(instruction_discovery.shutil, "which", lambda _: None)
+    _git(tmp_path, "init")
+    _file(tmp_path, "README.md", "project")
+    _commit(tmp_path, "Create project")
+    target = _file(tmp_path, rel, content)
+    prior = None
+    if ownership == "tracked":
+        _commit(tmp_path, "Track the team's agent")
+    if ownership == "recorded":
+        prior = {"manifest_schema": 1, "files": {rel: sha256_text(content)}}
+    status_args = ["status", "--porcelain"]
+    if ownership != "tracked":
+        status_args.extend(("--", rel))
+    before = _git(tmp_path, *status_args).stdout
 
-    target.write_text("released adapter", encoding="utf-8")
-    result = plan(tmp_path, {"files": []}, {})
-    assert prune_files(tmp_path, result["prior_files"], ())[0] == [rel]
-    assert not target.exists()
+    install = apply_bundle(tmp_path, make_bundle(), prior_manifest=prior)
+    if ownership != "recorded":
+        assert target.read_bytes() == content.encode()
+        assert _git(tmp_path, *status_args).stdout == before
+    refresh = apply_bundle(tmp_path, make_bundle(), operation="refresh")
+
+    assert rel not in refresh["files_pruned"]
+    if ownership == "recorded":
+        assert rel in install["files_pruned"]
+        assert not target.exists()
+    else:
+        assert rel not in install["files_pruned"]
+        assert target.read_bytes() == content.encode()
+        assert _git(tmp_path, *status_args).stdout == before
 
 
 def test_retired_role_has_no_live_definition_or_teaching_reference():
