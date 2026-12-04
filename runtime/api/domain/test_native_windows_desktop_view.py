@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import json
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -47,12 +48,16 @@ def launched(tmp_path, monkeypatch):
     monkeypatch.setenv("YOKE_MACHINE_HOME", str(tmp_path / "machine"))
     store_test_machine_secret("windows-native-lab", "desktop_password", PASSWORD)
     store_test_machine_secret("windows-native-lab", "ssh_private_key", "fixture-key")
-    state = {"pins": [], "forward": [], "probes": [], "console": [ACTIVE]}
+    state = {"pins": [], "forward": [], "probes": [], "console": [ACTIVE], "status": []}
 
     class Control:
         def __init__(self, *, settings, key_path):
             self.host = settings["host"]
             assert key_path.read_text().strip() == "fixture-key"
+
+        def _run(self, script, **kw):
+            assert "status.json" in script and "Add-Type" not in script
+            return subprocess.CompletedProcess([], 0, state["status"].pop(0), "")
 
     def probe(control):
         state["probes"].append((control.host, list(state["forward"])))
@@ -180,12 +185,34 @@ def test_view_refuses_when_the_console_stays_disconnected(launched, monkeypatch,
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     monkeypatch.setattr(console, "RETURN_WAIT_SECONDS", 0)
     launched["console"] = [DISCONNECTED]
+    launched["status"] = ["YOKE_CONSOLE_STATUS_MISSING"]
     with pytest.raises(desktop_access.DesktopAccessError) as refused:
         _view(SETTINGS)
     message = str(refused.value)
     assert message.startswith("windows_console_not_ready: the lab account did not return")
     assert "tscon SESSION /dest:console" in message and "release the" in message
-    assert len(launched["probes"]) == 1
+    assert "; console-return task missing or stale: re-provision this lab; recovery:" in message
+    assert len(launched["probes"]) == 1 and launched["status"] == []
+
+
+@pytest.mark.parametrize(
+    "record, shown",
+    [
+        ({"version": 2, "started": "T0"},
+         "last run started at T0 and never finished: Task Scheduler terminated it"),
+        ({"version": 2, "started": "T0", "ended": "T1", "outcome": "failed: windows_console_occupied: x",
+          "tscon_exit_code": None, "session_state": "session 2 Disconnected"},
+         "last run T0 to T1: failed: windows_console_occupied: x; tscon exit not run; "
+         "lab session after: session 2 Disconnected"),
+    ],
+)
+def test_view_refusal_prints_the_console_task_record(launched, monkeypatch, record, shown):
+    monkeypatch.setattr(console, "RETURN_WAIT_SECONDS", 0)
+    launched["console"] = [DISCONNECTED]
+    launched["status"] = [json.dumps(record)]
+    with pytest.raises(desktop_access.DesktopAccessError) as refused:
+        _view(SETTINGS)
+    assert f"is not on the console; console-return task v2: {shown}; recovery:" in str(refused.value)
 
 
 def test_view_without_the_ssh_key_refuses_before_opening_the_viewer(launched, tmp_path):

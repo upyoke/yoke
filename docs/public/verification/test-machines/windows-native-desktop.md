@@ -36,9 +36,10 @@ proof, or `ssh-forward` and `127.0.0.1` during bootstrap. Use
 Disconnect without signing out. The administrator-owned `YokeQa-ReturnToConsole`
 task returns this account to the console, and `--view` confirms the return
 before it reports the viewer closed. If it refuses `windows_console_not_ready`,
-check Task Scheduler's Last Run Result, confirm the console is free, and run
-`tscon SESSION /dest:console` as an administrator on the host or release the
-lease. With the viewer closed, `yoke test-machine screenshot` captures the desktop and
+read the task's last run record printed with the refusal
+([status record](windows-desktop-provisioning.md)), confirm the console is free,
+and run `tscon SESSION /dest:console` as an administrator on the host or release
+the lease. A missing or stale record means the lab needs re-provisioning. With the viewer closed, `yoke test-machine screenshot` captures the desktop and
 `yoke qa mission desktop` drives its apps.
 
 Continue with [native harness installation and sign-ins](windows-native-harnesses.md)

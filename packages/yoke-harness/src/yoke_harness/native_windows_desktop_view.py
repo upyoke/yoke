@@ -60,6 +60,7 @@ def _returned_console(settings, key_path):
     """Return None once the lab account is back on the console, else the refusal."""
     from yoke_contracts.machine_qa_failures import HostControlLocalError
     from yoke_harness.native_windows.console import await_console_return
+    from yoke_harness.native_windows.console_status import read_task_status
     from yoke_harness.ssh_native_windows_host_operations import (
         SshNativeWindowsHostOperations,
     )
@@ -74,7 +75,9 @@ def _returned_console(settings, key_path):
     console = await_console_return(control)
     if console.ok:
         return None
+    task = read_task_status(control)
     return (
         f"{console.error_code}: the lab account did not return to the console after the "
-        f"viewer closed: {console.evidence['diagnostic']}; recovery: {console.evidence['recovery']}"
+        f"viewer closed: {console.evidence['diagnostic']}; {task.summary}; "
+        f"recovery: {console.evidence['recovery']}"
     )

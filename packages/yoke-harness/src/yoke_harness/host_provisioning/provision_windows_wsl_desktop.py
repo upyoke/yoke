@@ -248,6 +248,7 @@ def configure_windows_console(password: str) -> None:
     """Apply the native console baseline to the account owning this distro."""
     from autologon import SCRIPT
     from console_setup import VALIDATE_ACCOUNT_PASSWORD, console_settings_script
+    from private_root import GUARDS
     from stdin_frame import READ_FRAME_SCRIPT, frame_bytes
 
     script = (
@@ -256,7 +257,7 @@ def configure_windows_console(password: str) -> None:
         + "$password=[Text.Encoding]::UTF8.GetString((Read-YokeFrame))\n"
         + VALIDATE_ACCOUNT_PASSWORD
         + SCRIPT
-        + console_settings_script()
+        + console_settings_script(GUARDS)
     )
     argv = [
         "powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand",

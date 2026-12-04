@@ -2,6 +2,22 @@
 
 import base64
 
+# Bump when the task's program or settings change; verify refuses an older record.
+CONSOLE_TASK_VERSION = 2
+STATUS_DIRECTORY = r"C:\ProgramData\YokeQaConsole"
+STATUS_PATH = STATUS_DIRECTORY + r"\status.json"
+EXECUTION_TIME_LIMIT = "PT2M"
+
+# SYSTEM writes the record; the lab account may only read it. Each write lands
+# whole: a temporary file in the same folder replaces status.json.
+STATUS_WRITER = r"""
+function Write-YokeConsoleStatus($record) {
+ $temp=Join-Path 'STATUS_DIRECTORY' ('status-'+[guid]::NewGuid().ToString('N')+'.tmp')
+ [IO.File]::WriteAllText($temp,(ConvertTo-Json -InputObject $record -Compress),[Text.UTF8Encoding]::new($false))
+ Move-Item -LiteralPath $temp -Destination 'STATUS_PATH' -Force
+}
+""".replace("STATUS_DIRECTORY", STATUS_DIRECTORY).replace("STATUS_PATH", STATUS_PATH)
+
 
 VALIDATE_ACCOUNT_PASSWORD = r"""
 Add-Type @'
@@ -21,8 +37,20 @@ $null=[YokeConsoleLogon]::CloseHandle($token)
 """
 
 
-RETURN_TO_CONSOLE = r"""
+RETURN_TO_CONSOLE = STATUS_WRITER + r"""
 $ErrorActionPreference='Stop'
+# A run Task Scheduler terminates keeps only this start record.
+$record=[ordered]@{version=TASK_VERSION;started=[DateTime]::UtcNow.ToString('o')}
+$statusFailure=$null
+try { Write-YokeConsoleStatus $record } catch { $statusFailure=$_ }
+$tscon=$null
+$failure=$null
+function Get-YokeLabSessions {
+ $processes=Get-CimInstance Win32_Process -Filter "Name='explorer.exe' AND SessionId>0"
+ @($processes | Where-Object { (Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid).Sid -eq $sid } |
+  Select-Object -ExpandProperty SessionId -Unique)
+}
+try {
 Add-Type @'
 using System;
 using System.ComponentModel;
@@ -41,35 +69,83 @@ public static class YokeConsole {
  }
 }
 '@
-$console=[YokeConsole]::WTSGetActiveConsoleSessionId()
-if ($console -eq [uint32]::MaxValue) {
- throw 'windows_console_detached: inspect the VM console and rerun provisioning'
+$record.outcome=. {
+ $console=[YokeConsole]::WTSGetActiveConsoleSessionId()
+ if ($console -eq [uint32]::MaxValue) {
+  throw 'windows_console_detached: inspect the VM console and rerun provisioning'
+ }
+ $owned=Get-YokeLabSessions
+ if ($console -in $owned) { return 'already_on_console' }
+ if ([YokeConsole]::Query($console,5)) {
+  throw 'windows_console_occupied: disconnect the other console user before resuming lab QA'
+ }
+ $disconnected=@($owned | Where-Object { [YokeConsole]::Query($_,8) -eq 4 })
+ # A fast reconnect or sign-out can clear the disconnected session before the task runs.
+ if (!$disconnected.Count) { return 'no_disconnected_session' }
+ if ($disconnected.Count -ne 1) {
+  throw 'windows_console_session_ambiguous: sign out duplicate lab sessions and reboot'
+ }
+ $null=& "$env:SystemRoot\System32\tscon.exe" $disconnected[0] /dest:console
+ $tscon=$LASTEXITCODE
+ if ($tscon) {
+  throw "windows_console_return_failed: tscon exited $tscon; inspect Task Scheduler and the VM console"
+ }
+ 'returned'
 }
-$processes=Get-CimInstance Win32_Process -Filter "Name='explorer.exe' AND SessionId>0"
-$owned=@($processes | Where-Object { (Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid).Sid -eq $sid } |
- Select-Object -ExpandProperty SessionId -Unique)
-if ($console -in $owned) { exit 0 }
-if ([YokeConsole]::Query($console,5)) {
- throw 'windows_console_occupied: disconnect the other console user before resuming lab QA'
+} catch {
+ $failure=$_
+ $record.outcome="failed: $($_.Exception.Message)"
+} finally {
+ $record.tscon_exit_code=$tscon
+ try {
+  $states='Active','Connected','ConnectQuery','Shadow','Disconnected','Idle','Listen','Reset','Down','Init'
+  $console=[YokeConsole]::WTSGetActiveConsoleSessionId()
+  $sessions=@(Get-YokeLabSessions | ForEach-Object {
+   "session $_ "+$states[[YokeConsole]::Query($_,8)]+$(if ($_ -eq $console) { ' on console' } else { '' })
+  })
+  $record.session_state=if ($sessions.Count) { $sessions -join ', ' } else { 'no lab session' }
+ } catch { $record.session_state="unavailable: $($_.Exception.Message)" }
+ $record.ended=[DateTime]::UtcNow.ToString('o')
+ try { Write-YokeConsoleStatus $record } catch { $statusFailure=$_ }
 }
-$disconnected=@($owned | Where-Object { [YokeConsole]::Query($_,8) -eq 4 })
-# A fast reconnect or sign-out can clear the disconnected session before the task runs.
-if (!$disconnected.Count) { exit 0 }
-if ($disconnected.Count -ne 1) {
- throw 'windows_console_session_ambiguous: sign out duplicate lab sessions and reboot'
-}
-& "$env:SystemRoot\System32\tscon.exe" $disconnected[0] /dest:console
-if ($LASTEXITCODE) {
- throw "windows_console_return_failed: tscon exited $LASTEXITCODE; inspect Task Scheduler and the VM console"
-}
-"""
+if ($failure) { throw $failure }
+if ($statusFailure) { throw $statusFailure }
+""".replace("TASK_VERSION", str(CONSOLE_TASK_VERSION))
 
 
-def console_settings_script():
+def console_settings_script(private_guards):
+    """Return the setup script; private_guards defines Assert-YokePrivateObject."""
     # Task Scheduler retains a static action restricted to SYSTEM and Administrators.
     # The only embedded input is the local account SID resolved by the administrator.
-    return r"""
+    return private_guards + STATUS_WRITER + r"""
 $sid=(Get-LocalUser -Name $name).SID.Value
+$statusRoot='STATUS_DIRECTORY'
+if (!(Test-Path -LiteralPath $statusRoot)) {
+ Assert-YokePrivateObject (Split-Path -Parent $statusRoot) $true
+ New-Item -ItemType Directory -Path $statusRoot -ErrorAction Stop | Out-Null
+}
+Assert-YokePrivateObject $statusRoot $true
+& icacls.exe $statusRoot /setowner '*S-1-5-18' /Q | Out-Null
+if ($LASTEXITCODE) { throw "windows_console_status_owner_failed: icacls exited $LASTEXITCODE; make SYSTEM the owner of $statusRoot and rerun provisioning" }
+$folder=Get-Item -LiteralPath $statusRoot
+$acl=$folder.GetAccessControl('Access')
+$acl.SetAccessRuleProtection($true,$false)
+foreach ($rule in @($acl.GetAccessRules($true,$false,[Security.Principal.SecurityIdentifier]))) { $null=$acl.RemoveAccessRuleSpecific($rule) }
+$grants=[ordered]@{'S-1-5-18'='FullControl';'S-1-5-32-544'='FullControl';$sid='ReadAndExecute'}
+foreach ($grant in $grants.GetEnumerator()) {
+ $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+  [Security.Principal.SecurityIdentifier]::new($grant.Key),[Security.AccessControl.FileSystemRights]$grant.Value,
+  [Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit','None','Allow'))
+}
+$folder.SetAccessControl($acl)
+$actual=Get-Acl -LiteralPath $statusRoot
+$rules=@($actual.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
+$sync=[Security.AccessControl.FileSystemRights]::Synchronize
+if ($actual.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne 'S-1-5-18' -or !$actual.AreAccessRulesProtected -or $rules.Count -ne $grants.Count -or
+    @($rules | Where-Object { $_.IsInherited -or $_.AccessControlType -ne 'Allow' -or !$grants.Contains($_.IdentityReference.Value) -or
+      ($_.FileSystemRights -bor $sync) -ne ([Security.AccessControl.FileSystemRights]$grants[$_.IdentityReference.Value] -bor $sync) }).Count) {
+ throw "windows_console_status_acl_failed: $statusRoot needs owner SYSTEM and a protected DACL of SYSTEM and Administrators Full plus the lab account Read; repair it and rerun provisioning"
+}
 $profilePath=(Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid").ProfileImagePath
 $hive="Registry::HKEY_USERS\$sid"
 $loaded=!(Test-Path $hive)
@@ -97,7 +173,7 @@ $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(($header+[E
 $scheduler=New-Object -ComObject Schedule.Service
 $scheduler.Connect()
 $definition=$scheduler.NewTask(0)
-$definition.Settings.ExecutionTimeLimit='PT30S'
+$definition.Settings.ExecutionTimeLimit='EXECUTION_TIME_LIMIT'
 $definition.Settings.DisallowStartIfOnBatteries=$false
 $definition.Settings.StopIfGoingOnBatteries=$false
 $definition.Principal.UserId='SYSTEM'
@@ -118,7 +194,11 @@ $action.Arguments="-NoLogo -NoProfile -NonInteractive -EncodedCommand $encoded"
 $action.WorkingDirectory="$env:SystemRoot\System32"
 $null=$scheduler.GetFolder('\').RegisterTaskDefinition(
  'YokeQa-ReturnToConsole',$definition,22,'SYSTEM',$null,5,'D:P(A;;GA;;;SY)(A;;GA;;;BA)')
+# Verify passes on a fresh install before the first disconnect runs the task.
+Write-YokeConsoleStatus ([ordered]@{version=TASK_VERSION;registered=[DateTime]::UtcNow.ToString('o')})
 Write-Output 'Yoke Windows console setup ready. Reboot once, then run yoke test-machine verify.'
 """.replace(
         "RETURN_PROGRAM", base64.b64encode(RETURN_TO_CONSOLE.encode()).decode("ascii")
-    )
+    ).replace("STATUS_DIRECTORY", STATUS_DIRECTORY).replace(
+        "EXECUTION_TIME_LIMIT", EXECUTION_TIME_LIMIT
+    ).replace("TASK_VERSION", str(CONSOLE_TASK_VERSION))

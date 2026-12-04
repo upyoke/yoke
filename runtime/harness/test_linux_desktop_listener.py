@@ -178,7 +178,7 @@ def test_host_provisioning_scripts_import_only_stdlib_and_siblings():
     scripts = list(SCRIPTS.glob("*.py"))
     siblings = {path.stem for path in scripts}
     stdlib = set(sys.stdlib_module_names) | {"__future__"}
-    console_helpers = {"autologon", "console_setup", "stdin_frame"}
+    console_helpers = {"autologon", "console_setup", "private_root", "stdin_frame"}
     docs = Path(__file__).resolve().parents[2] / (
         "docs/public/verification/test-machines/windows-desktop-provisioning.md"
     )

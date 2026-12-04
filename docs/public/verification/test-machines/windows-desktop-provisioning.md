@@ -47,7 +47,7 @@ inside WSL with a separate loopback port. The executing operation runs its
 stdlib-only helper in the dedicated Linux user's home. Copy
 `linux_desktop_listener.py`, `provision_linux_desktop.py` and
 `provision_windows_wsl_desktop.py` from the controller's `yoke_harness/host_provisioning/` package directory into that
-working directory. Copy `autologon.py`, `console_setup.py` and `stdin_frame.py`
+working directory. Copy `autologon.py`, `console_setup.py`, `private_root.py` and `stdin_frame.py`
 from the package's `native_windows/` directory into the same working directory:
 
 ```text
@@ -88,8 +88,21 @@ dedicated WSL fixture password through `sudo -n chpasswd`. It disables
 screen-saver and workstation locking for the Windows lab account and installs
 the fixed `YokeQa-ReturnToConsole` task. On a remote or console disconnect of
 that account, the task moves its disconnected session back to the console and
-leaves a session a viewer holds Active alone. Rerun provisioning to update the
-task on an existing lab. Reboot the Windows host once after provisioning.
+leaves a session a viewer holds Active alone. Each run may take up to two
+minutes before Task Scheduler stops it.
+
+The task records each run in `C:\ProgramData\YokeQaConsole\status.json`.
+SYSTEM owns that folder; SYSTEM and Administrators have full control and the
+lab account can only read it. The record names the task version, the start and
+end time, the outcome, the `tscon` exit code and the lab session's state
+afterwards. Provisioning writes a registration record, so a fresh lab verifies
+before its first disconnect. `yoke test-machine verify` and the
+`windows_console_not_ready` refusal from `--view` read the record over SSH and
+print it. A run with a start and no end prints `last run started at T and never
+finished: Task Scheduler terminated it`. A missing record or an older task
+version prints `console-return task missing or stale: re-provision this lab`,
+and verify refuses `windows_console_task_stale`. Rerun provisioning to install
+or update the task, then reboot the Windows host once.
 
 Update [capability tags](host-provisioning.md#register-capability-tags) when desktop sign-ins change.
 Run `yoke test-machine verify --test-machine NAME` after reboot,

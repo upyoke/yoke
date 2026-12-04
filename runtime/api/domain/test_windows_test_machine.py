@@ -258,7 +258,6 @@ def test_gui_command_uses_native_windows_desktop_task(monkeypatch, tmp_path):
     assert 'wsl.exe' not in calls[0]
 
 
-
 @pytest.mark.parametrize("target", ["windows", "xfce"])
 def test_wsl_mission_routes_commands_and_screenshots_to_selected_desktop(monkeypatch, target):
     from yoke_harness import ssh_windows_host_operations as windows
@@ -299,32 +298,34 @@ def test_wsl_mission_routes_commands_and_screenshots_to_selected_desktop(monkeyp
     assert shot["host"] is (console if target == "windows" else control)
 
 
-@pytest.mark.parametrize("wsl", [False, True])
-@pytest.mark.parametrize("ready", [False, True])
-def test_interactive_windows_console_probe_requires_receipt(monkeypatch, wsl, ready):
-    from yoke_harness.native_windows import console
+CONSOLE_TASK_RECORDS = {
+    "missing": ("YOKE_CONSOLE_STATUS_MISSING", False),
+    "older": (json.dumps({"started": "T0", "ended": "T1"}), False),
+    "registered": (json.dumps({"version": 2, "registered": "T0"}), True),
+}
 
-    control = object()
 
-    def task(host, script, *, timeout):
-        assert host is control and timeout == 30
-        assert "Get-Process explorer" in script
-        assert "InputDesktopReady()" in script
-        assert ("wsl.exe" in script) is wsl
-        resolution = "" if wsl else "1920x1080\n"
-        return subprocess.CompletedProcess([], 0, resolution + console.RECEIPT if ready else "", "")
-
-    monkeypatch.setattr(console.desktop, "desktop_script", task)
-    result = console.probe_console(control, wsl=wsl)
-    assert result.ok is ready
-    if ready:
-        assert result.evidence == {
-            "desktop_session": "windows_console", "wsl_started": wsl,
-            **({} if wsl else {"resolution": "1920x1080"}),
-        }
+@pytest.mark.parametrize("record", sorted(CONSOLE_TASK_RECORDS))
+def test_wsl_verify_reads_the_console_task_record_over_plain_ssh(monkeypatch, record):
+    from yoke_harness.native_windows import console, console_setup
+    text, current = CONSOLE_TASK_RECORDS[record]
+    ran = []
+    host = SimpleNamespace(_run=lambda s, **kw: ran.append(s) or subprocess.CompletedProcess([], 0, text, ""))
+    monkeypatch.setattr(console, "probe_console", lambda control, wsl: HostActionResult(
+        True, {"desktop_session": "windows_console", "wsl_started": wsl}))
+    control = object.__new__(SshWindowsHostOperations)
+    control._settings = {**SETTINGS, "wsl_desktop_session": "windows"}
+    control.windows_host = host
+    control.diagnose_terminal_bridge = lambda: HostActionResult(True, {})
+    result = control.check_terminal_bridge()
+    assert [console_setup.STATUS_PATH in script for script in ran] == [True]
+    assert result.ok is current
+    if current:
+        assert "registered at T0" in result.evidence["windows_console"]["console_return_task"]
     else:
-        assert result.error_code == "windows_console_not_ready"
-        assert "the next lease cold-boots and autologon signs in" in result.evidence["recovery"]
+        assert result.error_code == "windows_console_task_stale"
+        assert result.evidence["diagnostic"].startswith(console.console_status.STALE)
+        assert "Rerun Windows desktop provisioning" in result.evidence["recovery"]
 
 
 def wsl_console_screenshot(monkeypatch):

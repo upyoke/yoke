@@ -26,6 +26,7 @@ from yoke_harness.native_windows.console_setup import (
 from yoke_harness.native_windows.display_geometry import console_display_task_script
 from yoke_harness.native_windows.firewall import SCRIPT as RDP_FIREWALL_SCRIPT
 from yoke_harness.native_windows.user_ssh import SCRIPT as USER_SSH_SCRIPT
+from yoke_harness.native_windows.private_root import GUARDS as PRIVATE_GUARDS
 from yoke_harness.native_windows.private_root import SETUP as PRIVATE_ROOT_SETUP
 from yoke_harness.native_windows.profile import (
     SCRIPT as PROFILE_SCRIPT,
@@ -219,7 +220,7 @@ Write-Output 'Native standard user, private golden directory and private desktop
         key,
         host,
         admin_user,
-        READ_FRAME_SCRIPT + setup + AUTOLOGON_SCRIPT + console_settings_script() + console_display_task_script(),
+        READ_FRAME_SCRIPT + setup + AUTOLOGON_SCRIPT + console_settings_script(PRIVATE_GUARDS) + console_display_task_script(),
         input_text=password,
     )
     if result.returncode:
