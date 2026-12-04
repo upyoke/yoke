@@ -262,6 +262,8 @@ def test_nonmission_same_holder_still_requires_exclusive_admission(
     refused = begin("screenshot")
     assert not refused.primary_success
     assert "in use by another execution" in refused.error.message
+    assert "finish or abort that execution" in refused.error.message
+    assert "keep a lease you took for cleanup until verify passes" in refused.error.message
     assert (
         f"yoke claims coordination-claim release --claim-id {contract['lease_id']}"
         in refused.error.message

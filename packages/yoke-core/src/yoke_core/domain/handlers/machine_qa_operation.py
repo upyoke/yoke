@@ -53,9 +53,9 @@ from yoke_core.domain.machine_qa_operation_lease import (
     finish_operation_execution,
     operation_mission,
     operation_caller_project,
-    holds_plan_turn,
     operation_replay_receipt,
 )
+from yoke_core.domain.qa_host_turn_borrow import borrowed_operation
 
 OperatorOperation = Literal[
     "verify", "reset", "golden_capture", "bridge_diagnose", "screenshot"
@@ -248,10 +248,10 @@ def handle_operation_submit(request: FunctionCallRequest) -> HandlerOutcome:
             lease_id=lease.id,
             test_machine=test_machine,
         )
-        borrowed_turn = mission is None and holds_plan_turn(conn, lease, request.actor)
-        recorded = operation_replay_receipt(
-            parsed, recorded, mission=mission, borrowed_turn=borrowed_turn
+        borrowed_turn = borrowed_operation(
+            conn, lease, request.actor, mission, parsed.contract_digest, recorded is not None
         )
+        recorded = operation_replay_receipt(parsed, recorded, mission=mission, borrowed_turn=borrowed_turn)
         if recorded is None:
             if not lease.is_active:
                 from yoke_core.domain.machine_qa_lease_messages import (
@@ -299,7 +299,7 @@ def handle_operation_submit(request: FunctionCallRequest) -> HandlerOutcome:
             finish_operation_execution(
                 conn,
                 lease,
-                mission=mission,
+                mission=mission, borrowed=borrowed_turn,
                 contract_digest=parsed.contract_digest,
                 reason=f"test-machine-{parsed.operation.replace('_', '-')}-complete",
             )

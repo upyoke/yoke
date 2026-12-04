@@ -45,7 +45,9 @@ def run_host_operation(
         "for non-reset operations. Reset/verify refuse test_machine_cleanup_live_lease; "
         "finish or abort the owning mission first. Submit and abort keep borrowed leases for mission close-out. "
         "Foreign holders refuse; ask the mission holder or wait for it to finish. "
-        "Calls outside a mission acquire and release their own exclusive lease."
+        "A lease your session already holds (yoke claims coordination-claim acquire) "
+        "is used and kept, even when the operation fails or aborts: clean up, reset, "
+        "verify, then release it. Other calls acquire and release their own exclusive lease."
     )
     parser.description = HOST_OPERATION_DESCRIPTIONS.get(operation)
     parser.add_argument(
@@ -203,7 +205,7 @@ def _run(
         )
         lease_state = {
             True: "the server lease was released",
-            False: "the mission host lease was retained",
+            False: "the host lease you hold was retained",
             None: "automatic server-lease abort also failed",
         }
         return _local_execution_error(

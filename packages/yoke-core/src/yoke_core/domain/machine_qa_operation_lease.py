@@ -193,8 +193,14 @@ def begin_operation_execution(
         lease = active_claim(
             conn, host_claim_target(candidate.settings["resource_name"])
         )
-    if mission is None and holds_plan_turn(conn, lease, actor):
-        # Consuming the reservation would release the plan's turn on submit.
+    from yoke_core.domain.qa_host_turn_borrow import borrow_turn, holds_plain_lease
+
+    if mission is None and (
+        holds_plan_turn(conn, lease, actor) or holds_plain_lease(conn, lease, actor)
+    ):
+        # Run on the caller's held lease and keep it: consuming a plan's
+        # reservation would release its turn on submit, and a plain hold stays
+        # held through reset and verify until its holder releases it.
         lease, candidate = _validate_lease_owner(
             conn,
             project=project,
@@ -203,8 +209,6 @@ def begin_operation_execution(
             lease_id=lease.id,
             allow_released=False,
         )
-        from yoke_core.domain.qa_host_turn_borrow import borrow_turn
-
         contract = _issue(conn, candidate, lease, cases=(), **shape)
         borrow_turn(conn, lease, contract.contract_digest)
         return contract
@@ -259,16 +263,30 @@ def holds_plan_turn(conn: Any, lease: Any, actor: Any) -> bool:
 
 
 def finish_operation_execution(
-    conn: Any, lease: Any, *, mission: Any, reason: str, contract_digest: str
+    conn: Any,
+    lease: Any,
+    *,
+    mission: Any,
+    reason: str,
+    contract_digest: str,
+    borrowed: bool = False,
 ) -> bool:
-    """Only the plan's own close-out releases a borrowed mission host.
+    """Release only an operation's own lease; a borrowed host stays held.
 
-    An operation run on its holder's reserved plan turn keeps that turn for the
-    plan's own run: only that path reaches here with a host-turn reason, since
-    every acquire rewrites the reason it consumes.
+    The plan's own close-out releases a borrowed mission host. An operation run
+    on its holder's reserved plan turn keeps that turn for the plan's own run:
+    only that path reaches here with a host-turn reason, since every acquire
+    rewrites the reason it consumes. One run on the caller's plain lease
+    carries this contract's borrow mark, or is *borrowed* by its caller's
+    proof, and stays held until its holder releases it.
     """
-    if mission is None and (lease.reason or "").startswith(HOST_TURN_REASON):
-        from yoke_core.domain.qa_host_turn_borrow import finish_borrow
+    from yoke_core.domain.qa_host_turn_borrow import borrowed_by, finish_borrow
+
+    if mission is None and (
+        borrowed
+        or borrowed_by(lease, contract_digest)
+        or (lease.reason or "").startswith(HOST_TURN_REASON)
+    ):
 
         finish_borrow(conn, lease, contract_digest)
         heartbeat(conn, lease.id)
