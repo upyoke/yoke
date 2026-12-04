@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import urllib.parse
 
 from yoke_contracts import github_origin
@@ -22,6 +23,22 @@ def clean_remote_url(url: str, *, web_url: str | None = None) -> str:
     return endpoint.url(f"/{repository}.git")
 
 
+def existing_checkout_origin(url: str, *, web_url: str | None = None) -> str:
+    """Accept an existing checkout's origin, keeping SSH and local paths as is.
+
+    Setup never clones from this origin, so the clone-only HTTPS rule does not
+    apply. Credentials and transport helpers stay refused.
+    """
+
+    raw = str(url or "").strip()
+    try:
+        return clean_remote_url(raw, web_url=web_url)
+    except ProjectOnboardError:
+        if not _is_ssh_or_local_path(raw):
+            raise
+    return raw
+
+
 def is_configured_github_remote(
     url: str, *, web_url: str | None = None,
 ) -> bool:
@@ -35,6 +52,34 @@ def is_configured_github_remote(
     except github_origin.GitHubApiOriginError:
         return False
     return True
+
+
+def _is_ssh_or_local_path(raw: str) -> bool:
+    if not raw or any(ord(char) < 0x20 or ord(char) == 0x7F for char in raw):
+        return False
+    # An "@" after a ":" can hide a password, even when encoded. Skip the ":" in
+    # ssh:// or a drive prefix.
+    rest = re.sub(r"^(?:ssh://|[a-z]:(?=[/\\]))", "", raw, flags=re.IGNORECASE)
+    while (decoded := urllib.parse.unquote(rest)) != rest:
+        rest = decoded
+    if "@" in rest.partition(":")[2]:
+        return False
+    if "://" in raw:
+        try:
+            parsed = urllib.parse.urlsplit(raw)
+            parsed.port  # an invalid port raises
+        except ValueError:
+            return False
+        return (
+            parsed.scheme.casefold() == "ssh"
+            and bool(parsed.hostname and parsed.path.strip("/"))
+            and not (parsed.query or parsed.fragment)
+            and "@" not in rest.partition("/")[2]  # can hide a login
+        )
+    if re.match(r"(?:[A-Za-z]:|\.\.?|~)?[/\\]", raw) or ":" not in raw:
+        return True  # a POSIX, relative, Windows drive or UNC path
+    # SCP-style SSH. A second ":" is a transport helper.
+    return re.fullmatch(r"(?:[^@:/\\\s]+@)?[^@:/\\\s]+:[^:].*", raw) is not None
 
 
 def _clean_public_https_remote(raw: str, *, configured_origin: str) -> str:
@@ -85,4 +130,8 @@ def _clean_public_https_remote(raw: str, *, configured_origin: str) -> str:
     return urllib.parse.urlunsplit(("https", authority, parsed.path, "", ""))
 
 
-__all__ = ["clean_remote_url", "is_configured_github_remote"]
+__all__ = [
+    "clean_remote_url",
+    "existing_checkout_origin",
+    "is_configured_github_remote",
+]

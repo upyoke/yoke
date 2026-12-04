@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -108,6 +109,7 @@ def import_project(
     checkout_target: str | None = None,
     github_auth_target: str = "skip",
     reuse_checkout: bool = False,
+    existing_checkout: bool = False,
     scaffold_action: str = "project-install-scaffold",
     reuse_github_auth: bool = False,
     existing_project_id: int | None = None,
@@ -120,6 +122,7 @@ def import_project(
     requested_plan, remote_url = apply_clone.normalize_clone_request(
         remote_url,
         clone,
+        existing_checkout=existing_checkout,
     )
     root = project_checkout_path.for_apply(
         checkout,
@@ -172,7 +175,7 @@ def import_project(
         installation_id=github_installation_id,
     )
     project_onboard_apply.ensure_git_available()
-    if reuse_checkout:
+    if reuse_checkout or existing_checkout:
         if not project_clone_resume.existing_clone_matches(
             root,
             remote_url,
@@ -183,6 +186,10 @@ def import_project(
                 "selected for this onboarding run"
             )
         clone_reused = True
+        if not reuse_checkout:
+            onboard_apply_progress.emit(
+                progress, checkout_action, progress_target, "skipped"
+            )
     else:
         onboard_apply_progress.emit(
             progress, checkout_action, progress_target, "running"
@@ -209,16 +216,11 @@ def import_project(
             "skipped" if clone_reused else "done",
         )
     outcome_action = progress_steps.clone_outcome_action(plan)
-    if outcome_action:
-        with onboard_apply_progress.step(progress, outcome_action):
-            outcome = _apply_clone_outcome(
-                root,
-                remote_url=remote_url,
-                default_branch=default_branch,
-                plan=plan,
-                clone_reused=clone_reused,
-            )
-    else:
+    with (
+        onboard_apply_progress.step(progress, outcome_action)
+        if outcome_action
+        else nullcontext()
+    ):
         outcome = _apply_clone_outcome(
             root,
             remote_url=remote_url,

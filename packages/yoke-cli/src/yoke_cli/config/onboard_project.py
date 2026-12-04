@@ -261,6 +261,7 @@ def _project_report(
             checkout_target=checkout_target,
             github_auth_target=github_auth_target,
             reuse_checkout=reuse_checkout,
+            existing_checkout=mode == PROJECT_MODE_LOCAL_CHECKOUT,
             scaffold_action=scaffold_action,
             reuse_github_auth=reuse_github_auth,
             **kwargs,

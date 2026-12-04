@@ -193,9 +193,11 @@ def test_connection_change_does_not_take_github_machine_lock(tmp_path, monkeypat
     config = _two_service_config(tmp_path)
     with github_machine_operation.operation_lock(config):
         with ThreadPoolExecutor(max_workers=1) as pool:
+            # The lock stays held until this returns, so a write that took it
+            # still times out; the wait only allows for a slow host.
             result = pool.submit(
                 writer.set_active_env, "service-b", path=config
-            ).result(timeout=1)
+            ).result(timeout=30)
     assert result["active_env"] == "service-b"
 
 

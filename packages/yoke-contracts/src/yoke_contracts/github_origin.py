@@ -323,7 +323,7 @@ def normalize_github_repository(
                 )
             path = path[len(base_path):]
     else:
-        if any(marker in raw for marker in ("@", ":", "\\")):
+        if raw.startswith("/") or any(mark in raw for mark in ("@", ":", "\\")):
             raise GitHubApiOriginError("GitHub repository reference is malformed")
         path = raw
     cleaned = path.strip("/").removesuffix(".git")
