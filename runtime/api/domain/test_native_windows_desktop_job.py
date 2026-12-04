@@ -105,7 +105,10 @@ try {{
     powershell = ["powershell.exe", "-NoProfile", "-File"]
     publisher = subprocess.Popen([*powershell, str(source)])
     try:
-        deadline = time.monotonic() + 10
+        # Starting PowerShell and staging the receipt can stall a loaded
+        # host past 10 s even with fresh Defender signatures; wait up to the
+        # reader's own 60 s bound.
+        deadline = time.monotonic() + 60
         while not ready.exists():
             assert publisher.poll() is None and time.monotonic() < deadline
             time.sleep(0.05)
