@@ -78,7 +78,6 @@ def test_a_directory_that_is_not_a_repository_publishes_nothing(tmp_path):
 @pytest.fixture()
 def serving_wheel(tmp_path, monkeypatch):
     import json
-    from importlib.metadata import Distribution
 
     import yoke_core
     from yoke_contracts import install_binding
@@ -94,7 +93,9 @@ def serving_wheel(tmp_path, monkeypatch):
     (metadata / "scm_version.json").write_text(json.dumps({"node": "g" + "a" * 40}))
     monkeypatch.setattr(yoke_core, "__file__", str(module))
     monkeypatch.setattr(
-        install_binding, "_distribution", lambda name: Distribution.at(metadata)
+        install_binding,
+        "_distribution",
+        lambda name: install_binding.InstalledDistribution(metadata),
     )
     return module, metadata
 
