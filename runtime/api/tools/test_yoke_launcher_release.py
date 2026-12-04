@@ -42,9 +42,6 @@ def released_launcher(tmp_path):
     contracts.mkdir()
     (contracts / "__init__.py").write_text("")
     shutil.copyfile(contract_binding.__file__, contracts / "install_binding.py")
-    (contracts / "engine_version.py").write_text(
-        'CLIENT_DISTRIBUTION_NAME = "yoke-cli"\n'
-    )
     metadata = site / "yoke_cli-1.2.3.dist-info"
     metadata.mkdir()
     (metadata / "METADATA").write_text(

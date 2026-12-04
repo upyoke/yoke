@@ -116,19 +116,20 @@ def test_wheel_ownership_refuses_recorded_symlink_outside_distribution(
     ) == ""
 
 
-def test_wheel_ownership_reads_record_without_the_files_stat_sweep(
+def test_wheel_ownership_reads_the_dist_info_on_sys_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``Distribution.files`` stats every recorded file; Windows hooks paid for it."""
-    from importlib import metadata
-
+    """The real reader finds the wheel's dist-info without wheel metadata imports."""
     site = tmp_path / "site-packages"
     module = site / "yoke_contracts" / "execution_provenance.py"
     module.parent.mkdir(parents=True)
     module.write_text("")
     dist_info = site / "yoke_contracts-7.8.9.dist-info"
     dist_info.mkdir()
-    (dist_info / "METADATA").write_text("Name: yoke-contracts\nVersion: 7.8.9\n")
+    (dist_info / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: yoke-contracts\nVersion: 7.8.9\n\n"
+        "Version: not-a-header\n"
+    )
     (dist_info / install_binding.SCM_VERSION_FILENAME).write_text(
         f'{{"node": "g{COMMIT}"}}'
     )
@@ -136,16 +137,29 @@ def test_wheel_ownership_reads_record_without_the_files_stat_sweep(
     (dist_info / "RECORD").write_text(
         missing + "yoke_contracts/execution_provenance.py,sha256=x,1\n"
     )
-    installed = metadata.PathDistribution(dist_info)
+    shadow = tmp_path / "earlier"
+    shadow.mkdir()
+    (shadow / "other_dist-1.0.dist-info").mkdir()
+    monkeypatch.setattr("sys.path", [str(tmp_path / "missing"), str(shadow), str(site)])
 
-    def no_files(_self):
-        raise AssertionError("Distribution.files stats every recorded file")
-
-    monkeypatch.setattr(metadata.Distribution, "files", property(no_files))
-    monkeypatch.setattr(install_binding, "_distribution", lambda name: installed)
     assert install_binding.distribution_source_commit_for_module(
         "yoke-contracts", module
     ) == COMMIT
     assert install_binding.distribution_version_for_module(
-        "yoke-contracts", module
+        "yoke_contracts", module
     ) == "7.8.9"
+
+
+def test_wheel_ownership_refuses_a_name_no_sys_path_entry_installs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = tmp_path / "site-packages" / "yoke_contracts" / "execution_provenance.py"
+    module.parent.mkdir(parents=True)
+    module.write_text("")
+    monkeypatch.setattr("sys.path", [str(tmp_path / "site-packages")])
+
+    with pytest.raises(ModuleNotFoundError, match="yoke-contracts"):
+        install_binding._distribution("yoke-contracts")
+    assert install_binding.distribution_version_for_module(
+        "yoke-contracts", module
+    ) == ""
