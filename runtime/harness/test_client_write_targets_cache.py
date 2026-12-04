@@ -183,3 +183,24 @@ def test_a_same_size_rewrite_inside_one_clock_tick_is_seen(
     os.utime(rules, ns=(status.st_atime_ns, status.st_mtime_ns))
     assert rules.stat().st_size == status.st_size
     assert _ignored_now(repo, "out.log", monkeypatch) == (False, ["check-ignore"])
+
+
+def test_renaming_a_rule_file_away_or_into_place_is_seen(
+    tmp_path: Path, monkeypatch
+) -> None:
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    (repo / "pkg").mkdir()
+    rules = repo / "pkg" / ".gitignore"
+    rules.write_text("*.log\n")
+    assert _ignored_now(repo, "pkg/out.log", monkeypatch)[0] is True
+    assert _ignored_now(repo, "pkg/out.log", monkeypatch) == (True, [])
+
+    rules.rename(repo / "pkg" / "rules.txt")  # Renamed away: the rule is gone.
+    assert _ignored_now(repo, "pkg/out.log", monkeypatch) == (False, ["check-ignore"])
+
+    (repo / "pkg" / "rules.txt").rename(rules)  # Renamed back into place.
+    assert _ignored_now(repo, "pkg/out.log", monkeypatch) == (True, ["check-ignore"])
+
+    rules.unlink()  # Deleted.
+    assert _ignored_now(repo, "pkg/out.log", monkeypatch) == (False, ["check-ignore"])
