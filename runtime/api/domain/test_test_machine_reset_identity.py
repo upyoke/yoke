@@ -207,6 +207,8 @@ def test_restore_outcome_is_independent_of_lab_identity_retirement(
         monkeypatch.setattr(module, "probe_reset_tools", lambda _: {})
     else:
         monkeypatch.setattr(module, "probe_console", lambda *_, **__: HostActionResult(True, {}))
+        monkeypatch.setattr(module, "dismiss_shell_ui", lambda _: HostActionResult(True, {}))
+        lab.check_terminal_bridge = lambda: HostActionResult(True, {})
         lab._run = lambda script: CompletedProcess([script], 0, "", "")
 
     result = reset(lab)

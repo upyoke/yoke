@@ -59,13 +59,11 @@ def test_every_reset_scan_skips_windows_launched_packages(desktop):
         assert "-match $windowsLaunched){continue}" in script
 
 
-def test_only_desktop_targets_know_the_managed_browser_cache():
-    desktop = processes.profile_process_stop_script(HOME, PRESERVED_DIRECTORIES, desktop=True)
-    cache = "$browserCache=" + quote(HOME + r"\.yoke\playwright-cache\yoke")
-    assert cache in desktop
-    assert desktop.index(cache) < desktop.index("$targets=@(")
-    ssh = processes.profile_process_stop_script(HOME, PRESERVED_DIRECTORIES)
-    assert "$browserCache" not in ssh
+def test_no_reset_stop_script_resolves_app_identities():
+    for desktop in (False, True):
+        script = processes.profile_process_stop_script(HOME, PRESERVED_DIRECTORIES, desktop=desktop)
+        assert "Get-AppxPackage" not in script and "$browserCache" not in script
+        assert not hasattr(processes, "TARGETS_MARKER")
 
 
 def _fixture(desktop, relatives, restarts, process_session):
@@ -88,16 +86,6 @@ foreach($relative in @($relatives)){
 }
 function Get-Process($Id){if($Id -eq $PID){@{SessionId=1}}else{$script:entries | Where-Object {!$hideExited -or !$_.HasExited}}}
 function Get-YokeOwnedExecutable($processId){if($processId -ne $PID){$script:entries[$processId-1].Path}}
-function Get-AppxPackage {
- foreach($relative in @($relatives)){
-  $directory=$relative.Split('\')[0]
-  @{InstallLocation=(Join-Path $windowsAppsRoot $directory);PackageFamilyName=($directory -replace '_.*__','_')}
- }
-}
-function Get-AppxPackageManifest($Package) {
- $exe=@($relatives | Where-Object {(Join-Path $windowsAppsRoot $_).StartsWith($Package.InstallLocation+'\')})[0]
- [xml]('<Package><Applications><Application Id="App" Executable="'+$exe.Substring($exe.IndexOf('\')+1)+'"/></Applications></Package>')
-}
 function Stop-Process($InputObject,[switch]$Force){
  $script:stops+=$InputObject.Path; $InputObject.HasExited=$true
  if($script:restarts){
@@ -125,7 +113,7 @@ def _run(tmp_path, monkeypatch, desktop, relatives, restarts=None, *, process_se
     records = {
         marker: json.loads(line[len(marker):])
         for line in result.stdout.splitlines()
-        for marker in ("FIXTURE_STOPS ", processes.STOPPED_MARKER, processes.TARGETS_MARKER)
+        for marker in ("FIXTURE_STOPS ", processes.STOPPED_MARKER)
         if line.startswith(marker)
     }
     return result, records
@@ -168,7 +156,7 @@ def test_ssh_rescan_ignores_store_extension_in_the_console_session(tmp_path, mon
 
 
 @pytest.mark.windows_only(reason="requires Windows PowerShell")
-def test_desktop_targets_name_only_terminal_among_windows_launched_packages(tmp_path, monkeypatch):
+def test_desktop_stop_ends_only_terminal_among_windows_launched_packages(tmp_path, monkeypatch):
     result, records = _run(
         tmp_path, monkeypatch, True, [*WIDGETS, STORE_EXTENSION, STORE_UI, TERMINAL],
     )
@@ -176,9 +164,6 @@ def test_desktop_targets_name_only_terminal_among_windows_launched_packages(tmp_
     terminal = r"C:\Program Files\WindowsApps" + "\\" + TERMINAL
     assert records["FIXTURE_STOPS "] == [terminal]
     assert records[processes.STOPPED_MARKER] == [terminal]
-    assert [app["target"] for app in records[processes.TARGETS_MARKER]] == [
-        r"shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App",
-    ]
 
 
 @pytest.mark.windows_only(reason="requires Windows PowerShell")
@@ -204,12 +189,9 @@ def test_stop_pass_refuses_at_deadline_naming_the_latest_restart(tmp_path, monke
 
 
 @pytest.mark.windows_only(reason="requires Windows PowerShell")
-def test_desktop_stops_managed_chromium_but_reopens_ordinary_apps(tmp_path, monkeypatch):
+def test_desktop_stops_managed_chromium_and_ordinary_apps(tmp_path, monkeypatch):
     stopped = [CHROMIUM, CHROMIUM_LOOKALIKE, CURSOR]
     result, records = _run(tmp_path, monkeypatch, True, stopped)
     assert result.returncode == 0, result.stderr
     assert records["FIXTURE_STOPS "] == stopped
     assert records[processes.STOPPED_MARKER] == stopped
-    assert records[processes.TARGETS_MARKER] == [
-        {"target": path, "path": path} for path in (CHROMIUM_LOOKALIKE, CURSOR)
-    ]

@@ -316,10 +316,6 @@ function Get-YokeOwnedCommandLine($processId,$image){
 function Get-YokeOwnedExecutable($processId){
  if($processId -ne 4){$entries[$processId-1].Path}
 }
-function Get-AppxPackage {@{InstallLocation=$packageRoot;PackageFamilyName='Codex_fixture'}}
-function Get-AppxPackageManifest($Package) {
- [xml]'<Package><Applications><Application Id="App" Executable="app\Codex.exe"/></Applications></Package>'
-}
 function Stop-Process($InputObject,[switch]$Force){$InputObject.HasExited=$true}
 """ + processes.profile_process_stop_script(HOME, PRESERVED_DIRECTORIES, desktop=desktop) + r"""
 if(!$entries[4].HasExited -or !$entries[5].HasExited){throw 'daemon still running'}
@@ -335,14 +331,5 @@ foreach($index in @(2,3,6,7,8,9)){
     ]
     assert len(stopped[2:]) == 2
     assert all(r"\packages\app-server-daemon\releases" in path for path in stopped[2:])
-    if not desktop:
-        assert processes.TARGETS_MARKER not in result.stdout
-        return
-    targets = next(
-        json.loads(line[len(processes.TARGETS_MARKER):])
-        for line in result.stdout.splitlines() if line.startswith(processes.TARGETS_MARKER)
-    )
-    assert [app["path"] for app in targets] == stopped[:2]
-    assert [app["target"] for app in targets] == [
-        r"shell:AppsFolder\Codex_fixture!App", HOME + r"\AppData\Local\Programs\Claude.exe",
-    ]
+    # Reset never reopens a stopped app, so no pass resolves its identity.
+    assert "YOKE_RESET_DESKTOP" not in result.stdout

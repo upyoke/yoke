@@ -147,16 +147,14 @@ if(!(Test-Path -LiteralPath $PSCommandPath)){throw 'running stage folder removed
     assert after["uv_python_registry"] is False
 
 
-@pytest.mark.parametrize("relaunch_fails,residue", [
-    (False, PRISTINE), (True, PRISTINE), (False, json.dumps({"stage_folders": "x", "uv_python_registry": False})),
+@pytest.mark.parametrize("residue", [
+    PRISTINE, json.dumps({"stage_folders": "x", "uv_python_registry": False}),
 ])
-def test_reset_ends_desktop_session_processes_before_mirroring(monkeypatch, relaunch_fails, residue):
+def test_reset_ends_desktop_session_processes_and_never_relaunches_them(monkeypatch, residue):
     from yoke_harness.native_windows import profile_processes as processes
 
     packaged = r"C:\Program Files\WindowsApps\Codex_1\app\Codex.exe"
     installed = HOME + r"\AppData\Local\Programs\Claude\Claude.exe"
-    aumid = r"shell:AppsFolder\Codex_fixture!App"
-    targets = [{"target": aumid, "path": packaged}, {"target": installed, "path": installed}]
     calls = []
 
     class _Control:
@@ -171,31 +169,18 @@ def test_reset_ends_desktop_session_processes_before_mirroring(monkeypatch, rela
             return subprocess.CompletedProcess([], 0, "YOKE_RESET_PROCESS_DISCOVERY present" if listing else "", "")
 
     def desktop(control, script, *, timeout=60, hidden=False):
-        assert hidden
-        if "Stop-Process" in script:
-            calls.append("stop")
-            assert "Get-AppxPackageManifest" in script
-            assert script.index("Get-AppxPackageManifest") < script.index("Stop-Process -InputObject")
-            output = processes.STOPPED_MARKER + json.dumps([packaged, installed]) + "\n"
-            output += processes.TARGETS_MARKER + json.dumps([*targets, targets[0]])
-        else:
-            calls.append("relaunch")
-            assert script.count(json.dumps(aumid)) == 1
-            output = "\n".join(
-                processes.RELAUNCHED_MARKER + json.dumps({"target": app["target"], "failure": error})
-                for app, error in zip(targets, ["activation failed" if relaunch_fails else "", ""])
-            )
-        return subprocess.CompletedProcess([], 0, output, "")
+        assert hidden and "Stop-Process -InputObject" in script
+        # Reset reopens nothing, so the stop pass resolves no app identities.
+        assert "Get-AppxPackageManifest" not in script and "$browserCache" not in script
+        calls.append("stop")
+        return subprocess.CompletedProcess([], 0, processes.STOPPED_MARKER + json.dumps([packaged, installed]), "")
 
     monkeypatch.setattr("yoke_harness.native_windows.desktop.desktop_script", desktop)
     result = baseline.profile_operation(_Control(), "reset", GOLDEN)
-    # Residue fails the reset only after the stopped desktop apps come back.
-    assert calls == ["list", "stop", "reset", "residue", "relaunch"]
+    assert calls == ["list", "stop", "reset", "residue"]
     assert result.ok is (residue == PRISTINE) and result.evidence["profile_processes_stopped"] == [packaged, installed]
-    assert result.evidence["desktop_apps_relaunched"] == ([installed] if relaunch_fails else [aumid, installed])
-    assert result.evidence["desktop_apps_relaunch_failed"] == (
-        [{"target": aumid, "failure": "activation failed"}] if relaunch_fails else []
-    )
+    assert not any(key.startswith("desktop_apps_") for key in result.evidence)
+    assert not hasattr(processes, "relaunch_desktop_apps")
 
 
 @pytest.mark.parametrize("persistent", [False, True])
@@ -222,15 +207,9 @@ def test_reset_stops_a_late_desktop_process_once_before_retrying_restore(monkeyp
             return subprocess.CompletedProcess([], 1 if refused else 0, "", refusal if refused else "")
 
     def desktop(control, script, *, timeout=60, hidden=False):
-        if "Stop-Process" not in script:
-            calls.append("relaunch")
-            return subprocess.CompletedProcess([], 0, processes.RELAUNCHED_MARKER + json.dumps(
-                {"target": cursor, "failure": ""}), "")
+        assert "Stop-Process -InputObject" in script
         calls.append("stop")
-        stopped = stops.pop(0)
-        targets = [{"target": cursor, "path": cursor}] if cursor in stopped else []
-        output = processes.STOPPED_MARKER + json.dumps(stopped) + "\n" + processes.TARGETS_MARKER + json.dumps(targets)
-        return subprocess.CompletedProcess([], 0, output, "")
+        return subprocess.CompletedProcess([], 0, processes.STOPPED_MARKER + json.dumps(stops.pop(0)), "")
 
     monkeypatch.setattr("yoke_harness.native_windows.desktop.desktop_script", desktop)
     result = baseline.profile_operation(_Control(), "reset", GOLDEN)
@@ -240,10 +219,8 @@ def test_reset_stops_a_late_desktop_process_once_before_retrying_restore(monkeyp
         assert not result.ok and result.error_code == "windows_profile_reset_failed"
         assert result.evidence["recovery"] == refusal
         return
-    assert calls == ["list", "stop", "reset", "list", "stop", "reset", "residue", "relaunch"]
+    assert calls == ["list", "stop", "reset", "list", "stop", "reset", "residue"]
     assert result.ok and result.evidence["profile_processes_stopped"] == [cursor, updater]
-    # The first pass's relaunch target survives the second, windowless pass.
-    assert result.evidence["desktop_apps_relaunched"] == [cursor]
 
 
 def test_restore_refusal_without_a_desktop_stop_is_not_retried():
@@ -253,5 +230,5 @@ def test_restore_refusal_without_a_desktop_stop_is_not_retried():
     refused = subprocess.CompletedProcess([], 1, "", PROCESS_RUNNING + " 7588 updater")
     c = SimpleNamespace(home=HOME, _run=lambda _: subprocess.CompletedProcess(
         [], 0, "YOKE_RESET_PROCESS_DISCOVERY empty", ""))
-    assert stop_desktop_and_restore(c, (), lambda: runs.append(1) or refused) == (None, [], [], refused)
+    assert stop_desktop_and_restore(c, (), lambda: runs.append(1) or refused) == (None, [], refused)
     assert runs == [1]
