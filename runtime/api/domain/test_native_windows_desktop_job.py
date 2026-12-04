@@ -84,10 +84,12 @@ def test_final_reconciliation_reads_late_receipt_after_publisher_exits(tmp_path)
         f"""$ErrorActionPreference='Stop'
 $publisher=[IO.File]::Open($PSCommandPath, 'Open', 'Read', 'Read, Delete')
 try {{
-  New-Item -ItemType File -Path {quote(str(ready))} | Out-Null
-  while (!(Test-Path -LiteralPath {quote(str(trigger))})) {{ Start-Sleep -Milliseconds 25 }}
+  # Stage before signalling ready: JSON conversion can autoload a module and
+  # take seconds on a loaded host, which would spend the reader's budget.
   @{{exit_code=124;stdout='';stderr='timeout';process_cleanup='verified_empty'}} |
     ConvertTo-Json -Compress | Set-Content -Encoding UTF8 {quote(str(staged))}
+  New-Item -ItemType File -Path {quote(str(ready))} | Out-Null
+  while (!(Test-Path -LiteralPath {quote(str(trigger))})) {{ Start-Sleep -Milliseconds 25 }}
   Move-Item -LiteralPath {quote(str(staged))} -Destination {quote(str(receipt))}
   Start-Sleep -Milliseconds 200
 }} finally {{ $publisher.Dispose() }}
@@ -97,7 +99,7 @@ try {{
     reader = tmp_path / "reader.ps1"
     reader.write_text(
         f"New-Item -ItemType File -Path {quote(str(trigger))} | Out-Null\n"
-        + desktop._cleanup_after_publisher(str(source), 3000, cleanup, receipt=str(receipt)),
+        + desktop._cleanup_after_publisher(str(source), 15000, cleanup, receipt=str(receipt)),
         encoding="utf-8-sig",
     )
     powershell = ["powershell.exe", "-NoProfile", "-File"]
@@ -107,11 +109,12 @@ try {{
         while not ready.exists():
             assert publisher.poll() is None and time.monotonic() < deadline
             time.sleep(0.05)
+        # The reader's 15 s budget only bounds a slow host; the receipt still
+        # appears only after the reader starts. Keep its stderr on failure.
         result = subprocess.run(
-            # The reader keeps its own 3000 ms budget; this only allows for a
-            # slow PowerShell start on a loaded host.
-            [*powershell, str(reader)], check=True, capture_output=True, text=True, timeout=60
+            [*powershell, str(reader)], capture_output=True, text=True, timeout=60
         )
+        assert result.returncode == 0, result.stderr
         assert json.loads(result.stdout)["process_cleanup"] == "verified_empty"
         assert not source.exists()
         assert not receipt.exists()
