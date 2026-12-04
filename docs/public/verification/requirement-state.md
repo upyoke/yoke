@@ -264,6 +264,9 @@ custody survive. A rebound target keeps its immutable `deployment.starting_run_i
 Cancellation aborts the live executions still on the run and retracts its
 unsettled requirements at once; passing proof and standing plans remain. An
 execution under a recorded abort keeps its host until cleanup proof settles it.
+A standalone plan run retracts nothing when it ends. The plan's next run makes
+its new row the replacement of each matching unsettled row the ended run left,
+so only the newest copy counts; see [standalone plans](standalone-plans.md).
 
 A takeover moves QA ownership without aborting or retracting it. Ordinary
 member removal (`yoke deployment-runs remove-item`) aborts that member's live

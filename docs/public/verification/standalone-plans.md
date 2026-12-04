@@ -32,6 +32,14 @@ An in-flight host abort retains custody until the runner records case cleanup;
 including restoration to its chain's baseline. Follow
 [safe host cancellation](deployment-plan-execution.md#stop-host-work-safely)
 when it returns `qa_abort_restore_pending`.
+Each run creates fresh rows for its cases. When a run starts, every unsettled row
+of the same case, baseline and target that an ended run (completed, aborted or
+error) left without a pass points to the new row as its replacement. The old row
+stops counting as open, and its recorded attempts, failures included, stay as
+history. Rows of a live run are never linked. A case an ended run left open is
+waived only by a live project steering seat with
+`yoke qa requirement waive --requirement-id N --source operator --force --rationale R`;
+while the run is live, its cases belong to its own session.
 `--continue-mission` resumes a stale-settled mission with its unchanged plan snapshot
 and preserved host state. Continuation commands omit `--test-machine`; the scheduler
 keeps simultaneous cases on their declared driver and full host set. For

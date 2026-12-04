@@ -167,5 +167,69 @@ class TestQaSubjectAuthority(unittest.TestCase):
         self.assertEqual(response.error.code, "claim_required")
 
 
+
+def _standalone_waive(requirement_id: int, source: str = "operator"):
+    return FunctionCallRequest(
+        function="qa.requirement.waive",
+        actor=ActorContext(actor_id="2", session_id="steering-seat"),
+        target=TargetRef(kind="qa_requirement", qa_requirement_id=requirement_id),
+        payload={"source": source},
+    )
+
+
+def _standalone_case(conn, *, end: bool) -> int:
+    from runtime.api.domain.qa_plan_standalone_execution_test_support import (
+        _begin,
+        _plan,
+    )
+    from yoke_core.domain.qa_plan_execution_state import finish_plan_execution
+
+    _plan(conn)
+    execution = _begin(conn)
+    if end:
+        finish_plan_execution(conn, execution, state="aborted", reason="ended")
+    conn.commit()
+    return int(execution["roster"][0]["requirement_id"])
+
+
+def _verdict(conn, request, *, seat: bool):
+    from yoke_core.domain import qa_plan_execution_stop as stop
+    from yoke_core.domain.qa_standalone_waiver_authority import (
+        standalone_case_verdict,
+    )
+
+    with patch.object(stop, "steering_seat_covers", return_value=seat):
+        return standalone_case_verdict(
+            conn, request, request.target.qa_requirement_id
+        )
+
+
+def test_steering_records_operator_waiver_on_an_ended_standalone_run(test_db):
+    requirement_id = _standalone_case(test_db, end=True)
+    assert _verdict(test_db, _standalone_waive(requirement_id), seat=True) == (
+        True,
+        None,
+        None,
+    )
+    allowed, code, message = _verdict(
+        test_db, _standalone_waive(requirement_id), seat=False
+    )
+    assert (allowed, code) == (False, "standalone_execution_owned")
+    assert "--source operator --force" in message
+
+
+def test_live_standalone_run_and_agent_waivers_stay_owned(test_db):
+    live = _standalone_case(test_db, end=False)
+    allowed, code, message = _verdict(test_db, _standalone_waive(live), seat=True)
+    assert (allowed, code) == (False, "standalone_execution_owned")
+    assert "live run" in message
+    test_db.execute("UPDATE qa_plan_executions SET state='aborted'")
+    test_db.commit()
+    allowed, code, _message = _verdict(
+        test_db, _standalone_waive(live, source="agent"), seat=True
+    )
+    assert (allowed, code) == (False, "standalone_execution_owned")
+
+
 if __name__ == "__main__":  # pragma: no cover - direct module run
     unittest.main()
