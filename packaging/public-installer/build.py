@@ -34,6 +34,13 @@ def render() -> str:
                 / "packages/yoke-contracts/src/yoke_contracts/platform_file_lock.py"
             ).read_text(encoding="utf-8")
         )
+        + "\nWINDOWS_RELEASE_ACCESS_SOURCE = "
+        + repr(
+            (
+                ROOT.parents[1]
+                / "packages/yoke-contracts/src/yoke_contracts/windows_release_access.py"
+            ).read_text(encoding="utf-8")
+        )
         + "\n"
         + "\n".join(parts[1:])
         + '\nif __name__ == "__main__":\n    raise SystemExit(main())\n'
