@@ -107,3 +107,28 @@ def test_hook_evaluation_survives_unknown_project_key(tmp_path, monkeypatch, exe
     assert len(requests) == 1
     assert requests[0].full_url == "https://env.example/v1/hooks/evaluate"
     assert config.read_bytes() == original
+
+
+def test_an_unchanged_config_is_scanned_once_and_a_later_key_still_warns(
+    tmp_path, monkeypatch, capsys
+):
+    from yoke_contracts.machine_config import unknown_keys
+
+    config, payload = _config(tmp_path)
+    monkeypatch.setenv("YOKE_MACHINE_HOME", str(tmp_path))
+    scans = []
+    real = unknown_keys.unknown_key_issues
+    monkeypatch.setattr(
+        unknown_keys,
+        "unknown_key_issues",
+        lambda value: scans.append(1) or real(value),
+    )
+    for _ in range(3):
+        runtime.load_config()
+    assert len(scans) == 1
+
+    payload["later_root"] = True
+    config.write_text(json.dumps(payload) + "\n")
+    runtime.load_config()
+    assert len(scans) == 2
+    assert capsys.readouterr().err.count("unknown key 'later_root'") == 1
