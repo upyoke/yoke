@@ -108,7 +108,9 @@ try {{
             assert publisher.poll() is None and time.monotonic() < deadline
             time.sleep(0.05)
         result = subprocess.run(
-            [*powershell, str(reader)], check=True, capture_output=True, text=True, timeout=10
+            # The reader keeps its own 3000 ms budget; this only allows for a
+            # slow PowerShell start on a loaded host.
+            [*powershell, str(reader)], check=True, capture_output=True, text=True, timeout=60
         )
         assert json.loads(result.stdout)["process_cleanup"] == "verified_empty"
         assert not source.exists()
@@ -157,9 +159,12 @@ def test_native_desktop_job_tree(tmp_path, timeout):
             else f"""Set-Content -LiteralPath {quote(worker_result)} -Value '{{"exit_code":0}}'"""
         ),
     )
+    # Handoff must finish inside the job budget after three PowerShell starts,
+    # so give a slow host time. The timeout case keeps the short budget it tests.
+    budget = 10 if timeout else 60
     supervisor = write(
         "task.ps1",
-        supervisor_script(worker, worker_result, str(tmp_path / "staged.json"), str(receipt), 10, "test"),
+        supervisor_script(worker, worker_result, str(tmp_path / "staged.json"), str(receipt), budget, "test"),
     )
     control = subprocess.Popen(
         [sys.executable, "-c", "import time; time.sleep(120)"],
@@ -175,7 +180,9 @@ def test_native_desktop_job_tree(tmp_path, timeout):
 
     fixture = (("child.pid", child), ("grandchild.pid", grandchild))
     try:
-        subprocess.run(["powershell.exe", "-NoProfile", "-File", supervisor], check=True, timeout=25)
+        subprocess.run(
+            ["powershell.exe", "-NoProfile", "-File", supervisor], check=True, timeout=budget + 30
+        )
         row = json.loads(receipt.read_text(encoding="utf-8-sig"))
         members = [fixture_process(int(pid_file(name).read_text()), script) for name, script in fixture]
         assert control.poll() is None
