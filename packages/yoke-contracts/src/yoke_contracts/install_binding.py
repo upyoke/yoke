@@ -13,19 +13,72 @@ both packages can import them, and the two reports keep one JSON shape.
 from __future__ import annotations
 
 import json
+import os
 import re
+import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Mapping, Optional, Union
-
-if TYPE_CHECKING:
-    from importlib.metadata import Distribution
+from typing import Any, Mapping, Optional, Union
 
 
-def _distribution(name: str) -> Distribution:
-    # Source-bound hooks need no wheel metadata or its import graph.
-    from importlib.metadata import distribution
+# Every hook process reads its own wheel's binding. ``importlib.metadata``
+# and the ``email`` parser it loads cost more than the read itself, so the
+# installed ``.dist-info`` folder is read directly, in the same ``sys.path``
+# order ``importlib.metadata.distribution`` searches.
+_DIST_INFO_SUFFIX = ".dist-info"
+_NAME_SEPARATORS = re.compile(r"[-_.]+")
 
-    return distribution(name)
+
+def _normalized_name(name: str) -> str:
+    return _NAME_SEPARATORS.sub("_", name).casefold()
+
+
+class InstalledDistribution:
+    """One installed ``.dist-info`` folder and the directory that holds it."""
+
+    def __init__(self, dist_info: Path) -> None:
+        self._dist_info = dist_info
+
+    @property
+    def version(self) -> str:
+        for line in (self.read_text("METADATA") or "").splitlines():
+            if not line:
+                break  # Headers end at the first blank line.
+            key, _, value = line.partition(":")
+            if key.strip().casefold() == "version":
+                return value.strip()
+        return ""
+
+    def locate_file(self, path: Union[str, Path]) -> Path:
+        return self._dist_info.parent / path
+
+    def read_text(self, filename: str) -> Optional[str]:
+        try:
+            return (self._dist_info / filename).read_text(encoding="utf-8")
+        except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
+            return None
+
+
+def _distribution(name: str) -> InstalledDistribution:
+    """The first ``sys.path`` entry's installed distribution named ``name``."""
+    wanted = _normalized_name(name)
+    for entry in sys.path:
+        try:
+            names = os.listdir(entry or ".")
+        except OSError:
+            continue  # Zip archives and missing entries hold no dist-info.
+        for candidate in sorted(names):
+            if not candidate.endswith(_DIST_INFO_SUFFIX):
+                continue
+            stem = candidate[: -len(_DIST_INFO_SUFFIX)].split("-", 1)[0]
+            if _normalized_name(stem) == wanted:
+                return InstalledDistribution(Path(entry or ".") / candidate)
+    raise ModuleNotFoundError(f"no installed distribution named {name}")
+
+#: The client CLI distribution; released in lockstep with the engine from
+#: one repository version, so it is a valid skew-comparison base on
+#: installs that carry no engine. It lives here so every hook process can
+#: read its own binding without the version-comparison imports.
+CLIENT_DISTRIBUTION_NAME = "yoke-cli"
 
 KIND_PACKAGED_WHEEL = "packaged_wheel"
 KIND_SOURCE_CHECKOUT = "source_checkout"
@@ -131,12 +184,12 @@ def _module_path(module_file: Union[str, Path, None]) -> Optional[Path]:
         return None
 
 
-def _recorded_paths(installed: Distribution) -> list[str]:
-    """RECORD's path column, without the per-file stat ``Distribution.files`` does.
+def _recorded_paths(installed: InstalledDistribution) -> list[str]:
+    """RECORD's path column, read without statting each recorded file.
 
-    ``Distribution.files`` checks every recorded file exists; a wheel records
-    about a thousand, and on Windows that stat sweep cost hundreds of
-    milliseconds on every hook.
+    A wheel records about a thousand files; statting each one (as
+    ``importlib.metadata``'s ``Distribution.files`` does) cost hundreds of
+    milliseconds per hook on Windows.
     """
     import csv
 
@@ -146,7 +199,7 @@ def _recorded_paths(installed: Distribution) -> list[str]:
 
 def _owning_distribution(
     distribution_name: str, module_path: Path
-) -> Optional[Distribution]:
+) -> Optional[InstalledDistribution]:
     """The installed distribution whose recorded files include ``module_path``."""
 
     try:
@@ -182,6 +235,8 @@ def label(binding: Mapping[str, Any]) -> str:
 
 __all__ = [
     "CHECKOUT_PACKAGES_DIR_NAME",
+    "CLIENT_DISTRIBUTION_NAME",
+    "InstalledDistribution",
     "KIND_PACKAGED_WHEEL",
     "KIND_SOURCE_CHECKOUT",
     "SCM_VERSION_FILENAME",

@@ -26,10 +26,8 @@ from pathlib import Path
 from typing import Any
 
 import yoke_cli
-from yoke_contracts.engine_version import (
-    CLIENT_DISTRIBUTION_NAME as CLI_DISTRIBUTION_NAME,
-)
 from yoke_contracts.install_binding import (  # noqa: F401 - re-exported surface
+    CLIENT_DISTRIBUTION_NAME as CLI_DISTRIBUTION_NAME,
     KIND_PACKAGED_WHEEL,
     KIND_SOURCE_CHECKOUT,
     distribution_source_commit_for_module,
