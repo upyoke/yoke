@@ -155,6 +155,12 @@ contention remains unusable. Private routes fail closed unless the observed
 executor version exactly satisfies their pinned adapter contract.
 `inject_events` names the model-visible hook events that can lease and render a
 pending message; it is independent of native wake/create support.
+`failed_tool_event` names the hook event a tool call fires when it exits
+non-zero. It is listed only where it differs from the default,
+`PostToolUseFailure` (Claude and Cursor); Codex lists `PostToolUse`. An
+in-turn watch yields to waiting messages by exiting 75, so it yields only where
+this event is also in `inject_events`. Cursor documents no model context for
+`postToolUseFailure`, so its watches never yield.
 
 `inline_context_source` and `inline_context_bytes` are rendered from
 `yoke_contracts.hook_inline_context`. Runtime composition reads that Python

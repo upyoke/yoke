@@ -58,8 +58,10 @@ you are unsure which you are, follow the subagent steps.
 
 - An `in-turn` `ci-run`, `qa-case` or `qa-plan` watch exits 75 when a Fleet
   message waits: `ci-run` at any time, `qa-case` only while it polls CI,
-  `qa-plan` only between cases. On exit 75, act on the delivered message in
-  this turn, then run the printed resume line; do not end your turn.
+  `qa-plan` only between cases. The exit makes the call a failed tool call,
+  and its `PostToolUseFailure` hook delivers the message. On exit 75, act on
+  the delivered message in this turn, then run the printed resume line; do
+  not end your turn.
 - A Monitor defaults to five minutes. It is capped at thirty minutes in
   interactive sessions and ten in headless `-p` runs (`agent_wake` in the
   manifest). When it expires, re-arm the same tail: the command is still

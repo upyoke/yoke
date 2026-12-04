@@ -28,6 +28,8 @@ WakeAuthority = Literal["native", "operator"]
 TurnEndEvent = Literal["Stop", "SessionEnd"]
 CURSOR_LIVENESS_PROCESS_NAMES = ("cursor-agent", "cursor")
 _SUPERVISED_NATIVE_CREATE_TIMEOUT_SECONDS = 180
+#: Manifests name ``failed_tool_event`` only where it differs from this.
+DEFAULT_FAILED_TOOL_EVENT = "PostToolUseFailure"
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,10 @@ class SessionSurfaceCapability:
     native_create_timeout_seconds: int | None = None
     turn_end_event: TurnEndEvent = "Stop"
     windows_orientation_event: Literal["UserPromptSubmit"] | None = None
+    #: The hook event a tool call that exits non-zero fires. A watch that
+    #: yields to waiting messages ends its call that way, so its messages
+    #: arrive with it only where this event is also in ``inject_events``.
+    failed_tool_event: str = DEFAULT_FAILED_TOOL_EVENT
 
     def to_json(self) -> dict[str, object]:
         payload = asdict(self)
@@ -54,13 +60,15 @@ class SessionSurfaceCapability:
             payload.pop("native_create_timeout_seconds")
         if self.windows_orientation_event is None:
             payload.pop("windows_orientation_event")
+        if self.failed_tool_event == DEFAULT_FAILED_TOOL_EVENT:
+            payload.pop("failed_tool_event")
         return payload
 
 
 SESSION_SURFACE_CAPABILITIES: dict[str, SessionSurfaceCapability] = {
     "claude-cli": SessionSurfaceCapability(
         "2.1.238",
-        ("UserPromptSubmit", "PreToolUse", "PostToolUse"),
+        ("UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure"),
         "supported",
         "private",
         "private",
@@ -69,7 +77,7 @@ SESSION_SURFACE_CAPABILITIES: dict[str, SessionSurfaceCapability] = {
     ),
     "claude-desktop": SessionSurfaceCapability(
         "1.32885.1",
-        ("UserPromptSubmit", "PreToolUse", "PostToolUse"),
+        ("UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure"),
         "none",
         "private",
         "private",
@@ -78,7 +86,7 @@ SESSION_SURFACE_CAPABILITIES: dict[str, SessionSurfaceCapability] = {
     ),
     "claude-vscode": SessionSurfaceCapability(
         "2.1.238",
-        ("UserPromptSubmit", "PreToolUse", "PostToolUse"),
+        ("UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure"),
         "none",
         "supported",
         "private",
@@ -99,6 +107,7 @@ SESSION_SURFACE_CAPABILITIES: dict[str, SessionSurfaceCapability] = {
         "supported",
         relay_stop_denial_continuation="none",
         liveness_process_names=("codex",),
+        failed_tool_event="PostToolUse",
     ),
     "codex-desktop": SessionSurfaceCapability(
         "26.814.41407",
@@ -115,6 +124,7 @@ SESSION_SURFACE_CAPABILITIES: dict[str, SessionSurfaceCapability] = {
         "none",
         relay_stop_denial_continuation="none",
         wake_authority="operator",
+        failed_tool_event="PostToolUse",
     ),
     "codex-vscode": SessionSurfaceCapability(
         "0.148.0-alpha.15",
@@ -129,6 +139,7 @@ SESSION_SURFACE_CAPABILITIES: dict[str, SessionSurfaceCapability] = {
         "supported",
         "none",
         "none",
+        failed_tool_event="PostToolUse",
     ),
     "cursor-cli": SessionSurfaceCapability(
         "2026.08.11",

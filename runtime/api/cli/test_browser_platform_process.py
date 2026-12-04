@@ -121,9 +121,11 @@ def test_recorded_descendants_stop_after_the_daemon_leader_exits(tmp_path):
     ready = tmp_path / "child.pid"
     release = tmp_path / "exit-leader"
     script = """
-import pathlib, subprocess, sys, time
+import os, pathlib, subprocess, sys, time
 child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
-pathlib.Path(sys.argv[1]).write_text(str(child.pid), encoding='utf-8')
+staged = pathlib.Path(sys.argv[1] + '.tmp')
+staged.write_text(str(child.pid), encoding='utf-8')
+os.replace(staged, sys.argv[1])
 while not pathlib.Path(sys.argv[2]).exists():
     time.sleep(.01)
 """

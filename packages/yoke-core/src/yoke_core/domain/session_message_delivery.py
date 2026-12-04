@@ -40,14 +40,19 @@ def _begin_mutation(conn: Any) -> None:
         conn.execute("BEGIN IMMEDIATE")
 
 
-def _eligible_hook_event(conn: Any, session_id: str, hook_event: str) -> bool:
+def _session_capability(conn: Any, session_id: str):
+    """The live session's surface facts, or None when it cannot be reached."""
     row = conn.execute(
         f"SELECT executor_surface,terminated_at FROM harness_sessions WHERE session_id={_p(conn)}",
         (session_id,),
     ).fetchone()
     if row is None or row[1] is not None:
-        return False
-    capability = capability_for_surface(str(row[0] or ""))
+        return None
+    return capability_for_surface(str(row[0] or ""))
+
+
+def _eligible_hook_event(conn: Any, session_id: str, hook_event: str) -> bool:
+    capability = _session_capability(conn, session_id)
     return capability is not None and hook_event in capability.inject_events
 
 
@@ -178,7 +183,10 @@ def deliverable_message_count(
     count, so one a hook cannot deliver never ends a second watch. Reminders
     do not count.
     """
-    if not _eligible_hook_event(conn, session_id, "PostToolUse"):
+    capability = _session_capability(conn, session_id)
+    # The yield ends the watch's call non-zero: count only where that call's
+    # own hook can inject what was counted.
+    if capability is None or capability.failed_tool_event not in capability.inject_events:
         return 0
     marker = _p(conn)
     now = instant_parameter(conn, utc_now())
