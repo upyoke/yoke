@@ -331,7 +331,10 @@ def test_reset_clears_shell_ui_then_proves_the_terminal_bridge(monkeypatch, brid
     from yoke_contracts.test_machine_types import HostActionResult as R
 
     calls, row = [], {"name": "input", "ok": False, "recovery": "close whatever holds keyboard focus"}
-    step = lambda name, evidence=None: lambda *_, **__: calls.append(name) or R(True, evidence or {})
+
+    def step(name, evidence=None):
+        return lambda *_, **__: calls.append(name) or R(True, evidence or {})
+
     for name in ("retire_reset_identity", "profile_operation", "probe_console"):
         monkeypatch.setattr(ops, name, step(name))
     monkeypatch.setattr(ops, "dismiss_shell_ui", step("shell_ui", {"shell_ui": {"stopped": ["menu"]}}))

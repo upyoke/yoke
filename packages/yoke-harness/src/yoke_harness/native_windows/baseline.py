@@ -11,7 +11,7 @@ from yoke_harness.native_windows.profile_path import HELPERS as PATH_HELPERS
 from yoke_contracts.qa_mission_scratch import WINDOWS_MISSION_SCRATCH_DIRECTORY
 from yoke_harness.native_windows.mission import windows_stale_scratch_script
 from yoke_harness.native_windows.profile_processes import (
-    profile_process_stop_script, relaunch_desktop_apps, stop_desktop_and_restore, stopped_processes,
+    profile_process_stop_script, stop_desktop_and_restore, stopped_processes,
 )
 from yoke_harness.native_windows.profile_links import (
     link_sweep_record, stale_link_sweep_script,
@@ -208,11 +208,11 @@ foreach($task in $state.tasks){Restore-YokeTask $task}
 def profile_operation(control, operation, path):
     try:
         script = profile_script(control, operation, path)
-        desktop_stopped, targets = [], []
+        desktop_stopped = []
         if operation == "capture" and (refused := residue_refusal(control, operation)):
             return refused
         if operation == "reset":
-            refused, desktop_stopped, targets, result = stop_desktop_and_restore(
+            refused, desktop_stopped, result = stop_desktop_and_restore(
                 control, PRESERVED_DIRECTORIES, lambda: control._run(script, timeout=600)
             )
             if refused:
@@ -230,7 +230,6 @@ def profile_operation(control, operation, path):
     ok = result.returncode == 0
     # The fresh-host absence proof: no stage folder or uv registry survives reset.
     residue = residue_refusal(control, operation) if ok and operation == "reset" else None
-    relaunch = relaunch_desktop_apps(control, targets) if ok and operation == "reset" else {}
     restored = HostActionResult(
         ok,
         {
@@ -240,8 +239,6 @@ def profile_operation(control, operation, path):
             "preserved_identity_paths": list(PRESERVED_DIRECTORIES),
             **(
                 {
-                    "desktop_apps_relaunched": [],
-                    **relaunch,
                     **link_sweep_record(result.stdout),
                     "profile_processes_stopped": desktop_stopped
                     + stopped_processes(result.stdout),

@@ -7,6 +7,7 @@ from yoke_harness.native_windows.baseline import profile_operation, reach_baseli
 from yoke_harness.native_windows.console import probe_console, verify_console
 from yoke_harness.native_windows.desktop import capture_desktop
 from yoke_harness.native_windows.machine_fixtures import SECOND_USER, apply_fixture
+from yoke_harness.native_windows.shell_ui import dismiss_shell_ui
 from yoke_contracts.machine_qa_failures import bounded_machine_qa_diagnostic
 from yoke_harness.native_windows.mission import WindowsMissionOperations
 from yoke_harness.test_machine_reset_identity import retire_reset_identity
@@ -198,6 +199,25 @@ class SshNativeWindowsHostOperations(WindowsMissionOperations, WindowsTransport)
             return HostActionResult(
                 False, {**retirement.evidence, **console.evidence}, console.error_code
             )
+        shell = dismiss_shell_ui(self)
+        if not shell.ok:
+            return HostActionResult(
+                False, {**retirement.evidence, **restored.evidence, **shell.evidence}, shell.error_code
+            )
+        # Reset is ready only when the bridge verify uses can type into the console.
+        bridge = self.check_terminal_bridge()
+        if not bridge.ok:
+            failed = next((row for row in bridge.evidence.get("checks", []) if not row.get("ok")), {})
+            return HostActionResult(
+                False,
+                {
+                    **retirement.evidence, **restored.evidence, **shell.evidence,
+                    "terminal_bridge": bridge.evidence,
+                    "recovery": failed.get("recovery") or bridge.evidence.get("recovery")
+                    or "Run yoke test-machine bridge-diagnose and clear the failure it names, then reset again.",
+                },
+                bridge.error_code,
+            )
         absent = self._run(
             "$env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User'); if(Get-Command yoke,yoke.cmd,uv,uvx -ErrorAction SilentlyContinue){exit 1}"
         )
@@ -206,7 +226,9 @@ class SshNativeWindowsHostOperations(WindowsMissionOperations, WindowsTransport)
             {
                 **retirement.evidence,
                 **restored.evidence,
+                **shell.evidence,
                 "windows_console": console.evidence,
+                "terminal_bridge": bridge.evidence,
                 "path_state": {"yoke_tools_resolve": absent.returncode != 0},
                 **(
                     {}

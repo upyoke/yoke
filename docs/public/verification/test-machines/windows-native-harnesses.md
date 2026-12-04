@@ -182,12 +182,10 @@ separate in `machine_retirement`.
 The SSH restore scans again before copying. If an app started a helper as it
 exited (Cursor's `inno_updater.exe`), reset stops the desktop once more and
 retries the restore once when that pass ended a process; a survivor still refuses.
-After restore, reset reopens them there and reports `profile_processes_stopped`
-and `desktop_apps_relaunched`. It stops a browser running from Yoke's managed
-Playwright cache (`.yoke/playwright-cache/yoke`) but never reopens it, because
-it is a disposable test browser. An app that fails to reopen is named in
-`desktop_apps_relaunch_failed` without failing reset. For a sharing or
-memory-mapped-file error under `.codex`, close Codex and retry the reset.
+Reset reports the stopped executables in `profile_processes_stopped` and never
+reopens them; sign-ins survive in the preserved package containers, and a QA
+mission opens the desktop apps it needs. For a sharing or memory-mapped-file
+error under `.codex`, close Codex and retry the reset.
 Goldens hold no links (`/XJ`) and `/MIR` purges profile links the golden lacks,
 so the mirror excludes Windows' own System-marked profile compatibility
 junctions (`My Music`, `Application Data` and similar). After the mirror, reset
@@ -198,6 +196,16 @@ console install keeps the last 40 lines of its stdout and stderr in `recovery`.
 Reset also removes `AppData/Local/YokeQaMission` scratch that the running
 execution does not own, so a mission aborted before walk-end leaves nothing
 behind; a removal it cannot finish refuses `windows_reset_mission_scratch_left`.
+After the console probe, reset clears shell UI that holds the test user's
+foreground: when the foreground window belongs to `StartMenuExperienceHost`,
+`SearchHost` or `ShellExperienceHost`, a hidden desktop task stops that process,
+which Windows starts again, and records it in `shell_ui` with whether it
+restarted. It sends no keys. A task that cannot answer refuses
+`windows_reset_shell_ui_dismiss_failed`. Reset then runs the same terminal
+bridge check as verify and reports ready only when it passes; otherwise it
+exits with the bridge's error code, such as `windows_terminal_input_failed`,
+its recovery in `recovery` and the checks in `terminal_bridge`. Reset runs once
+and does not retry, so a failed bridge leaves the machine needing repair.
 Goldens hold no `.yoke-stage-*` folders or uv's `HKCU\Software\Python\Astral`
 key. Capture refuses `windows_profile_not_pristine` while either exists; reset
 removes both, keeping its own stage folder, and fails with that code and
