@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -50,6 +51,28 @@ WINDOWS_RELAY_RESTART_CODE = 75
 #: reports the relay's release as its own version.
 _RELAY_OWNED_ENV = ("VIRTUAL_ENV", "PYTHONPATH", WINDOWS_RELAY_RUNNER_ENV)
 _INSTANCE_DIGEST_LENGTH = 16
+# Every hook resolves the relay instance. Validation is a pure function of
+# the payload and environment, so one answer per distinct config is reused.
+_VALIDATION_LIMIT = 8
+_validation_errors: dict[tuple[str | None, str], str | None] = {}
+
+
+def _first_validation_error(payload: Mapping, environment: str | None) -> str | None:
+    key = (environment, json.dumps(payload, sort_keys=True, default=str))
+    if key not in _validation_errors:
+        if len(_validation_errors) >= _VALIDATION_LIMIT:
+            _validation_errors.pop(next(iter(_validation_errors)))
+        _validation_errors[key] = next(
+            (
+                issue.message
+                for issue in machine_schema.validate_payload(
+                    payload, explicit_env=environment
+                )
+                if issue.severity == "error"
+            ),
+            None,
+        )
+    return _validation_errors[key]
 
 
 class RelayInstanceError(RuntimeError):
@@ -182,16 +205,9 @@ def resolve_relay_instance(
             payload,
             explicit_env=environment,
         )
-        issues = [
-            issue
-            for issue in machine_schema.validate_payload(
-                payload,
-                explicit_env=selected_environment,
-            )
-            if issue.severity == "error"
-        ]
-        if issues:
-            raise RelayInstanceError(issues[0].message)
+        error = _first_validation_error(payload, selected_environment)
+        if error is not None:
+            raise RelayInstanceError(error)
         connection = machine_schema.active_connection(
             payload,
             explicit_env=selected_environment,
