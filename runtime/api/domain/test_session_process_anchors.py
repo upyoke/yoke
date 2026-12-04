@@ -324,6 +324,8 @@ class TestPruneStaleAnchors:
 def test_client_cursor_anchor_uses_manifest_liveness_process(monkeypatch) -> None:
     captured: dict = {}
     cursor_anchor = _anchor(pid=210, name="cursor-agent")
+    # An earlier test's cached lookup must not answer for this one.
+    monkeypatch.setattr(client_anchors, "_anchor_cache", client_anchors.OrderedDict())
     monkeypatch.setattr(
         "yoke_harness.hooks.identity_runtime.detect_executor",
         lambda: "cursor-cli",

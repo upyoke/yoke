@@ -7,7 +7,9 @@ to the launches that never reached a session at all.
 
 ## Decision
 
-The relay poll reports every launch it still supervises whose native process
+The relay poll reports every launch that relay (not
+[a sibling](relay-verified-process-death.md#relays-on-one-machine-share-records))
+still supervises whose native process
 is verifiably gone or whose capture already records a nonzero exit and exit
 time. The latter closes on the next poll even if the supervisor PID has not
 disappeared yet. A supervision record exists only until the launch's
