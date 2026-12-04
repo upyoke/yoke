@@ -5,12 +5,14 @@ from __future__ import annotations
 import io
 import json
 import threading
+import time
 import urllib.error
 import urllib.request
 from typing import Any
 
 import httpx
 
+from yoke_contracts.api_urls import HEALTH_PATH
 from yoke_contracts.response_limits import SMALL_JSON_RESPONSE_LIMIT_BYTES
 from yoke_contracts.hook_evaluator_protocol import (
     HOOK_CLIENT_WALL_CAPABILITY,
@@ -18,6 +20,15 @@ from yoke_contracts.hook_evaluator_protocol import (
     HOOK_OBSERVATION_BATCH_CAPABILITY,
 )
 
+
+# The hosted edge closes a keep-alive connection after between 65 and 90 s
+# idle, and the next hook then pays a fresh TLS handshake (about 100 ms).
+# While hooks are recent, an unauthenticated health read on the same pool
+# keeps one connection open. It runs beside hooks, never on their path, and
+# a failed read only means the next hook reconnects as it would anyway.
+KEEP_WARM_INTERVAL_S = 40.0
+KEEP_WARM_ACTIVE_S = 600.0
+_KEEP_WARM_TIMEOUT_S = 5.0
 
 _HOP_BY_HOP_HEADERS = frozenset(
     {"connection", "content-length", "host", "proxy-connection", "transfer-encoding"}
@@ -67,6 +78,12 @@ class ResidentHttpOpener:
         self._observation_batch_supported = threading.Event()
         self._client_wall_supported = threading.Event()
         self._request_state = threading.local()
+        self._warm_lock = threading.Lock()
+        self._warm_url = ""
+        self._last_hook = 0.0
+        self._last_request = 0.0
+        self._closed = threading.Event()
+        self._warm_thread: threading.Thread | None = None
         self._client = httpx.Client(
             follow_redirects=False,
             limits=httpx.Limits(
@@ -96,10 +113,14 @@ class ResidentHttpOpener:
                 ),
                 "",
             )
+            base_url = request.full_url[: -len("/v1/hooks/evaluate")]
             self._request_state.client_wall_target = (
-                request.full_url[: -len("/v1/hooks/evaluate")] + HOOK_CLIENT_WALL_PATH,
+                base_url + HOOK_CLIENT_WALL_PATH,
                 authorization,
             )
+            self._note_hook(base_url + HEALTH_PATH)
+        with self._warm_lock:
+            self._last_request = time.monotonic()
         body: Any = request.data
         if isinstance(body, str):
             body = body.encode("utf-8")
@@ -187,8 +208,37 @@ class ResidentHttpOpener:
         target = getattr(self._request_state, "client_wall_target", None)
         return target if target and target[1] else None
 
+    def _note_hook(self, health_url: str) -> None:
+        with self._warm_lock:
+            self._warm_url = health_url
+            self._last_hook = time.monotonic()
+            if self._warm_thread is None and not self._closed.is_set():
+                self._warm_thread = threading.Thread(
+                    target=self._keep_warm, name="hook-keep-warm", daemon=True
+                )
+                self._warm_thread.start()
+
+    def _keep_warm(self) -> None:
+        while not self._closed.wait(KEEP_WARM_INTERVAL_S):
+            with self._warm_lock:
+                now = time.monotonic()
+                url = self._warm_url
+                due = (
+                    now - self._last_hook < KEEP_WARM_ACTIVE_S
+                    and now - self._last_request >= KEEP_WARM_INTERVAL_S
+                )
+                if due:
+                    self._last_request = now
+            if not due:
+                continue
+            try:
+                self._client.get(url, timeout=_KEEP_WARM_TIMEOUT_S).close()
+            except (httpx.HTTPError, OSError):
+                pass  # The next hook reconnects, exactly as without this read.
+
     def close(self) -> None:
+        self._closed.set()
         self._client.close()
 
 
-__all__ = ["ResidentHttpOpener"]
+__all__ = ["KEEP_WARM_ACTIVE_S", "KEEP_WARM_INTERVAL_S", "ResidentHttpOpener"]
