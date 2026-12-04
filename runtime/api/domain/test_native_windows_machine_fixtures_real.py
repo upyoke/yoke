@@ -63,10 +63,16 @@ $null=Initialize-YokeProfile $account.SID.Value '{user}'
     Path(str(golden) + ".probes").write_text(
         json.dumps({"probes": [{"name": "x", "argv": [sys.executable, "-c", "pass"]}]}), encoding="utf-8"
     )
-    key = subprocess.run(
-        ["ssh-keygen", "-t", "ed25519", "-N", "", "-f", str(directory / "key")],
-        capture_output=True, text=True, timeout=30,
-    )
+    # A closed stdin turns any ssh-keygen prompt into a fast, named failure.
+    try:
+        key = subprocess.run(
+            ["ssh-keygen", "-t", "ed25519", "-N", "", "-f", str(directory / "key")],
+            capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL,
+        )
+    except subprocess.TimeoutExpired as error:
+        pytest.fail(
+            f"ssh-keygen ran past 30 s; stdout {error.stdout!r}; stderr {error.stderr!r}"
+        )
     assert key.returncode == 0, key.stderr
     public = (directory / "key.pub").read_text(encoding="utf-8").strip()
     return directory, fixtures.FixtureContext(user, str(golden), public)
