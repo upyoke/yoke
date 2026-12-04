@@ -1,4 +1,4 @@
-"""Denial copy for the yoke double-quoted shell-substitution lint."""
+"""Denial copy for the unasked shell-substitution lint."""
 
 from __future__ import annotations
 
@@ -38,9 +38,15 @@ MERGE_ITEM_SAFE_FORM = (
 QUOTE_THE_DELIMITER = (
     "An unquoted delimiter leaves the body expanded, so quote it and the same "
     "text arrives literally:\n"
-    "  yoke ... --stdin <<'EOF'\n"
+    "  cat > note.txt <<'E'\n"
     "  body that names `yoke items get` and $(whoami) literally\n"
-    "  EOF"
+    "  E\n"
+    "When the body needs a computed value, compute it first and use the "
+    "variable; a body that expands only $VAR passes:\n"
+    "  d=$(date)\n"
+    "  cat > note.txt <<E\n"
+    "  written $d\n"
+    "  E"
 )
 
 _ARGUMENT_HEADLINE = (
@@ -48,8 +54,8 @@ _ARGUMENT_HEADLINE = (
     "double-quoted argument."
 )
 _HEREDOC_HEADLINE = (
-    "BLOCKED: a `yoke` invocation feeds a heredoc whose delimiter is "
-    "unquoted, and its body carries backticks or $(."
+    "BLOCKED: a heredoc's delimiter is unquoted, and its body carries "
+    "backticks or $(."
 )
 _LABELS = {"argument": "Quoted argument", "heredoc": "Heredoc body"}
 _HEADLINES = {"argument": _ARGUMENT_HEADLINE, "heredoc": _HEREDOC_HEADLINE}
@@ -71,8 +77,9 @@ def format_reason(
     body = (
         f"{_HEADLINES[kind]}\n\n"
         f"{_LABELS[kind]}: {preview!r}\n\n"
-        "The shell expands those forms before Yoke runs, so the command "
-        "Yoke receives is already substituted. "
+        "The shell runs those substitutions before the command starts, so "
+        "the text the command receives is already substituted, and a "
+        "substituted command that reads stdin can block forever. "
         f"{recovery}\n"
     )
     if suppression_seen:

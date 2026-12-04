@@ -1,0 +1,12 @@
+{
+ "id": "stdin-never-ending-input",
+ "title": "A command refuses stdin that can never end instead of waiting forever",
+ "status": "observed",
+ "audience": "agent",
+ "when": "A yoke command that reads stdin (--stdin, a - value, --token-stdin and the like) runs where no input is piped: a terminal, or a substitution inside an agent's unquoted heredoc body, where zsh hands it the harness's never-closing stdio socket.",
+ "need": "Every CLI stdin read goes through yoke_contracts.stdin_input. It refuses at once with stdin_is_terminal or stdin_is_harness_stream and names the recovery: pipe the text with printf or redirect a file. A socket counts as the harness stream only inside an agent session, where a Claude or Codex session id is stamped or a harness is an ancestor; YOKE_SESSION_ID alone does not count. A socketpair from ssh or test-machine exec, a pipe, a heredoc and a file read to end of input with no deadline. On Windows the harness stream is a named pipe the reader cannot tell apart, so only the heredoc shell check guards it there.",
+ "disclosure": "current cue",
+ "surface": "yoke CLI entry point and every command that reads stdin",
+ "review": "Source tests run real child processes on a silent socket, a pty, a late-first-byte pipe, a quoted heredoc and a file; a guard fails on any direct stdin read outside hook and lint payload readers. Deployed harness proof is pending.",
+ "sources": ["packages/yoke-contracts/src/yoke_contracts/stdin_input.py", "packages/yoke-cli/src/yoke_cli/main.py", "runtime/api/domain/test_stdin_input.py", "runtime/api/domain/test_stdin_reader_routing.py"]
+}

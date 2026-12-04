@@ -2,17 +2,17 @@
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
 from yoke_contracts.api.function_call import TargetRef
 from yoke_cli.commands._helpers import ensure_handlers_loaded
 from yoke_cli.commands.adapters.qa_catalog_usage import PLAN_CASES_REPLACE_EPILOG
 from yoke_cli.transport.dispatcher import build_actor, call_dispatcher
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 def case_payload(parsed):
-    raw = sys.stdin.read() if parsed.stdin else Path(parsed.cases_file).read_text(encoding="utf-8")
+    raw = read_stdin_text() if parsed.stdin else Path(parsed.cases_file).read_text(encoding="utf-8")
     document = json.loads(raw)
     revision = parsed.source_revision
     if isinstance(document, dict):

@@ -1,0 +1,12 @@
+{
+ "id": "unquoted-heredoc-substitution",
+ "title": "An unquoted heredoc whose body substitutes is refused before it runs",
+ "status": "observed",
+ "audience": "agent",
+ "when": "A Bash call writes prose through a heredoc with an unquoted delimiter (cat > f <<E) and the body carries backticks or $(.",
+ "need": "The shell runs those substitutions before the command starts, so prose that names a command runs it. The shared Bash check refuses any such heredoc, whatever command reads it, and names the quoted form <<'E'. For an intended computed value it says to compute it first (d=$(date)) and use $d in the body; a body that expands only $VAR passes. The suppression token is recorded but does not unblock.",
+ "disclosure": "current cue",
+ "surface": "Shared PreToolUse Bash check lint-yoke-quoted-shell-substitution",
+ "review": "Source tests replay deidentified recorded tool calls, including the incident walker prompt, and cover quoted, $VAR-only, escaped and nested forms. Deployed harness proof is pending.",
+ "sources": ["packages/yoke-core/src/yoke_core/domain/lint_yoke_quoted_shell_substitution.py", "packages/yoke-core/src/yoke_core/domain/lint_yoke_quoted_shell_substitution_messages.py", "runtime/api/domain/test_lint_unquoted_heredoc_substitution.py", "runtime/api/domain/fixtures/heredoc_substitution_calls.json"]
+}

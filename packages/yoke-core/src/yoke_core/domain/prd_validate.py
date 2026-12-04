@@ -36,6 +36,7 @@ from yoke_core.domain.prd_validate_extract import (
     has_content,
 )
 from yoke_core.domain.prd_validate_render import print_report
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 @dataclass
@@ -273,7 +274,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     args = parser.parse_args(argv)
     body_text = None
     if args.body_text is not None:
-        body_text = sys.stdin.read() if args.body_text == "-" else args.body_text
+        body_text = read_stdin_text("--body-text -") if args.body_text == "-" else args.body_text
     try:
         body, item_label = resolve_body(args.public_ref, body_text)
     except SystemExit as exc:

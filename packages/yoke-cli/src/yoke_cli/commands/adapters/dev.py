@@ -25,6 +25,7 @@ from yoke_cli.commands.adapters.dev_setup_flags import (
     _postgres,
     _authority,
 )
+from yoke_contracts.stdin_input import read_stdin_text
 
 DEV_SETUP_USAGE = (
     "yoke dev setup [CHECKOUT] [DSN] [--config PATH] [--admin-env ENV] "
@@ -74,7 +75,7 @@ def dev_setup(args: List[str]) -> int:
             env_name=parsed.env_name,
             dsn=parsed.dsn or positional_dsn,
             dsn_file=parsed.dsn_file,
-            dsn_stdin_value=sys.stdin.read().strip() if parsed.dsn_stdin else None,
+            dsn_stdin_value=read_stdin_text("--dsn-stdin").strip() if parsed.dsn_stdin else None,
             apply=parsed.apply,
             set_active_env=parsed.set_active_env,
             editable_install=parsed.editable_install,

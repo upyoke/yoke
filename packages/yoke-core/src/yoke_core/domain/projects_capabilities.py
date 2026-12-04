@@ -10,7 +10,6 @@ protected) lives in
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import Any, List, Optional
 
@@ -31,6 +30,7 @@ from yoke_core.domain.project_github_capability_settings import (
     reject_github_capability_secret_read,
     reject_github_capability_secret_write,
 )
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 # ---------------------------------------------------------------------------
@@ -171,7 +171,7 @@ def capability_secret_value_from_args(args: Any) -> str:
             raise FileNotFoundError(f"secret file not found: {selected}")
         value = selected.read_text(encoding="utf-8").strip()
     else:
-        value = sys.stdin.read().strip()
+        value = read_stdin_text("--value-stdin").strip()
     if not value:
         raise ValueError("secret value is empty")
     return value

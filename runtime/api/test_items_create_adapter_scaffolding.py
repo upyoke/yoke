@@ -12,7 +12,7 @@ from yoke_cli.commands.adapters import dash_file, task, items_create
 @pytest.fixture(autouse=True)
 def _spec_on_stdin(monkeypatch):
     monkeypatch.setattr(
-        "yoke_cli.commands.text_file.sys.stdin",
+        "sys.stdin",
         StringIO("Agreed outcome: the item shows on the board."),
     )
 

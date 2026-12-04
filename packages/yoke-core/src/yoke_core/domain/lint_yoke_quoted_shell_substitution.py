@@ -1,8 +1,12 @@
-"""PreToolUse Bash lint: refuse yoke text the shell would substitute.
+"""PreToolUse Bash lint: refuse text the shell would substitute unasked.
 
-Only text the shell actually expands is a finding, so the recovery this guard
-prints stays reachable for the case that triggered it: free text moved onto
---stdin behind a quoted heredoc delimiter is literal, and passes.
+Two shapes are findings: a ``yoke`` argument whose double quotes carry
+backticks or ``$(``, and any heredoc whose delimiter is unquoted and whose
+body carries them. The shell runs those substitutions before the command
+starts, so prose that names a command runs it; a substituted command that
+reads stdin then blocks on the harness's never-closing stream. A quoted
+delimiter (``<<'E'``) keeps the body literal and passes, as does a body that
+expands only ``$VAR``.
 """
 
 from __future__ import annotations
@@ -29,45 +33,37 @@ _YOKE_CMD_RE = re.compile(
 )
 
 
-def _yoke_substitution_finding(command: str) -> Optional[Tuple[str, str]]:
-    """Find the first text a ``yoke`` command would receive already substituted.
+def _substitution_finding(command: str) -> Optional[Tuple[str, str]]:
+    """Find the first text the shell would substitute before a command runs.
 
-    Returns the finding kind — ``"argument"`` for a double-quoted argument,
-    ``"heredoc"`` for a heredoc the shell expands — beside the offending text.
-    A quoted heredoc delimiter makes its whole body literal, so that body is
-    never a finding; that is what keeps the refusal's own recovery usable.
+    Returns the finding kind -- ``"argument"`` for a double-quoted ``yoke``
+    argument, ``"heredoc"`` for any heredoc the shell expands -- beside the
+    offending text. A quoted heredoc delimiter makes its whole body literal,
+    so that body is never a finding; that is what keeps the refusal's own
+    recovery usable.
     """
     scanned = shell_expansion_scan.scan(command)
-    stages = [
-        stage
-        for group in pipeline_spans(scanned.code, split_background=True)
-        for stage in group
-    ]
-    for start, segment in stages:
-        if _YOKE_CMD_RE.match(segment) is None:
-            continue
-        for span in shell_expansion_scan.double_quoted_spans(segment):
-            if shell_expansion_scan.has_substitution(span):
-                return "argument", span
-        end = start + len(segment)
-        for heredoc in scanned.heredocs:
-            if not heredoc.expands:
+    for group in pipeline_spans(scanned.code, split_background=True):
+        for _start, segment in group:
+            if _YOKE_CMD_RE.match(segment) is None:
                 continue
-            if not start <= heredoc.operator_offset < end:
-                continue
-            if shell_expansion_scan.has_substitution(heredoc.body):
-                return "heredoc", heredoc.body
+            for span in shell_expansion_scan.double_quoted_spans(segment):
+                if shell_expansion_scan.has_substitution(span):
+                    return "argument", span
+    for heredoc in scanned.heredocs:
+        if heredoc.expands and shell_expansion_scan.has_substitution(heredoc.body):
+            return "heredoc", heredoc.body
     return None
 
 
 def evaluate_payload(payload: dict) -> Optional[Tuple[str, str]]:
-    """Return ``(reason, audit_outcome)`` for substituted yoke text, else None."""
+    """Return ``(reason, audit_outcome)`` for substituted text, else None."""
     if not isinstance(payload, dict):
         return None
     command = _extract_command(payload)
     if not command:
         return None
-    finding = _yoke_substitution_finding(command)
+    finding = _substitution_finding(command)
     if finding is None:
         return None
     kind, text = finding

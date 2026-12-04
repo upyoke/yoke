@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from typing import List
 
 from yoke_cli.commands._helpers import (
@@ -22,6 +21,7 @@ from yoke_cli.commands._helpers import (
     parse_or_usage_error,
     usage_error,
 )
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 QA_REQUIREMENT_ADD_BATCH_USAGE = (
@@ -81,7 +81,7 @@ def qa_requirement_add_batch(args: List[str]) -> int:
     if parsed is None:
         return 2
     if parsed.stdin:
-        raw = sys.stdin.read()
+        raw = read_stdin_text()
     else:
         try:
             with open(parsed.rows_file, "r", encoding="utf-8") as fh:

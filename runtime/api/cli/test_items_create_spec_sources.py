@@ -36,7 +36,7 @@ def test_any_workflow_accepts_multiline_spec_and_title_file(
         path.write_text(spec)
         args += ["--spec-file", str(path)]
     else:
-        monkeypatch.setattr("yoke_cli.commands.text_file.sys.stdin", StringIO(spec))
+        monkeypatch.setattr("sys.stdin", StringIO(spec))
         args += ["--stdin"]
     assert items_create.items_create(args) == 0
     assert calls[0]["payload"]["title"] == "File the outcome"

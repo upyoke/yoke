@@ -18,6 +18,7 @@ from yoke_core.domain.qa_review_verdict_modes import (
     ALL_REVIEW_VERDICTS,
     verdict_enum_text,
 )
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 def _submission(raw: str) -> dict[str, Any]:
@@ -145,7 +146,7 @@ def run(args: List[str]) -> int:
     )
     parsed = parser.parse_args(args)
     try:
-        submission = _submission(sys.stdin.read())
+        submission = _submission(read_stdin_text("the review submission"))
     except ValueError as exc:
         print(f"yoke qa plan review-submit: {exc}", file=sys.stderr)
         return 2
