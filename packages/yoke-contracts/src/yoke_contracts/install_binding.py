@@ -40,7 +40,7 @@ class InstalledDistribution:
 
     @property
     def version(self) -> str:
-        for line in (self.read_text("METADATA") or "").splitlines():
+        for line in (self.read_metadata("METADATA") or "").splitlines():
             if not line:
                 break  # Headers end at the first blank line.
             key, _, value = line.partition(":")
@@ -51,7 +51,7 @@ class InstalledDistribution:
     def locate_file(self, path: Union[str, Path]) -> Path:
         return self._dist_info.parent / path
 
-    def read_text(self, filename: str) -> Optional[str]:
+    def read_metadata(self, filename: str) -> Optional[str]:
         try:
             return (self._dist_info / filename).read_text(encoding="utf-8")
         except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
@@ -167,7 +167,7 @@ def distribution_source_commit_for_module(
     if installed is None:
         return ""
     try:
-        recorded = json.loads(installed.read_text(SCM_VERSION_FILENAME) or "{}")
+        recorded = json.loads(installed.read_metadata(SCM_VERSION_FILENAME) or "{}")
     except (OSError, ValueError):
         return ""
     node = str(recorded.get("node") or "") if isinstance(recorded, dict) else ""
@@ -193,7 +193,7 @@ def _recorded_paths(installed: InstalledDistribution) -> list[str]:
     """
     import csv
 
-    text = installed.read_text("RECORD") or ""
+    text = installed.read_metadata("RECORD") or ""
     return [row[0] for row in csv.reader(text.splitlines()) if row]
 
 

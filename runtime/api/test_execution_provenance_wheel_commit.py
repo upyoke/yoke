@@ -23,7 +23,7 @@ class _Distribution:
     def locate_file(self, path: str | Path) -> Path:
         return self._root / path
 
-    def read_text(self, filename: str) -> str | None:
+    def read_metadata(self, filename: str) -> str | None:
         if filename == "RECORD":
             return "".join(f"{Path(f).as_posix()},sha256=x,1\n" for f in self.files)
         if filename == install_binding.SCM_VERSION_FILENAME:
