@@ -71,7 +71,8 @@ def _open_requirements(conn: Any, plan_id: int) -> list[dict[str, Any]]:
         for row in query_rows(
             conn,
             "SELECT q.id, q.item_id, ir.public_ref, q.workflow_transition_id, "
-            "q.deployment_run_id, q.deployment_stage, EXISTS(SELECT 1 FROM "
+            "q.deployment_run_id, q.deployment_stage, q.standalone_execution_id, "
+            "EXISTS(SELECT 1 FROM "
             "qa_runs run WHERE run.qa_requirement_id=q.id) AS has_recorded_run "
             "FROM qa_requirements q "
             "LEFT JOIN item_refs ir ON ir.item_id=COALESCE("
@@ -191,6 +192,12 @@ def _requirement_line(project: str, plan_id: int, row: dict[str, Any]) -> str:
         settle = (
             f"yoke qa requirement waive --requirement-id {row['id']} "
             "--rationale R, or yoke qa requirement supersede --help"
+        )
+    elif row["standalone_execution_id"]:
+        subject = f"standalone run {row['standalone_execution_id']}"
+        settle = (
+            f"steering runs yoke qa requirement waive --requirement-id {row['id']} "
+            "--source operator --force --rationale R after the run ends"
         )
     else:
         subject = f"item {row['public_ref']}"
