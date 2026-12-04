@@ -160,6 +160,7 @@ def test_a_cold_resident_listens_before_loading_and_answers_once_ready(
             cwd=str(paths.state_dir),
             environment={},
             revision="unknown",
+            deadline_monotonic=time.monotonic() + 10,
         )
         send_frame(peer, request.to_mapping())
         # Loading finishes after the caller queued; the queued call is answered.

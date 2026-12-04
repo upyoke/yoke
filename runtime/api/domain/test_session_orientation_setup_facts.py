@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from runtime.hook_deadline_test_support import orient
 from yoke_contracts.hook_inline_context import INLINE_CONTEXT_BYTES
 from yoke_core.domain import session_orientation as orientation
 from yoke_core.domain import global_orientation
@@ -114,7 +115,7 @@ def test_repeated_hook_does_not_reread_setup(monkeypatch):
     reads = []
     monkeypatch.setattr(orientation, "_project_root", lambda _: Path("/external"))
     monkeypatch.setattr(
-        orientation, "claim_orientation_attempt", lambda _: None if delivered else False
+        orientation, "claim_orientation_attempt", lambda *_: None if delivered else False
     )
     monkeypatch.setattr(orientation, "_advisory_lines", lambda _: [])
     monkeypatch.setattr(orientation, "_git_line", lambda *_: "")
@@ -126,10 +127,10 @@ def test_repeated_hook_does_not_reread_setup(monkeypatch):
     monkeypatch.setattr(setup_facts_summary, "orientation_lines", setup)
     payload = json.dumps({"session_id": "session", "cwd": "/external"})
     event = orientation.session_orientation_event(cursor=False)
-    first = orientation.orientation_for_hook(event, payload)
+    first = orient(event, payload)
     assert "Setup: setup_project_unbound" in first
     delivered.append(True)
-    assert orientation.orientation_for_hook(event, payload) is None
+    assert orient(event, payload) is None
     assert reads == [Path("/external")]
 
 

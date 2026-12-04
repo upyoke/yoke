@@ -31,6 +31,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from runtime.hook_deadline_test_support import fresh_deadline
 from yoke_cli.commands.adapters import hook_inprocess, hooks
 
 from yoke_cli.hook_resident_client import ResidentUnavailable
@@ -71,6 +72,7 @@ def _request(
         cwd=cwd,
         environment=environment or dict(os.environ),
         revision=revision,
+        deadline_monotonic=fresh_deadline(),
     )
 
 

@@ -9,6 +9,7 @@ import sys
 
 import pytest
 
+from runtime.hook_deadline_test_support import fresh_deadline
 from yoke_contracts.hook_runner import folder_scope as scope
 from yoke_contracts.machine_config import runtime as config
 
@@ -122,6 +123,7 @@ def test_unregistered_skips_every_transport_and_telemetry(
     assert entry.evaluate_inprocess(
         "PreToolUse", json.dumps({"cwd": str(tmp_path)}), dry_run=False,
         cursor_invocation=executor == "cursor", on_complete=lambda: pytest.fail("telemetry"),
+        deadline_monotonic=fresh_deadline(),
     ) == 0
     assert "local orientation" in capsys.readouterr().out
 
@@ -181,13 +183,13 @@ def test_outside_orientation_and_machine_guards_are_local(tmp_path, folder_confi
     ))
     assert entry.evaluate_inprocess(
         "SessionStart", json.dumps({"cwd": str(tmp_path), "conversation_id": "local-session"}),
-        dry_run=False, cursor_invocation=True,
+        dry_run=False, cursor_invocation=True, deadline_monotonic=fresh_deadline(),
     ) == 0
     assert "outside every Yoke project" in capsys.readouterr().out
     assert entry.evaluate_inprocess(
         "PreToolUse", json.dumps({"cwd": str(tmp_path), "tool_name": "Bash", "shell": "zsh",
             "tool_input": {"command": "cat ./missing/*.py"}}),
-        dry_run=False, cursor_invocation=True,
+        dry_run=False, cursor_invocation=True, deadline_monotonic=fresh_deadline(),
     ) == 0
     assert "deny" in capsys.readouterr().out
 

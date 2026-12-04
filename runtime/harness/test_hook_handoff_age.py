@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from runtime.hook_deadline_test_support import fresh_deadline
 from yoke_contracts.hook_observation_age import hook_age_ms
 
 
@@ -37,5 +38,6 @@ def test_relay_hand_off_carries_age_since_client_start(monkeypatch, executor):
     assert entry.evaluate_inprocess(
         "SessionStart", json.dumps(payload), dry_run=False,
         cursor_invocation=executor == "cursor", client_started_monotonic=started,
+        deadline_monotonic=fresh_deadline(),
     ) == 0
     assert hook_age_ms(sent["stdin"]) >= 1200

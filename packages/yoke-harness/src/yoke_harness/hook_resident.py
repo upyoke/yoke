@@ -131,6 +131,14 @@ class _ResidentServer(_TransportServer):
                 "code": "YOKE_HOOK_RESIDENT_CONTEXT_INVALID",
                 "detail": "caller cwd is unavailable; retry from an existing directory",
             }, None
+        if request.deadline_monotonic is None:
+            return {
+                "status": "error",
+                "code": "YOKE_HOOK_RESIDENT_PROTOCOL_ERROR",
+                "detail": "request has no valid deadline_monotonic, so its CLI is "
+                "older than this resident; run yoke update, then yoke hook "
+                "resident restart from your own terminal",
+            }, None
         started = time.monotonic()
         probe_key = message_probe_key(request.stdin)
         environment = dict(request.environment)
@@ -189,6 +197,7 @@ class _ResidentServer(_TransportServer):
                 warm_duration_ms=int((time.monotonic() - self.started_at) * 1000),
                 client_timing_id=request.client_timing_id,
                 client_started_monotonic=request.client_started_monotonic,
+                deadline_monotonic=request.deadline_monotonic,
             )
             hook_wait_ms = int((time.monotonic() - started) * 1000)
             if deferred is not None:

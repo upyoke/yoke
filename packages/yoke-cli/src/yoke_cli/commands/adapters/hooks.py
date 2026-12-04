@@ -63,8 +63,9 @@ def _evaluate_inprocess(
     *,
     dry_run: bool,
     cursor_invocation: bool,
+    client_timing,
+    deadline_monotonic: float,
     fallback_reason: str = "",
-    client_timing=None,
     elapsed_ms: list[int] | None = None,
 ) -> int:
     """Run the canonical chain here, recording what the evaluation cost.
@@ -91,19 +92,12 @@ def _evaluate_inprocess(
             dry_run=dry_run,
             cursor_invocation=cursor_invocation,
             fallback_reason=fallback_reason,
-            client_timing_id=(client_timing.event_id if client_timing else ""),
-            client_started_monotonic=(
-                client_timing.started_monotonic if client_timing else None
-            ),
-            on_complete=(
-                (
-                    lambda: record_client_wall(
-                        client_timing.event_id,
-                        client_timing.elapsed_ms(),
-                    )
-                )
-                if client_timing is not None
-                else None
+            client_timing_id=client_timing.event_id,
+            client_started_monotonic=client_timing.started_monotonic,
+            deadline_monotonic=deadline_monotonic,
+            on_complete=lambda: record_client_wall(
+                client_timing.event_id,
+                client_timing.elapsed_ms(),
             ),
         )
     if elapsed_ms is not None:
@@ -117,6 +111,11 @@ def _evaluate_inprocess(
 
 def _dispatch_hook(args: List[str], stdin_data: str | None = None) -> int:
     from yoke_cli.hook_client_wall import HookClientWall
+    from yoke_contracts.hook_budget import (
+        TOTAL_TIMEOUT_ENV,
+        hook_budget_ms,
+        hook_deadline,
+    )
 
     client_timing = HookClientWall.start()
     parser = argparse.ArgumentParser(
@@ -168,6 +167,8 @@ def _dispatch_hook(args: List[str], stdin_data: str | None = None) -> int:
             sys.stdout.write(stdout)
         return 0
 
+    # Read before a fallback narrows the budget: the process has one deadline.
+    deadline = hook_deadline(os.environ, client_timing.started_monotonic)
     # Unit tests retain a deterministic in-process seam. Resident behavior is
     # exercised by its own process-level tests with this variable removed.
     if parsed.dry_run or os.environ.get("PYTEST_CURRENT_TEST"):
@@ -176,7 +177,8 @@ def _dispatch_hook(args: List[str], stdin_data: str | None = None) -> int:
             stdin_data,
             dry_run=parsed.dry_run,
             cursor_invocation=cursor_invocation,
-            client_timing=None if parsed.dry_run else client_timing,
+            client_timing=client_timing,
+            deadline_monotonic=deadline,
         )
 
     from yoke_cli.hook_resident_client import (
@@ -193,8 +195,6 @@ def _dispatch_hook(args: List[str], stdin_data: str | None = None) -> int:
             client_started_monotonic=client_timing.started_monotonic,
         )
     except ResidentUnavailable as exc:
-        from yoke_contracts.hook_budget import TOTAL_TIMEOUT_ENV, hook_budget_ms
-
         remaining_ms = hook_budget_ms(os.environ) - client_timing.elapsed_ms()
         # A fallback that cannot finish in the remaining budget never starts;
         # the caller allows the call with the degraded warning instead.
@@ -228,6 +228,7 @@ def _dispatch_hook(args: List[str], stdin_data: str | None = None) -> int:
                 cursor_invocation=cursor_invocation,
                 fallback_reason=exc.code,
                 client_timing=client_timing,
+                deadline_monotonic=deadline,
                 elapsed_ms=fallback_ms,
             )
         finally:

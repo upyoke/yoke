@@ -15,6 +15,8 @@ _HOME_FACT = {"_yoke_client_machine_home": {"schema": 1, "root": "/home"}}
 def local_subset(monkeypatch):
     """Pin the registered relay caller and client-side half to an allow."""
     monkeypatch.setenv("YOKE_EXECUTOR", "claude-code")
+    # pytest outlives any hook budget; each call stands in for a fresh process.
+    monkeypatch.setattr("yoke_cli.hook_client_wall._process_age", lambda: 0.0)
     monkeypatch.setattr(
         "yoke_contracts.hook_runner.folder_scope.folder_scope", lambda *a, **k: "registered",
     )
