@@ -23,6 +23,19 @@ ERROR_INSUFFICIENT_BUFFER = 122
 WAIT_OBJECT_0 = 0
 WAIT_TIMEOUT = 258
 CREATE_NO_WINDOW = 0x08000000
+DETACHED_PROCESS = 0x00000008
+STATUS_DLL_INIT_FAILED = 0xC0000142
+SECURITY_IDENTIFICATION = 1
+TOKEN_SESSION_ID = 12
+UOI_NAME = 2
+SE_WINDOW_OBJECT = 7
+WINDOW_OBJECT_SECURITY = 0x1 | 0x2 | 0x4 | 0x10  # owner, group, DACL and mandatory label
+SDDL_REVISION_1 = 1
+MAXIMUM_ALLOWED = 0x02000000
+# Generic mappings from Microsoft's "Window Station Security and Access Rights"
+# and "Desktop Security and Access Rights" pages: read, write, execute, all.
+WINDOW_STATION_MAPPING = (0x20303, 0x2001C, 0x20060, 0xF037F)
+DESKTOP_MAPPING = (0x20041, 0x200BE, 0x20100, 0xF01FF)
 
 
 class SidAndAttributes(ctypes.Structure):
@@ -54,6 +67,10 @@ class StartupInfo(ctypes.Structure):
         ("stdout", wintypes.HANDLE),
         ("stderr", wintypes.HANDLE),
     ]
+
+
+class GenericMapping(ctypes.Structure):
+    _fields_ = [(name, wintypes.DWORD) for name in ("read", "write", "execute", "all")]
 
 
 class ProcessInformation(ctypes.Structure):
@@ -92,7 +109,29 @@ class WindowsTokens:
             wintypes.LPVOID, wintypes.BOOL, wintypes.DWORD, wintypes.LPVOID,
             wintypes.LPCWSTR, ctypes.POINTER(StartupInfo), ctypes.POINTER(ProcessInformation),
         ]
+        self.advapi.DuplicateToken.argtypes = [wintypes.HANDLE, ctypes.c_int, handle_out]
+        self.advapi.GetSecurityInfo.argtypes = [
+            wintypes.HANDLE, ctypes.c_int, wintypes.DWORD, wintypes.LPVOID, wintypes.LPVOID,
+            wintypes.LPVOID, wintypes.LPVOID, ctypes.POINTER(wintypes.LPVOID),
+        ]
+        self.advapi.GetSecurityInfo.restype = wintypes.DWORD
+        self.advapi.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = [
+            wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(wintypes.LPWSTR),
+            wintypes.LPVOID,
+        ]
+        self.advapi.AccessCheck.argtypes = [
+            wintypes.LPVOID, wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(GenericMapping),
+            wintypes.LPVOID, dword_out, dword_out, ctypes.POINTER(wintypes.BOOL),
+        ]
+        self.user32 = ctypes.WinDLL("user32", use_last_error=True)
+        self.user32.GetProcessWindowStation.restype = wintypes.HANDLE
+        self.user32.GetThreadDesktop.argtypes = [wintypes.DWORD]
+        self.user32.GetThreadDesktop.restype = wintypes.HANDLE
+        self.user32.GetUserObjectInformationW.argtypes = [
+            wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD, dword_out,
+        ]
         self.kernel.GetCurrentProcess.restype = wintypes.HANDLE
+        self.kernel.GetCurrentThreadId.restype = wintypes.DWORD
         self.kernel.CloseHandle.argtypes = [wintypes.HANDLE]
         self.kernel.LocalFree.argtypes = [wintypes.HLOCAL]
         self.kernel.LocalFree.restype = wintypes.HLOCAL
@@ -163,12 +202,12 @@ class WindowsTokens:
             "integrity_sid": self._identity_sid(token, TOKEN_INTEGRITY_LEVEL),
         }
 
-    def run(self, token, argv):
+    def run(self, token, argv, creation_flags=CREATE_NO_WINDOW):
         command_line = ctypes.create_unicode_buffer(subprocess.list2cmdline(argv))
         startup = StartupInfo(cb=ctypes.sizeof(StartupInfo))
         process = ProcessInformation()
         _checked(self.advapi.CreateProcessAsUserW(
-            token, argv[0], command_line, None, None, False, CREATE_NO_WINDOW,
+            token, argv[0], command_line, None, None, False, creation_flags,
             None, None, ctypes.byref(startup), ctypes.byref(process),
         ), "CreateProcessAsUserW")
         try:
@@ -184,3 +223,84 @@ class WindowsTokens:
         finally:
             self.kernel.CloseHandle(process.thread)
             self.kernel.CloseHandle(process.process)
+
+    def session_id(self, token):
+        session = wintypes.DWORD()
+        needed = wintypes.DWORD()
+        _checked(self.advapi.GetTokenInformation(
+            token, TOKEN_SESSION_ID, ctypes.byref(session), ctypes.sizeof(session), ctypes.byref(needed),
+        ), "GetTokenInformation(TokenSessionId)")
+        return session.value
+
+    def window_objects(self):
+        """Return this process's window station and desktop; these handles must not be closed."""
+        station = self.user32.GetProcessWindowStation()
+        _checked(station, "GetProcessWindowStation")
+        desktop = self.user32.GetThreadDesktop(self.kernel.GetCurrentThreadId())
+        _checked(desktop, "GetThreadDesktop")
+        return (("window station", station, WINDOW_STATION_MAPPING),
+                ("desktop", desktop, DESKTOP_MAPPING))
+
+    def object_name(self, handle):
+        needed = wintypes.DWORD()
+        self.user32.GetUserObjectInformationW(handle, UOI_NAME, None, 0, ctypes.byref(needed))
+        name = ctypes.create_unicode_buffer(needed.value // ctypes.sizeof(ctypes.c_wchar) + 1)
+        _checked(self.user32.GetUserObjectInformationW(
+            handle, UOI_NAME, name, ctypes.sizeof(name), ctypes.byref(needed),
+        ), "GetUserObjectInformationW(UOI_NAME)")
+        return name.value
+
+    @contextmanager
+    def window_object_security(self, handle):
+        descriptor = wintypes.LPVOID()
+        error = self.advapi.GetSecurityInfo(
+            handle, SE_WINDOW_OBJECT, WINDOW_OBJECT_SECURITY,
+            None, None, None, None, ctypes.byref(descriptor),
+        )
+        if error:
+            raise OSError(f"GetSecurityInfo: {ctypes.WinError(error)}")
+        try:
+            yield descriptor
+        finally:
+            self.kernel.LocalFree(ctypes.cast(descriptor, wintypes.HLOCAL))
+
+    def sddl(self, descriptor):
+        string = wintypes.LPWSTR()
+        _checked(self.advapi.ConvertSecurityDescriptorToStringSecurityDescriptorW(
+            descriptor, SDDL_REVISION_1, WINDOW_OBJECT_SECURITY, ctypes.byref(string), None,
+        ), "ConvertSecurityDescriptorToStringSecurityDescriptorW")
+        try:
+            return string.value
+        finally:
+            self.kernel.LocalFree(ctypes.cast(string, wintypes.HLOCAL))
+
+    def maximum_access(self, token, descriptor, mapping):
+        """Return the access mask AccessCheck grants the token, including integrity policy."""
+        identification = wintypes.HANDLE()
+        _checked(self.advapi.DuplicateToken(
+            token, SECURITY_IDENTIFICATION, ctypes.byref(identification),
+        ), "DuplicateToken(SecurityIdentification)")
+        try:
+            privileges = ctypes.create_string_buffer(1024)
+            length = wintypes.DWORD(ctypes.sizeof(privileges))
+            granted = wintypes.DWORD()
+            allowed = wintypes.BOOL()
+            _checked(self.advapi.AccessCheck(
+                descriptor, identification, MAXIMUM_ALLOWED, ctypes.byref(GenericMapping(*mapping)),
+                privileges, ctypes.byref(length), ctypes.byref(granted), ctypes.byref(allowed),
+            ), "AccessCheck")
+            return granted.value if allowed else 0
+        finally:
+            self.kernel.CloseHandle(identification)
+
+    @contextmanager
+    def unrestricted_copy(self, token):
+        """Copy the token through CreateRestrictedToken without removing anything."""
+        copy = wintypes.HANDLE()
+        _checked(self.advapi.CreateRestrictedToken(
+            token, 0, 0, None, 0, None, 0, None, ctypes.byref(copy),
+        ), "CreateRestrictedToken(no restrictions)")
+        try:
+            yield copy
+        finally:
+            self.kernel.CloseHandle(copy)

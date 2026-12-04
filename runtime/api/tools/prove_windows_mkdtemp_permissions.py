@@ -1,6 +1,7 @@
 """CI-only probe of CPython temporary directory access under Windows tokens."""
 
 import argparse
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,8 @@ from yoke_contracts.owner_private_path import create_owner_private_directory
 
 from .windows_installer_proof_token import (
     ADMINISTRATORS_SID,
+    DETACHED_PROCESS,
+    STATUS_DLL_INIT_FAILED,
     TOKEN_ASSIGN_PRIMARY,
     TOKEN_DUPLICATE,
     TOKEN_IMPERSONATE,
@@ -45,6 +48,60 @@ def _read(path):
             "winerror": getattr(error, "winerror", None),
         }
     return {"result": "opened"}
+
+
+def _startup_events(since):
+    """Print loader and crash events written since the limited launch began."""
+    script = (
+        "Get-WinEvent -FilterHashtable @{LogName='System','Application';"
+        " StartTime=[datetime]::Parse($env:YOKE_PROBE_EVENTS_SINCE).ToLocalTime()}"
+        " -ErrorAction SilentlyContinue"
+        " | Where-Object { $_.ProviderName -in 'Application Popup','Application Error',"
+        "'Windows Error Reporting' }"
+        " | Format-List TimeCreated,LogName,ProviderName,Id,Message | Out-String -Width 400"
+    )
+    result = subprocess.run(
+        ["pwsh", "-NoProfile", "-Command", script],
+        env={**os.environ, "YOKE_PROBE_EVENTS_SINCE": since.isoformat()},
+        stdout=subprocess.PIPE, text=True, timeout=60,
+    )
+    events = result.stdout.strip() or "none"
+    print(f"Startup events (pwsh exit {result.returncode}):\n{events}", flush=True)
+
+
+def _launch_control(tokens, label, token, argv, **launch):
+    try:
+        exit_code = tokens.run(token, argv, **launch)
+        print(f"{label} exit code: {exit_code:#010x}", flush=True)
+    except (OSError, TimeoutError) as error:
+        print(f"{label} could not run: {error}", flush=True)
+
+
+def _diagnose_startup(tokens, administrator, limited, since):
+    """Record why a limited-token child may stop before it can report anything."""
+    print(f"{STATUS_DLL_INIT_FAILED:#010x} is STATUS_DLL_INIT_FAILED; the limited launch "
+          "used the default WindowsTokens.run flags and a NULL lpDesktop.", flush=True)
+    print(f"Token session ids: administrator {tokens.session_id(administrator)}, "
+          f"limited {tokens.session_id(limited)}", flush=True)
+    for label, handle, mapping in tokens.window_objects():
+        try:
+            name = tokens.object_name(handle)
+            with tokens.window_object_security(handle) as descriptor:
+                print(f"{label} {name!r} security descriptor: {tokens.sddl(descriptor)}", flush=True)
+                for token_label, token in (("administrator", administrator), ("limited", limited)):
+                    granted = tokens.maximum_access(token, descriptor, mapping)
+                    print(f"{label} maximum access for {token_label} token: {granted:#010x}", flush=True)
+        except OSError as error:
+            print(f"{label} diagnostics failed: {error}", flush=True)
+    python_control = [sys.executable, "-c", "raise SystemExit(7)"]
+    command = [os.path.join(os.environ["SystemRoot"], "System32", "cmd.exe"), "/d", "/c", "exit 7"]
+    with tokens.unrestricted_copy(administrator) as unrestricted:
+        _launch_control(tokens, "Unrestricted copy running Python", unrestricted, python_control)
+    _launch_control(tokens, "Limited token running Python", limited, python_control)
+    _launch_control(tokens, "Limited token running cmd.exe", limited, command)
+    _launch_control(tokens, "Limited token running Python without a console", limited,
+                    python_control, creation_flags=DETACHED_PROCESS)
+    _startup_events(since)
 
 
 def _limited_child(probe):
@@ -86,9 +143,15 @@ def _prove(parent):
         probe_owned_by_admins = probe_descriptor.startswith(("O:BA", f"O:{ADMINISTRATORS_SID}"))
         with tokens.limited(administrator) as limited:
             print(f"Created limited token: {json.dumps(tokens.describe(limited))}", flush=True)
+            since = datetime.now(timezone.utc)
             exit_code = tokens.run(limited, [sys.executable, "-m", __spec__.name, "--limited", str(probe)])
+            print(f"Limited process exit code: {exit_code:#010x}", flush=True)
+            if exit_code:
+                try:
+                    _diagnose_startup(tokens, administrator, limited, since)
+                except Exception as error:  # Diagnostics must never change the probe's verdict.
+                    print(f"Startup diagnostics stopped early: {type(error).__name__}: {error}", flush=True)
     result = parent / "limited.json"
-    print(f"Limited process exit code: {exit_code}", flush=True)
     if not result.exists():
         raise RuntimeError("Inconclusive: the limited process produced no token or access report.")
     report = json.loads(result.read_text(encoding="utf-8"))
