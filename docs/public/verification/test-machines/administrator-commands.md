@@ -67,7 +67,7 @@ then release it, so no other session takes it dirty:
 yoke claims coordination-claim acquire --project P --key QA_HOST:NAME --reason "lab cleanup"
 yoke test-machine reset --test-machine NAME
 yoke test-machine verify --test-machine NAME
-yoke claims coordination-claim release --claim-id ID --reason "lab handed back"
+yoke claims coordination-claim release --project P --key QA_HOST:NAME --reason "lab handed back"
 ```
 
 Reset and verify run on the lease your session holds and keep it, even
