@@ -45,6 +45,7 @@ against a plane that can only be inventoried. Run it by hand with:
 yoke machine register [--name NAME]
 ```
 
+Setup sign-ins, Setup's Apply and `yoke machine register` also update other HTTPS connections at exactly the same address when the server reports their saved tokens as revoked.
 Registration is idempotent, which is what lets both paths run it every time.
 A machine already registered to another actor is refused as
 `machine_owner_mismatch`; the recovery is that its owner or an administrator

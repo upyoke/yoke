@@ -34,7 +34,10 @@ def apply(
     setup = harness_posture_install.apply_reported(progress=progress)
     report["harness_setup"] = setup.payload()
     onboard_apply_progress.emit(progress, *step, "failed" if setup.failed else "done")
-    onboard_machine_registry.apply(config_path, progress=progress, report=report)
+    onboard_machine_registry.apply(
+        config_path, progress=progress, report=report,
+        environment=None if local_destination else environment,
+    )
     onboard_session_relay.apply(
         progress,
         report,
