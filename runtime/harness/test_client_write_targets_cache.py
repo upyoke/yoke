@@ -164,3 +164,22 @@ def test_the_checkout_root_is_answered_from_the_cache(
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
     assert _ignored_now(repo, "", monkeypatch)[0] is False
     assert _ignored_now(repo, "", monkeypatch) == (False, [])
+
+
+def test_a_same_size_rewrite_inside_one_clock_tick_is_seen(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Coarse file clocks keep size and mtime; the rule's content still differs."""
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    rules = repo / ".gitignore"
+    rules.write_text("*.log\n")
+    assert _ignored_now(repo, "out.log", monkeypatch)[0] is True
+    assert _ignored_now(repo, "out.log", monkeypatch) == (True, [])
+
+    status = rules.stat()
+    with open(rules, "r+b") as handle:  # In place: same inode and size.
+        handle.write(b"*.tmp\n")
+    os.utime(rules, ns=(status.st_atime_ns, status.st_mtime_ns))
+    assert rules.stat().st_size == status.st_size
+    assert _ignored_now(repo, "out.log", monkeypatch) == (False, ["check-ignore"])

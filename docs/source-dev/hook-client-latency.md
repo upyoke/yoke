@@ -52,8 +52,11 @@ added or removed is seen on the next hook. Each path's `git check-ignore`
 answer is reused while every input Git reads keeps its stamp: the index,
 `info/exclude`, the configuration files, the global excludes file, each
 `.gitignore` from the checkout root down, the `GIT_` environment and whether
-the path is a directory. An answer is cached only when those stamps are
-unchanged across the Git call.
+the path is a directory. Rule and configuration files are stamped by content,
+because an in-place rewrite inside one coarse file-clock tick keeps their size
+and modification time; the index, which Git replaces by rename, is stamped by
+inode, size and modification time. An answer is cached only when those stamps
+are unchanged across the Git call.
 
 Claude keeps its per-session ambient anchor walk, including its shared-host
 boundary. Other surfaces without liveness process names skip that walk.
