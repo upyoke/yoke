@@ -42,7 +42,7 @@ them. Once a run has ended, a live project steering seat may waive a case it
 left open:
 
 ```text
-yoke qa requirement waive --requirement-id N --source operator --force --rationale R
+yoke qa requirement waive --requirement-id {requirement_id} --source operator --force --rationale "{reason}"
 ```
 
 `--continue-mission` resumes a stale-settled mission with its unchanged plan
