@@ -15,33 +15,27 @@ def _parent():
     return _dt
 
 
-def _pre_merge_commit(repo_root: Path) -> None:
-    """Pre-merge commit of Yoke-managed files."""
+def _pre_merge_commit(repo_root: Path, *, retry: str) -> str:
+    """Commit dirty Yoke-managed files before the merge; return a refusal.
+
+    The commit names its own paths, and refuses when anything else is
+    staged, so it never takes someone else's work along with it.
+    """
+    from yoke_core.domain.bookkeeping_commit import commit_only, dirty_paths
     from yoke_core.domain.classify_dirty_files import is_yoke_managed_pattern
 
-    status = _parent()._run_git(["status", "--porcelain"], cwd=repo_root, capture=True)
-    if not status.stdout or not status.stdout.strip():
-        return
-    yoke_files = []
-    for line in status.stdout.strip().split("\n"):
-        if len(line) < 4:
-            continue
-        filepath = line[3:].strip()
-        if is_yoke_managed_pattern(filepath):
-            yoke_files.append(filepath)
-    if yoke_files:
-        for f in yoke_files:
-            _parent()._run_git(["add", f], cwd=repo_root, capture=True)
-        # Check if there's anything staged
-        diff = _parent()._run_git(
-            ["diff", "--cached", "--quiet"], cwd=repo_root, capture=True
-        )
-        if diff.returncode != 0:
-            _parent()._run_git(
-                ["commit", "-m", "chore: auto-commit Yoke bookkeeping before merge"],
-                cwd=repo_root,
-            )
-            print("Pre-merge commit: Yoke-managed files committed.")
+    yoke_files = [
+        path for path in dirty_paths(str(repo_root)) if is_yoke_managed_pattern(path)
+    ]
+    outcome = commit_only(
+        str(repo_root),
+        yoke_files,
+        "chore: auto-commit Yoke bookkeeping before merge",
+        retry=retry,
+    )
+    if outcome.committed:
+        print("Pre-merge commit: Yoke-managed files committed.")
+    return outcome.refusal
 
 
 def _do_merge(
@@ -119,9 +113,10 @@ def _do_merge(
 
 
 def _verify_cwd_after_merge(
-    merge_ran: bool, merge_output: str, project_repo: Path
+    merge_ran: bool, merge_output: str, project_repo: Path, base_branch: str
 ) -> Optional[Path]:
     """Re-verify CWD after merge (step 5). Returns updated repo root or None on error."""
+    from yoke_contracts.refusal_recovery import compose_refusal
     from yoke_core.engines.done_transition_gates import _resolve_repo_root
 
     print("\n=== Step 5: Re-verify CWD ===")
@@ -146,47 +141,33 @@ def _verify_cwd_after_merge(
         return None
     print(f"CWD verified: {cwd}")
 
-    # Verify main repo is on main/master branch
     br = _parent()._run_git(
         ["-C", str(project_repo), "rev-parse", "--abbrev-ref", "HEAD"], capture=True
     )
     current = (br.stdout or "").strip()
-    if current and current not in ("main", "master", "HEAD"):
-        print(
-            f"Warning: Main repo is on branch '{current}', not main. Switching to main."
-        )
-        # Stash if dirty
-        stashed = False
-        st = _parent()._run_git(
-            ["-C", str(project_repo), "status", "--porcelain"], capture=True
-        )
-        if st.stdout and st.stdout.strip():
-            _parent()._run_git(
-                [
-                    "-C",
-                    str(project_repo),
-                    "stash",
-                    "push",
-                    "--include-untracked",
-                    "-m",
-                    "yoke-step5-branch-fix",
-                ],
-                capture=True,
-            )
-            stashed = True
-        co = _parent()._run_git(
-            ["-C", str(project_repo), "checkout", "main"], capture=True
-        )
-        if co.returncode != 0:
-            _parent()._run_git(
-                ["-C", str(project_repo), "checkout", "master"], capture=True
-            )
-        else:
-            print("Switched to main.")
-        if stashed:
-            _parent()._run_git(["-C", str(project_repo), "stash", "pop"], capture=True)
-    else:
+    if not current or current in (base_branch, "HEAD"):
         print(f"Branch verified: {current}")
+        return cwd
+    print(f"Main repo is on branch '{current}', not '{base_branch}'. Switching.")
+    # No stash: changes in the checkout belong to whoever made them. Git
+    # carries them across the switch or refuses it, and a refusal stops here.
+    co = _parent()._run_git(
+        ["-C", str(project_repo), "checkout", base_branch], capture=True
+    )
+    if co.returncode != 0:
+        detail = (co.stderr or co.stdout or "").strip() or f"exit {co.returncode}"
+        print(
+            compose_refusal(
+                f"Error: could not switch {project_repo} from '{current}' to "
+                f"'{base_branch}': {detail}",
+                recovery="Commit or move the changes git names on "
+                f"'{current}', run `git -C {project_repo} checkout {base_branch}`, "
+                "then rerun the done transition",
+            ),
+            file=sys.stderr,
+        )
+        return None
+    print(f"Switched to {base_branch}.")
     return cwd
 
 

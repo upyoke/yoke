@@ -227,38 +227,15 @@ def _run_closeout(
     done_transition._apply_discovery_scan(ref, result)
     result.add_step("10")
 
-    print("\n=== Step 12: Commit ===")
-    commit_ran = False
-    diff = done_transition._run_git(["diff", "--cached", "--quiet"], capture=True)
-    if diff.returncode != 0:
-        commit = done_transition._run_git(
-            ["commit", "-m", f"{ref}: {old_status} -> done"]
+    # Closeout commits and pushes nothing: every landing route publishes and
+    # proves its own merge, and anything else staged in this checkout's
+    # shared index belongs to whoever staged it.
+    if merge_ran:
+        from yoke_core.engines.done_transition_snapshot import (
+            ensure_snapshot_for_item,
         )
-        commit_ran = commit.returncode == 0
-        if commit_ran:
-            from yoke_core.engines.done_transition_snapshot import (
-                ensure_snapshot_for_item,
-            )
 
-            ensure_snapshot_for_item(ref)
-    result.add_step("12")
-
-    print("\n=== Step 13: Push ===")
-    if commit_ran or merge_ran:
-        push_branch = done_transition._get_base_branch("", repo_root)
-        push = done_transition._run_git(["push", "origin", push_branch])
-        if push.returncode != 0:
-            print("Push failed - attempting rebase and retry...")
-            done_transition._run_git(["pull", "--rebase", "origin", push_branch])
-            retry = done_transition._run_git(["push", "origin", push_branch])
-            if retry.returncode != 0:
-                print(
-                    "Warning: git push failed after done-transition commit. "
-                    "Local is ahead of origin."
-                )
-    else:
-        print("No merge commit or done-transition commit produced - skipping push.")
-    result.add_step("13")
+        ensure_snapshot_for_item(ref)
 
     _announce_delivery(item_id, ref)
 
