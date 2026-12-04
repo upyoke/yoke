@@ -129,18 +129,26 @@ def console_settings_script():
 $sid=(Get-LocalUser -Name $name).SID.Value
 $statusRoot='STATUS_DIRECTORY'
 $grants=[ordered]@{'S-1-5-18'='FullControl';'S-1-5-32-544'='FullControl';$sid='ReadAndExecute'}
-$statusAcl=New-Object Security.AccessControl.DirectorySecurity
-$statusAcl.SetAccessRuleProtection($true,$false)
-foreach ($grant in $grants.GetEnumerator()) {
- $statusAcl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
-  [Security.Principal.SecurityIdentifier]::new($grant.Key),[Security.AccessControl.FileSystemRights]$grant.Value,
-  [Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit','None','Allow'))
+function New-YokeStatusAcl {
+ $acl=New-Object Security.AccessControl.DirectorySecurity
+ $acl.SetAccessRuleProtection($true,$false)
+ foreach ($grant in $grants.GetEnumerator()) {
+  $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+   [Security.Principal.SecurityIdentifier]::new($grant.Key),[Security.AccessControl.FileSystemRights]$grant.Value,
+   [Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit','None','Allow'))
+ }
+ $acl
 }
 if (!(Test-Path -LiteralPath $statusRoot)) {
  Assert-YokePrivateObject (Split-Path -Parent $statusRoot) $true
- # Created with its final DACL, so ProgramData's inherited Users rights never apply.
- $null=[IO.Directory]::CreateDirectory($statusRoot,$statusAcl)
+ # Created with its final DACL and an Administrators owner, so neither ProgramData's
+ # inherited Users rights nor the creating account ever apply.
+ $created=New-YokeStatusAcl
+ $created.SetOwner([Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))
+ $null=[IO.Directory]::CreateDirectory($statusRoot,$created)
 }
+# Access only: SYSTEM keeps the ownership icacls assigns below.
+$statusAcl=New-YokeStatusAcl
 Assert-YokePrivateObject $statusRoot $true
 & icacls.exe $statusRoot /setowner '*S-1-5-18' /Q | Out-Null
 if ($LASTEXITCODE) { throw "windows_console_status_owner_failed: icacls exited $LASTEXITCODE; make SYSTEM the owner of $statusRoot and rerun provisioning" }

@@ -134,9 +134,12 @@ def test_provisioning_locks_the_status_folder_and_records_the_registration():
     assert "function Assert-YokePrivateObject" not in script  # the caller defines it
     assert "$statusRoot='C:\\ProgramData\\YokeQaConsole'" in script
     # The folder never exists with ProgramData's inherited Users rights.
-    assert "[IO.Directory]::CreateDirectory($statusRoot,$statusAcl)" in script
+    created = script.index("$null=[IO.Directory]::CreateDirectory($statusRoot,$created)")
+    assert script.index("$created.SetOwner([Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))") < created
     assert "New-Item -ItemType Directory -Path $statusRoot" not in script
-    assert "$statusAcl.SetAccessRuleProtection($true,$false)" in script
+    assert "$acl.SetAccessRuleProtection($true,$false)" in script
+    # The access-only ACL must not carry an owner, or it would undo SYSTEM ownership.
+    assert "$statusAcl.SetOwner" not in script
     assert "Assert-YokePrivateObject $statusRoot $true" in script
     assert "/setowner '*S-1-5-18'" in script
     children = script.index("Get-ChildItem -LiteralPath $statusRoot -Force")
@@ -203,3 +206,26 @@ def test_interactive_windows_console_probe_requires_receipt(monkeypatch, wsl, re
     else:
         assert result.error_code == "windows_console_not_ready"
         assert "the next lease cold-boots and autologon signs in" in result.evidence["recovery"]
+
+
+def test_native_provisioning_defines_the_private_guard_before_the_status_folder(monkeypatch):
+    from yoke_contracts.machine_fixture_verify import VERIFY_MARKER
+    from yoke_harness.native_windows import provision
+
+    scripts = []
+    monkeypatch.setattr(provision, "test_machine_secret_path", lambda *a: "key")
+    monkeypatch.setattr(provision, "read_test_machine_secret", lambda *a: "secret")
+    monkeypatch.setattr(provision.subprocess, "run",
+                        lambda argv, **kw: subprocess.CompletedProcess(argv, 0, "ssh-ed25519 KEY", ""))
+
+    def admin(key, host, user, script, **kwargs):
+        scripts.append(script)
+        out = (VERIFY_MARKER + '{"fixture":"second-user","operation":"setup","ok":true}'
+               if "fixture='second-user';operation='setup'" in script
+               else "Native OpenSSH ready; password authentication disabled.")
+        return subprocess.CompletedProcess([], 0, out, "")
+
+    monkeypatch.setattr(provision, "admin_script", admin)
+    provision.provision("project", "machine", "host", "group", "admin", "qa", bootstrap_transport="ssh")
+    [setup] = [script for script in scripts if "RegisterTaskDefinition" in script]
+    assert setup.index("function Assert-YokePrivateObject") < setup.index("Assert-YokePrivateObject $statusRoot")
