@@ -56,7 +56,7 @@ def test_local_failure_reports_accepted_abort_lease_state(monkeypatch, released)
     )
     error = captured[0].error
     assert (
-        "server lease was released" if released else "mission host lease was retained"
+        "server lease was released" if released else "host lease you hold was retained"
     ) in error.message
     assert "also failed" not in error.message
     assert "release the named coordination lease" not in error.recovery_hint

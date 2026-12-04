@@ -64,6 +64,7 @@ def _release_operation(
         finish_operation_execution,
         holds_plan_turn,
     )
+    from yoke_core.domain.qa_host_turn_borrow import operation_settled
 
     mission = operation_mission(
         conn,
@@ -89,11 +90,16 @@ def _release_operation(
         baselines=baselines,
         golden_destination=golden_destination,
     )
-    # Borrowed operations leave their host lease in the plan's custody.
+    # A submit that landed before its reply was lost already settled the
+    # operation; an operation's own lease would have been released with it.
+    settled = lease.is_active and operation_settled(conn, lease, operation, contract_digest)
+    # A plan's borrowed host stays in the plan's custody; a reset aborted on the
+    # caller's own lease (borrowed plain hold or its own) leaves the reset owed.
     if (
         operation == "reset"
         and reason != "client_cancelled"
         and mission is None
+        and not settled
         and not holds_plan_turn(conn, lease, request.actor)
     ):
         from yoke_core.domain.machine_operation_recording import (
@@ -116,6 +122,7 @@ def _release_operation(
         lease,
         mission=mission,
         contract_digest=contract_digest,
+        borrowed=mission is None and settled,
         reason=f"host-control-{reason.replace('_', '-')}",
     )
     return {
