@@ -163,6 +163,7 @@ to `awaiting_walk_review`; both retain the pending verdict bundle and custody.
 - [Native Windows host provisioning](windows-native-host-provisioning.md) — Prepare a Windows lab profile and native desktop.
 - [Native Windows desktop and autologon](windows-native-desktop.md) — Set up and verify the lab console after a cold boot.
 - [Native Windows harness installation](windows-native-harnesses.md) — Install native harness CLIs and desktop apps, then prove sign-ins before goldens.
+- [Native Windows reset](windows-native-reset.md) — Read what reset stops, mirrors and proves before it reports the desktop ready.
 - [Native Windows controller prerequisites](windows-native-controller.md) — Agents drive lab apps with `yoke qa mission desktop`; an RDP client is optional for people.
 - [Native Windows machine-wide QA fixtures](windows-native-machine-fixtures.md) — Apply undoable SYSTEM fixtures from a walk; every reset undoes them and machine-baseline seals drift.
 - [Native Windows provisioning recovery](windows-native-provisioning-recovery.md) — Recover bounded administrator SSH, partial key ACLs and RDP setup.
