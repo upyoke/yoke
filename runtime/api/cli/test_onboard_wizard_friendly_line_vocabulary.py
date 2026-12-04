@@ -20,7 +20,10 @@ from yoke_cli.config.project_github_adoption import (  # noqa: E402
 )
 
 
-def test_friendly_line_covers_full_action_vocabulary() -> None:
+def test_friendly_line_covers_full_action_vocabulary(tmp_path, monkeypatch) -> None:
+    codex_home = tmp_path / "codex"
+    codex_home.mkdir()
+    monkeypatch.setenv("CODEX_HOME", str(codex_home))
     # Every action onboard_report.build_plan can emit must map to human copy —
     # none may render as a raw action code (action text with a hyphen and no
     # space, e.g. "set-https-api-url: ...").
@@ -80,7 +83,14 @@ def test_friendly_line_covers_full_action_vocabulary() -> None:
         (
             "install-machine-hooks",
             "~/.claude/settings.json",
-        ): "Install Yoke's machine-wide hooks in ~/.claude/settings.json (sessions outside a project register and run machine guards; inside a project its own hooks run instead; keeps your other hooks)",
+        ): (
+            "Install Yoke's machine-wide hooks in ~/.claude/settings.json. "
+            "Outside a project, ordinary sessions do not register or receive server messages. "
+            "Machine guards run locally. Unless the folder is disabled, YOKE_ENV or "
+            "YOKE_SESSION_LAUNCH_CONTEXT enables the registration route. If Yoke catches "
+            "an error checking the folder, it also uses that route. Inside a project, "
+            "its own hooks run when available. Your other hooks stay in place."
+        ),
         (
             "project-write-board-art",
             "",

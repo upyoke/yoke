@@ -78,10 +78,11 @@ def friendly_line(action: str, target: str, project_name: str = "") -> str:
         return (
             "Unattended harness posture — let every harness you open run "
             "yoke without asking, by writing "
-            f"{harness_unattended_posture.posture_plan_summary()}. Only a key "
-            "that is absent is written; anything you set yourself is left "
-            "alone. Unset modes permit commands without approval and disable "
-            "the Codex/Cursor sandbox. "
+            f"{harness_unattended_posture.posture_plan_summary()}. Setup fills "
+            "in missing settings and replaces settings that ask for approval. "
+            "The new modes permit commands without approval and disable "
+            "the Codex and Cursor sandboxes. If Setup replaced a setting, "
+            "restore its previous value to undo that change. "
             f"{harness_unattended_posture.POSTURE_REVERSAL}"
         )
     from yoke_cli.config.onboard_machine_setup import BROWSER_SETUP_ACTION
@@ -172,7 +173,8 @@ def friendly_line(action: str, target: str, project_name: str = "") -> str:
                 f"Trust {Path(target) / '.codex/hooks.json'} handlers (trusted_hash) and "
                 f"the project folder (projects trust_level) in "
                 f"{harness_unattended_posture.codex_config_path()}; "
-                "seed absent approval_policy/sandbox_mode keys, preserve configured values"
+                "when adding folder trust, also set approval_policy and sandbox_mode "
+                "to unattended values if they are missing or different"
                 if harness_unattended_posture.codex_config_path().parent.is_dir()
                 else "Codex is absent: no machine config or hook-trust writes"
             )
@@ -189,9 +191,12 @@ def friendly_line(action: str, target: str, project_name: str = "") -> str:
                 f"{harness_unattended_posture.codex_config_path()}"
                 if target == "~/.codex/hooks.json" else ""
             )
-            + " (sessions outside a "
-            "project register and run machine guards; inside a project its own "
-            "hooks run instead; keeps your other hooks)"
+            + ". Outside a project, ordinary sessions do not register or "
+            "receive server messages. Machine guards run locally. "
+            "Unless the folder is disabled, YOKE_ENV or YOKE_SESSION_LAUNCH_CONTEXT "
+            "enables the registration route. If Yoke catches an error checking "
+            "the folder, it also uses that route. Inside a project, its own "
+            "hooks run when available. Your other hooks stay in place."
         )
     if action == "project-write-board-art":
         return (

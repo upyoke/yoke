@@ -7,15 +7,21 @@ import json
 import tomllib
 
 import pytest
+from textual.widgets import Static
 
 from yoke_cli.config import onboard_plan_labels as labels
 from yoke_cli.config import onboard_post_checkout_plan as checkout_plan
 from yoke_cli.config import onboard_project, onboard_wizard_plan_review as review
 from yoke_cli.config import onboard_wizard_review_steps as steps
+from yoke_cli.config import onboard_wizard_steps as screen_steps
 from yoke_cli.config.onboard_permission_review import (
     permission_summary, SETUP_PERMISSION_DISCLOSURE,
 )
 from yoke_contracts import harness_unattended_posture as posture
+from yoke_contracts.harness_machine_hooks import (
+    MACHINE_HOOKS_PLAN_ACTION,
+    installed_machine_hooks,
+)
 from yoke_contracts.claude_posture_install import (
     configure_claude_app_bypass_permissions,
 )
@@ -88,6 +94,10 @@ def test_codex_review_paths_and_keys_match_real_project_writes(machine):
     assert str(hooks) in line
     assert str(config) in line
     assert "trusted_hash" in line and "trust_level" in line
+    assert (
+        "when adding folder trust, also set approval_policy and sandbox_mode "
+        "to unattended values if they are missing or different"
+    ) in line
     grant_folder_trust(checkout, harnesses=("codex",))
     result = mint_installed_checkout_trust(checkout)
     assert result.changed
@@ -107,6 +117,69 @@ def test_absent_codex_does_not_promise_machine_trust_writes(machine):
     line = labels.friendly_line("project-install-harness-hooks", "/project")
     assert "no machine config or hook-trust writes" in line
     assert "codex:" not in posture.posture_plan_summary()
+
+
+@pytest.mark.parametrize("codex_present", [False, True])
+def test_setup_screen_and_agent_review_explain_harness_writes(machine, codex_present):
+    (machine / ".claude").mkdir()
+    (machine / ".cursor").mkdir()
+    if codex_present:
+        posture.codex_config_path().parent.mkdir()
+    plan = {
+        "plan": {
+            "steps": [
+                posture.posture_plan_step(),
+                *(
+                    {"action": MACHINE_HOOKS_PLAN_ACTION, "target": spec.display_path()}
+                    for spec in installed_machine_hooks()
+                ),
+                {"action": "project-install-harness-hooks", "target": str(machine / "project")},
+            ]
+        }
+    }
+    screen = screen_steps.finish_body(plan, show_all=True)
+    prompt = steps.review_prompt(
+        plan,
+        step="finish",
+        problems=[],
+        notes=[],
+        machine_github_saved=False,
+        show_all=True,
+        status_lines=[],
+    )
+    assert prompt.key == "review.confirm"
+    screen_text = "\n".join(
+        str(widget.render()) for widget in screen if isinstance(widget, Static)
+    )
+    for rendered in (screen_text, "\n".join(prompt.detail_lines)):
+        assert (
+            "Setup fills in missing settings and replaces settings that ask for approval."
+            in rendered
+        )
+        assert "restore its previous value" in rendered
+        assert "claude-code: ~/.claude/settings.json permissions.defaultMode" in rendered
+        assert "cursor: ~/.cursor/cli-config.json approvalMode" in rendered
+        assert "Only a key that is absent is written" not in rendered
+        expected_hooks = 3 if codex_present else 2
+        assert rendered.count(
+            "ordinary sessions do not register or receive server messages."
+        ) == expected_hooks
+        assert "Machine guards run locally." in rendered
+        assert (
+            "YOKE_ENV or YOKE_SESSION_LAUNCH_CONTEXT enables the registration route."
+            in rendered
+        )
+        assert "If Yoke catches an error checking the folder, it also uses that route." in rendered
+        assert "sessions outside a project register and run machine guards" not in rendered
+        if codex_present:
+            assert f"codex: {posture.codex_config_path()} approval_policy" in rendered
+            assert (
+                "when adding folder trust, also set approval_policy and sandbox_mode"
+                in rendered
+            )
+            assert "preserve configured values" not in rendered
+        else:
+            assert "Codex is absent: no machine config or hook-trust writes" in rendered
 
 
 def test_worker_disclosure_matches_native_declarations():
