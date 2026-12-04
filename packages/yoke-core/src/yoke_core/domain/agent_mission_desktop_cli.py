@@ -25,6 +25,7 @@ from yoke_core.domain.agent_mission_host_command_cli import (
     add_mission_subject_arguments,
     resolve_mission_contract,
 )
+from yoke_contracts.stdin_input import read_stdin_text
 
 PROG = "yoke qa mission desktop"
 
@@ -170,7 +171,7 @@ def _outcome(parsed: argparse.Namespace, request: dict[str, Any]) -> dict[str, A
                 "type reads its text from stdin only",
                 "Pipe the text and pass --text-stdin, so it never enters argv or shell history",
             )
-        request["text"] = sys.stdin.read().removesuffix("\n").removesuffix("\r")
+        request["text"] = read_stdin_text("--text-stdin").removesuffix("\n").removesuffix("\r")
     try:
         validate_request(request)
     except DesktopInputRefused as exc:

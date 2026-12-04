@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from typing import Any, TextIO
 
 from yoke_contracts.session_control.liveness import LIVENESS_CHOICES
@@ -15,6 +14,7 @@ from yoke_cli.commands.adapters.session_control_human_output import (
 from yoke_cli.commands.adapters.session_control_launch_output import (
     write_launch_result as write_human_launch_result,
 )
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 #: Union anchors first, in the order a reader should reach for them: the
@@ -203,7 +203,7 @@ def read_stdin_payload(parsed: argparse.Namespace) -> str | None:
     """Read sensitive text only from stdin, never from the process arguments."""
     if not parsed.stdin:
         return None
-    value = sys.stdin.read()
+    value = read_stdin_text()
     return value if value.strip() else None
 
 

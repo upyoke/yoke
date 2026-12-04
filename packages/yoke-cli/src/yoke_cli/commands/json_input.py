@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from yoke_contracts.refusal_recovery import compose_refusal
+from yoke_contracts.stdin_input import read_stdin_text
 
 JSON_INPUT_HELP = "Pass inline JSON, @FILE for a UTF-8 file, or - for stdin."
 _WINDOWS = sys.platform == "win32"
@@ -21,7 +22,7 @@ def load_json_input(value: str, flag: str, *, as_text: bool = False) -> Any:
         if from_file:
             document = Path(value[1:]).read_text(encoding="utf-8-sig")
         elif from_stdin:
-            document = sys.stdin.read()
+            document = read_stdin_text(f"{flag} -")
         else:
             document = value
     except (OSError, ValueError) as exc:

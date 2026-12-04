@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 from typing import Iterable, Sequence
+from yoke_contracts.stdin_input import read_stdin_text
 
 METADATA_MARKER = "YOKE_SERVER_IMAGE_METADATA="
 _METADATA_FIELDS = frozenset({"build", "version"})
@@ -217,7 +218,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     try:
-        actual = parse_metadata_output(sys.stdin.read())
+        actual = parse_metadata_output(read_stdin_text("the metadata output"))
     except ServerImageMetadataError as exc:
         print(f"server image metadata verification failed: {exc}", file=sys.stderr)
         return 1

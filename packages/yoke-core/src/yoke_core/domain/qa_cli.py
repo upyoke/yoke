@@ -37,6 +37,7 @@ from yoke_core.domain.db_helpers import connect
 from yoke_core.domain.qa_schema import _QA_SCHEMA
 from yoke_core.domain.schema_init_apply import execute_schema_script
 from yoke_core.domain.schema_migrations import _ensure_qa_runs_verdict_trigger
+from yoke_contracts.stdin_input import read_stdin_text
 
 _build_parser = build_parser
 
@@ -101,7 +102,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         cmd_requirement_get(args.id, db_path=db_path)
     elif args.subcmd == "requirement-update":
         if args.stdin:
-            value = sys.stdin.read()
+            value = read_stdin_text()
         elif args.body_file:
             try:
                 with open(args.body_file, "r", encoding="utf-8") as fh:

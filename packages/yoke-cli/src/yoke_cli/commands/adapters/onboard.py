@@ -30,6 +30,7 @@ from yoke_contracts import onboard_destinations as onboard_destinations
 from yoke_cli.config import github_user_tokens
 from yoke_cli.config import setup_agent_response, setup_release_follow
 from yoke_cli.config import setup_release_start
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 ONBOARD_USAGE = (
@@ -208,7 +209,7 @@ def _run_flags_or_wizard(parsed: argparse.Namespace, *, force_wizard: bool) -> i
     token = parsed.token
     token_source_kind = "argument"
     if parsed.token_stdin:
-        token = sys.stdin.read().strip()
+        token = read_stdin_text("--token-stdin").strip()
         token_source_kind = "stdin"
         if not token:
             print("error: token on stdin is empty", file=sys.stderr)

@@ -9,7 +9,6 @@ and replacing is how a route changes shape.
 from __future__ import annotations
 
 import argparse
-import sys
 from typing import List
 
 from yoke_cli.commands._helpers import (
@@ -21,6 +20,7 @@ from yoke_cli.commands._helpers import (
 )
 from yoke_cli.commands.text_file import add_text_file_pair, resolve_text_file
 from yoke_contracts.api.function_call import TargetRef
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 USAGE = (
@@ -109,7 +109,7 @@ def deployment_flows_create(args: List[str]) -> int:
     if parsed is None:
         return 2
     if parsed.stdin:
-        stages = sys.stdin.read()
+        stages = read_stdin_text()
     else:
         try:
             stages = resolve_text_file(

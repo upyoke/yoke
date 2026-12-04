@@ -6,11 +6,11 @@ from yoke_contracts.owner_private_path import write_owner_private
 from yoke_contracts.machine_config.directories import create_private_directory
 
 import os
-import sys
 from pathlib import Path
 
 from yoke_contracts.machine_config import runtime as machine_config
 from yoke_contracts.machine_config import schema as contract
+from yoke_contracts.stdin_input import StdinUnavailable, read_stdin_text
 
 
 class MachineSecretError(RuntimeError):
@@ -40,7 +40,10 @@ def read_secret_file(path: str | Path, label: str) -> str:
 
 
 def read_stdin_secret(label: str) -> str:
-    value = sys.stdin.read().strip()
+    try:
+        value = read_stdin_text(f"the {label}").strip()
+    except StdinUnavailable as exc:
+        raise MachineSecretError(str(exc)) from None
     if not value:
         raise MachineSecretError(f"no {label} on stdin")
     return value

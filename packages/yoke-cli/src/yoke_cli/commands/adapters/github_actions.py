@@ -39,6 +39,7 @@ from yoke_cli.commands._helpers import (
     usage_error,
 )
 from yoke_contracts.api.function_call import TargetRef
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 __all__ = [
@@ -233,7 +234,7 @@ def _github_actions_secret_value(
         elif parsed.value_file is not None:
             value = _read_actions_secret_file(parsed.value_file)
         else:
-            value = sys.stdin.read().rstrip("\r\n")
+            value = read_stdin_text("--value-stdin").rstrip("\r\n")
     except machine_secrets.MachineSecretError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1, None

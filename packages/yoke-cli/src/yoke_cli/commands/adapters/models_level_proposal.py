@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from typing import Any, Dict, List, TextIO
 
 from yoke_cli.commands._helpers import (
@@ -15,6 +14,7 @@ from yoke_cli.commands._helpers import (
     usage_error,
 )
 from yoke_contracts.api.function_call import TargetRef
+from yoke_contracts.stdin_input import read_stdin_text
 
 LEVEL_PROPOSAL_FUNCTION_ID = "models.level_proposal.run"
 LEVEL_PROPOSAL_USAGE = (
@@ -146,7 +146,7 @@ def models_level_proposal(args: List[str]) -> int:
     payload: Dict[str, Any] = {}
     if parsed.stdin:
         try:
-            changes = json.loads(sys.stdin.read())
+            changes = json.loads(read_stdin_text())
         except json.JSONDecodeError as exc:
             return usage_error(f"level changes stdin is not JSON: {exc}")
         if not isinstance(changes, list) or not all(

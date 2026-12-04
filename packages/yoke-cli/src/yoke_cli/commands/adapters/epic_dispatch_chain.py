@@ -4,7 +4,6 @@ from __future__ import annotations
 from yoke_cli.transport.human_values import write_human
 
 import argparse
-import sys
 from typing import List
 
 from yoke_cli.commands._helpers import (
@@ -16,6 +15,7 @@ from yoke_cli.commands._helpers import (
 )
 from yoke_cli.commands.text_file import add_text_file_pair, resolve_text_file
 from yoke_contracts.api.function_call import TargetRef
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 def _epic_target(parsed) -> TargetRef:
@@ -146,7 +146,7 @@ def epic_dispatch_chain_update(args: List[str]) -> int:
         return 2
     try:
         value = (
-            sys.stdin.read()
+            read_stdin_text()
             if parsed.stdin
             else resolve_text_file(
                 parsed.value,

@@ -51,6 +51,7 @@ from yoke_core.domain.items_writes import (
     update_item_multi,
     update_structured_field,
 )
+from yoke_contracts.stdin_input import read_stdin_text
 
 __all__ = [
     "CANONICAL_COLUMNS",
@@ -187,7 +188,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 )
                 return 2
             if args.use_stdin:
-                content = sys.stdin.read()
+                content = read_stdin_text()
             else:
                 content = Path(args.body_file).read_text(encoding="utf-8")
             update_structured_field(

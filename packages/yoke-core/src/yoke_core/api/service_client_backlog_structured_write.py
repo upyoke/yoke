@@ -10,6 +10,7 @@ from __future__ import annotations
 import io
 import json
 import sys
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 _USAGE = (
@@ -140,7 +141,7 @@ def cmd_execute_structured_write(args: list[str]) -> int:
 
     captured = io.StringIO()
     if use_stdin:
-        stdin_content = sys.stdin.read()
+        stdin_content = read_stdin_text()
         result = backlog.execute_structured_write(
             item_id=item_id,
             field=field,

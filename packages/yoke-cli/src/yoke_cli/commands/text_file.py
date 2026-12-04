@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import argparse
-import sys
 
 from yoke_contracts.refusal_recovery import compose_refusal
 from yoke_contracts.standard_streams import UTF8_BOM_ENCODING
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 def add_text_file_pair(
@@ -61,7 +61,7 @@ def resolve_one_text_source(
             f"pass exactly one of {positional_label}, {file_flag}, or --stdin"
         )
     if stdin:
-        text = sys.stdin.read()
+        text = read_stdin_text()
         source = "--stdin"
     elif file_path:
         text = resolve_text_file(None, file_path, file_flag)
