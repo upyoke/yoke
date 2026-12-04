@@ -7,6 +7,9 @@ control plane which requests are due, reads each with the local ``gh`` or
 with the last one it saw and turns what changed into notices for the item's
 holder. Nothing here carries a token; the relay reports only what the host
 says about the request.
+
+Both directions name the item by ``public_ref``: dispatch removes internal
+item ids from every answer and refuses them in every request.
 """
 
 from __future__ import annotations
@@ -28,6 +31,8 @@ REVIEW_NETWORK_WAIT_SECONDS = 120
 
 #: The read failed because the provider's host never became reachable.
 NETWORK_UNREACHABLE = "review_network_unreachable"
+#: The relay's own reader crashed on this read; the error names how.
+READER_CRASHED = "review_reader_crashed"
 #: The relay has no checkout of the item's project to run ``gh``/``glab`` in.
 CHECKOUT_MISSING = "review_checkout_missing"
 
@@ -36,9 +41,8 @@ class ReviewCheck(BaseModel):
     """One request a relay should read now, under its lease."""
 
     model_config = ConfigDict(extra="ignore")
-    item_id: int
-    project_id: int
     public_ref: str
+    project_id: int
     lease_id: str
     provider: str
     number: str
@@ -62,7 +66,7 @@ class ReviewCheckResult(BaseModel):
     """What one read found: the request as the host says, or why it failed."""
 
     model_config = ConfigDict(extra="forbid")
-    item_id: int
+    public_ref: str
     lease_id: str
     request: Optional[Dict[str, Any]] = None
     error_code: str = Field(default="", max_length=128)
@@ -89,6 +93,7 @@ class ReviewChecksReportResponse(BaseModel):
 __all__ = [
     "CHECKOUT_MISSING",
     "NETWORK_UNREACHABLE",
+    "READER_CRASHED",
     "REVIEW_CHECK_BATCH_LIMIT",
     "REVIEW_CHECK_LEASE_SECONDS",
     "REVIEW_CHECK_SECONDS",

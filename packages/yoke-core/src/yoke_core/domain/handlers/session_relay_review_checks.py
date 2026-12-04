@@ -90,12 +90,14 @@ def handle_review_checks_report(request: FunctionCallRequest) -> HandlerOutcome:
         except (SessionRelayError, ValueError) as exc:
             conn.rollback()
             return _failure(getattr(exc, "code", "review_checks_report_failed"), str(exc))
+        watching = {
+            watch.public_ref: watch for watch in watched_requests(conn, payload.projects)
+        }
         for result in payload.results:
-            watched = watched_requests(conn, payload.projects, item_ids=[result.item_id])
-            if not watched:
-                conn.rollback()
+            watch = watching.get(result.public_ref)
+            if watch is None:
                 outcome["refused"].append(
-                    {"item_id": result.item_id, "reason": "review_watch_ended"}
+                    {"public_ref": result.public_ref, "reason": "review_watch_ended"}
                 )
                 continue
             seen = request_from_snapshot(result.request) if result.request else None
@@ -105,25 +107,25 @@ def handle_review_checks_report(request: FunctionCallRequest) -> HandlerOutcome:
                 code = result.error_code or ("" if seen else "review_read_failed")
                 error = result.error or ("" if seen else "the relay reported no answer")
             added = record_read(
-                conn, watched[0], now=now, request=seen,
+                conn, watch, now=now, request=seen,
                 error_code=code, error=error, lease_id=result.lease_id,
             )
             if added is None:
                 conn.rollback()
                 outcome["refused"].append(
-                    {"item_id": result.item_id, "reason": "review_lease_mismatch"}
+                    {"public_ref": result.public_ref, "reason": "review_lease_mismatch"}
                 )
                 continue
             conn.commit()
             outcome["recorded"] += 1
             outcome["notices"] += added
             try:
-                deliver_review_notices(conn, result.item_id, now=now)
+                deliver_review_notices(conn, watch.item_id, now=now)
                 conn.commit()
             except Exception as exc:  # noqa: BLE001 - upkeep retries queued delivery
                 conn.rollback()
                 outcome.setdefault("delivery_errors", []).append(
-                    {"item_id": result.item_id, "error": str(exc)}
+                    {"public_ref": result.public_ref, "error": str(exc)}
                 )
     finally:
         conn.close()
