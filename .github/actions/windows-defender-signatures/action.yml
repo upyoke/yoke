@@ -1,0 +1,28 @@
+name: windows-defender-signatures
+description: >-
+  Install current Microsoft Defender definitions before a Windows job runs its
+  tests. On a freshly booted GitHub-hosted runner, Windows Update otherwise
+  installs them a few minutes into the job, and while Defender reloads every
+  new process start (git, powershell, ssh) stalls for up to a minute with the
+  machine idle, so subprocess fixtures hit their timeouts. Installing them
+  here moves that reload ahead of the tests. The caller checks out the
+  repository first.
+
+runs:
+  using: composite
+  steps:
+    - name: Install current Defender definitions
+      shell: pwsh
+      run: |
+        $before = (Get-MpComputerStatus).AntivirusSignatureVersion
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        try {
+          Update-MpSignature -ErrorAction Stop
+          $after = (Get-MpComputerStatus).AntivirusSignatureVersion
+          Write-Host "Defender definitions $before -> $after in $([math]::Round($watch.Elapsed.TotalSeconds, 1)) s"
+        } catch {
+          Write-Host ("::warning title=defender_signature_update_failed::Defender definitions stayed at $before " +
+            "($($_.Exception.Message)). Windows Update may install them during the tests, and new process starts " +
+            "then stall for up to a minute, so subprocess fixtures can time out. Recovery: rerun the job; if this " +
+            "repeats, run Update-MpSignature -UpdateSource MicrosoftUpdateServer on a runner and read its error.")
+        }
