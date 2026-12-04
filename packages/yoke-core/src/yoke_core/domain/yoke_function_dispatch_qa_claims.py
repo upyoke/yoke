@@ -173,24 +173,14 @@ def qa_subject_claim_verdict(
         return True, None, None
     if target.kind == "qa_requirement" and target.qa_requirement_id is not None:
         from yoke_core.domain.db_helpers import connect
-        from yoke_core.domain.schema_common import _column_exists
+        from yoke_core.domain.qa_standalone_waiver_authority import (
+            standalone_case_verdict,
+        )
 
         with connect() as conn:
-            if _column_exists(conn, "qa_requirements", "standalone_execution_id"):
-                row = conn.execute(
-                    "SELECT e.session_id FROM qa_requirements q "
-                    "JOIN qa_plan_executions e ON e.id=q.standalone_execution_id "
-                    f"WHERE q.id={_placeholder(conn)}",
-                    (target.qa_requirement_id,),
-                ).fetchone()
-                if row is not None:
-                    if str(row[0]) == actor_session:
-                        return True, None, None
-                    return (
-                        False,
-                        "standalone_execution_owned",
-                        "This standalone case belongs to another session; have its owner record the evidence",
-                    )
+            verdict = standalone_case_verdict(conn, request, target.qa_requirement_id)
+        if verdict is not None:
+            return verdict
     if target.kind == "deployment_run" and target.deployment_run_id:
         try:
             from yoke_core.domain.db_helpers import connect

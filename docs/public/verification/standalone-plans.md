@@ -17,27 +17,40 @@ commit. Independent partitions run in parallel. Use `after_case_key` to wait for
 Unsupported runners or missing capabilities refuse before any case executes.
 
 Commands require `--checkout-path PATH --expected-sha FULL_SHA`: the checkout
-must be clean at that commit. CI cases require the SHA and `--expected-branch REF`,
-a published branch or tag at that commit, and a case-declared `ci_workflow`.
-They dispatch with declared `ci_workflow_inputs`, verify the run's actual commit,
-and record its URL and conclusion. Manual CI does not publish, rebase, or open a
-landing PR, including on merge-queue projects.
+must be clean at that commit. CI cases require the SHA and `--expected-branch
+REF`, a published branch or tag at that commit, and a case-declared
+`ci_workflow`. They dispatch with declared `ci_workflow_inputs`, verify the
+run's actual commit, and record its URL and conclusion. Manual CI does not
+publish, rebase, or open a landing PR, including on merge-queue projects.
 
 Browser, terminal, machine-state, inspection, and exploratory cases retain their
-target, capability, serial lease, evidence, and review contracts.
-Read proof with `yoke qa plan get PLAN --project P --full`, then inspect returned
-requirement and run ids through QA reads. Abort with
-`yoke qa plan abort --project P --execution-id ID --reason TEXT`.
-An in-flight host abort retains custody until the runner records case cleanup;
-including restoration to its chain's baseline. Follow
-[safe host cancellation](deployment-plan-execution.md#stop-host-work-safely)
-when it returns `qa_abort_restore_pending`.
-`--continue-mission` resumes a stale-settled mission with its unchanged plan snapshot
-and preserved host state. Continuation commands omit `--test-machine`; the scheduler
-keeps simultaneous cases on their declared driver and full host set. For
-single-host cases it recovers each platform’s original host from durable leases and runs, and selects
-a fresh eligible host only for a platform not used before. Read `yoke qa plan run --help` for
-the complete requirements.
+target, capability, serial lease, evidence, and review contracts. Read proof
+with `yoke qa plan get PLAN --project P --full`, then inspect returned
+requirement and run ids through QA reads. Abort with `yoke qa plan abort
+--project P --execution-id ID --reason TEXT`. An in-flight host abort retains
+custody until the runner records case cleanup; including restoration to its
+chain's baseline. Follow [safe host
+cancellation](deployment-plan-execution.md#stop-host-work-safely) when it
+returns `qa_abort_restore_pending`.
+
+Each run creates fresh rows for its cases. When a run starts, every unsettled
+row of the same case, baseline and target that an ended run (completed, aborted
+or error) left without a pass points to the new row as its replacement. The old
+row stops counting as open; its attempts, failures included, stay as history.
+Rows of a live run are never linked, and only the run's own session writes to
+them. Once a run has ended, a live project steering seat may waive a case it
+left open:
+
+```text
+yoke qa requirement waive --requirement-id {requirement_id} --source operator --force --rationale "{reason}"
+```
+
+`--continue-mission` resumes a stale-settled mission with its unchanged plan
+snapshot and preserved host state. Continuation commands omit `--test-machine`;
+the scheduler keeps simultaneous cases on their declared driver and full host
+set. For single-host cases it recovers each platform’s original host from
+durable leases and runs, and selects a fresh eligible host only for a platform
+not used before. Read `yoke qa plan run --help` for the complete requirements.
 
 ## Function protocol
 

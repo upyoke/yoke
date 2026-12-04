@@ -319,3 +319,29 @@ def test_plan_get_names_a_broken_correction_history(test_db) -> None:
     ]
     assert {proof["outcome"] for proof in proofs} == {"replacement_graph_invalid"}
     assert "correction cycle" in proofs[0]["replacement_graph_error"]
+
+
+def test_standalone_reruns_list_only_the_newest_copy_with_its_waiver(test_db):
+    from runtime.api.domain.qa_plan_standalone_execution_test_support import (
+        _begin,
+        _plan,
+    )
+    from yoke_core.domain.qa_plan_execution_state import finish_plan_execution
+
+    plan = _plan(test_db)
+    for _ in range(2):
+        old = _begin(test_db)
+        finish_plan_execution(test_db, old, state="aborted", reason="rerun")
+    newest = _begin(test_db)
+    with pytest.raises(QaPlanError) as refused:
+        _retire(test_db, plan["id"])
+    listed = [line for line in str(refused.value).splitlines() if "requirement " in line]
+    assert len(listed) == 2
+    for case in newest["roster"]:
+        assert any(
+            f"requirement {case['requirement_id']} (standalone run {newest['id']}): "
+            "steering runs yoke qa requirement waive --requirement-id "
+            f"{case['requirement_id']} --source operator --force" in line
+            for line in listed
+        )
+    assert "item None" not in str(refused.value)
