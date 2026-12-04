@@ -126,7 +126,7 @@ try:
         stream = os.fdopen(descriptor, "wb")
         descriptor = -1
         with stream:
-            stream.write(read_stdin_bytes("the file content"))
+            stream.write(sys.stdin.buffer.read())
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary_name, target)

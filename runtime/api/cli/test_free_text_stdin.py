@@ -27,7 +27,7 @@ def _capture(monkeypatch, module):
 def test_dash_filing_reads_spec_from_stdin(monkeypatch):
     captured = _capture(monkeypatch, dash_file)
     monkeypatch.setattr(
-        "yoke_cli.commands.text_file.sys.stdin",
+        "sys.stdin",
         StringIO("Fix the `yoke items get` copy.\n"),
     )
 
@@ -71,7 +71,7 @@ def test_dash_filing_reads_spec_from_spec_file(monkeypatch, tmp_path):
 def test_task_filing_reads_spec_from_stdin(monkeypatch):
     captured = _capture(monkeypatch, task)
     monkeypatch.setattr(
-        "yoke_cli.commands.text_file.sys.stdin",
+        "sys.stdin",
         StringIO("Refresh the local inventory file.\n"),
     )
 
@@ -107,7 +107,7 @@ def test_direct_work_refuses_blank_spec_before_dispatch(
     )
     args = ["--title", "Work title", "--execution-instructions-considered"]
     if source == "stdin":
-        monkeypatch.setattr("yoke_cli.commands.text_file.sys.stdin", StringIO(blank))
+        monkeypatch.setattr("sys.stdin", StringIO(blank))
         args.append("--stdin")
     elif source == "file":
         path = tmp_path / "empty.txt"
@@ -125,7 +125,7 @@ def test_direct_work_refuses_blank_spec_before_dispatch(
 def test_items_create_reads_spec_from_stdin(monkeypatch):
     captured = _capture(monkeypatch, items_create)
     monkeypatch.setattr(
-        "yoke_cli.commands.text_file.sys.stdin",
+        "sys.stdin",
         StringIO("Title with `ticks`\n"),
     )
 
@@ -150,7 +150,7 @@ def test_items_create_reads_spec_from_stdin(monkeypatch):
 def test_qa_requirement_add_reads_specs_from_stdin(monkeypatch):
     captured = _capture(monkeypatch, qa_crud)
     monkeypatch.setattr(
-        "yoke_cli.commands.text_file.sys.stdin",
+        "sys.stdin",
         StringIO("Open the login route.\n"),
     )
 
@@ -177,7 +177,7 @@ def test_qa_requirement_add_reads_specs_from_stdin(monkeypatch):
 def test_qa_requirement_update_reads_value_from_stdin(monkeypatch):
     captured = _capture(monkeypatch, qa)
     monkeypatch.setattr(
-        "yoke_cli.commands.text_file.sys.stdin",
+        "sys.stdin",
         StringIO("new policy\n"),
     )
 
@@ -200,7 +200,7 @@ def test_qa_requirement_update_reads_value_from_stdin(monkeypatch):
 def test_field_note_append_reads_evidence_from_stdin(monkeypatch):
     captured = _capture(monkeypatch, field_note)
     monkeypatch.setattr(
-        "yoke_cli.commands.text_file.sys.stdin",
+        "sys.stdin",
         StringIO("command `yoke dash` substituted\n"),
     )
 
