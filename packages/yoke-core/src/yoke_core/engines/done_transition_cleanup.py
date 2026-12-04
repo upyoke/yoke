@@ -152,7 +152,7 @@ def _cleanup_stale_branches(
     if (
         lane_branch.startswith("trial/")
         and not preserved
-        and not _cleanup_trial_branches(project_repo, item_id=item_id)
+        and not _cleanup_trial_branches(project_repo, base_branch, item_id=item_id)
     ):
         return False
     return not preserved
@@ -169,8 +169,13 @@ def _trial_patterns(item_id: int) -> list[str] | None:
     return [f"trial/{name}" for name in sorted(names)]
 
 
-def _cleanup_trial_branches(project_repo: Path, item_id: int | None = None) -> bool:
-    """Delete only trial refs whose tips are already retained by ``HEAD``.
+def _cleanup_trial_branches(
+    project_repo: Path, base_branch: str, item_id: int | None = None
+) -> bool:
+    """Delete only trial refs whose tips the base branch already retains.
+
+    Landed-ness is judged against ``base_branch``, never ``HEAD``: the
+    checkout may sit on someone else's branch, which proves nothing.
 
     With ``item_id`` the refs are that item's lane names; without it every
     ``trial/PREFIX-N`` ref in any project is a candidate, read by its ref.
@@ -212,7 +217,7 @@ def _cleanup_trial_branches(project_repo: Path, item_id: int | None = None) -> b
         if _has_foreign_claim(trial_item):
             complete = False
             continue
-        landed = _branch_landed(project_repo, ref, "HEAD")
+        landed = _branch_landed(project_repo, ref, base_branch)
         if not landed.landed:
             print(f"  Preserving trial branch {ref} {landed.reason}")
             complete = False
