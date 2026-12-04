@@ -117,3 +117,19 @@ def test_an_ordinary_foreground_app_is_left_running(tmp_path):
     stops, receipt = _run_fixture(tmp_path, "Codex", True)
     assert stops == []
     assert receipt == {"foreground": "Codex", "stopped": []}
+
+
+def test_reset_surfaces_a_console_refusal_from_the_bridge_check(monkeypatch):
+    from yoke_contracts.test_machine_types import HostActionResult
+    from yoke_harness import ssh_native_windows_host_operations as ops
+
+    ready = HostActionResult(True, {})
+    for name in ("retire_reset_identity", "profile_operation", "probe_console", "dismiss_shell_ui"):
+        monkeypatch.setattr(ops, name, lambda *_, **__: ready)
+    stale = HostActionResult(
+        False, {"diagnostic": "task v1", "recovery": "re-provision this lab"}, "windows_console_task_stale"
+    )
+    lab = SimpleNamespace(golden_baseline_path=r"C:\YokeQa\goldens\baseline", check_terminal_bridge=lambda: stale)
+    result = ops.SshNativeWindowsHostOperations.reset_installer_test_host(lab)
+    assert not result.ok and result.error_code == "windows_console_task_stale"
+    assert result.evidence["recovery"] == "re-provision this lab"

@@ -65,5 +65,10 @@ restarted. It sends no keys. A task that cannot answer refuses
 `windows_reset_shell_ui_dismiss_failed`. Reset then runs the same terminal
 bridge check as verify and reports ready only when it passes; otherwise it
 exits with the bridge's error code, such as `windows_terminal_input_failed`,
-its recovery in `recovery` and the checks in `terminal_bridge`. Reset runs once
-and does not retry, so a failed bridge leaves the machine needing repair.
+its recovery in `recovery` and the checks in `terminal_bridge`. The check also
+reads the console-return task, so on a lab provisioned before that task's
+current version reset refuses `windows_console_task_stale`. Rerun provisioning
+and reboot the host once, as [desktop provisioning](windows-desktop-provisioning.md)
+describes, then reset.
+Reset runs once and does not retry, so a failed bridge leaves the machine
+needing repair.
