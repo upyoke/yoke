@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from yoke_contracts.api.function_call import TargetRef
 from yoke_core.api.service_client_structured_api_adapter import call_dispatcher
-from yoke_core.domain.classify_dirty_files import is_yoke_managed_pattern
+from yoke_core.engines.merge_worktree_bookkeeping import lane_bookkeeping
 from yoke_contracts.public_ref import unresolved_item_ref
 from yoke_core.domain.lane_published_candidates import published
 from yoke_core.domain.project_attribution import resolved_project
@@ -40,47 +40,19 @@ def preflight_checks(ctx: MergeContext) -> Optional[Tuple[int, str]]:
     fail = False
     exit_code = 1
 
-    dirty_tracked = _run_git(
-        ["diff", "--name-only"], cwd=ctx.worktree_path, capture=True
+    retry = f"`{ctx.args.resume_command}`" if ctx.args.resume_command else "the merge"
+    lane = lane_bookkeeping(
+        str(ctx.worktree_path or "."),
+        branch=ctx.args.branch,
+        retry=retry,
+        direct=ctx.args.direct,
     )
-    dirty_untracked = _run_git(
-        ["ls-files", "--others", "--exclude-standard"],
-        cwd=ctx.worktree_path,
-        capture=True,
-    )
-    dirty_staged = _run_git(
-        ["diff", "--cached", "--name-only"], cwd=ctx.worktree_path, capture=True
-    )
-
-    all_dirty = []
-    if dirty_tracked.stdout.strip():
-        all_dirty.extend(dirty_tracked.stdout.strip().splitlines())
-    if dirty_untracked.stdout.strip():
-        all_dirty.extend(dirty_untracked.stdout.strip().splitlines())
-    if dirty_staged.stdout.strip():
-        all_dirty.extend(dirty_staged.stdout.strip().splitlines())
-    all_dirty = list(dict.fromkeys(all_dirty))
-
-    yoke_dirty = [f for f in all_dirty if is_yoke_managed_pattern(f)]
-    user_dirty = [f for f in all_dirty if not is_yoke_managed_pattern(f)]
-    if ctx.args.direct:
-        # An automatic commit would move the lane before the host accepts it.
-        yoke_dirty, user_dirty = [], all_dirty
-
-    # Auto-commit Yoke-managed files
-    if yoke_dirty:
-        _print("  Auto-committing Yoke-managed files in worktree...", err=True)
-        for sf in yoke_dirty:
-            _run_git(["add", sf], cwd=ctx.worktree_path)
-        _run_git(
-            [
-                "commit",
-                "-m",
-                f"chore: auto-commit Yoke-managed files before merge [{ctx.args.branch}]",
-            ],
-            cwd=ctx.worktree_path,
-            capture=True,
-        )
+    user_dirty = lane.user_dirty
+    if lane.committed:
+        _print("  Auto-committed Yoke-managed files in worktree.", err=True)
+    if lane.refusal:
+        _print(f"  FAIL: {lane.refusal}", err=True)
+        exit_code, fail = 4, True
 
     if user_dirty:
         kind = "files" if ctx.args.direct else "non-Yoke files"
