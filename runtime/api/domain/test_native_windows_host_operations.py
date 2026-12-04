@@ -323,3 +323,24 @@ def test_provision_firewall_commands_cannot_prompt_or_hide_creation_errors(monke
     stages = ["capability", "configuration", "firewall", "service"]
     positions = [scripts[0].index(f"Native OpenSSH stage: {stage}") for stage in stages]
     assert positions == sorted(positions)
+
+
+@pytest.mark.parametrize("bridge_ok", [True, False])
+def test_reset_clears_shell_ui_then_proves_the_terminal_bridge(monkeypatch, bridge_ok):
+    from yoke_harness import ssh_native_windows_host_operations as ops
+    from yoke_contracts.test_machine_types import HostActionResult as R
+
+    calls, row = [], {"name": "input", "ok": False, "recovery": "close whatever holds keyboard focus"}
+    step = lambda name, evidence=None: lambda *_, **__: calls.append(name) or R(True, evidence or {})
+    for name in ("retire_reset_identity", "profile_operation", "probe_console"):
+        monkeypatch.setattr(ops, name, step(name))
+    monkeypatch.setattr(ops, "dismiss_shell_ui", step("shell_ui", {"shell_ui": {"stopped": ["menu"]}}))
+    bridge = R(True, {"checks": []}) if bridge_ok else R(False, {"checks": [row]}, "windows_terminal_input_failed")
+    lab = SimpleNamespace(golden_baseline_path=r"C:\YokeQa\goldens\baseline", _run=lambda _: completed(),
+                          check_terminal_bridge=lambda: calls.append("bridge") or bridge)
+    result = ops.SshNativeWindowsHostOperations.reset_installer_test_host(lab)
+    assert calls == ["retire_reset_identity", "profile_operation", "probe_console", "shell_ui", "bridge"]
+    assert result.ok is bridge_ok and result.evidence["shell_ui"] == {"stopped": ["menu"]}
+    assert result.evidence["terminal_bridge"] == bridge.evidence
+    if not bridge_ok:
+        assert result.error_code == "windows_terminal_input_failed" and result.evidence["recovery"] == row["recovery"]
