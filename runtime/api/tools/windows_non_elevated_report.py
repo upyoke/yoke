@@ -116,9 +116,17 @@ def check_as_account(account, home, case, action, version, generation):
         "YOKE_CHECK_GENERATION": str(generation),
     }
     if not account.administrator:
-        # The machine home is owner-private by design and holds the installer's own settings and
-        # secrets; another user of the home keeps their own, as a real second account would.
-        env["YOKE_MACHINE_HOME"] = str(home.path / ".yoke-other-user")
+        # A real second account shares the tool folder, uv cache and Python but has its own
+        # profile, so it stays out of the installer's owner-private machine home (the installer's
+        # settings and secrets) and the installer's other per-user folders.
+        profile = home.path / "other-user-profile"
+        for folder in ("AppData/Roaming", "AppData/Local", "tmp"):
+            (profile / folder).mkdir(parents=True, exist_ok=True)
+        env.update(
+            HOME=str(profile), USERPROFILE=str(profile), APPDATA=str(profile / "AppData/Roaming"),
+            LOCALAPPDATA=str(profile / "AppData/Local"), TEMP=str(profile / "tmp"), TMP=str(profile / "tmp"),
+            YOKE_MACHINE_HOME=str(profile / ".yoke"),
+        )
     exit_code = account.run(
         [str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
          "-File", str(home.path / CHECK_SCRIPT.name)], env, home.path,
