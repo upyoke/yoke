@@ -115,6 +115,10 @@ def check_as_account(account, home, case, action, version, generation):
         "YOKE_CHECK_YOKE": str(home.yoke), "YOKE_CHECK_RELEASES": str(home.releases),
         "YOKE_CHECK_GENERATION": str(generation),
     }
+    if not account.administrator:
+        # The machine home is owner-private by design and holds the installer's own settings and
+        # secrets; another user of the home keeps their own, as a real second account would.
+        env["YOKE_MACHINE_HOME"] = str(home.path / ".yoke-other-user")
     exit_code = account.run(
         [str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
          "-File", str(home.path / CHECK_SCRIPT.name)], env, home.path,
