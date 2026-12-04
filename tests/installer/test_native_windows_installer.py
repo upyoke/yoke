@@ -1,6 +1,7 @@
 """Windows bootstrap policy, including refusals before network or writes."""
 
 import io
+from contextlib import nullcontext
 import os
 import subprocess
 import sys
@@ -279,3 +280,67 @@ def test_shim_judges_install_py_by_exit_code(tmp_path, mode, exit_code, token):
     assert ("yoke_install_failed" in output) == (mode == "fail")
     if mode == "fail":
         assert "install_failure_fixture" in output
+
+
+def test_windows_release_folder_gets_its_access_before_any_file(monkeypatch, tmp_path):
+    module = load_installer()
+    shared = []
+
+    def share(generation):
+        assert list(generation.iterdir()) == []
+        shared.append(generation)
+
+    monkeypatch.setattr(module.sys, "platform", "win32")
+    monkeypatch.setattr(module, "_share_release_folder", share)
+    monkeypatch.setattr(module, "_bootstrap_locking", lambda: {"acquire_shared": lambda _fd: None})
+    monkeypatch.setattr(module, "_bootstrap_publication", lambda _root, _locking: nullcontext())
+    monkeypatch.setattr(
+        module.subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, str(tmp_path), ""),
+    )
+    monkeypatch.setattr(
+        module, "_install_candidate",
+        lambda command, env, root, generation, version: subprocess.CompletedProcess(command, 0, "", ""),
+    )
+    module._run_isolated_install(["uv", "tool", "install", "yoke-cli==1.2.3"], {})
+    assert shared == [next((tmp_path / "yoke-cli-releases/releases").iterdir())]
+    assert (shared[0] / "lease").is_file()
+
+
+@pytest.mark.parametrize("error", ["OSError", "TypeError"])
+def test_windows_release_access_failure_names_its_own_recovery(monkeypatch, tmp_path, error):
+    module = load_installer()
+    monkeypatch.setattr(
+        module,
+        "WINDOWS_RELEASE_ACCESS_SOURCE",
+        f"def share_release_folder(path):\n    raise {error}('SetFileSecurityW failed: Access is denied.')\n",
+    )
+    generation = tmp_path / "releases/1.2.3-abc"
+    generation.mkdir(parents=True)
+    with pytest.raises(module.InstallError) as refusal:
+        module._share_release_folder(generation)
+    message = str(refusal.value)
+    assert message.startswith("cli_release_access_failed: SetFileSecurityW failed: Access is denied.")
+    assert "may change permissions in" in message and "let the active update finish" not in message
+    assert not generation.exists()
+
+
+def test_windows_release_access_refusal_is_not_rewrapped_as_a_busy_update(monkeypatch, tmp_path):
+    module = load_installer()
+
+    def refuse(generation):
+        raise module.InstallError("cli_release_access_failed: denied; repair that folder's access list")
+
+    monkeypatch.setattr(module.sys, "platform", "win32")
+    monkeypatch.setattr(module, "_share_release_folder", refuse)
+    monkeypatch.setattr(module, "_bootstrap_locking", lambda: {})
+    monkeypatch.setattr(module, "_bootstrap_publication", lambda _root, _locking: nullcontext())
+    monkeypatch.setattr(
+        module.subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, str(tmp_path), ""),
+    )
+    with pytest.raises(module.InstallError) as refusal:
+        module._run_isolated_install(["uv", "tool", "install", "yoke-cli==1.2.3"], {})
+    assert str(refusal.value).startswith("cli_release_access_failed: denied")
