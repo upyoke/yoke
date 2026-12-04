@@ -70,19 +70,36 @@ def test_browser_setup_secures_the_machine_home_before_persisting(runtime, monke
 
 
 @pytest.mark.windows_only(
-    reason="native Windows DACL: a shared machine home is refused"
+    reason="native Windows DACL: a shared-read machine home is accepted"
 )
-def test_browser_setup_refuses_a_shared_machine_home_before_persisting(
+def test_browser_setup_accepts_a_shared_read_machine_home(runtime, monkeypatch):
+    root, toolchain, executable, config = runtime
+    subprocess.run(
+        ["icacls", str(config.parent), "/grant", "*S-1-5-32-545:(OI)(CI)(RX)"],
+        check=True,
+    )
+    _probe_only_executable(monkeypatch, executable)
+    browser_setup.ensure_browser_runtime(root, toolchain, emit=lambda _: None)
+    assert not is_owner_private_directory(config.parent)
+    assert browser_executable.configured() == str(executable)
+
+
+@pytest.mark.windows_only(
+    reason="native Windows DACL: a machine home others can modify is refused"
+)
+def test_browser_setup_refuses_a_writable_machine_home_before_persisting(
     runtime, monkeypatch
 ):
     root, toolchain, executable, config = runtime
     subprocess.run(
-        ["icacls", str(config.parent), "/grant", "*S-1-5-32-545:(R)"], check=True
+        ["icacls", str(config.parent), "/grant", "*S-1-5-32-545:(OI)(CI)(M)"],
+        check=True,
     )
     _probe_only_executable(monkeypatch, executable)
-    with pytest.raises(MachineConfigFileError, match="remove other users' access"):
+    with pytest.raises(
+        MachineConfigFileError, match="remove other users' write access"
+    ):
         browser_setup.ensure_browser_runtime(root, toolchain, emit=lambda _: None)
-    assert not is_owner_private_directory(config.parent)
     assert not config.exists()
 
 
