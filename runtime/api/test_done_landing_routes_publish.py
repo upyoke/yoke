@@ -82,7 +82,9 @@ def test_done_never_selects_a_local_or_direct_landing(epic_ref: str) -> None:
     """Done asks only for host landings; direct and local merges are unreachable."""
     from yoke_core.engines import done_transition_merge_ops as ops
 
-    outcome = mock.Mock(exit_code=0, output="", ok=True, warnings=())
+    outcome = mock.Mock(
+        exit_code=0, output="", ok=True, warnings=(), landing_pending=False
+    )
     with (
         mock.patch(
             "yoke_core.domain.merge_queue_route_selection.route_standalone_landing",

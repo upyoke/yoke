@@ -90,6 +90,22 @@ def _do_merge(
         )
         for warning in outcome.warnings:
             print(f"Warning: {warning}", file=sys.stderr)
+        if outcome.ok and outcome.landing_pending is True:
+            # Armed or in review is not landed: origin lacks the merge, so
+            # Done must not mark the item done, close out, or prune the lane.
+            from yoke_core.domain.merge_queue_landing_wait import (
+                RECOVERABLE_QUEUE_EXIT_CODE,
+            )
+
+            ref = public_ref or actual_branch
+            request = f"request {outcome.pr_num}" if outcome.pr_num else "the request"
+            pending = (
+                f"landing_pending: {request} for {actual_branch} has not landed "
+                f"on {base_branch} yet. Wait for the landing notice, then re-run "
+                f"`yoke merge item {ref}` to finish the done transition."
+            )
+            output = f"{outcome.output}\n{pending}" if outcome.output else pending
+            return RECOVERABLE_QUEUE_EXIT_CODE, output, False
         return outcome.exit_code, outcome.output, outcome.ok
 
     # Capture merge output for YOKE_REPO_ROOT parsing by the re-verify step.

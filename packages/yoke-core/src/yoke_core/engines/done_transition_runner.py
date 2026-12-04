@@ -195,8 +195,11 @@ def run(
             )
             if merge_exit == 0:
                 merge_ran = True
-            elif merge_exit in (1, 3, 4):
-                if merge_exit == 1:
+            # 9 is also Done's blocked-flag refusal; no consumer tells them apart.
+            elif merge_exit in (1, 3, 4, 9):
+                if merge_exit == 9:
+                    print("\nLanding pending: the branch has not landed yet.", file=sys.stderr)
+                elif merge_exit == 1:
                     print(
                         f"\nError: Merge of branch '{lane_branch}' failed.",
                         file=sys.stderr,
