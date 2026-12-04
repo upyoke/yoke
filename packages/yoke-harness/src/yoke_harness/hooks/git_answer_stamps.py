@@ -2,12 +2,19 @@
 
 The hook resident answers every hook on the machine, and each Git call is a
 process spawn costing about 10 ms. A cached answer is reused only while every
-file it depends on keeps the same stamp (inode, size and modification time),
-so a changed rule, index or configuration file reaches the next hook.
+file it depends on keeps the same stamp, so a changed rule, index or
+configuration file reaches the next hook.
+
+Rule and configuration files are small and may be rewritten in place within
+one file-clock tick (Windows timestamps can be about 16 ms coarse), keeping
+their inode, size and modification time; they are stamped by content. Git
+replaces its index by renaming a lock file over it, so the index's inode
+changes on every write and its stat stamp is exact.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 from pathlib import Path
@@ -56,6 +63,17 @@ def file_stamp(path: str) -> tuple | None:
     return (status.st_ino, status.st_size, status.st_mtime_ns)
 
 
+def content_stamp(path: str) -> bytes | tuple | None:
+    """Digest of one small file's bytes: absent files stamp as ``None``."""
+    try:
+        with open(path, "rb") as handle:
+            return hashlib.blake2b(handle.read(), digest_size=16).digest()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return ("unreadable",)
+
+
 def config_files(dirs: list[str]) -> list[str]:
     """Git configuration files that can set ``core.excludesFile``."""
     xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(str(Path.home()), ".config")
@@ -70,7 +88,7 @@ def config_files(dirs: list[str]) -> list[str]:
 
 def excludes_file(repo: str, dirs: list[str], git: GitRunner) -> str | None:
     """The global excludes file Git reads for this repository."""
-    config = tuple((f, file_stamp(f)) for f in config_files(dirs))
+    config = tuple((f, content_stamp(f)) for f in config_files(dirs))
     cached = _excludes_file_cache.get(repo)
     if cached is not None and cached[0] == config:
         return cached[1]
@@ -101,11 +119,11 @@ def ignore_rules_stamp(repo: str, dirs: list[str], git: GitRunner) -> tuple | No
     excludes = excludes_file(repo, dirs, git)
     if excludes is None:
         return None
-    inputs = [os.path.join(d, "index") for d in dirs]
-    inputs.append(os.path.join(dirs[0], "info", "exclude"))
-    inputs.extend(config_files(dirs))
-    inputs.append(excludes)
-    return tuple((f, file_stamp(f)) for f in inputs) + (
+    rules = [os.path.join(dirs[0], "info", "exclude"), *config_files(dirs), excludes]
+    return (
+        tuple((f, file_stamp(f)) for f in (os.path.join(d, "index") for d in dirs))
+        + tuple((f, content_stamp(f)) for f in rules)
+    ) + (
         tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith("GIT_"))),
     )
 
@@ -121,13 +139,14 @@ def path_rules_stamp(repo: str, path: str) -> tuple:
     if relative != os.curdir and not relative.startswith(os.pardir):
         for part in relative.split(os.sep):
             folders.append(os.path.join(folders[-1], part))
-    return tuple(file_stamp(os.path.join(f, ".gitignore")) for f in folders) + (
+    return tuple(content_stamp(os.path.join(f, ".gitignore")) for f in folders) + (
         os.path.isdir(path),
     )
 
 
 __all__ = [
     "config_files",
+    "content_stamp",
     "excludes_file",
     "file_stamp",
     "ignore_rules_stamp",
