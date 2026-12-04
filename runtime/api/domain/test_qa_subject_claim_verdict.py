@@ -231,5 +231,22 @@ def test_live_standalone_run_and_agent_waivers_stay_owned(test_db):
     assert (allowed, code) == (False, "standalone_execution_owned")
 
 
+
+def test_a_real_steering_seat_waives_an_ended_standalone_case(test_db):
+    from runtime.api.domain.machine_qa_session_seed import seed_qa_session
+
+    requirement_id = _standalone_case(test_db, end=True)
+    request = _standalone_waive(requirement_id)
+    refused = qa_claims_module.qa_subject_claim_verdict(request)
+    assert refused[:2] == (False, "standalone_execution_owned")
+    seed_qa_session(test_db, "steering-seat", actor_id=2)
+    test_db.execute(
+        "INSERT INTO work_claims(session_id,target_kind,scope,claimed_at,last_heartbeat) "
+        "VALUES ('steering-seat','steering','{\"project_id\": 1}',now(),now())"
+    )
+    test_db.commit()
+    assert qa_claims_module.qa_subject_claim_verdict(request) == (True, None, None)
+
+
 if __name__ == "__main__":  # pragma: no cover - direct module run
     unittest.main()

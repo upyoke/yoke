@@ -72,8 +72,12 @@ def test_every_ended_copy_points_at_the_newest_rerun():
         first = _ids(_ended(conn))
         second = _ids(_ended(conn))
         newest = _ids(_begin(conn))
-        assert _row(conn, first["first"])["replacement_requirement_id"] == second["first"]
-        assert _row(conn, second["first"])["replacement_requirement_id"] == newest["first"]
+        assert (
+            _row(conn, first["first"])["replacement_requirement_id"] == second["first"]
+        )
+        assert (
+            _row(conn, second["first"])["replacement_requirement_id"] == newest["first"]
+        )
 
 
 def test_a_passed_copy_is_never_replaced():
@@ -86,24 +90,70 @@ def test_a_passed_copy_is_never_replaced():
         assert _row(conn, old["later"])["replacement_requirement_id"] == new["later"]
 
 
-def test_a_live_sibling_partition_is_untouched():
+def test_a_live_runs_copy_of_the_same_case_is_untouched_until_it_ends():
     with test_database() as conn:
         from yoke_core.domain.qa_standalone_partitions import standalone_partition_views
+        from yoke_core.domain.qa_standalone_rerun_replacement import (
+            replace_ended_copies,
+        )
 
         plan = _plan(conn)
-        first, later = standalone_partition_views(conn, plan["id"], source_revision=SHA)
-        old = _ids(_ended(conn, partition=first.partition.key))
-        live = _ids(
-            begin_standalone_execution(
-                conn, plan="manual-proof", project="yoke", actor_id="7",
-                session_id="other-owner", source_revision=SHA,
-                checkout_path="/tmp/manual-proof", partition=later.partition.key,
-            )
+        first, _later = standalone_partition_views(
+            conn, plan["id"], source_revision=SHA
+        )
+        sibling = begin_standalone_execution(
+            conn,
+            plan="manual-proof",
+            project="yoke",
+            actor_id="7",
+            session_id="other-owner",
+            source_revision=SHA,
+            checkout_path="/tmp/manual-proof",
+            partition=first.partition.key,
         )
         conn.commit()
-        new = _ids(_begin(conn, partition=first.partition.key))
-        assert _row(conn, old["first"])["replacement_requirement_id"] == new["first"]
-        assert _row(conn, live["later"])["replacement_requirement_id"] is None
+        live_state = sibling["state"]
+        sibling_row = _ids(sibling)["first"]
+        _set_state(conn, sibling["id"], "aborted")
+        new = _ids(_begin(conn, partition=first.partition.key))["first"]
+        # Put the sibling back live, as if it were still walking beside the rerun.
+        conn.execute(
+            "UPDATE qa_requirements SET replacement_requirement_id=NULL WHERE id=%s",
+            (sibling_row,),
+        )
+        _set_state(conn, sibling["id"], live_state)
+        assert replace_ended_copies(conn, new) == []
+        assert _row(conn, sibling_row)["replacement_requirement_id"] is None
+        _set_state(conn, sibling["id"], "aborted")
+        assert replace_ended_copies(conn, new) == [sibling_row]
+        assert _row(conn, sibling_row)["replacement_requirement_id"] == new
+
+
+def _set_state(conn, execution_id, state):
+    conn.execute(
+        "UPDATE qa_plan_executions SET state=%s WHERE id=%s", (state, execution_id)
+    )
+    conn.commit()
+
+
+def test_scope_lock_is_taken_before_any_row_lock(monkeypatch):
+    from yoke_core.domain import qa_standalone_rerun_replacement as rerun
+
+    calls = []
+    monkeypatch.setattr(
+        rerun, "lock_requirement_scope", lambda _c, rid: calls.append(("scope", rid))
+    )
+    monkeypatch.setattr(
+        rerun,
+        "query_rows",
+        lambda _c, sql, _p: calls.append(("rows", "FOR UPDATE" in sql)) or [{"id": 4}],
+    )
+    monkeypatch.setattr(
+        rerun, "point_at_replacement", lambda _c, old, new: calls.append(("link", old))
+    )
+    monkeypatch.setattr(rerun, "settled_obligation_sql", lambda *_a: "FALSE")
+    assert rerun.replace_ended_copies(object(), 9) == [4]
+    assert calls == [("scope", 9), ("rows", True), ("link", 4)]
 
 
 def test_copies_outside_standalone_runs_are_never_linked():

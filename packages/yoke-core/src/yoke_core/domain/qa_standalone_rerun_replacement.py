@@ -17,6 +17,7 @@ from yoke_core.domain.qa_latest_execution import latest_execution_id_sql
 from yoke_core.domain.qa_obligation_settlement import settled_obligation_sql
 from yoke_core.domain.qa_plan_execution_schema import TERMINAL_PLAN_EXECUTION_STATES
 from yoke_core.domain.qa_requirement_replacement import point_at_replacement
+from yoke_core.domain.qa_requirement_scope import lock_requirement_scope
 
 _TERMINAL_SQL = ", ".join(map(repr, sorted(TERMINAL_PLAN_EXECUTION_STATES)))
 
@@ -25,7 +26,10 @@ def replace_ended_copies(conn: Any, requirement_id: int) -> list[int]:
     """Point each unsettled same-case copy of an ended run at the new row.
 
     Returns the replaced requirement ids. The caller commits with the run.
+    The obligation-scope lock comes before any row lock, the order
+    ``point_at_replacement`` and every other correction writer take them in.
     """
+    lock_requirement_scope(conn, int(requirement_id))
     rows = query_rows(
         conn,
         "SELECT q.id FROM qa_requirements q "
