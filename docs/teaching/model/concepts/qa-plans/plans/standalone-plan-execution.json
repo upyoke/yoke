@@ -4,7 +4,7 @@
  "status": "draft-copy",
  "page": "qa-plans",
  "position": 5,
- "commands": ["yoke qa plan partitions", "yoke qa plan run"],
- "summary": "Read the partitions for one standalone plan and source revision. Each session can own one live partition, and independent partitions can run together. Their keys use case keys and baseline positions, since each run creates its own requirement rows.",
- "sources": ["docs/public/verification/standalone-plans.md"]
+ "commands": ["yoke qa plan partitions", "yoke qa plan run", "yoke qa requirement waive"],
+ "summary": "Read the partitions for one standalone plan and source revision. Each session can own one live partition, and independent partitions can run together. Their keys use case keys and baseline positions, since each run creates its own requirement rows. A rerun replaces the open rows an ended run left for the same case, baseline and target, so only the newest copy counts. A live steering seat may waive a case an ended run left open.",
+ "sources": ["docs/public/verification/standalone-plans.md", "docs/public/verification/requirement-state.md"]
 }

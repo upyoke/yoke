@@ -15,7 +15,7 @@ from yoke_core.domain import standalone_item_merge_lane as merge_lane
 from yoke_core.engines.merge_worktree_direct_lane import interrupted_lane
 
 _MERGE = """
-import subprocess, sys
+import os, subprocess, sys
 from yoke_core.domain import direct_lane_merge as merge
 from yoke_core.domain import standalone_item_merge_git as reads
 reads._git = lambda root, *a: subprocess.run(
@@ -31,7 +31,7 @@ if stage in ("sealed", "accepted"):
     sha = merge.seal(lane)
 if stage == "accepted":
     git("push", "-q", "origin", sha + ":refs/heads/main")
-print("ready", flush=True)
+print("ready", os.getpid(), flush=True)
 sys.stdin.read()
 """
 
@@ -44,18 +44,23 @@ def landing(monkeypatch, tmp_path):
     return landing
 
 
-def _start(landing, stage: str) -> subprocess.Popen:
+def _start(landing, stage: str) -> tuple[subprocess.Popen, int]:
+    """The started child and the PID the merge itself runs as.
+
+    The two can differ: a Windows venv python.exe can be a launcher.
+    """
     child = subprocess.Popen(
         [sys.executable, "-c", _MERGE, str(landing.lane), str(landing.repo), stage],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )
-    if child.stdout.readline().strip() != "ready":
+    word, _, pid = child.stdout.readline().strip().partition(" ")
+    if word != "ready":
         pytest.fail(child.communicate()[1])
-    return child
+    return child, int(pid)
 
 
 def _crash(landing, stage: str) -> None:
-    child = _start(landing, stage)
+    child, _pid = _start(landing, stage)
     child.kill()
     child.communicate()
 
@@ -104,13 +109,13 @@ def test_a_crash_after_the_host_accepted_moves_the_lane_forward(landing, monkeyp
 
 
 def test_a_running_merge_is_left_alone(landing):
-    child = _start(landing, "sealed")
+    child, pid = _start(landing, "sealed")
     try:
         held = landing.state()
         _item_, error = merge_lane.refresh_recorded_head(
             _item(landing), lambda: pytest.fail("the item was read again")
         )
-        assert error.startswith("direct_lane_busy:") and str(child.pid) in error
+        assert error.startswith("direct_lane_busy:") and f"(PID {pid})" in error
         assert interrupted_lane(str(landing.lane), fix=True) == ("", "")
         assert landing.state() == held
     finally:

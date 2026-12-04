@@ -223,16 +223,15 @@ yoke qa requirement supersede --requirement-id {old_requirement_id} --superseded
 
 Inspect the chain and name its unique terminal before running this command.
 Operator-sourced reconciliation requires ordinary same-scope passing proof and a
-live steering seat covering the requirement.
-That authority is sufficient without the item's work claim; the claim alone is
-insufficient. Coverage uses the item's live strategy-document membership.
-The repair retains prior rationale and supersession time, appends the actor,
-seat claim and scope, previous links and repair rationale, and notifies the item
-holder through existing routing while retaining its claim. The receipt reports
-notice delivery and recovery if notification fails. Supersession without reconciliation
-keeps its ordinary QA subject claim policy.
-Ambiguous branches refuse before writing; ask the operator to resolve the
-intended obligation instead of guessing a successor.
+live steering seat covering the requirement. That authority is sufficient
+without the item's work claim; the claim alone is insufficient. Coverage uses
+the item's live strategy-document membership. The repair retains prior rationale
+and supersession time, appends the actor, seat claim and scope, previous links
+and repair rationale, and notifies the item holder through existing routing
+while retaining its claim. The receipt reports notice delivery and recovery if
+notification fails. Supersession without reconciliation keeps its ordinary QA
+subject claim policy. Ambiguous branches refuse before writing; ask the operator
+to resolve the intended obligation instead of guessing a successor.
 
 ## Links that stop answering for their obligation
 
@@ -250,12 +249,12 @@ error, naming both rows, the differing scope and the repair, rather than
 reporting missing proof. A plan read (`yoke qa plan get`) reports the same error
 on the affected case instead of failing: that proof's outcome is
 `replacement_graph_invalid`, its `replacement_graph_error` names the rows,
-reason and repair, and the plan stays unsatisfied. Repair the predecessor with the reconciliation above,
-naming a passing same-scope case. Reconciliation replaces a direct link that no
-longer answers for the obligation rather than following it. Waive the
-predecessor when no passing same-scope case exists. Links held by a waived or
-retracted row carry no obligation. The gate and the writer guards read one rule,
-so any change to the scope rule reaches both.
+reason and repair, and the plan stays unsatisfied. Repair the predecessor with
+the reconciliation above, naming a passing same-scope case. Reconciliation
+replaces a direct link that no longer answers for the obligation rather than
+following it. Waive the predecessor when no passing same-scope case exists.
+Links held by a waived or retracted row carry no obligation. The gate and the
+writer guards read one rule, so any change to the scope rule reaches both.
 
 A failed deployment run keeps open requirements and in-flight executions,
 including failed cases, until retry or takeover by a later containing release
@@ -264,6 +263,9 @@ custody survive. A rebound target keeps its immutable `deployment.starting_run_i
 Cancellation aborts the live executions still on the run and retracts its
 unsettled requirements at once; passing proof and standing plans remain. An
 execution under a recorded abort keeps its host until cleanup proof settles it.
+A standalone plan run retracts nothing when it ends. The plan's next run makes
+its new row the replacement of each matching unsettled row the ended run left,
+so only the newest copy counts; see [standalone plans](standalone-plans.md).
 
 A takeover moves QA ownership without aborting or retracting it. Ordinary
 member removal (`yoke deployment-runs remove-item`) aborts that member's live

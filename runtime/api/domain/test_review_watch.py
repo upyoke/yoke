@@ -36,7 +36,9 @@ def test_only_the_opener_s_relay_is_handed_a_due_gh_read_once(test_db):
     now = utc_now()
     assert _lease(test_db, now, actor=HUMAN_ACTOR_ID + 1) == []
     checks = _lease(test_db, now)
-    assert [(c["item_id"], c["provider"], c["number"]) for c in checks] == [(ITEM, "gh", "12")]
+    [check] = checks
+    assert (check["provider"], check["number"]) == ("gh", "12")
+    assert str(ITEM) in check["public_ref"] and "item_id" not in check
     assert _lease(test_db, now) == []  # leased: a second machine waits
     assert relay_reads_reviews(test_db, actor_id=HUMAN_ACTOR_ID, project_ids=[PROJECT_ALPHA])
     watch = watched_requests(test_db, [PROJECT_ALPHA], item_ids=[ITEM])[0]
@@ -112,3 +114,26 @@ def test_a_gh_watch_no_relay_reads_is_reported_stalled_once(test_db):
     observe_review_requests(test_db, [PROJECT_ALPHA], now=stalled + timedelta(minutes=5))
     [notice] = _state(test_db)["notices"]
     assert notice["kind"] == "watch_stalled" and "yoke relay status" in notice["text"]
+
+
+def test_a_relay_that_takes_reads_but_never_answers_is_not_told_to_start(test_db):
+    seed_world(test_db)
+    now = utc_now()
+    observe_review_requests(test_db, [PROJECT_ALPHA], now=now)  # watch begins
+    stalled = now + timedelta(seconds=STALLED_SECONDS + 1)
+    assert len(_lease(test_db, stalled - timedelta(seconds=30))) == 1
+    observe_review_requests(test_db, [PROJECT_ALPHA], now=stalled)
+    assert not _state(test_db).get("notices")  # it may still be reading
+    for minutes in (3, 4):
+        observe_review_requests(
+            test_db, [PROJECT_ALPHA], now=stalled + timedelta(minutes=minutes)
+        )
+    [notice] = _state(test_db)["notices"]
+    assert notice["kind"] == "watch_stalled" and MACHINE in notice["text"]
+    assert "relay.stderr.log" in notice["text"]
+    assert "relay install" not in notice["text"]
+    # Later that relay goes quiet altogether: now starting it is the fix.
+    observe_review_requests(
+        test_db, [PROJECT_ALPHA], now=stalled + timedelta(seconds=STALLED_SECONDS + 60)
+    )
+    assert "yoke relay install" in _state(test_db)["notices"][-1]["text"]

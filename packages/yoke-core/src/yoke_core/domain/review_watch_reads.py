@@ -95,9 +95,8 @@ def lease_relay_checks(
         save(conn, fresh)
         conn.commit()
         checks.append({
-            "item_id": fresh.item_id,
-            "project_id": fresh.project_id,
             "public_ref": fresh.public_ref,
+            "project_id": fresh.project_id,
             "lease_id": lease_id,
             "provider": fresh.provider,
             "number": fresh.number,

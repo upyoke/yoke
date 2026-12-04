@@ -91,6 +91,7 @@ def _roster(
 ) -> list[dict]:
     from yoke_core.domain.qa_plan_case_definition import case_baselines, plan_cases
     from yoke_core.domain.qa_plan_requirement_snapshot import insert_requirement
+    from yoke_core.domain.qa_standalone_rerun_replacement import replace_ended_copies
     from yoke_core.domain.qa_execution_environment_target import (
         resolve_plan_execution_target,
     )
@@ -129,6 +130,7 @@ def _roster(
                 raise QaPlanExecutionStateError(
                     "standalone_snapshot_conflict: retry this plan run"
                 )
+            replace_ended_copies(conn, requirement_id)
             context = get_case_execution_context(
                 conn,
                 requirement_id=requirement_id,
