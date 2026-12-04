@@ -71,11 +71,25 @@ def test_cancelled_and_expired_messages_never_count(conn, field) -> None:
     assert _count(conn) == 0
 
 
-def test_a_surface_without_post_tool_injection_never_counts(conn, monkeypatch) -> None:
+@pytest.mark.parametrize(
+    ("surface", "counts"),
+    [("claude-cli", True), ("codex-cli", True), ("cursor-cli", False)],
+)
+def test_only_a_surface_whose_failed_call_hook_injects_counts(
+    conn, surface, counts
+) -> None:
+    """A yielding watch exits non-zero, so its own call ends as a failure."""
+    conn.execute("UPDATE harness_sessions SET executor_surface=? WHERE session_id='s1'", (surface,))
+    assert _count(conn) == (1 if counts else 0)
+
+
+def test_a_post_tool_use_only_surface_never_counts(conn, monkeypatch) -> None:
     monkeypatch.setattr(
         message_delivery,
         "capability_for_surface",
-        lambda _surface: SimpleNamespace(inject_events=("UserPromptSubmit",)),
+        lambda _surface: SimpleNamespace(
+            inject_events=("PostToolUse",), failed_tool_event="PostToolUseFailure"
+        ),
     )
     assert _count(conn) == 0
 
