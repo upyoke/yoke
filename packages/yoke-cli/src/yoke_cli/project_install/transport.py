@@ -12,6 +12,7 @@ from typing import Any, Dict, Iterator, Mapping, Optional, Tuple
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_cli.project_install.hook_platform import native_bundle_hooks
+from yoke_contracts.control_plane_locality import local_authority_exempt
 from yoke_contracts.bounded_json_http import (
     BoundedJsonHttpError,
     BoundedJsonHttpStatusError,
@@ -124,6 +125,12 @@ def _local_postgres_env(
     dsn_env: str,
     dsn_file_env: str,
 ) -> Iterator[None]:
+    """Pin *connection*'s local database and admit opening it.
+
+    Callers first check that *connection* is an unprotected local-postgres
+    one. The command may have started on a hosted connection, so its remote
+    mark is cleared for the block and restored after it.
+    """
     source = connection.get("credential_source")
     source = source if isinstance(source, Mapping) else {}
     kind = str(source.get("kind") or "")
@@ -154,7 +161,7 @@ def _local_postgres_env(
             "local-postgres project install requires credential_source.kind "
             f"'dsn_file' or 'env' (got {kind or 'nothing'})"
         )
-    with _patched_env(updates, removals):
+    with _patched_env(updates, removals), local_authority_exempt():
         yield
 
 
