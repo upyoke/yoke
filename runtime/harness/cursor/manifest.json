@@ -97,8 +97,7 @@
         ],
         "wake_authority": "native",
         "native_create_timeout_seconds": 180,
-        "turn_end_event": "SessionEnd",
-        "failed_tool_event": "PostToolUseFailure"
+        "turn_end_event": "SessionEnd"
       },
       "cursor-desktop": {
         "minimum_version": "3.17.8",
@@ -116,8 +115,7 @@
         "liveness_process_names": [],
         "wake_authority": "operator",
         "turn_end_event": "Stop",
-        "windows_orientation_event": "UserPromptSubmit",
-        "failed_tool_event": "PostToolUseFailure"
+        "windows_orientation_event": "UserPromptSubmit"
       }
     },
     "inline_context_source": "yoke_contracts.hook_inline_context",

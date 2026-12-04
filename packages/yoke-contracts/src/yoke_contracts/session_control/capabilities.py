@@ -28,6 +28,8 @@ WakeAuthority = Literal["native", "operator"]
 TurnEndEvent = Literal["Stop", "SessionEnd"]
 CURSOR_LIVENESS_PROCESS_NAMES = ("cursor-agent", "cursor")
 _SUPERVISED_NATIVE_CREATE_TIMEOUT_SECONDS = 180
+#: Manifests name ``failed_tool_event`` only where it differs from this.
+DEFAULT_FAILED_TOOL_EVENT = "PostToolUseFailure"
 
 
 @dataclass(frozen=True)
@@ -48,7 +50,7 @@ class SessionSurfaceCapability:
     #: The hook event a tool call that exits non-zero fires. A watch that
     #: yields to waiting messages ends its call that way, so its messages
     #: arrive with it only where this event is also in ``inject_events``.
-    failed_tool_event: str = "PostToolUseFailure"
+    failed_tool_event: str = DEFAULT_FAILED_TOOL_EVENT
 
     def to_json(self) -> dict[str, object]:
         payload = asdict(self)
@@ -58,6 +60,8 @@ class SessionSurfaceCapability:
             payload.pop("native_create_timeout_seconds")
         if self.windows_orientation_event is None:
             payload.pop("windows_orientation_event")
+        if self.failed_tool_event == DEFAULT_FAILED_TOOL_EVENT:
+            payload.pop("failed_tool_event")
         return payload
 
 

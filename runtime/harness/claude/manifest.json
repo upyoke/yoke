@@ -108,8 +108,7 @@
         "liveness_process_names": [],
         "wake_authority": "native",
         "native_create_timeout_seconds": 180,
-        "turn_end_event": "Stop",
-        "failed_tool_event": "PostToolUseFailure"
+        "turn_end_event": "Stop"
       },
       "claude-desktop": {
         "minimum_version": "1.32885.1",
@@ -127,8 +126,7 @@
         "relay_stop_denial_continuation": "supported",
         "liveness_process_names": [],
         "wake_authority": "operator",
-        "turn_end_event": "Stop",
-        "failed_tool_event": "PostToolUseFailure"
+        "turn_end_event": "Stop"
       },
       "claude-vscode": {
         "minimum_version": "2.1.238",
@@ -146,8 +144,7 @@
         "relay_stop_denial_continuation": "supported",
         "liveness_process_names": [],
         "wake_authority": "native",
-        "turn_end_event": "Stop",
-        "failed_tool_event": "PostToolUseFailure"
+        "turn_end_event": "Stop"
       }
     },
     "inline_context_source": "yoke_contracts.hook_inline_context",
