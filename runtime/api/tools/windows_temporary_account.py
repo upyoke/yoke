@@ -33,6 +33,7 @@ LOGON32_LOGON_BATCH = 4
 LOGON32_PROVIDER_DEFAULT = 0
 ERROR_LOGON_TYPE_NOT_GRANTED = 1385
 ADMINISTRATORS_SID = "S-1-5-32-544"
+SID_TYPE_USER = 1
 
 
 class UserInfo1(ctypes.Structure):
@@ -145,6 +146,11 @@ class TemporaryAccount:
             wintypes.LPCWSTR, wintypes.LPVOID, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD),
             wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD),
         ]
+        self.advapi.LookupAccountNameW.argtypes = [
+            wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPVOID, ctypes.POINTER(wintypes.DWORD),
+            wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD),
+        ]
+        self.advapi.ConvertSidToStringSidW.argtypes = [wintypes.LPVOID, ctypes.POINTER(wintypes.LPWSTR)]
         self.kernel.LocalFree.argtypes = [wintypes.LPVOID]
         self.kernel.LocalFree.restype = wintypes.LPVOID
         self.advapi.CreateProcessWithLogonW.argtypes = [
@@ -182,6 +188,22 @@ class TemporaryAccount:
                 self.__exit__(None, None, None)
                 raise
         return self
+
+    def sid(self):
+        """Return the account's SID string."""
+        sid, size = ctypes.create_string_buffer(68), wintypes.DWORD(68)
+        domain, domain_size, use = ctypes.create_unicode_buffer(256), wintypes.DWORD(256), wintypes.DWORD()
+        _checked(self.advapi.LookupAccountNameW(
+            None, self.name, sid, ctypes.byref(size), domain, ctypes.byref(domain_size), ctypes.byref(use),
+        ), "LookupAccountNameW")
+        if use.value != SID_TYPE_USER:
+            raise OSError(f"LookupAccountNameW found SID type {use.value}, not a user account.")
+        rendered = wintypes.LPWSTR()
+        _checked(self.advapi.ConvertSidToStringSidW(sid, ctypes.byref(rendered)), "ConvertSidToStringSidW")
+        try:
+            return rendered.value
+        finally:
+            self.kernel.LocalFree(rendered)
 
     def _administrators_group(self):
         """Return the local name of the Administrators group, whatever the display language."""

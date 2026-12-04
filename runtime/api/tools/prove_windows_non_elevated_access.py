@@ -36,6 +36,7 @@ from runtime.api.tools.windows_non_elevated_report import (
     check_as_account,
     record_release,
 )
+from runtime.api.tools.windows_release_acl_check import current_user_sid
 from runtime.api.tools.windows_temporary_account import TemporaryAccount
 
 
@@ -108,6 +109,7 @@ def prove(root, other, same):
                  if not key.startswith(("YOKE_", "UV_", "XDG_"))}
     admin_env.update(another.variables, YOKE_INSTALL_YES="1", YOKE_NO_SETUP="1",
                      PATH=str(another.bindir) + os.pathsep + os.environ["PATH"])
+    admin_sid, same_sid = current_user_sid(), same.sid()
     failures = []
     with loopback_publication(root) as (publication, origin), preserved_windows_user_path():
         admin_env["YOKE_INSTALL_BASE_URL"] = origin
@@ -125,11 +127,11 @@ def prove(root, other, same):
                 if admin_version != build.version:
                     raise Inconclusive(f"Administrator yoke --version gave {admin_version}, not {build.version}.")
                 generation = another.generation(build.version)
-                record_release(ANOTHER_USER, generation, another.yoke)
+                failures += record_release(ANOTHER_USER, action, generation, another.yoke, admin_sid)
                 failures += check_as_account(other, another, ANOTHER_USER, action, build.version, generation)
                 _same_person_step(same, own, own_env, number, publication, build.version)
                 generation = own.generation(build.version)
-                record_release(SAME_PERSON, generation, own.yoke)
+                failures += record_release(SAME_PERSON, action, generation, own.yoke, same_sid)
                 failures += check_as_account(same, own, SAME_PERSON, action, build.version, generation)
         finally:
             if another.yoke.exists():

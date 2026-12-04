@@ -1,4 +1,9 @@
-"""CI-only real installation and two upgrades from a loopback distribution."""
+"""Real installation and two upgrades from a loopback distribution.
+
+It runs in CI and in steering-approved native-Windows lab runs as a normal
+desktop user. On Windows it also checks, after each install and update, that
+the installer gave the new release folder its access.
+"""
 
 from __future__ import annotations
 
@@ -184,6 +189,27 @@ def install_with_native_installer(publication: Path, env, home: Path):
         run(["sh", str(publication / "install"), "--yes", "--no-setup"], env=env, cwd=home)
 
 
+def assert_release_access(root: Path, version: str):
+    """Require the installer's release access on the release that ``current`` names."""
+    from runtime.api.tools.windows_release_acl_check import current_user_sid, release_access_problems
+
+    name = (root / "current").read_text(encoding="utf-8").strip()
+    generation = root / "releases" / name
+    try:
+        if not name.startswith(f"{version}-") or name != Path(name).name:
+            problems = [f"current names {name!r}, not a release folder for {version}"]
+        else:
+            problems = release_access_problems(generation, current_user_sid())
+    except OSError as exc:
+        problems = [f"could not read the release access: {exc}"]
+    if problems:
+        raise RuntimeError(
+            f"installer_proof_release_access_failed: {generation}: {'; '.join(problems)}; fix the "
+            "installer's Windows release access and rerun."
+        )
+    print(f"Proved release access: {generation.name}", flush=True)
+
+
 def prove(root: Path):
     checkout = Path(__file__).resolve().parents[3]
     source = root / "source"
@@ -219,6 +245,8 @@ def prove(root: Path):
                     run([str(yoke), "update", "--json"], env=env, cwd=home)
                 assert run([str(yoke), "--version"], env=env, cwd=home) == build.version
                 assert_patch_python_homes(home / "tools")
+                if sys.platform == "win32":
+                    assert_release_access(home / "tools/yoke-cli-releases", build.version)
                 if sys.platform == "win32":
                     status(
                         ["powershell.exe", "-NoProfile", "-Command", "yoke status --json"],

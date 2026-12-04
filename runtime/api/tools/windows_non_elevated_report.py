@@ -78,12 +78,20 @@ def security_descriptor(path):
     return result.stdout.strip()
 
 
-def record_release(case, generation, yoke):
+def record_release(case, action, generation, yoke, installer_sid):
+    """Print the release's evidence; return a failure when the installer's release access is missing."""
+    from runtime.api.tools.windows_release_acl_check import release_access_problems
+
     for label, path in (("release folder", generation), ("release lease", generation / "lease")):
         print(f"{case}: {label} security descriptor: {security_descriptor(path)}", flush=True)
     for label, path in (("release pyvenv.cfg", generation / "tools/yoke-cli/pyvenv.cfg"), ("yoke.cmd", yoke)):
         text = path.read_text(encoding="utf-8").strip() if path.exists() else "missing"
         print(f"{case}: {label}:\n{text}", flush=True)
+    problems = release_access_problems(generation, installer_sid)
+    label = "installer release access"
+    print(f"{'FAIL' if problems else 'PASS'} {case} after {action}: {label}"
+          + (f": {'; '.join(problems)}" if problems else ""), flush=True)
+    return [f"{case} {action}: {label}"] if problems else []
 
 
 def _status_verdict(run_report):
