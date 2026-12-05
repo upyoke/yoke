@@ -183,7 +183,7 @@ class HostedMachineConnectFlow(HostedMachineApprovalViews):
     ) -> None:
         stop = threading.Event()
 
-        env_alias = self._private_connect_alias if pending.self_host else None
+        env_alias = self._private_connect_alias
 
         def _work() -> SavedMachineApproval:
             credential = hosted_machine_authorization.complete(

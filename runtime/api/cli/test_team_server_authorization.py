@@ -241,6 +241,7 @@ def test_invite_choice_uses_teammate_identity_and_private_persistence(
             api_url=ORIGIN, config_path=config, destination="server"
         )
         _run_facts = RunFacts()
+        _private_connect_alias = None
 
         def _goto(self, view):
             self.view = view

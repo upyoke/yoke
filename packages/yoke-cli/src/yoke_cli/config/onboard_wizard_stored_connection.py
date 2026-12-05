@@ -26,7 +26,7 @@ def _stored_connection(
     """The saved connection this run may reuse, or ``None``.
 
     When a defaulted name is missing, approval may have activated a connection
-    named for the org. Reuse it if its URL matches. An explicit private alias
+    named for the org. Reuse it if its URL matches. An explicit ``--env`` name
     must resolve on its own.
     """
     try:

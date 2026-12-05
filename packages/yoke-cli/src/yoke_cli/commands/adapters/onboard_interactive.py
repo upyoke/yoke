@@ -62,11 +62,20 @@ def wizard_defaults(
     """The presets every setup shell starts from, taken from the command line."""
     private_connect_alias = None
     if (
-        destination == onboard_destinations.DESTINATION_SERVER and parsed.connect_url
+        destination
+        in (onboard_destinations.DESTINATION_SERVER, onboard_destinations.DESTINATION_HOSTED)
+        and parsed.connect_url
     ):
         private_connect_alias = (
             parsed.env_name or os.environ.get(ENV_OVERRIDE, "").strip() or None
         )
+    # A hosted sign-in saves under the org name unless --env names it. The
+    # hosted selectors choose the server, not the connection name.
+    if destination == onboard_destinations.DESTINATION_HOSTED and (
+        private_connect_alias
+        in (onboard_destinations.ENV_PRODUCTION, onboard_destinations.ENV_STAGE)
+    ):
+        private_connect_alias = None
     return onboard_wizard.WizardDefaults(
         config_path=str(machine_config.config_path(parsed.config_path)),
         env_name=env_name or None,
