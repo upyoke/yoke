@@ -41,7 +41,7 @@ def test_exact_lane_trust_failure_preserves_lane_for_retry(
                     recovery=RECOVERY if outcome == failure else "",
                 ),
                 HarnessSetupRow(str(tmp_path), "claude-code", "folder_trust", "failed"),
-                HarnessSetupRow(str(lane.resolve()), "codex", "hook_trust", "refused"),
+                HarnessSetupRow(str(lane.resolve()), "codex", "machine_hooks", "refused"),
                 HarnessSetupRow(str(tmp_path), "claude-code", "posture", "refused"),
             )
         )
@@ -82,7 +82,7 @@ def test_exact_lane_trust_failure_preserves_lane_for_retry(
     assert "[WinError 5] Access is denied" in refused.error
     assert RECOVERY in refused.error
     assert "rerun the same lane preparation command" in refused.error
-    assert "hook_trust" not in refused.error
+    assert "machine_hooks" not in refused.error
     assert events == ["created", "reconciled"]
 
     outcome = "written"

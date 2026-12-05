@@ -12,9 +12,7 @@ from pathlib import Path
 from filelock import FileLock
 
 from yoke_contracts.codex_hook_trust_toml import (
-    all_hook_entries,
     filter_tables,
-    hook_path,
     mutate,
     read_config,
     record_lock_sidecar,
@@ -41,23 +39,12 @@ def _receipt(before: bytes, after: bytes, removed: int) -> dict:
 
 def codex_plan(text: str, document: dict, selected):
     projects = {key for key in document.get("projects", {}) if selected(key)}
-    hooks = set()
-    for key in all_hook_entries(document):
-        raw = hook_path(key)
-        # Codex keys hooks by the OS-native hooks.json path (``\\`` on Windows).
-        hooks_file = Path(raw) if raw else None
-        if (
-            hooks_file is not None
-            and hooks_file.parts[-2:] == (".codex", "hooks.json")
-            and selected(str(hooks_file.parent.parent))
-        ):
-            hooks.add(key)
-    updated, hook_count, project_count = filter_tables(text, hooks, projects)
-    if hook_count != len(hooks) or project_count != len(projects):
+    updated, _, project_count = filter_tables(text, set(), projects)
+    if project_count != len(projects):
         raise ValueError(
             "harness_lane_config_layout: expand inline TOML path tables and retry"
         )
-    return updated, hook_count + project_count
+    return updated, project_count
 
 
 def edit_codex(path: Path, selected, *, dry_run: bool, keep_backup: bool) -> dict:

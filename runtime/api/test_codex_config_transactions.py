@@ -17,8 +17,8 @@ from yoke_contracts import codex_hook_trust_toml as storage
 def _write(kind, config, checkout, entered, finished, release=None):
     """Run a real public writer with only disposable profile/ledger state."""
     from yoke_contracts import codex_config_posture, harness_settings_ledger
-    from yoke_contracts.codex_hook_trust_store import mint_installed_checkout_trust
     from yoke_contracts.codex_posture_install import configure_codex_unattended_posture
+    from yoke_contracts.codex_user_hook_trust import mint_user_hook_trust
     from yoke_contracts.harness_folder_trust_grant import grant_folder_trust
     from yoke_contracts.harness_settings_revert import revert_recorded
 
@@ -46,7 +46,9 @@ def _write(kind, config, checkout, entered, finished, release=None):
     elif kind == "posture":
         configure_codex_unattended_posture(checkout=checkout, config_path=config)
     elif kind == "hooks":
-        mint_installed_checkout_trust(checkout, config_path=config)
+        mint_user_hook_trust(
+            checkout / ".codex/hooks.json", config, is_owned=lambda _command: True
+        )
     else:
         entry = harness_settings_ledger.codex_key_entry(
             config, "sandbox_mode", "danger-full-access"

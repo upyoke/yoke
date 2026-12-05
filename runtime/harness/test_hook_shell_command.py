@@ -150,28 +150,29 @@ def test_doctor_selects_windows_command_and_names_missing_shell(monkeypatch):
 @pytest.mark.windows
 def test_codex_trust_remints_when_the_windows_command_changes(tmp_path):
     import json
-    from yoke_contracts.codex_hook_trust_store import (
-        inspect_hook_file_trust,
-        mint_installed_checkout_trust,
+    from yoke_contracts.codex_user_hook_trust import (
+        mint_user_hook_trust,
+        trusted_handler_suffixes,
     )
     from yoke_contracts.hook_shell_command import windows_hook_command
 
     hooks = tmp_path / ".codex" / "hooks.json"
     hooks.parent.mkdir()
     config = tmp_path / "codex-config.toml"
+    owned = lambda _command: True  # noqa: E731
     handler = {"type": "command", "command": "yoke hook evaluate Stop"}
     hooks.write_text(
         json.dumps({"hooks": {"Stop": [{"hooks": [handler]}]}}), encoding="utf-8"
     )
-    mint_installed_checkout_trust(tmp_path, config_path=config)
-    assert inspect_hook_file_trust(hooks, config_path=config).approved
+    mint_user_hook_trust(hooks, config, is_owned=owned)
+    assert trusted_handler_suffixes(hooks, config) == {"stop:0:0"}
 
     handler["commandWindows"] = windows_hook_command("codex", "Stop", None)
     hooks.write_text(
         json.dumps({"hooks": {"Stop": [{"hooks": [handler]}]}}), encoding="utf-8"
     )
-    mint_installed_checkout_trust(tmp_path, config_path=config)
-    assert inspect_hook_file_trust(hooks, config_path=config).approved
+    mint_user_hook_trust(hooks, config, is_owned=owned)
+    assert trusted_handler_suffixes(hooks, config) == {"stop:0:0"}
 
 
 @pytest.mark.windows

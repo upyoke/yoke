@@ -186,7 +186,6 @@ PERMANENT_ROWS: Tuple[_Row, ...] = (
     _p("yoke path verify", "path", REASON_TOOL_SHAPED),
     _p("yoke resync", "resync", REASON_TOOL_SHAPED),
     _p("yoke schema converge", "schema", REASON_TOOL_SHAPED),
-    _p("yoke codex hook-trust sweep", "codex.hook_trust", REASON_TOOL_SHAPED),
     _p("yoke harness lane-config sweep", "harness.lane_config", REASON_TOOL_SHAPED),
     _p("yoke folder disable", "folder", REASON_TOOL_SHAPED),
     _p("yoke folder enable", "folder", REASON_TOOL_SHAPED),

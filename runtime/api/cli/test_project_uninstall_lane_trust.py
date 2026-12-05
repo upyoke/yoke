@@ -14,8 +14,8 @@ from runtime.api.cli.project_uninstall_test_support import read_json
 DIGEST = "sha256:" + "0" * 64
 
 
-def _mirror_hook_trust(*checkouts: Path) -> None:
-    """Append hook trust shaped like install's mint and lane provisioning's mirror."""
+def _hook_trust(*checkouts: Path) -> None:
+    """Append hook trust a person granted to each checkout's own hooks file."""
     config = Path.home() / ".codex/config.toml"
     blocks = "".join(
         f'\n[hooks.state.{json.dumps(str(checkout / ".codex" / "hooks.json") + ":session_start:0:0")}]\n'
@@ -34,7 +34,7 @@ def test_uninstall_removes_checkout_and_lane_trust(installed):  # noqa: F811
     other_lane.mkdir(parents=True)
     grant_folder_trust(lane)
     grant_folder_trust(other_lane)
-    _mirror_hook_trust(root, lane, other, other_lane)
+    _hook_trust(root, lane, other, other_lane)
 
     report = uninstall(root, config_path=config)
 
@@ -46,15 +46,14 @@ def test_uninstall_removes_checkout_and_lane_trust(installed):  # noqa: F811
     codex = parse_config((Path.home() / ".codex/config.toml").read_text())
     assert str(root) not in codex["projects"] and str(lane) not in codex["projects"]
     assert str(other_lane) in codex["projects"]
+    # Yoke never wrote hook trust for a checkout's own hooks file, so it stays.
     hook_paths = {key.rsplit(":", 3)[0] for key in codex["hooks"]["state"]}
     assert hook_paths == {
-        str(other / ".codex" / "hooks.json"),
-        str(other_lane / ".codex" / "hooks.json"),
+        str(path / ".codex" / "hooks.json") for path in (root, lane, other, other_lane)
     }
     assert not trust.cursor_trust_file(root).exists()
     assert not trust.cursor_trust_file(lane).exists()
     assert trust.cursor_trust_file(other_lane).exists()
-    assert any(
-        row["reason"] == "owned_hook_trust" and row["status"] == "removed"
-        for row in report["local_cleanup"]["trust"]
+    assert all(
+        row["reason"] != "owned_hook_trust" for row in report["local_cleanup"]["trust"]
     )

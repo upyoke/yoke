@@ -20,13 +20,12 @@ def harness_setup_cases(command_case):
                 "Run the installed candidate against an isolated home and a real Git checkout "
                 "with two registered worktrees. Inject only the checkout registry mapping. "
                 "Start with no harness home, create Codex's home, then run one relay refresh "
-                "without setup or project reinstall, then remove the project hooks files and inspect. "
+                "without setup or project reinstall, then inspect. "
                 "Keep personal sign-in and settings untouched."
             ),
             outcome=(
                 "Absent homes stay absent; one relay cycle trusts all three paths, configures "
-                "posture and machine hooks, records the fingerprint, and a second pass changes no bytes; "
-                "once the project hooks files are removed, inspection passes with no hook trust check."
+                "posture and machine hooks, records the fingerprint, and a second pass changes no bytes."
             ),
         ),
     )
@@ -34,7 +33,6 @@ def harness_setup_cases(command_case):
 
 def run_probe() -> None:
     """Exercise the real writers and Git inventory without touching a live project."""
-    import json
     import os
     import subprocess
     from pathlib import Path
@@ -60,27 +58,8 @@ def run_probe() -> None:
             )
 
         git("init")
-        hooks = checkout / ".codex/hooks.json"
-        hooks.parent.mkdir()
-        hooks.write_text(
-            json.dumps(
-                {
-                    "hooks": {
-                        "Stop": [
-                            {
-                                "hooks": [
-                                    {
-                                        "type": "command",
-                                        "command": "yoke hook evaluate Stop",
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                }
-            ), encoding="utf-8", newline="\n"
-        )
-        git("add", ".codex/hooks.json")
+        (checkout / "README.md").write_text("fixture\n", encoding="utf-8", newline="\n")
+        git("add", "README.md")
         git(
             "-c",
             "user.name=Fixture",
@@ -90,7 +69,7 @@ def run_probe() -> None:
             "core.hooksPath=/dev/null",
             "commit",
             "-m",
-            "Fixture hooks",
+            "Fixture checkout",
         )
         for name in ("lane-a", "lane-b"):
             git("worktree", "add", "--detach", str(root / name))
@@ -145,18 +124,7 @@ def run_probe() -> None:
                 raise RuntimeError(
                     "harness_setup_not_idempotent: inspect writer output before rerunning"
                 )
-            for path in (checkout, root / "lane-a", root / "lane-b"):
-                (path / ".codex/hooks.json").unlink()
-            machine_only = setup.inspect_harness_setup()
-            if machine_only.failed or any(
-                r.harness_id == "codex" and r.facet == "hook_trust"
-                for r in machine_only.rows
-            ):
-                raise RuntimeError(
-                    "machine_only_hook_trust_reported: with no project hooks file, "
-                    f"inspect setup rows: {machine_only.lines()}"
-                )
     print(
         "late harness: absent homes preserved; three Git paths ready in one relay cycle; "
-        "idempotent; machine-only paths report no project hook trust"
+        "idempotent"
     )

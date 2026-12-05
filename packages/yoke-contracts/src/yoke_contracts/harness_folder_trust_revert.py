@@ -4,21 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 
 from yoke_contracts import harness_folder_trust as trust
 from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.harness_settings_revert import revert_entry
-from yoke_contracts.harness_unattended_posture import codex_config_path
-from yoke_contracts.codex_hook_trust_store import hooks_file_for
-from yoke_contracts.codex_hook_trust_toml import (
-    CodexHookTrustStoreError,
-    all_hook_entries,
-    filter_tables,
-    hook_path,
-    mutate,
-)
 
 
 def revert_folder_trust(
@@ -26,9 +16,8 @@ def revert_folder_trust(
 ) -> list[dict]:
     """Consume successful exact-entry reverts; retain unresolved ownership evidence.
 
-    Entries owned by the checkout or by a lane under ``lanes_dir`` are selected,
-    plus the Codex hook trust install minted for the checkout's hooks file and
-    lane provisioning mirrored onto its lanes. Shared approval posture
+    Entries owned by the checkout or by a lane under ``lanes_dir`` are selected.
+    Shared approval posture
     and whole user configuration files are never selected. Older created-file
     records lack content identity and cannot authorize removal. Trust the
     ledger does not record is not Yoke's, so it is neither changed nor reported.
@@ -92,8 +81,6 @@ def revert_folder_trust(
         results.append(
             _result("ledger", "failed", "trust_ledger_unreadable", root, str(exc))
         )
-    if not exclusive_reason:
-        results.extend(_revert_codex_hook_trust(checkout, lanes_dir, root))
     return results
 
 
@@ -104,58 +91,6 @@ def _drop_created_folder(entries: list, entry: dict) -> None:
     folder = ledger.created_parent_dir_entry(Path(entry["file"]).parent)
     if folder in entries and not revert_entry(folder).startswith("kept "):
         entries.remove(folder)
-
-
-def _revert_codex_hook_trust(
-    checkout: Path, lanes_dir: Path | None, root: str
-) -> list[dict]:
-    """Remove the Codex hook trust Yoke wrote for this checkout and its lanes.
-
-    Install mints trust for the checkout's own Yoke-authored hooks file, and
-    lane provisioning mirrors it onto each lane; neither writes a ledger entry.
-    The checkout's hooks path and a hooks path under its lanes directory are
-    the ownership proof. Codex keys literal paths, so both the stated and the
-    resolved spelling match.
-    """
-    config = codex_config_path()
-    if not config.is_file():
-        return []
-    stated = checkout.expanduser()
-    exact = {
-        key
-        for path in (stated, stated.resolve())
-        for key in trust.codex_path_spellings(hooks_file_for(path))
-    }
-    prefixes: tuple[str, ...] = ()
-    if lanes_dir is not None:
-        lanes = lanes_dir.expanduser()
-        prefixes = tuple(
-            f"{key}{os.sep}"
-            for path in (lanes, lanes.resolve())
-            for key in trust.codex_path_spellings(path)
-        )
-
-    def owned(path: str) -> bool:
-        return path in exact or (bool(prefixes) and path.startswith(prefixes))
-
-    def plan(text: str, document: dict) -> tuple[str, int]:
-        keys = {
-            key
-            for key in all_hook_entries(document)
-            if owned(hook_path(key) or "")
-        }
-        updated, count, _ = filter_tables(text, keys, set())
-        if count != len(keys):
-            raise CodexHookTrustStoreError(
-                "checkout hook trust uses an unsupported inline TOML layout"
-            )
-        return updated, count
-
-    try:
-        removed = mutate(config, plan)
-    except CodexHookTrustStoreError as exc:
-        return [_result("codex", "failed", "hook_trust_unreadable", root, str(exc))]
-    return [_result("codex", "removed", "owned_hook_trust", root)] if removed else []
 
 
 def _scope(entry: dict) -> tuple[str, str] | None:

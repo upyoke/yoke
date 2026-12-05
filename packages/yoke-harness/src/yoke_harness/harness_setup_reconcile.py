@@ -11,13 +11,7 @@ from typing import Callable, Sequence
 
 from yoke_contracts.machine_config.reader import all_registered_checkouts
 from yoke_contracts import harness_unattended_posture as posture
-from yoke_contracts.codex_hook_trust_store import (
-    inspect_hook_file_trust,
-    mint_installed_checkout_trust,
-    retrust_recovery,
-)
 from yoke_contracts.harness_settings_ledger import CLEANUP_FAILED, SAVE_FAILED
-from yoke_contracts.codex_lane_hook_trust import inspect_hook_trust, mirror_hook_trust
 from yoke_contracts.harness_folder_trust import (
     claude_state_path,
     claude_trust_key,
@@ -137,35 +131,6 @@ def _posture(harness: str) -> tuple[bool, str]:
     return not problems, f"harness_posture_missing: {'; '.join(problems)}"
 
 
-def _hooks(path: Path, source: Path, *, apply: bool) -> tuple[bool, str]:
-    if path == source:
-        if apply:
-            mint_installed_checkout_trust(path)
-        result = inspect_hook_file_trust(path / ".codex/hooks.json")
-        return result.approved, result.summary()
-    if apply:
-        mint_installed_checkout_trust(source)
-    result = (mirror_hook_trust if apply else inspect_hook_trust)(
-        str(source), str(path)
-    )
-    return result.hooks_fire, result.summary()
-
-
-def _no_project_hooks(path: Path) -> bool:
-    """True only when lstat confirms this checkout's hooks file absent.
-
-    A lane without the file runs machine-wide hooks only, so it has no project
-    trust to mirror; its main checkout is validated as its own target.
-    """
-    try:
-        (path / ".codex/hooks.json").lstat()
-    except FileNotFoundError:
-        return True
-    except OSError:
-        pass
-    return False  # present, dangling or unreadable: keep validating
-
-
 def _machine_hooks(harness: str) -> tuple[bool, str]:
     result = next(row for row in inspect_machine_hooks() if row.harness_id == harness)
     reason = (
@@ -183,7 +148,6 @@ def _facet(
     inspect: Callable,
     write: Callable,
     apply: bool,
-    recovery: str | Callable[[], str] = RECOVERY,
 ) -> HarnessSetupRow:
     try:
         ready, detail = inspect()
@@ -199,7 +163,7 @@ def _facet(
         return HarnessSetupRow(
             str(target), harness, name, outcome,
             "" if ready else f"harness_setup_incomplete: {detail}; {output}",
-            "" if ready else recovery() if callable(recovery) else recovery,
+            "" if ready else RECOVERY,
         )
     except Exception as exc:  # each facet must leave the rest runnable
         return HarnessSetupRow(
@@ -212,9 +176,8 @@ def _facet(
         )
 
 
-def _targets(
-    paths: Sequence[Path] | None, rows: list[HarnessSetupRow]
-) -> list[tuple[Path, Path]]:
+def _targets(paths: Sequence[Path] | None, rows: list[HarnessSetupRow]) -> list[Path]:
+    """Return registered checkouts and their lanes, each main checkout first."""
     roots = (
         [Path(path).expanduser().resolve() for path in paths]
         if paths is not None
@@ -242,7 +205,8 @@ def _targets(
                     RECOVERY,
                 )
             )
-    return sorted(targets.items(), key=lambda pair: (pair[0] != pair[1], str(pair[0])))
+    ordered = sorted(targets.items(), key=lambda pair: (pair[0] != pair[1], str(pair[0])))
+    return [path for path, _source in ordered]
 
 
 def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
@@ -264,10 +228,9 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
     for harness, spec in HARNESS_MACHINE_HOOKS.items():
         home = spec.home_path()
         if not home.is_dir():
-            for target, _source in targets or [(home, home)]:
+            for target in targets or [home]:
                 for facet in (
                     "folder_trust",
-                    "hook_trust",
                     "posture",
                     "machine_hooks",
                     "skill_agents",
@@ -276,7 +239,7 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
                         HarnessSetupRow(str(target), harness, facet, "skipped_no_home")
                     )
             continue
-        for target, source in targets:
+        for target in targets:
             rows.append(
                 _facet(
                     target,
@@ -287,26 +250,6 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
                     apply,
                 )
             )
-            if harness == "codex" and not _no_project_hooks(target):
-                rows.append(
-                    _facet(
-                        target,
-                        harness,
-                        "hook_trust",
-                        lambda: _hooks(target, source, apply=False),
-                        # The re-inspect reports the detail; drop the apply tuple.
-                        lambda: _hooks(target, source, apply=True) and None,
-                        apply,
-                        lambda: (
-                            f"Run `yoke project install` in {source}."
-                            if target != source
-                            and not inspect_hook_file_trust(
-                                source / ".codex/hooks.json"
-                            ).approved
-                            else retrust_recovery(target, lane=target != source)
-                        ),
-                    )
-                )
         rows.append(
             _facet(
                 home,

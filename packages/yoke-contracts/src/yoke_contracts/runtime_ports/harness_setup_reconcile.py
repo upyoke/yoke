@@ -29,19 +29,14 @@ class HarnessSetupReconcile(Protocol):
     ensure_skill_and_agents: Any
     grant_folder_trust: Any
     inspect_harness_setup: Callable[..., Any]
-    inspect_hook_file_trust: Any
-    inspect_hook_trust: Any
     inspect_machine_hooks: Any
     io: Any
     json: Any
     main_checkout: Any
-    mint_installed_checkout_trust: Any
-    mirror_hook_trust: Any
     posture: Any
     posture_findings: Any
     reconcile_harness_setup: Callable[..., Any]
     registered_worktree_paths: Any
-    retrust_recovery: Any
     skill_and_agents_ready: Any
     tomllib: Any
 

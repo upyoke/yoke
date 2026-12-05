@@ -37,16 +37,8 @@ def machine(monkeypatch, tmp_path):
     )
     root = tmp_path / "checkout"
     lanes = [tmp_path / "lane-a", tmp_path / "lane-b"]
-    hooks = {
-        "hooks": {
-            "Stop": [
-                {"hooks": [{"type": "command", "command": "yoke hook evaluate Stop"}]}
-            ]
-        }
-    }
     for target in [root, *lanes]:
-        (target / ".codex").mkdir(parents=True)
-        (target / ".codex/hooks.json").write_text(json.dumps(hooks))
+        target.mkdir(parents=True)
     monkeypatch.setattr(setup, "all_registered_checkouts", lambda **kw: [root])
     monkeypatch.setattr(setup, "main_checkout", lambda path: root)
     monkeypatch.setattr(setup, "registered_worktree_paths", lambda path: [root, *lanes])
@@ -98,21 +90,21 @@ def test_claude_readiness_reads_the_claude_key(machine, monkeypatch):
     assert detail.startswith("folder_trust_missing")
 
 
-def test_modified_lane_hooks_refuse_without_minting(machine):
+def test_project_hooks_file_gets_no_trust_or_facet(machine):
+    """Hooks are machine-wide; a checkout's own hooks file is not Yoke's to trust."""
     home, root, lanes = machine
     (home / ".codex").mkdir()
-    assert not setup.reconcile_harness_setup().failed
-    hooks = lanes[0] / ".codex/hooks.json"
-    hooks.write_text(hooks.read_text().replace("Stop", "SessionStart"))
-    result = setup.reconcile_harness_setup(paths=[lanes[0]])
-    row = next(
-        r for r in result.rows if r.harness_id == "codex" and r.facet == "hook_trust"
-    )
-    assert row.outcome == "refused"
-    assert row.detail.endswith("; ") and "(False," not in row.detail
-    from yoke_contracts.codex_hook_trust_store import inspect_hook_file_trust
-
-    assert not inspect_hook_file_trust(hooks).approved
+    hooks = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "x"}]}]}}
+    for target in [root, *lanes]:
+        (target / ".codex").mkdir()
+        (target / ".codex/hooks.json").write_text(json.dumps(hooks))
+    result = setup.reconcile_harness_setup()
+    assert not result.failed
+    assert {r.facet for r in result.rows} == {
+        "folder_trust", "posture", "machine_hooks", "skill_agents",
+    }
+    config = (home / ".codex/config.toml").read_text()
+    assert all(str(target / ".codex") not in config for target in [root, *lanes])
 
 
 @pytest.mark.parametrize(
@@ -266,71 +258,32 @@ def test_skills_and_agents_converge_for_each_installed_harness(machine, monkeypa
     assert agent.read_text(encoding="utf-8") == "mine"
 
 
-@pytest.mark.parametrize("lane_differs", [False, True])
-def test_lane_setup_refreshes_changed_source_trust(machine, lane_differs):
-    from yoke_contracts.codex_hook_trust_store import (
-        inspect_hook_file_trust,
-        mint_installed_checkout_trust,
-    )
-
-    home, root, lanes = machine
-    (home / ".codex").mkdir()
-    mint_installed_checkout_trust(root)
-    source_hooks = root / ".codex/hooks.json"
-    source_hooks.write_text(source_hooks.read_text().replace("Stop", "SessionStart"))
-    lane_hooks = lanes[0] / ".codex/hooks.json"
-    if not lane_differs:
-        lane_hooks.write_bytes(source_hooks.read_bytes())
-    assert not inspect_hook_file_trust(source_hooks).approved
-
-    inspected = setup.inspect_harness_setup(paths=[lanes[0]])
-    assert any(row.outcome == "refused" for row in inspected.rows)
-    assert not inspect_hook_file_trust(source_hooks).approved
-    result = setup.reconcile_harness_setup(paths=[lanes[0]])
-    row = next(
-        r for r in result.rows if r.harness_id == "codex" and r.facet == "hook_trust"
-    )
-
-    assert inspect_hook_file_trust(source_hooks).approved
-    assert inspect_hook_file_trust(lane_hooks).approved is not lane_differs
-    assert row.outcome == ("refused" if lane_differs else "written")
-    again = setup.reconcile_harness_setup(paths=[lanes[0]])
-    row = next(
-        r for r in again.rows if r.harness_id == "codex" and r.facet == "hook_trust"
-    )
-    assert row.outcome == ("refused" if lane_differs else "already_set")
-
-
 @pytest.mark.windows_only(reason="Reconciles both drive spellings of a native checkout")
 def test_reconcile_repairs_missing_lowercase_codex_trust(machine):
-    from yoke_contracts.codex_hook_trust import codex_hook_hashes
-    from yoke_contracts.codex_hook_trust_toml import append_hook_entries, _toml_string
+    from yoke_contracts.codex_hook_trust_toml import _toml_string
     from yoke_contracts.harness_folder_trust import codex_path_spellings
 
     home, root, _ = machine
     codex = home / ".codex"
     codex.mkdir()
     upper, lower = codex_path_spellings(root)
-    hooks = root / ".codex/hooks.json"
     config = f'[projects.{_toml_string(upper)}]\ntrust_level = "trusted"\n'
-    (codex / "config.toml").write_text(
-        append_hook_entries(config, Path(codex_path_spellings(hooks)[0]), codex_hook_hashes(hooks))
-    )
+    (codex / "config.toml").write_text(config)
 
     def trust_rows(result):
         return {
             row.facet: row
             for row in result.rows
             if row.harness_id == "codex" and row.target_path == str(root)
-            and row.facet in ("folder_trust", "hook_trust")
+            and row.facet == "folder_trust"
         }
 
     before = trust_rows(setup.inspect_harness_setup(paths=[root]))
     assert {facet: row.outcome for facet, row in before.items()} == {
-        "folder_trust": "refused", "hook_trust": "refused",
+        "folder_trust": "refused",
     }
     assert all(lower in row.detail for row in before.values())
     repaired = trust_rows(setup.reconcile_harness_setup(paths=[root]))
     assert {facet: row.outcome for facet, row in repaired.items()} == {
-        "folder_trust": "written", "hook_trust": "written",
+        "folder_trust": "written",
     }

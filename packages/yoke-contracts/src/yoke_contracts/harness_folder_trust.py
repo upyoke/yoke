@@ -21,9 +21,8 @@ Grounded against the builds this repository supports:
   entries Cursor itself wrote on a machine that had visited each path.
 
 Trust is path-keyed in all three, with no evidence any of them treats a
-parent's entry as covering a subdirectory — the same shape Codex hook trust
-already has, which is why Yoke mirrors that per lane too. So a linked
-worktree gets its own entry rather than inheriting the checkout's.
+parent's entry as covering a subdirectory. So a linked worktree gets its own
+entry rather than inheriting the checkout's.
 """
 
 from __future__ import annotations

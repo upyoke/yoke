@@ -86,7 +86,7 @@ def test_later_harness_home_keeps_unrecorded_trust(installed, monkeypatch):
     )
 
 
-def test_uninstall_drops_owned_checkout_and_lane_drive_spellings(installed):
+def test_uninstall_drops_owned_folder_trust_and_keeps_hook_trust(installed):
     from yoke_contracts.codex_hook_trust_toml import append_hook_entries
     from yoke_contracts.harness_folder_trust_grant import grant_folder_trust
 
@@ -111,5 +111,10 @@ def test_uninstall_drops_owned_checkout_and_lane_drive_spellings(installed):
     parsed = parse_config(remaining)
     for owned in (root, lane):
         assert not set(trust.codex_path_spellings(owned)) & parsed["projects"].keys()
-    assert set(parsed["hooks"]["state"]) == {f"{other / '.codex/hooks.json'}:session_start:0:0"}
+    # Hook trust for a checkout's own hooks file is not Yoke's; it stays.
+    assert set(parsed["hooks"]["state"]) == {
+        f"{spelling}:session_start:0:0"
+        for path in (root, lane, other)
+        for spelling in trust.codex_path_spellings(path / ".codex/hooks.json")
+    }
     assert foreign + "\n" in remaining

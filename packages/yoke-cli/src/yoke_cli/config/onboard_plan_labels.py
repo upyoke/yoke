@@ -200,12 +200,11 @@ def _scaffold_line() -> str:
         "in each installed harness"
         + (
             f"; for Codex, trust it (projects trust_level) in {codex}, "
-            "trust the handlers of a .codex/hooks.json the project commits "
-            "(trusted_hash), and when adding folder trust, also set "
+            "and when adding folder trust, also set "
             "approval_policy and sandbox_mode to unattended values if they "
             "are missing or different"
             if codex.parent.is_dir()
-            else " (Codex is absent: no Codex config or hook-trust writes)"
+            else " (Codex is absent: no Codex config writes)"
         )
     )
 

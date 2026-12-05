@@ -6,11 +6,8 @@ import json
 import os
 from pathlib import Path
 
-from yoke_contracts.codex_hook_trust_store import (
-    inspect_hook_file_trust,
-    sweep_stale_trust,
-)
 from yoke_contracts.codex_hook_trust_toml import read_trust_state, entries_for
+from yoke_contracts.codex_user_hook_trust import trusted_handler_suffixes
 from yoke_harness.hooks.machine_hooks import ensure_machine_hooks, remove_machine_hooks
 
 
@@ -25,11 +22,21 @@ def _trusted(config: Path, hooks: Path) -> dict[str, str]:
     return entries_for(state, hooks)
 
 
+def _all_current(hooks: Path, config: Path) -> bool:
+    """True when every handler in the file carries its current trusted hash."""
+    handlers = sum(
+        len(group["hooks"])
+        for groups in json.loads(hooks.read_text())["hooks"].values()
+        for group in groups
+    )
+    return len(trusted_handler_suffixes(hooks, config)) == handlers > 0
+
+
 def test_install_trusts_yoke_handlers_and_reinstall_is_a_noop(tmp_path):
     env, hooks, config = _codex(tmp_path)
     [result] = ensure_machine_hooks(["codex"], env)
     assert result.outcome == "installed", result.line()
-    assert inspect_hook_file_trust(hooks, config_path=config, spellings=(str(hooks),)).approved
+    assert _all_current(hooks, config)
     text = config.read_text()
 
     ensure_machine_hooks(["codex"], env)
@@ -54,10 +61,10 @@ def test_changed_file_is_retrusted(tmp_path):
     handler = document["hooks"]["Stop"][0]["hooks"][0]
     handler["commandWindows" if os.name == "nt" else "command"] += " --stale"
     hooks.write_text(json.dumps(document))
-    assert not inspect_hook_file_trust(hooks, config_path=config, spellings=(str(hooks),)).approved
+    assert not _all_current(hooks, config)
 
     ensure_machine_hooks(["codex"], env)
-    assert inspect_hook_file_trust(hooks, config_path=config, spellings=(str(hooks),)).approved
+    assert _all_current(hooks, config)
 
 
 def test_uninstall_removes_yoke_trust_and_keeps_unrelated_config(tmp_path):
@@ -70,16 +77,6 @@ def test_uninstall_removes_yoke_trust_and_keeps_unrelated_config(tmp_path):
     assert results["codex"].outcome == "deleted"
     assert _trusted(config, hooks) == {}
     assert 'model = "o5"' in config.read_text()
-
-
-def test_sweep_keeps_the_user_level_entries(tmp_path):
-    env, hooks, config = _codex(tmp_path)
-    ensure_machine_hooks(["codex"], env)
-    before = _trusted(config, hooks)
-
-    result = sweep_stale_trust(config_path=config)
-    assert result.hook_entries_removed == 0
-    assert _trusted(config, hooks) == before
 
 
 def test_codex_absent_writes_no_trust(tmp_path):
