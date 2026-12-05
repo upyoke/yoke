@@ -39,8 +39,8 @@ DEFAULT_DESTINATION = DESTINATION_LOCAL
 DESTINATION_OVERRIDE = "YOKE_ONBOARD_DESTINATION"
 
 #: Hosted-platform environment ids — the row values of the hosted lane's
-#: environment select, doubling as the machine-config env labels the
-#: hosted sign-in writes.
+#: environment select. A hosted sign-in saves its connection under the org
+#: name unless ``--env`` names it something other than these selectors.
 ENV_PRODUCTION = "prod"
 ENV_STAGE = "stage"
 

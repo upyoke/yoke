@@ -18,6 +18,8 @@ REFUSAL = start.StartFollowRefused(f"{CODE}: no desktop. Next: sign in", code=CO
 
 
 class Base:
+    _private_connect_alias = None
+
     def __init__(self):
         self.errors, self.accepted = [], []
 
@@ -86,6 +88,7 @@ def test_tui_poll_error_exits_with_the_refusal_not_the_sign_in_view():
     captured = {}
     shell = SimpleNamespace(
         result=SimpleNamespace(config_path=None),
+        _private_connect_alias=None,
         follow_refused=None,
         exited=False,
         _run_checking=lambda **kw: captured.update(kw),
