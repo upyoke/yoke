@@ -1,7 +1,11 @@
 """A busy install recovers through release update and uninstall."""
 
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
+import time
 
 import pytest
 
@@ -13,6 +17,13 @@ from yoke_contracts.agent_rules_pointer import claude_personal_rules_text
 from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
 from yoke_contracts.harness_settings_revert import revert_recorded
 from yoke_harness.hooks.machine_personal_files import ensure_personal_files
+
+HOLD_OPEN = """
+import sys, time
+with open(sys.argv[1], "rb"):
+    open(sys.argv[2], "w").close()
+    time.sleep(float(sys.argv[3]))
+"""
 
 
 def _install_with_busy_ledger(install, monkeypatch):
@@ -121,3 +132,33 @@ def test_fresh_agent_skill_and_rules_records_match_main(home):
     assert sorted(actual, key=lambda entry: entry["file"]) == sorted(
         expected, key=lambda entry: entry["file"]
     )
+
+
+def test_record_file_held_open_by_another_process_is_replaced_once_released(install, tmp_path, monkeypatch):
+    """Windows refuses to replace a file another process has open; the save retries."""
+    record = ledger.ledger_path()
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text("[]\n", encoding="utf-8")
+    replace, refused = ledger.os.replace, []
+
+    def counted(source, target):
+        try:
+            return replace(source, target)
+        except PermissionError:
+            refused.append(target)
+            raise
+
+    monkeypatch.setattr(ledger.os, "replace", counted)
+    ready = tmp_path / "holder-ready"
+    holder = subprocess.Popen([sys.executable, "-c", HOLD_OPEN, str(record), str(ready), "1.5"])
+    try:
+        deadline = time.monotonic() + 20
+        while not ready.exists():
+            assert holder.poll() is None and time.monotonic() < deadline, "the holder never opened the record"
+            time.sleep(0.01)
+        assert install.run() == ""
+    finally:
+        holder.wait(timeout=20)
+    assert install.entry in ledger.read()
+    if os.name == "nt":
+        assert refused, "the record was never held open while the install saved it"
