@@ -3,6 +3,7 @@
 import json
 import subprocess
 import os
+import stat
 import sys
 import time
 from pathlib import Path
@@ -14,6 +15,7 @@ from yoke_cli.config import machine_uninstall_inventory as inventory
 from yoke_cli.config import machine_uninstall_workers as workers
 from yoke_cli.project_install.files import MANIFEST_REL
 from yoke_contracts import platform_process
+from yoke_contracts.owner_private_path import create_owner_private_directory
 from yoke_contracts.process_ancestry import process_start_time
 
 
@@ -188,12 +190,40 @@ def test_home_permissions_come_from_the_owner_check(machine, monkeypatch):
     checked = []
     monkeypatch.setattr(
         inventory.owner_private_path,
-        "is_owner_private_directory",
+        "is_others_unwritable_directory",
         lambda path: checked.append(path) or False,
     )
     with pytest.raises(inventory.UninstallError, match="uninstall_home_permissions"):
         inventory._assert_safe_home(machine, [])
     assert checked == [machine]
+
+
+@pytest.mark.posix_only(reason="POSIX machine home mode bits")
+@pytest.mark.parametrize("mode", [0o755, 0o775, 0o777])
+def test_uninstall_home_refuses_other_writers(machine, mode):
+    machine.chmod(mode)
+    if mode == 0o755:
+        assert inventory.inspect().home == machine
+    else:
+        with pytest.raises(inventory.UninstallError, match="uninstall_home_permissions"):
+            inventory.inspect()
+    assert stat.S_IMODE(machine.stat().st_mode) == mode
+
+
+@pytest.mark.windows_only(reason="native Windows DACLs distinguish read and modify grants")
+@pytest.mark.parametrize("access", ["RX", "M"])
+def test_uninstall_home_permissions_allow_shared_reads(tmp_path, machine, monkeypatch, access):
+    home = create_owner_private_directory(tmp_path / "private-machine")
+    monkeypatch.setenv("YOKE_MACHINE_HOME", str(home))
+    monkeypatch.setenv("YOKE_MACHINE_CONFIG_FILE", str(home / "config.json"))
+    subprocess.run(
+        ["icacls", str(home), "/grant", f"*S-1-5-32-545:(OI)(CI)({access})"], check=True
+    )
+    if access == "RX":
+        assert inventory.inspect().home == home
+    else:
+        with pytest.raises(inventory.UninstallError, match="uninstall_home_permissions"):
+            inventory.inspect()
 
 
 @pytest.mark.windows

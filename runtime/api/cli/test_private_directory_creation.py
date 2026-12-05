@@ -175,7 +175,7 @@ def test_setup_preserves_shared_read_on_separate_config_parent(tmp_path, monkeyp
 
 
 @pytest.mark.windows_only(reason="native Windows ACLs distinguish shared-read config and machine home")
-def test_setup_accepts_shared_read_config_parent_but_refuses_shared_machine_home(
+def test_setup_accepts_shared_read_on_config_parent_and_machine_home(
     tmp_path, monkeypatch
 ):
     set_home(monkeypatch, str(tmp_path))
@@ -199,7 +199,14 @@ def test_setup_accepts_shared_read_config_parent_but_refuses_shared_machine_home
     assert not (parent / "config.json").exists()
 
     monkeypatch.setenv("YOKE_MACHINE_HOME", str(home))
-    subprocess.run(["icacls", str(home), "/grant", f"{_BUILTIN_USERS}:(RX)"], check=True)
-    with pytest.raises(machine_config_file.MachineConfigFileError, match="not owner-only"):
-        onboard_machine_setup.setup_directories(home / "config.json")
-    assert not (home / "tmp").exists()
+    subprocess.run(
+        ["icacls", str(home), "/grant", f"{_BUILTIN_USERS}:(OI)(CI)(RX)"], check=True
+    )
+    assert not is_owner_private_directory(home)
+    assert is_others_unwritable_directory(home)
+
+    onboard_machine_setup.setup_directories(home / "config.json")
+
+    assert not is_owner_private_directory(home)
+    assert is_others_unwritable_directory(home)
+    assert (home / "tmp").is_dir() and (home / "cache").is_dir()

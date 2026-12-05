@@ -23,43 +23,18 @@ class MachineConfigFileError(RuntimeError):
 
 
 def ensure_owner_only_directory(path: str | Path) -> Path:
-    """Create or tighten one current-user-owned machine-state directory.
-
-    Nested runtime writers may create their parents with the process umask
-    before machine config exists.  Establish the machine-home boundary first
-    so those children cannot leave it group- or world-writable.
-    """
+    """Secure a machine-state directory, allowing shared reads on Windows."""
     selected = Path(path).expanduser()
     try:
         create_private_directory(selected)
-        if owner_private_path.is_owner_private_directory(selected):
-            return selected
-        info = selected.lstat()
-        if stat.S_ISLNK(info.st_mode):
+        if selected.is_symlink():
             raise MachineConfigFileError(
                 f"machine-state directory could not be secured: {selected} is a "
                 "symbolic link; replace it with a real directory, then retry"
             )
-        if not stat.S_ISDIR(info.st_mode):
-            raise MachineConfigFileError(
-                f"machine-state path must be a directory: {selected}"
-            )
-        if _WINDOWS:
-            raise MachineConfigFileError(
-                f"machine-state directory is not owner-only: {selected}; "
-                f"{_REPAIR_WINDOWS_ACCESS}, then retry"
-            )
-        # POSIX only: tighten an own directory left at the umask, never a
-        # foreign one (root's chmod would otherwise succeed).
-        if not owner_private_path.is_current_user_owned_path(selected):
-            raise MachineConfigFileError(
-                f"machine-state directory is not owned by the current user: {selected}"
-            )
-        selected.chmod(0o700)
-        if not owner_private_path.is_owner_private_directory(selected):
-            raise MachineConfigFileError(
-                f"machine-state directory changed while being secured: {selected}"
-            )
+        if not _WINDOWS and owner_private_path.is_current_user_owned_path(selected):
+            selected.chmod(0o700, follow_symlinks=False)
+        _assert_secure_parent(selected)
     except MachineConfigFileError:
         raise
     except OSError as exc:
