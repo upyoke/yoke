@@ -2,11 +2,7 @@
 .worktrees/
 .claude/worktrees/
 # Yoke — .yoke tree ignore policy lives IN the tree (.yoke/.gitignore,
-# a seeded contract file that must match what installs ship). Root rules cover
-# only this source checkout's generated views of docs/public and
-# runtime/harness/*/manifest.json (yoke_contracts.project_contract.source_installed_views).
-/.yoke/docs/
-/.yoke/harness/
+# a seeded contract file that must match what installs ship).
 # Yoke — generated design views (DB is source of truth)
 # Yoke — generated Atlas inventory (rendered locally on demand)
 /docs/atlas.md
@@ -40,11 +36,3 @@ dist/
 .coverage.*
 # macOS metadata
 .DS_Store
-
-# Render-owned native harness views (symlink, junction or copy).
-/.claude/agents
-/.claude/rules
-/.claude/skills/yoke
-/.codex/agents
-/.codex/hooks.json
-/.cursor/agents
