@@ -79,7 +79,6 @@ def _timed_handler(clock: _ManualClock, milliseconds: int):
 @pytest.fixture
 def dispatch_db(monkeypatch):
     reset_registry_for_tests()
-    monkeypatch.setattr(dispatch_module, "_HANDLERS_REGISTERED", True)
     monkeypatch.setattr(
         dispatch_module,
         "_idempotency_lookup",
