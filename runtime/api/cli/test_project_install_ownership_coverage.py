@@ -12,7 +12,6 @@ from yoke_contracts.project_contract.installed_layer import INSTALLED_LAYER_RECE
 
 PATHS = (
     INSTALLED_LAYER_RECEIPT_REL,
-    ".claude/rules/yoke.md",
     ".yoke/harness/claude/manifest.json",
     ".yoke/harness/codex/manifest.json",
     ".yoke/harness/cursor/manifest.json",
@@ -56,13 +55,9 @@ def test_built_bundle_has_source_proof_for_every_file(
 
 
 @pytest.mark.parametrize("rel", PATHS[1:])
-def test_release_catalogue_proves_rules_and_harness_views(monkeypatch, rel):
+def test_release_catalogue_proves_harness_views(monkeypatch, rel):
     content = "released content\n"
-    source = (
-        "runtime/harness/claude/rules/yoke.md"
-        if rel.startswith(".claude/")
-        else rel.replace(".yoke/", "runtime/", 1)
-    )
+    source = rel.replace(".yoke/", "runtime/", 1)
     monkeypatch.setattr(released, "source_checkout_root", lambda _: None)
     monkeypatch.setattr(
         released, "_catalogue", lambda: {source: [sha256_text(content)]}
