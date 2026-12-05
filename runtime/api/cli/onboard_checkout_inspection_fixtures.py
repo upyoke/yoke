@@ -15,7 +15,7 @@ from yoke_contracts.project_contract.installed_layer import (
     INSTALLED_LAYER_RECEIPT_REL,
     render_installed_layer_receipt,
 )
-from yoke_contracts.project_contract.managed_block import render_block
+from yoke_contracts.project_contract.installed_layer_scan import PRIOR_BLOCK_BEGIN, PRIOR_BLOCK_END
 
 HOOK_COMMAND = "/bin/sh -c 'env YOKE_ROOT=. yoke hook evaluate PreToolUse'"
 
@@ -52,7 +52,8 @@ def repo_with_layer(tmp_path: Path, *, release: str = "0.1.1") -> Path:
     write(
         root,
         "AGENTS.md",
-        "# Buzz rules\n\nOur own text.\n\n" + render_block("Yoke says hello") + "\n",
+        "# Buzz rules\n\nOur own text.\n\n"
+        f"{PRIOR_BLOCK_BEGIN}\nYoke says hello\n{PRIOR_BLOCK_END}\n",
     )
     write(
         root,
