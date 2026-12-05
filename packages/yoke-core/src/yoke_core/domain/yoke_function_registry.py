@@ -205,14 +205,21 @@ def register_domain(registrar: Any) -> None:
     """Run *registrar*'s ``register`` against this registry once.
 
     Concurrent first callers serialize here, so no caller sees a domain
-    half-registered. A registrar that raises is not recorded, so its
-    failure repeats loudly instead of leaving a silently partial catalog.
+    half-registered. A registrar that raises has the ids it already wrote
+    removed and is not recorded, so a retry repeats its original failure
+    instead of a duplicate-id error over a silently partial catalog.
     """
     key = registrar.__name__
     with _DOMAIN_LOCK:
         if key in _REGISTERED_DOMAINS:
             return
-        registrar.register(sys.modules[__name__])
+        before = set(_REGISTRY)
+        try:
+            registrar.register(sys.modules[__name__])
+        except BaseException:
+            for function_id in set(_REGISTRY) - before:
+                del _REGISTRY[function_id]
+            raise
         _REGISTERED_DOMAINS.add(key)
 
 

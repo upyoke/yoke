@@ -84,18 +84,22 @@ def test_dispatch_of_another_domain_after_a_narrow_load_registers_the_rest(
     assert _ids() == expected
 
 
-def test_a_failed_registrar_is_not_recorded_and_fails_again(empty_registry) -> None:
-    class Broken:
-        __name__ = "broken_registrar"
+def test_a_registrar_that_fails_midway_is_rolled_back_and_fails_the_same_way(
+    empty_registry,
+) -> None:
+    class FailsAfterRegistering:
+        __name__ = "fails_after_registering"
 
         @staticmethod
-        def register(_registry) -> None:
+        def register(registry) -> None:
+            checklist.register(registry)
             raise RuntimeError("registrar failed")
 
     for _ in range(2):
         with pytest.raises(RuntimeError, match="registrar failed"):
-            yoke_function_registry.register_domain(Broken)
-    assert "broken_registrar" not in yoke_function_registry.registered_domains()
+            yoke_function_registry.register_domain(FailsAfterRegistering)
+        assert yoke_function_registry.lookup(_CHECKLIST_READ) is None
+    assert yoke_function_registry.registered_domains() == frozenset()
 
 
 def test_narrow_registration_never_imports_the_whole_catalog() -> None:
