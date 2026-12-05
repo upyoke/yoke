@@ -215,9 +215,6 @@ FAMILY_MODULES: tuple[str, ...] = (
     "yoke_core.tools.render_read_recipe_inline",
     "yoke_core.tools.render_skill_registry_inline",
     "yoke_core.tools.render_user_writing_inline",
-    # Last: copies the rendered project rules (nested families above write
-    # into its source) into the root AGENTS.md managed block.
-    "yoke_core.tools.render_project_rules_block",
 )
 
 
