@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import sys
 from typing import Any, Mapping
@@ -26,6 +27,9 @@ _ROOT_KEYS = frozenset(
     }
 )
 _WARNED: set[tuple[str, str]] = set()
+# The hook resident reads this file several times per hook; its keys only
+# change when the file does, so each file stamp is scanned once.
+_SCANNED: dict[str, tuple[int, int, int]] = {}
 
 
 def unknown_key_issues(payload: Mapping[str, Any]) -> list[ValidationIssue]:
@@ -92,7 +96,21 @@ def unknown_key_issues(payload: Mapping[str, Any]) -> list[ValidationIssue]:
 
 
 def warn_unknown_keys(payload: Mapping[str, Any], selected: Path) -> None:
-    """Emit each file/key once per process, shared by CLI and hook readers."""
+    """Emit each file/key once per process, shared by CLI and hook readers.
+
+    A file whose stamp was already scanned is skipped. A write that lands
+    between the caller's read and this stat delays that write's warnings
+    until the file next changes; it never changes what the config holds.
+    """
+    try:
+        status = os.stat(selected)
+        stamp = (status.st_ino, status.st_size, status.st_mtime_ns)
+    except OSError:
+        stamp = None
+    if stamp is not None and _SCANNED.get(str(selected)) == stamp:
+        return
+    if stamp is not None:
+        _SCANNED[str(selected)] = stamp
     for issue in unknown_key_issues(payload):
         identity = (str(selected), issue.path)
         if identity in _WARNED:

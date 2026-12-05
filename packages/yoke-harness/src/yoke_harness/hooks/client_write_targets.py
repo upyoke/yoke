@@ -33,6 +33,7 @@ from yoke_contracts.hook_runner.shell_parse import (
     cd_destination,
 )
 
+from yoke_harness.hooks import git_answer_stamps as stamps_
 from yoke_harness.hooks.local_policy_common import cwd_from_payload, tool_input
 
 _GIT_TIMEOUT_S = 5
@@ -134,15 +135,17 @@ def _git(
 
 
 # The resident answers every hook on the machine, and each Git call is a
-# process spawn. Repository-level answers are reused while the Git metadata
-# they depend on is unchanged; per-operand ignore checks always run.
+# process spawn costing about 10 ms. Every answer is reused only while the
+# files and Git state it depends on are unchanged.
 _CACHE_LIMIT = 64
+_IGNORE_CACHE_LIMIT = 4096
 _git_dirs_cache: dict[tuple[str, int], list[str]] = {}
 _worktrees_cache: dict[str, tuple[tuple, list[str]]] = {}
+_ignore_cache: dict[tuple[str, str], tuple[tuple, bool]] = {}
 
 
-def _remember(cache: dict, key, value) -> None:
-    if len(cache) >= _CACHE_LIMIT:
+def _remember(cache: dict, key, value, limit: int = _CACHE_LIMIT) -> None:
+    if len(cache) >= limit:
         cache.pop(next(iter(cache)))
     cache[key] = value
 
@@ -166,32 +169,6 @@ def _git_dirs(repo: str) -> list[str]:
     return roots
 
 
-def _gitdir_mtime(entry: str) -> int | None:
-    try:
-        return os.stat(os.path.join(entry, "gitdir")).st_mtime_ns
-    except OSError:
-        return None
-
-
-def _worktrees_stamp(common_dir: str) -> tuple | None:
-    """Changes whenever Git adds, moves or removes a linked worktree.
-
-    Git writes a worktree's ``gitdir`` file only on add, move or repair.
-    The entry directories themselves change on every lock or index write
-    inside them, so their own timestamps would invalidate on routine Git use.
-    """
-    directory = os.path.join(common_dir, "worktrees")
-    try:
-        names = sorted(os.listdir(directory))
-    except FileNotFoundError:
-        return ("none",) if os.path.isdir(common_dir) else None
-    except OSError:
-        return None
-    return tuple(
-        (name, _gitdir_mtime(os.path.join(directory, name))) for name in names
-    )
-
-
 def _ignored(repo: str, paths: Iterable[str]) -> dict[str, bool | None]:
     """Exclude proven Git metadata and ignored files from source-write policy."""
     paths = list(paths)
@@ -211,21 +188,46 @@ def _ignored(repo: str, paths: Iterable[str]) -> dict[str, bool | None]:
     answers.update({path: None for path in paths if path not in metadata})
     if not source_paths:
         return answers
-    result = _git(
-        repo, ["check-ignore", "-z", "--stdin"], "\0".join(source_paths) + "\0"
-    )
+    repo_stamp = stamps_.ignore_rules_stamp(repo, roots, _git)
+    stamps = {
+        path: (repo_stamp, stamps_.path_rules_stamp(repo, path))
+        if repo_stamp is not None
+        else None
+        for path in source_paths
+    }
+    unknown = []
+    for path in source_paths:
+        cached = _ignore_cache.get((repo, path))
+        if stamps[path] is not None and cached is not None and cached[0] == stamps[path]:
+            answers[path] = cached[1]
+        else:
+            unknown.append(path)
+    if not unknown:
+        return answers
+    result = _git(repo, ["check-ignore", "-z", "--stdin"], "\0".join(unknown) + "\0")
     # 0: some ignored, 1: none ignored, anything else: no usable answer.
     if result is None or result.returncode not in (0, 1):
-        answers.update({path: None for path in source_paths})
-    else:
-        ignored = {canonical_native_path(p) for p in result.stdout.split("\0") if p}
-        answers.update({path: path in ignored for path in source_paths})
+        answers.update({path: None for path in unknown})
+        return answers
+    ignored = {canonical_native_path(p) for p in result.stdout.split("\0") if p}
+    repo_after = stamps_.ignore_rules_stamp(repo, roots, _git)
+    for path in unknown:
+        answers[path] = path in ignored
+        # Cache only an answer bracketed by one unchanged set of rules.
+        if (
+            stamps[path] is not None
+            and repo_after == repo_stamp
+            and stamps_.path_rules_stamp(repo, path) == stamps[path][1]
+        ):
+            _remember(
+                _ignore_cache, (repo, path), (stamps[path], answers[path]), _IGNORE_CACHE_LIMIT
+            )
     return answers
 
 
 def _worktrees(repo: str) -> list[str]:
     dirs = _git_dirs(repo)
-    stamp = _worktrees_stamp(dirs[0]) if dirs else None
+    stamp = stamps_.worktrees_stamp(dirs[0]) if dirs else None
     cached = _worktrees_cache.get(repo)
     if stamp is not None and cached is not None and cached[0] == stamp:
         listed = cached[1]
@@ -240,7 +242,7 @@ def _worktrees(repo: str) -> list[str]:
         ]
         # A worktree added while Git listed would make the listing older
         # than its stamp; cache only an answer bracketed by one stamp.
-        if stamp is not None and _worktrees_stamp(dirs[0]) == stamp:
+        if stamp is not None and stamps_.worktrees_stamp(dirs[0]) == stamp:
             _remember(_worktrees_cache, repo, (stamp, listed))
     return [canonical_native_path(path) for path in listed if os.path.isdir(path)]
 
