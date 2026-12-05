@@ -23,7 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 # One representative file per shipped resource family: the rules pointer
 # target, the docs root, the skill, every harness's agent roles and manifest,
-# the Claude session rules and the doctrine body.
+# and the doctrine body.
 RESOURCES = (
     "docs/public/agents/rules.md",
     "docs/public/index.md",
@@ -31,7 +31,6 @@ RESOURCES = (
     "runtime/harness/claude/agents/yoke-engineer.md",
     "runtime/harness/codex/agents/yoke-engineer.toml",
     "runtime/harness/cursor/agents/yoke-engineer.md",
-    "runtime/harness/claude/rules/session.md",
     "runtime/harness/claude/manifest.json",
     "runtime/harness/codex/manifest.json",
     "runtime/harness/cursor/manifest.json",

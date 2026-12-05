@@ -65,7 +65,6 @@ SCAN_ROOTS: tuple[str, ...] = (
     "CLAUDE.md",
     "docs",
     "runtime/agents",
-    "runtime/harness/claude/rules",
     ".agents/skills",
 )
 

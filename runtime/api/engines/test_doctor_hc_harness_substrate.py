@@ -23,7 +23,7 @@ def test_pass_when_no_drift(monkeypatch):
     assert "match canonical" in rec.results[0].detail
 
 
-def test_fail_names_missing_native_views_and_the_fix(monkeypatch):
+def test_fail_names_drifted_outputs_and_the_fix(monkeypatch):
     from yoke_core.domain import agents_render
 
     monkeypatch.setattr(
@@ -31,16 +31,14 @@ def test_fail_names_missing_native_views_and_the_fix(monkeypatch):
         "detect_substrate_drift",
         lambda **_kw: [
             "drift: runtime/harness/claude/agents/yoke-engineer.md",
-            "missing: .codex/hooks.json",
-            "missing: .claude/agents",
+            "missing: runtime/harness/codex/hooks.json",
         ],
     )
     rec = _run_hc()
     assert rec.results[0].result == "FAIL"
     detail = rec.results[0].detail
     assert "yoke-engineer.md" in detail
-    assert "missing: .codex/hooks.json" in detail
-    assert "missing: .claude/agents" in detail
+    assert "missing: runtime/harness/codex/hooks.json" in detail
     assert "Run `yoke agents render` to repair." in detail
 
 

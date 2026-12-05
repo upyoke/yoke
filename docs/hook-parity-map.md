@@ -90,8 +90,7 @@ opening-hook enablement so registration is not stranded. Removal deletes the
 lane's hook tables and project record. `yoke codex hook-trust sweep --dry-run`
 reports deleted-path residue; the non-dry-run form removes only stale
 absolute paths, preserving existing paths and unrecognized third-party
-entries. Read its `--help` before cleanup. `HC-worktree-hook-trust` checks
-current hashes and names sweep recovery for residue.
+entries. Read its `--help` before cleanup.
 
 Claude's trust boundary is the project directory, with
 `hasTrustDialogAccepted` in its project record rather than a per-hook hash
