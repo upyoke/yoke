@@ -175,6 +175,23 @@ def _install_candidate(command: list[str], env: dict[str, str], root: Path, gene
     return subprocess.CompletedProcess(command, activation.returncode, result.stdout + activation.stdout, result.stderr + activation.stderr)
 
 
+def _share_release_folder(generation: Path) -> None:
+    """On Windows, let the installer own the new release and its home's readers read it."""
+    access = {"__name__": "yoke_installer_release_access"}
+    try:
+        exec(compile(WINDOWS_RELEASE_ACCESS_SOURCE, "<windows_release_access>", "exec"), access)
+        access["share_release_folder"](generation)
+    except Exception as exc:  # A ctypes or type failure must still clean up and refuse by name.
+        try:
+            generation.rmdir()
+        except OSError:
+            pass
+        raise InstallError(
+            f"cli_release_access_failed: {exc}; run the installer as an account that may change "
+            f"permissions in {generation.parent}, or repair that folder's access list, then retry"
+        ) from exc
+
+
 def _run_isolated_install(command: list[str], env: dict[str, str]):
     location = subprocess.run(
         ["uv", "tool", "dir"], env=env, capture_output=True, text=True, check=True,
@@ -193,6 +210,8 @@ def _run_isolated_install(command: list[str], env: dict[str, str]):
     try:
         with _bootstrap_publication(root, locking):
             generation = Path(tempfile.mkdtemp(prefix=f"{version}-", dir=releases))
+            if sys.platform == "win32":
+                _share_release_folder(generation)
             (generation / "pending").touch()
             (generation / "lease").touch()
             lease = (generation / "lease").open(mode="rb")
@@ -201,6 +220,8 @@ def _run_isolated_install(command: list[str], env: dict[str, str]):
             except BaseException:
                 lease.close()
                 raise
+    except InstallError:
+        raise
     except (OSError, RuntimeError) as exc:
         raise InstallError(f"cli_release_prepare_failed: {exc}; let the active update finish and retry") from exc
     with lease:
