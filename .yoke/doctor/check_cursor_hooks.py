@@ -1,17 +1,9 @@
-"""HCs covering the Cursor hook substrate.
+"""``HC-cursor-hook-events``: the rendered Cursor hook file's wired shape.
 
-Three checks share this module because they read the Cursor hook artefacts
-(``runtime/harness/cursor/hooks.json`` plus every project config Cursor scans):
-
-* ``HC-cursor-hook-events`` — required Cursor event entries are present in
-  ``runtime/harness/cursor/hooks.json`` with the schema version marker.
-* ``HC-cursor-hook-surfacing`` — the repo-root ``.cursor/agents`` symlink and
-  materialized Cursor/Claude project configs are present.
-* ``HC-cursor-hook-config-drift`` — both materialized config files are
-  byte-identical to their canonical runtime files.
-
-Byte-level render drift is ``HC-harness-substrate-drift``'s job; these
-checks assert the wired shape Cursor actually loads.
+Required Cursor event entries are present in
+``runtime/harness/cursor/hooks.json`` with the schema version marker, and no
+event inside the generation stream is wired. Byte-level render drift is
+``HC-harness-substrate-drift``'s job.
 """
 
 from __future__ import annotations
@@ -25,7 +17,6 @@ from yoke_core.engines.doctor_report import (
     RecordCollector,
     _resolve_repo_root,
 )
-from yoke_contracts.filesystem_safety import first_symlink_component
 
 
 # Required Cursor-native events in hooks.json. The shell gate rides
@@ -54,18 +45,6 @@ _REQUIRED_EVENTS: tuple[str, ...] = (
 _FORBIDDEN_EVENTS: tuple[str, ...] = ("afterAgentThought",)
 
 _HOOKS_PATH = Path("runtime/harness/cursor/hooks.json")
-_NATIVE_HOOKS_PATH = Path(".cursor/hooks.json")
-_CLAUDE_HOOKS_PATH = Path("runtime/harness/claude/settings.json")
-_CLAUDE_PROJECT_HOOKS_PATH = Path(".claude/settings.json")
-_MATERIALIZED_CONFIGS = (
-    (_NATIVE_HOOKS_PATH, _HOOKS_PATH),
-    (_CLAUDE_PROJECT_HOOKS_PATH, _CLAUDE_HOOKS_PATH),
-)
-_NATIVE_AGENT_LINKS: tuple[tuple[str, str], ...] = (
-    (".cursor/agents", "../runtime/harness/cursor/agents"),
-)
-
-
 def _root() -> Path:
     root = _resolve_repo_root()
     return Path(root) if root else Path(".")
@@ -125,106 +104,6 @@ def hc_cursor_hook_events(conn, args: DoctorArgs, rec: RecordCollector) -> None:
     )
 
 
-def hc_cursor_hook_surfacing(conn, args: DoctorArgs, rec: RecordCollector) -> None:
-    name = "cursor-hook-surfacing"
-    desc = "Repo-root Cursor surfaces reach the rendered Cursor substrate"
-    root = _root()
-    problems: List[str] = []
-    for project_path, _canonical_path in _MATERIALIZED_CONFIGS:
-        hooks_file = root / project_path
-        symlink = first_symlink_component(
-            root,
-            hooks_file,
-            include_leaf=True,
-        )
-        if symlink is not None:
-            problems.append(
-                f"{project_path.as_posix()} contains symlink component "
-                f"{symlink.relative_to(root).as_posix()}; "
-                "Cursor refuses project hook config paths containing symlinks"
-            )
-        elif not hooks_file.is_file():
-            problems.append(f"{project_path.as_posix()} is not a regular file")
-    for rel, expected_target in _NATIVE_AGENT_LINKS:
-        link = root / rel
-        if not link.is_symlink():
-            problems.append(f"{rel} is not a symlink")
-            continue
-        try:
-            actual = link.readlink().as_posix()
-        except OSError as exc:
-            problems.append(f"{rel} unreadable: {exc}")
-            continue
-        if actual != expected_target:
-            problems.append(f"{rel} -> {actual} (expected {expected_target})")
-    if problems:
-        rec.record(name, desc, "FAIL", "; ".join(problems))
-        return
-    rec.record(
-        name,
-        desc,
-        "PASS",
-        "materialized Cursor/Claude hook configs and .cursor/agents surface "
-        "the rendered tree",
-    )
-
-
-def cursor_hook_config_diagnostics(root: Path) -> List[str]:
-    """Return static Cursor config problems that can produce zero loaded hooks."""
-    problems: List[str] = []
-    for project_path, canonical_path in _MATERIALIZED_CONFIGS:
-        native = root / project_path
-        canonical = root / canonical_path
-        symlink = first_symlink_component(
-            root,
-            native,
-            include_leaf=True,
-        )
-        if symlink is not None:
-            problems.append(
-                f"{project_path.as_posix()} contains symlink component "
-                f"{symlink.relative_to(root).as_posix()}; "
-                "Cursor may reject this project config"
-            )
-            continue
-        if not native.is_file():
-            problems.append(
-                f"{project_path.as_posix()} is missing or not a regular file"
-            )
-            continue
-        if not canonical.is_file():
-            problems.append(
-                f"canonical {canonical_path.as_posix()} is missing or not a regular file"
-            )
-            continue
-        try:
-            if native.read_bytes() != canonical.read_bytes():
-                problems.append(
-                    f"{project_path.as_posix()} differs from canonical {canonical_path.as_posix()}"
-                )
-        except OSError as exc:
-            problems.append(
-                f"Cursor hook config drift check could not read files: {exc}"
-            )
-    return problems
-
-
-def hc_cursor_hook_config_drift(
-    conn,
-    args: DoctorArgs,
-    rec: RecordCollector,
-) -> None:
-    name = "cursor-hook-config-drift"
-    desc = "Cursor-scanned hook configs match their canonical runtime files"
-    problems = cursor_hook_config_diagnostics(_root())
-    if problems:
-        rec.record(name, desc, "FAIL", "; ".join(problems))
-        return
-    rec.record(
-        name, desc, "PASS", "Cursor-scanned configs are byte-identical to canonical"
-    )
-
-
 from yoke_project_checks._declare import (  # noqa: E402
     self_project_checks,
 )
@@ -234,15 +113,5 @@ PROJECT_HEALTH_CHECKS = self_project_checks(
         "cursor-hook-events",
         "Cursor hooks.json carries required events + schema version",
         hc_cursor_hook_events,
-    ),
-    (
-        "cursor-hook-surfacing",
-        "Repo-root Cursor surfaces reach rendered Cursor substrate",
-        hc_cursor_hook_surfacing,
-    ),
-    (
-        "cursor-hook-config-drift",
-        "Cursor-scanned hook configs match canonical runtime files",
-        hc_cursor_hook_config_drift,
     ),
 )

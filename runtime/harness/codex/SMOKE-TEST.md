@@ -103,7 +103,7 @@ In a Codex session inside a worktree, attempt an `apply_patch` mutation that vio
 
 ### Step 14: Codex Desktop custom-agent schema load smoke (core proof point)
 
-Proves the generated `.codex/agents/yoke-*.toml` adapters satisfy Yoke's pinned schema contract, the installed Codex app-server protocol still advertises the custom-agent/subagent surfaces Yoke depends on, and the Desktop runtime can spawn a real Yoke custom agent after it reloads `.codex/agents`.
+Proves the generated `runtime/harness/codex/agents/yoke-*.toml` adapters satisfy Yoke's pinned schema contract, the installed Codex app-server protocol still advertises the custom-agent/subagent surfaces Yoke depends on, and the Desktop runtime can spawn a real Yoke custom agent after it reloads the per-machine `$CODEX_HOME/agents` copies.
 
 First, run the deterministic adapter-schema check:
 
@@ -119,9 +119,9 @@ codex app-server generate-json-schema --experimental --out "$_schema_dir"
 rg -n 'config/read|externalAgentConfig/detect|SubagentStart|SubagentStop|agent_role|agent_nickname' "$_schema_dir"
 ```
 
-Finally, run the actual Desktop registration proof. Fully quit and relaunch Codex Desktop before attempting a custom-agent spawn. On codex-cli 0.133.0 the in-app `multi_agent` spawn surface rejected `agent_type="yoke-architect"` as an unknown agent type until the app was restarted; after a clean relaunch `multi_agent_v1` advertised and spawned all eight Yoke custom agents from `.codex/agents`. Newly rendered `.codex/agents/yoke-*.toml` adapters are picked up by the spawn surface only after the relaunch.
+Finally, run the actual Desktop registration proof. Fully quit and relaunch Codex Desktop before attempting a custom-agent spawn. On codex-cli 0.133.0 the in-app `multi_agent` spawn surface rejected `agent_type="yoke-architect"` as an unknown agent type until the app was restarted; after a clean relaunch `multi_agent_v1` advertised and spawned all eight Yoke custom agents from `$CODEX_HOME/agents`. Newly installed `yoke-*.toml` agents are picked up by the spawn surface only after the relaunch.
 
-Do **not** use `externalAgentConfig/detect` as registration evidence. On codex-cli 0.133.0 it reports external migration candidates, not the already-loaded custom-agent registry; it returned no subagents for the Yoke checkout even with valid `.codex/agents` symlinks. A successful `multi_agent_v1` spawn after restart is the registration proof.
+Do **not** use `externalAgentConfig/detect` as registration evidence. On codex-cli 0.133.0 it reports external migration candidates, not the already-loaded custom-agent registry; it returned no subagents for the Yoke checkout even with valid installed agents. A successful `multi_agent_v1` spawn after restart is the registration proof.
 
 `config/read` is not part of this required smoke. It is an app-server JSON-RPC method, not a `codex app-server config/read <path>` subcommand, and the exact daemon/proxy transport plus request params need a separate automation recipe before this runbook can rely on it.
 
@@ -140,16 +140,16 @@ Do **not** use `externalAgentConfig/detect` as registration evidence. On codex-c
 
 ## Mode 2: Hook-Enhanced
 
-Hook-enhanced mode adds `.codex/hooks.json` hooks on top of the wrapper-only baseline. Requires Codex >= 0.128.0-alpha.1 with hook support.
+Hook-enhanced mode adds Yoke's hooks on top of the wrapper-only baseline. Requires Codex >= 0.128.0-alpha.1 with hook support.
 
 ### Enablement
 
 1. Verify Codex version: `codex --version` (must be >= 0.128.0-alpha.1)
-2. Verify `.codex/hooks.json` exists at repo root (symlink to `runtime/harness/codex/hooks.json`)
+2. Verify Yoke's machine hooks are in `$CODEX_HOME/hooks.json` (`yoke doctor run --only harness-setup` passes); a Yoke source checkout has no `.codex/hooks.json`
 3. Fully quit and relaunch Codex Desktop
 4. Open a brand-new Yoke thread in the Yoke repo after the app launches
 
-Note: current Codex builds do not need a separate feature flag here. The proven Desktop setup is the repo-local `.codex/hooks.json` pack (backed by the canonical `runtime/harness/codex/hooks.json`) plus a clean app relaunch.
+Note: current Codex builds do not need a separate feature flag here. The proven Desktop setup is Yoke's installed hooks (rendered from the canonical `runtime/harness/codex/hooks.json`) plus a clean app relaunch.
 
 ### Step 1: Session start hook
 
@@ -223,7 +223,7 @@ The following test scripts validate the matrix programmatically:
 | `runtime/harness/test_hook_runner_runner.py` | Hook runner chain execution: per-event sub-handler ordering and fanout |
 | `runtime/harness/test_hook_runner_telemetry.py` | Hook runner telemetry: tool-call denial events, latency, payload shaping |
 | `runtime/api/test_headless_stop_continuation.py` | Relay launch correlation, headless Stop deferral, and denying-check audit identity |
-| `runtime/api/domain/test_agents_render_substrate.py` | Codex custom-agent renderer: `.codex/agents/yoke-*.toml` parity with canonical bodies + subdir fragments |
+| `runtime/api/domain/test_agents_render_substrate.py` | Codex custom-agent renderer: `runtime/harness/codex/agents/yoke-*.toml` parity with canonical bodies + subdir fragments |
 | `runtime/api/domain/test_agents_render_codex_schema.py` | Codex custom-agent schema: every `yoke-*.toml` parses with `tomllib`, carries required `name`/`description`/`developer_instructions`, omits retired `prompt`/`tools`/`max_turns`, declares role `sandbox_mode` posture |
 
 Run them:

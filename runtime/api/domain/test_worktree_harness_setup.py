@@ -58,7 +58,6 @@ def test_exact_lane_trust_failure_preserves_lane_for_retry(
         lambda _item, lanes, _db: persisted.extend(lanes),
     )
     monkeypatch.setattr(provisioning, "install_lane_dependencies", lambda *_: None)
-    monkeypatch.setattr(provisioning, "refresh_source_installed_views", lambda *_: None)
     monkeypatch.setattr(
         provisioning, "provision_worktree_harness_enablement", lambda *_: None
     )

@@ -7,7 +7,7 @@ SOURCE_TYPES = {
     'setup': ('screen', 'Setup flow', 'Interactive screens and agent replies'),
     'global-hooks': ('hook', 'Hook messages', 'Injected outside a project'),
     'project-hooks': ('hook', 'Hook messages', 'Injected during project work'),
-    'rules': ('file', 'Rules file', 'AGENTS.md · read by the harness'),
+    'rules': ('file', 'Rules file', 'Agent rules doc · named by the session hook'),
     'skills': ('file', 'Skill library', 'Procedure files loaded on demand'),
     'roles': ('file', 'Role library', 'Instructions assigned to a worker'),
     'help': ('command-group', 'CLI reference', 'Help entry, groups and commands'),

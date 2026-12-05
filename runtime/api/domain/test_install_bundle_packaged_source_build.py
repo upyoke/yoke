@@ -57,7 +57,7 @@ def _receipt(monkeypatch, root) -> dict:
         lambda conn, project_id: {},
     )
     monkeypatch.setattr(bundle_sources, "server_tree_root", lambda: root)
-    for name in ("_skill_files", "_agent_files", "_rules_files"):
+    for name in ("_skill_files", "_agent_files"):
         monkeypatch.setattr(bundle_sources, name, lambda root: [])
     monkeypatch.setattr(bundle_sources, "_hooks_block", lambda: {})
     monkeypatch.setattr(bundle_sources, "yoke_version", lambda: "0.2.0")

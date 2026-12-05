@@ -49,13 +49,6 @@ def _seed_minimal_repo(root: Path) -> None:
     (root / "docs").mkdir(parents=True)
     canonical_agents_dir = root / "runtime" / "harness" / "claude" / "agents"
     canonical_agents_dir.mkdir(parents=True)
-    runtime_agents_dir = root / ".claude" / "agents"
-    runtime_agents_dir.parent.mkdir(parents=True, exist_ok=True)
-    # Path targets render native separators: Windows cannot resolve a relative
-    # link target written with forward slashes.
-    runtime_agents_dir.symlink_to(
-        Path("..", "runtime", "harness", "claude", "agents"), target_is_directory=True
-    )
     for name in (
         "yoke-product-manager",
         "yoke-product-designer",
@@ -96,9 +89,9 @@ def _seed_minimal_repo(root: Path) -> None:
             ]
         )
     )
-    (root / ".claude" / "settings.json").symlink_to(
-        Path("..", "runtime", "harness", "claude", "settings.json")
-    )
+    local_settings = root / ".claude" / "settings.local.json"
+    local_settings.parent.mkdir(parents=True, exist_ok=True)
+    local_settings.write_text(canonical_settings.read_text())
 
     (root / ".gitignore").write_text(".worktrees/\n")
     (root / "AGENTS.md").write_text("rules\n")

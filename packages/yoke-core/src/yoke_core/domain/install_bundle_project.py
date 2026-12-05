@@ -158,7 +158,6 @@ def build_project_bundle(project_id: int, conn: Any) -> Dict[str, Any]:
     files: List[Dict[str, str]] = []
     files.extend(bundle_sources._skill_files(root))
     files.extend(bundle_sources._agent_files(root))
-    files.extend(bundle_sources._rules_files(root))
     files.extend(managed.docs_bundle_files(root))
     from yoke_core.domain.install_bundle_sources import harness_manifest_files
 

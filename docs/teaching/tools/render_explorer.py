@@ -163,7 +163,7 @@ def map_nodes(model):
     nodes = list({node['id']: node for node in nodes}.values())
     nodes.sort(key=lambda n: (n['id'] != 'doc:docs/public/index.md', n.get('order', 0)))
     by_id = {node['id']: node for node in nodes}
-    by_id['source:rules']['document'] = '../../../AGENTS.md'
+    by_id['source:rules']['document'] = '../../../docs/public/agents/rules.md'
     by_id['source:homepage']['url'] = 'https://upyoke.com'
     by_id['branch:web-docs']['url'] = 'https://upyoke.com/docs'
     for location in ('web-docs', 'installed-docs'):

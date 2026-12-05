@@ -1,13 +1,9 @@
-"""HC-harness-substrate-drift: every renderer output and native view is current.
+"""HC-harness-substrate-drift: every renderer output is current.
 
 Calls ``yoke_core.domain.agents_render.detect_substrate_drift``, which names
 every rendered harness file (Claude, Codex and Cursor agents, hooks, settings,
-manifests) that differs from what the renderer would produce from the
-canonical sources, and every native harness view (``.claude/agents``,
-``.claude/rules``, ``.claude/skills/yoke``, ``.codex/hooks.json``,
-``.codex/agents``, ``.cursor/agents``) that is missing or stale. A missing
-``.codex/hooks.json`` means Codex loads no project hooks, so no tool call
-records completion.
+manifests) under ``runtime/harness`` that differs from what the renderer would
+produce from the canonical sources.
 
 PASS — no drift.
 FAIL — the detail names each drifted path and the repair command.
@@ -49,11 +45,11 @@ def hc_harness_substrate_drift(
     if not drifted:
         rec.record(
             _HC_NAME, _HC_DESC, "PASS",
-            "all rendered harness outputs and native views match canonical source",
+            "all rendered harness outputs match canonical source",
         )
         return
 
-    detail_lines = ["rendered output or native view drifts from canonical source:"]
+    detail_lines = ["rendered output drifts from canonical source:"]
     detail_lines.extend(f"- {entry}" for entry in drifted)
     detail_lines.append("Run `yoke agents render` to repair.")
     rec.record(_HC_NAME, _HC_DESC, "FAIL", "\n".join(detail_lines))

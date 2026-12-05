@@ -63,13 +63,15 @@ serve a matching release, then retry refresh. Source previews, local/self-hosted
 servers and hosted servers render the same canonical tree and discovery
 contract; wheels carry the same authored inputs.
 
-Each checkout gets a local, gitignored `.claude/skills/yoke` entry onto
+Each installed project checkout gets a local, gitignored `.claude/skills/yoke` entry onto
 `.agents/skills/yoke`: a symlink, or a copy where Windows refuses symlinks. It
 is never a junction, because native Windows SSH sessions do not follow one
 the user created; refresh replaces an older junction and rewrites the copy. A fresh clone needs
 `yoke project refresh` before Claude finds the skill. An unexpected entry there
 refuses as `skill_discovery_entry_conflict`; preserve its contents elsewhere
 and rerun refresh. Codex and Cursor discover the canonical tree directly.
+A Yoke source checkout has no such entry: Claude finds the per-machine
+`~/.claude/skills/yoke` copy ([machine skills and agents](machine-skills-and-agents.md)).
 
 Install and refresh report `install_drift.missing`, `changed`, and `interrupted`.
 Missing recorded files are restored. Changed files require the recorded digest,
@@ -108,6 +110,8 @@ harness only the primitives it supports.
 The existing install bundle publishes renderer-owned release bytes and
 refresh manages their digests, restores missing files and resumes interrupted
 application. Do not edit managed manifests to change capabilities.
+A Yoke source checkout has no `.yoke/harness` copy; read
+`runtime/harness/<harness-dir>/manifest.json` there.
 If a manifest is missing, run `yoke project refresh` from this project.
 If its serving bundle predates schema 3, follow the operator recovery above.
 Local edits use the refresh refusal's recovery.
