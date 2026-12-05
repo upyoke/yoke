@@ -8,7 +8,6 @@ from yoke_cli.config import onboard_relay_supervisor
 from yoke_contracts import harness_machine_hooks, harness_unattended_posture
 from yoke_contracts import hosting_posture
 from yoke_cli.config import onboard_github_copy
-from yoke_cli.config import onboard_global_skill
 from yoke_cli.config import onboard_skill_agents
 from yoke_cli.config import onboard_hook_resident
 from yoke_cli.config import onboard_machine_registry
@@ -103,11 +102,6 @@ def friendly_line(action: str, target: str, project_name: str = "") -> str:
         return "Reuse this machine's existing Yoke API token"
     if action == onboard_machine_registry.REGISTER_ACTION:
         return "Register this machine in the machine registry"
-    if action == onboard_global_skill.INSTALL_ACTION:
-        return (
-            f"Install the yoke-global skill at {target} for sessions outside a "
-            "project (Claude Code gets its own copy in ~/.claude/skills)"
-        )
     if action == onboard_skill_agents.INSTALL_ACTION:
         return (
             f"Install the yoke skill at {target} and Yoke's named agents in each "

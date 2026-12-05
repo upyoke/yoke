@@ -217,7 +217,7 @@ def test_cwd_outside_a_managed_project_gets_global_orientation(tmp_path: Path) -
     # No .yoke dir: global orientation leads the session to a project folder.
     out = orient("UserPromptSubmit", _payload(tmp_path))
     assert out is not None and "outside every Yoke project" in out
-    assert "`yoke-global`" in out
+    assert "`/yoke outside`" in out
 
 
 @pytest.mark.parametrize(

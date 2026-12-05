@@ -52,7 +52,7 @@ def test_global_has_machine_context_without_project_homes(monkeypatch):
     body = global_orientation.render_global_orientation(
         "session",
         Path("/outside"),
-        setup_lines=["Setup: 3 configured", "Next: use yoke-global"],
+        setup_lines=["Setup: 3 configured", "Next: use /yoke outside"],
     )
     assert "Setup: 3 configured" in body
     assert ".yoke/docs" not in body

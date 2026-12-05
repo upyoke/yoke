@@ -130,7 +130,7 @@ def add_message_sections(add, messages):
             ('identity', 'Session and current folder',
              'Your Session: {session_id}. The message says this folder is outside every Yoke project.'),
             ('selection', 'Choose a project',
-             'Ask what the user wants to work on. Use yoke-global to pick or add a project; open a new session in its folder.'),
+             'Ask what the user wants to work on. Run /yoke outside to pick or add a project; open a new session in its folder.'),
             ('help', 'Status and command help',
              'yoke status · yoke --help · https://upyoke.com/docs'),
             ('writing', 'Writing to the user',

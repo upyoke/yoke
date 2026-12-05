@@ -1,16 +1,17 @@
 ---
-name: yoke-global
-description: "Yoke outside a project: machine status, pick or add the project to work on, and the folder where a new session does the work. Use when this session's folder is not inside a Yoke project."
+name: outside
+description: "Yoke outside a project: machine status, pick or add the project to work on, and the folder where a new session does the work."
+argument-hint: "(no arguments)"
 ---
 
-# Yoke outside a project
+# /yoke outside
 
-Yoke is installed on this machine, but this session's folder is not inside a
-Yoke project. Item work (ideas, plans, code, reviews) belongs in a session
-opened in the project's own folder, because the project's full `/yoke` skill
-and rules load there. This skill gets the user there.
+Use this when the session's folder is not inside a Yoke project. Item work
+(ideas, plans, code, reviews) belongs in a session opened in the project's own
+folder, because the project's rules and settings load there. This skill gets
+the user there.
 
-For a first introduction to Yoke’s core words and actions, point the user to
+For a first introduction to Yoke's core words and actions, point the user to
 <https://upyoke.com/docs/start/concepts>.
 
 ## 1. Check the machine
@@ -21,8 +22,8 @@ yoke status
 
 It names the connection, signed-in actor and any repair to make first.
 Outside a git checkout it reports no project issue. Do not register this
-folder as a project. Doctor checks run against
-one project: `yoke doctor run --quick --project P`.
+folder as a project. Doctor checks run against one project:
+`yoke doctor run --quick --project P`.
 
 ## 2. Pick the project
 
@@ -47,15 +48,14 @@ yoke setup --agent
 
 Setup clones, imports or creates the project folder and installs Yoke in it.
 You approve machine and GitHub codes yourself; only password entry goes to a
-person. The full loop is in
-<https://upyoke.com/docs/start/agent-setup>.
+person. The full loop is in <https://upyoke.com/docs/start/agent-setup>.
 
 ## 4. Hand over
 
 Tell the user the exact project folder, what they asked for, and to open a
 new Claude Code, Codex or Cursor session in that folder. A newly added
-project starts with the installed `yoke` skill: `/yoke onboard`; an existing one
-starts with the request itself. Yoke never opens that session for them.
+project starts with `/yoke onboard`; an existing one starts with the request
+itself. Yoke never opens that session for them.
 
 ## Writing to the user
 <!-- BEGIN GENERATED: user-writing -->

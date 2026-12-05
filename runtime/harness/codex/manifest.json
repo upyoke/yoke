@@ -198,16 +198,6 @@
     "verified_on_surface": "codex-cli",
     "evidence": "Observed 2026-10-16: a codex-cli Conduct session ran an epic's task Engineers concurrently across lanes."
   },
-  "global_skill": {
-    "source": "yoke_contracts.harness_global_skill.HARNESS_GLOBAL_SKILLS",
-    "name": "yoke-global",
-    "harness_home": "$CODEX_HOME or ~/.codex",
-    "user_skills_dir": "~/.agents/skills",
-    "placement": "shared",
-    "shared_skill_dir": "~/.agents/skills/yoke-global",
-    "verified_on_surface": "codex-cli",
-    "evidence": "Observed 2026-10-17: codex-cli 0.161.0 started outside every project listed yoke-global installed in $HOME/.agents/skills."
-  },
   "personal_agents": {
     "source": "yoke_contracts.harness_personal_agents.HARNESS_PERSONAL_AGENTS",
     "agents_dir": "$CODEX_HOME/agents or ~/.codex/agents",
@@ -215,6 +205,10 @@
     "suffix": ".toml",
     "format": "codex_toml",
     "skill": "yoke",
+    "user_skills_dir": "~/.agents/skills",
+    "skill_placement": "shared",
+    "shared_skill_dir": "~/.agents/skills/yoke",
+    "skill_evidence": "Observed 2026-10-17: codex-cli 0.161.0 started outside every project listed a user skill installed in $HOME/.agents/skills.",
     "dispatch": "supported",
     "verified_on_surface": "codex-cli",
     "evidence": "Observed 2026-11-24 (run 73284): codex-cli loaded named roles from $CODEX_HOME/agents/<name>.toml; child hooks carried agent_type (role), agent_id (child) and the parent session_id."

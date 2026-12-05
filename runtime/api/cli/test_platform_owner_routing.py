@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from yoke_contracts import global_skill_install, owner_private_path
+from yoke_contracts import owner_private_path
 from yoke_cli.config import browser_profile
 from yoke_harness import linux_command_custody, linux_platform_payload, linux_desktop_state
 from yoke_core.domain import gate_stall_report, process_group_reaping
@@ -49,24 +49,6 @@ print(posix_uid())
                             capture_output=True, text=True, cwd=tmp_path)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip().isdigit()
-
-
-def test_global_skill_copy_is_owned_and_refreshed(tmp_path, monkeypatch):
-    placement = tmp_path / "placement"
-    owned = set()
-    def record(path, result, parents=()):
-        owned.add(str(path))
-        return True
-    monkeypatch.setattr(global_skill_install, "_record", record)
-    result = global_skill_install.GlobalSkillResult()
-    assert global_skill_install._install_folder(placement, "first", owned, result)
-    assert global_skill_install._is_current(placement, "first")
-    assert not global_skill_install._is_current(placement, "second")
-    assert global_skill_install._install_folder(placement, "second", owned, result)
-    assert (placement / "SKILL.md").read_text(encoding="utf-8") == "second"
-    owned.clear()
-    assert not global_skill_install._install_folder(placement, "third", owned, result)
-    assert result.reason == global_skill_install.NOT_OWNED
 
 
 def test_live_profile_uses_authoritative_store_and_refuses_linked_root(tmp_path, monkeypatch):

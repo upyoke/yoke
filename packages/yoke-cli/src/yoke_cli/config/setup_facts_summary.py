@@ -163,7 +163,7 @@ def machine_summary() -> dict[str, Any]:
             "reason": "machine_prerequisite_missing" if missing else "outside_project",
             "command": "yoke setup --agent"
             if missing
-            else "Use yoke-global, then open a session in the project folder.",
+            else "Use /yoke outside, then open a session in the project folder.",
             "home": MACHINE_HOME,
         }
         rows = [{"row_id": key, **value} for key, value in observations.items()]

@@ -2,8 +2,8 @@
 
 Build-time mechanism that propagates :data:`yoke_contracts.user_writing_rules.RULES`
 into every markdown surface that teaches an agent how to write to its user:
-the project rules file and the user-level ``yoke-global`` skill, which serves
-sessions outside every project. Drift is structurally impossible: the
+the project rules file and the ``yoke`` skill's ``outside`` subcommand, which
+serves sessions outside every project. Drift is structurally impossible: the
 :data:`INVENTORY` tuple is the contract, and ``--check`` mode runs in the
 CI contract. The marker mechanics live in
 :mod:`yoke_core.tools.generated_block_render`.
@@ -53,7 +53,7 @@ REPAIR_COMMAND: str = "python3 -m yoke_core.tools.render_user_writing_inline"
 # One entry per surface where an agent learns how to write to its user.
 INVENTORY: tuple[str, ...] = (
     "runtime/harness/project-rules.md",
-    "packages/yoke-contracts/src/yoke_contracts/global_skill/SKILL.md",
+    ".agents/skills/yoke/outside/SKILL.md",
 )
 
 

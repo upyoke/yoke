@@ -7,7 +7,7 @@ needs no Yoke files for ``/yoke`` or a named agent to work.
 
 * The skill is copied byte for byte into ``~/.agents/skills/yoke`` when Codex
   or Cursor is installed, and into a real folder ``~/.claude/skills/yoke``
-  when Claude Code is: the same placements as ``yoke-global``.
+  when Claude Code is.
 * Each harness gets its named agents in ``agents/`` under its home. Each
   agent carries the rules pointer line, and its ``.yoke/docs/`` and
   ``.claude/agents/references/`` paths point into the shipped tree, so it
@@ -41,15 +41,10 @@ from yoke_contracts.agent_rules_pointer import (
     shipped_tree_root,
 )
 from yoke_contracts.filesystem_safety import atomic_replace_bytes
-from yoke_contracts.harness_global_skill import (
-    SHARED_SKILLS_DIR,
-    global_skill_for_harness,
-)
 from yoke_contracts.harness_machine_hooks import machine_hooks_for_harness
 from yoke_contracts.harness_personal_agents import (
     AGENT_PREFIX,
     HARNESS_PERSONAL_AGENTS,
-    YOKE_SKILL_NAME,
     YOKE_SKILL_SOURCE,
     HarnessPersonalAgents,
     personal_agents_for_harness,
@@ -114,11 +109,7 @@ def _home(environ: Optional[Mapping[str, str]]) -> Path:
 
 def skill_folder(harness_id: str, environ: Optional[Mapping[str, str]] = None) -> Path:
     """The folder *harness_id* reads the ``yoke`` skill from."""
-    home = _home(environ)
-    fact = global_skill_for_harness(harness_id)
-    if fact.placement == "shared":
-        return home / SHARED_SKILLS_DIR / YOKE_SKILL_NAME
-    return home / fact.user_skills_dir.removeprefix("~/") / YOKE_SKILL_NAME
+    return personal_agents_for_harness(harness_id).skill_folder(_home(environ))
 
 
 def agents_dir(harness_id: str, environ: Optional[Mapping[str, str]] = None) -> Path:

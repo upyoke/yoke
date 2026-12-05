@@ -197,16 +197,6 @@
     "verified_on_surface": "claude-cli",
     "evidence": "Several Agent tool calls sent in one message run concurrently, and each sub-agent's completion arrives as its own notification, so the parent can act on one result while others still run."
   },
-  "global_skill": {
-    "source": "yoke_contracts.harness_global_skill.HARNESS_GLOBAL_SKILLS",
-    "name": "yoke-global",
-    "harness_home": "~/.claude",
-    "user_skills_dir": "~/.claude/skills",
-    "placement": "copy",
-    "shared_skill_dir": "~/.agents/skills/yoke-global",
-    "verified_on_surface": "",
-    "evidence": "Copy placement not yet observed live. Observed 2026-11-27 (QA artifact 59365): claude-cli 2.1.332 over native Windows SSH did not list yoke-global through the earlier ~/.claude/skills junction, which Redirection Guard refused to traverse."
-  },
   "personal_agents": {
     "source": "yoke_contracts.harness_personal_agents.HARNESS_PERSONAL_AGENTS",
     "agents_dir": "~/.claude/agents",
@@ -214,6 +204,10 @@
     "suffix": ".md",
     "format": "markdown",
     "skill": "yoke",
+    "user_skills_dir": "~/.claude/skills",
+    "skill_placement": "copy",
+    "shared_skill_dir": "~/.agents/skills/yoke",
+    "skill_evidence": "Copy placement not yet observed live. Observed 2026-11-27: claude-cli 2.1.332 over native Windows SSH did not list a user skill reached through a ~/.claude/skills junction, which Redirection Guard refused to traverse.",
     "dispatch": "supported",
     "verified_on_surface": "claude-desktop",
     "evidence": "Observed 2026-11-24 (runs 73288, 73306): a personal named agent dispatched as a Claude Desktop child on macOS and kept its agent_type and agent_id on child hooks."

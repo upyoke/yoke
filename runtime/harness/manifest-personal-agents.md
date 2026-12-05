@@ -2,10 +2,15 @@
 
 The `personal_agents` object of [`manifest.json`](manifest-schema.md) is
 rendered from `yoke_contracts.harness_personal_agents.HARNESS_PERSONAL_AGENTS`.
-It says where the harness discovers Yoke's named agents once per machine and
-whether it dispatches them from there. The full `yoke` skill installs beside
-them in the [global skill](manifest-global-skill.md) placement, under the name
-`yoke`.
+It says where the harness discovers Yoke's named agents and the full `yoke`
+skill once per machine, and whether it dispatches the agents from there. The
+`yoke` skill is the only Yoke entry point, including for a session opened
+outside every Yoke project.
+
+The skill lives once, in `~/.agents/skills/yoke`, which Codex and Cursor read
+natively. Claude Code reads only `~/.claude/skills`, so it gets a real-folder
+copy there, never a link: native Windows SSH sessions do not follow a
+user-created junction.
 
 `yoke setup`, `yoke doctor run --only harness-setup --fix` and every
 session-start hook install both from the installed Yoke package
@@ -26,6 +31,10 @@ content is still Yoke's (`yoke_contracts.skill_agents_ownership`).
 | `suffix` | string | Agent file suffix. |
 | `format` | string | `markdown`: frontmatter then body; the pointer follows the frontmatter. `codex_toml`: the pointer opens `developer_instructions`. |
 | `skill` | string | Name of the full skill installed beside the agents: `yoke`. |
+| `user_skills_dir` | string | User-level folder the harness reads skills from. |
+| `skill_placement` | string | `shared`: the harness reads `shared_skill_dir` natively. `copy`: Yoke writes the same skill files into a real folder in `user_skills_dir`. |
+| `shared_skill_dir` | string | The shared skill folder Codex and Cursor read. |
+| `skill_evidence` | string | What was observed about the skill placement, and when. |
 | `dispatch` | string | `supported` where a live session dispatched a personal named agent; `deferred` where it did not. |
 | `verified_on_surface` | string | Session surface where that was observed. Empty until observed. |
 | `evidence` | string | What was observed, and when. |

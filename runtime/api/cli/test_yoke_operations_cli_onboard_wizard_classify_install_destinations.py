@@ -16,7 +16,6 @@ pytest.importorskip("textual")
 
 from yoke_cli.config.onboard_plan_labels import friendly_line
 from yoke_contracts import harness_machine_hooks, harness_unattended_posture
-from yoke_cli.config import onboard_global_skill  # noqa: E402
 from yoke_cli.config import onboard_hook_resident  # noqa: E402
 from yoke_cli.config import onboard_project  # noqa: E402
 from yoke_cli.config import onboard_report  # noqa: E402
@@ -143,7 +142,6 @@ def test_build_plan_reused_existing_project_lists_missing_art_write(
         "harness-unattended-posture",
         harness_machine_hooks.MACHINE_HOOKS_PLAN_ACTION,
         "register-machine",
-        "install-yoke-global-skill",
         "install-yoke-skill-and-agents",
         onboard_hook_resident.RESTART_ACTION,
         "project-refresh-scaffold",
@@ -152,16 +150,13 @@ def test_build_plan_reused_existing_project_lists_missing_art_write(
         "project-install-harness-hooks",
         "project-write-board-art",
     ]
-    # The posture, machine-wide hooks, both skill installs and evaluator steps are
+    # The posture, machine-wide hooks, the skill install and evaluator steps are
     # machine-level writes, so they group together rather than with the
     # project's own writes.
     assert grouped["machine"] == [
         friendly_line(harness_unattended_posture.POSTURE_PLAN_ACTION, "detected"),
         friendly_line(
             harness_machine_hooks.MACHINE_HOOKS_PLAN_ACTION, "~/.cursor/hooks.json"
-        ),
-        friendly_line(
-            onboard_global_skill.INSTALL_ACTION, onboard_global_skill.INSTALL_TARGET
         ),
         friendly_line(
             onboard_skill_agents.INSTALL_ACTION, onboard_skill_agents.INSTALL_TARGET

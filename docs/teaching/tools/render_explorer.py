@@ -77,6 +77,7 @@ def map_nodes(model):
             key = group_id(parent, title)
             add(key, title, parent, 'Open a procedure or role to read its instructions.')
             mapping.update({member: key for member in members.split()})
+    skill_parents['outside'] = 'source:skills'  # the entry outside every project
     for path in sorted((repo / '.agents/skills/yoke').rglob('SKILL.md')):
         name = path.parent.relative_to(repo / '.agents/skills/yoke').as_posix()
         if name == '.':
@@ -94,10 +95,6 @@ def map_nodes(model):
         name = owner.relative_to(skill_root).as_posix()
         key = 'skill:yoke' if name == '.' else 'skill:' + name
         document(add, 'skill-file:' + path.relative_to(skill_root).as_posix(), path, key, 'Skill reference')
-    global_docs = 'packages/yoke-contracts/src/yoke_contracts/global_skill/SKILL.md'
-    node = add('skill:yoke-global', 'yoke-global (outside projects)', 'source:skills',
-               'Check machine status, choose or add a project, then open a session in its folder.')
-    node['document'] = '../../../' + global_docs
     for path in sorted((repo / 'runtime/agents').glob('*.md')):
         title = path.stem.replace('-', ' ').title()
         node = add('role:' + path.stem, title, role_parents.get(path.stem, 'source:roles'),

@@ -23,6 +23,7 @@ Answer only the asked scope; read that command's `--help` or skill first. Genera
 | `/yoke implement {PREFIX-N} [--no-worktree] [--force] [--qa-bypass]` | stage | autonomous execution | implement and review an item |
 | `/yoke models lookup MODEL_ID \| get \| validate \| diff \| publish \| revisions \| restore \| follow-shipped \| level-proposal` | utility | follow skill decision gates | follow Yoke's model catalog or publish an override; propose level changes |
 | `/yoke onboard [--project P] [--run-id RUN]` | orchestrator | follow skill decision gates | plan dashes and hand off to steer |
+| `/yoke outside (no arguments)` | utility | follow skill decision gates | pick or add a project from a session outside every project |
 | `/yoke polish {PREFIX-N}` | stage | autonomous execution | review and finish implementation |
 | `/yoke refine {PREFIX-N}` | stage | follow skill decision gates | critique and improve item artifacts |
 | `/yoke resync [--fix]` | utility | follow skill decision gates | detect and repair GitHub drift |

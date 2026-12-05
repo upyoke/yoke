@@ -152,7 +152,6 @@ def test_onboard_yes_reuses_existing_machine_and_project_state(
         "hosting-posture",
         "harness-unattended-posture",
         "register-machine",
-        "install-yoke-global-skill",
         "install-yoke-skill-and-agents",
         "restart-hook-evaluator",
         "project-refresh-scaffold",

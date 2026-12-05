@@ -15,10 +15,10 @@ def test_family_is_checked_with_every_other_family() -> None:
     assert "yoke_core.tools.render_user_writing_inline" in FAMILY_MODULES
 
 
-def test_inventory_names_the_project_and_global_surfaces() -> None:
+def test_inventory_names_the_project_and_outside_surfaces() -> None:
     assert family.INVENTORY == (
         "runtime/harness/project-rules.md",
-        "packages/yoke-contracts/src/yoke_contracts/global_skill/SKILL.md",
+        ".agents/skills/yoke/outside/SKILL.md",
     )
 
 

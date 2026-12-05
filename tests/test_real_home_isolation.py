@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from yoke_contracts.testing import real_home_isolation as isolation
-from yoke_contracts import global_skill_install
+from yoke_contracts import machine_skill_agents_install
 from yoke_contracts import harness_unattended_posture as posture
 from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
 
@@ -40,7 +40,7 @@ def test_every_home_resolver_lands_in_the_isolated_home(tmp_path: Path):
     resolved = [
         Path.home(),
         Path(os.path.expanduser("~")),
-        global_skill_install.user_home(),
+        machine_skill_agents_install.skill_folder("codex"),
         posture.codex_config_path(),
         posture.cursor_config_path(),
         posture.claude_settings_path(),

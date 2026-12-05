@@ -14,7 +14,6 @@ from typing import Any, Sequence
 from rich.markup import escape
 from textual.widgets import Static
 
-from yoke_cli.config import onboard_global_skill
 from yoke_cli.config import onboard_hook_resident
 from yoke_cli.config import onboard_machine_registry
 from yoke_cli.config.onboard_terminal import RICH_GLYPHS, glyphs
@@ -223,7 +222,6 @@ def apply_success_body_from_report(
         registry_lines=onboard_machine_registry.summary_lines(
             report.get("machine_registry")
         )
-        + onboard_global_skill.summary_lines(report.get("global_skill"))
         + onboard_skill_agents.summary_lines(report.get("skill_agents"))
         + onboard_hook_resident.summary_lines(report.get("hook_evaluator")),
         board_art_written=board_art_written,

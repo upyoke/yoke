@@ -40,7 +40,6 @@ def bare_machine(monkeypatch, tmp_path):
     set_home(monkeypatch, str(home))
     monkeypatch.setenv("CODEX_HOME", str(home / ".codex"))
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
-    from yoke_contracts import global_skill_install
     from yoke_contracts.harness_machine_hooks import HarnessMachineHooks
     from yoke_harness import harness_setup_reconcile as setup
 
@@ -50,7 +49,6 @@ def bare_machine(monkeypatch, tmp_path):
         "home_path",
         lambda self, environ=None: home / dirs[self.harness_id],
     )
-    monkeypatch.setattr(global_skill_install, "user_home", lambda environ=None: home)
     monkeypatch.setattr(setup, "all_registered_checkouts", lambda **kw: [])
     from yoke_core.engines import doctor_hc_harness_setup
 
@@ -71,7 +69,7 @@ def test_harness_setup_fix_repairs_machine_setup_outside_a_project(
     envelope = json.loads(capsys.readouterr().out)
     [row] = envelope["result"]["results"]
     assert row["severity"] == "PASS"
-    assert (bare_machine / ".claude/skills/yoke-global/SKILL.md").is_file()
+    assert (bare_machine / ".claude/skills/yoke/SKILL.md").is_file()
     settings = json.loads(
         (bare_machine / ".claude/settings.json").read_text(encoding="utf-8")
     )
