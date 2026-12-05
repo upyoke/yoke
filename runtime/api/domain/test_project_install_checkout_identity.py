@@ -2,7 +2,6 @@
 
 import json
 import subprocess
-from pathlib import Path
 
 from runtime.api.fixtures.machine_config_test import select_machine_config_file
 
@@ -11,7 +10,6 @@ import pytest
 from yoke_cli.config import writer
 from yoke_cli.project_install import runner
 from yoke_contracts.machine_config.checkout import main_checkout
-from yoke_contracts.machine_config.schema_projects import project_entry_for_checkout
 
 
 def _git(root, *args):

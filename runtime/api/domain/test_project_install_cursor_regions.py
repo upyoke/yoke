@@ -11,7 +11,6 @@ import json
 
 import pytest
 
-from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_contracts.cursor_permissions import (
     CURSOR_CLI_ALLOW,
     CURSOR_CLI_REL,
