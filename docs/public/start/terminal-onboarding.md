@@ -82,8 +82,8 @@ not install an application scaffold. The installed `yoke` skill
 `/yoke onboard`
 surveys existing work, plans dashes and configures only their needs, including
 any chosen application Pack, then hands off to `/yoke steer`. The webapp scaffold contributes an application-docs
-reference to canonical `AGENTS.md` and a marked `.gitignore` block; project
-guidance, the Yoke managed block and custom ignore rules remain intact.
+reference to the project's `AGENTS.md` and a marked `.gitignore` block; project
+guidance and custom ignore rules remain intact.
 Preview with `yoke packs get webapp-scaffold /path/to/project --project P`,
 then apply that reviewed plan with `--apply`. An installed Pack uses
 `yoke packs update` for repeats and newer versions. See the installed

@@ -126,6 +126,10 @@ files and strategy documents are preserved by the existing project uninstall.
 yoke project uninstall /path/to/checkout
 ```
 
+It removes the `.yoke/` contract files and strategy views install seeded and
+you left unedited, the Claude and Cursor settings regions it added, and its
+Git exclude lines. Hooks, the `yoke` skill and named agents are machine-wide;
+`yoke uninstall` removes those.
 For an installed layer, it removes only proven installer-owned, exclusive
 checkout registration and the exact folder trust Yoke recorded writing. Trust
 Yoke did not write, such as trust you granted in a harness or on a parent
@@ -139,7 +143,7 @@ the main checkout: every worktree shares its install record in the common Git
 directory, and that record survives `git clean -fdX`. A Yoke
 lane worktree of an open item refuses with `project_uninstall_open_lanes` before
 anything changes. `--remove-lanes` removes clean lanes first. `--check`
-validates the checkout, recorded paths, hook settings, Git excludes and lane
+validates the checkout, recorded paths, Git excludes and lane
 state without making changes.
 A checkout registered on one connection only is retired from that connection
 whichever connection is active, so projects from different universes that share

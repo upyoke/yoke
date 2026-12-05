@@ -4,10 +4,9 @@
 [Getting started](../index.md) > [Command and technical reference](../guide/reference/index.md) > [Agents](index.md) > Claude Code
 <!-- /yoke:breadcrumbs -->
 
-Yoke supports Claude Code CLI, desktop Code, and the editor surface. Shared
-project instructions come from `AGENTS.md`; Yoke skills live in
-`.agents/skills/yoke/` and Claude discovers them through
-`.claude/skills/yoke`. See [Native discovery](harness-discovery.md) for the
+Yoke supports Claude Code CLI, desktop Code, and the editor surface. Setup
+installs the `yoke` skill once per machine as a real folder in
+`~/.claude/skills/yoke`. See [Native discovery](harness-discovery.md) for the
 supported engine floor and configuration checks.
 
 ## Start work
@@ -35,16 +34,16 @@ It sets the status line and auto-memory only when neither that file nor your
 team's `.claude/settings.json` sets them. A native Windows lane gets its own
 copy of that file, because Claude there does not read the checkout's.
 
-Keep the built-in AGENTS plugin enabled. A conflicting `CLAUDE.md` can
-suppress shared instructions under Claude's default configuration; the
+Yoke writes nothing to the project's `AGENTS.md` or `CLAUDE.md`; the
 [discovery guide](harness-discovery.md#claude-configuration) explains how to
-load both without duplicating Yoke rules.
+check that the rules pointer loads.
 
 ## Messages and launches
 
 Hooks deliver orientation and messages through the shared Yoke engine.
 Supported launch, resume, and wake behavior varies by surface: the installed
-`.yoke/harness/claude/manifest.json` owns those capabilities. CLI worker
+Claude manifest ([installed capabilities](harness-discovery.md#read-installed-capabilities))
+owns those capabilities. CLI worker
 launches use the CLI surface; desktop chats require operator-driven re-entry.
 See [Sessions](../sessions/index.md).
 

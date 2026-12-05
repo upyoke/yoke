@@ -104,7 +104,8 @@ they are not caller self-reports. Native instructions and skills load through
 defines startup trust, identity and progressive command/packet discovery.
 
 Canonical bodies in `runtime/agents/` render through harness adapters; edit the
-canonical source, render, then sync the install bundle. Models, effort, tools,
+canonical source and render; the yoke-core wheel ships the rendered adapters,
+which install once per machine. Models, effort, tools,
 turn bounds and dispatch contracts come from the current role source, manifest
 and execution-level selection, not an overview's fixed table. See
 [harness substrate](harness-substrate.md), [adapter contract](harness-adapter-template.md)

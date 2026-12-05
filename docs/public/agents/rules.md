@@ -74,8 +74,9 @@ yoke sessions touch --mode parked --reason "awaiting OWNER-ITEM merge"
   slug. Keep internal concerns out of anything external projects consume.
 - Put harness behavior behind the harness-neutral owner. Before you state what a
   harness can do, read its installed manifest,
-  `.yoke/harness/<harness-dir>/manifest.json` (`claude-code` uses `claude`;
-  see [harness discovery](harness-discovery.md)).
+  `runtime/harness/<harness-dir>/manifest.json` beside this rules file's
+  `docs/` folder (`claude-code` uses `claude`; see
+  [harness discovery](harness-discovery.md#read-installed-capabilities)).
 - Retire an old path, its callers and its names in the same change. History
   stays in commits; a lasting reason belongs in `docs/archive/decisions/`.
 - Keep required facts with their durable owner. Code must not depend on events

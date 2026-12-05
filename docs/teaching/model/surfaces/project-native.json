@@ -5,11 +5,11 @@
  "scope": "Project addition",
  "audience": "Agent",
  "encounter": "Native session load",
- "location": "AGENTS.md managed block + project-owned rules; harness-specific native adapters",
- "basis": "Inspected managed rules and harness-specific native adapters",
+ "location": "Agent rules shipped with the installed engine (orientation pointer, Claude's ~/.claude/rules/yoke.md) + project-owned rules; harness-specific native adapters",
+ "basis": "Inspected the shipped agent rules, the rules pointer and harness-specific native adapters",
  "note": "Project-owned additions carry local policy. Yoke’s own production rules and Platform runbooks stay in their owning projects.",
- "current": "The managed AGENTS.md block is a short map of Yoke, seven plain rules no command enforces, Writing to users, the architecture pointer and the read recipe (about 2.8 KB). Agent judgment lives in one file, .yoke/docs/agents/rules.md, with Claude-only steps in .yoke/docs/agents/claude.md. Each command's --help ends with its recipe, and each refusal names its reason and fix. Native adapter/source files and automated install tests do not prove the complete actual payload received by an unrelated-project main or worker.",
- "desired": "Keep existing project rules; a short map plus only the obligations no command can enforce, with one pointer to .yoke/docs/agents/rules.md. Add no second project startup block.",
+ "current": "Project install writes nothing into AGENTS.md or other instruction files. Agent judgment lives in one shipped file, docs/public/agents/rules.md in the installed engine, which every session's orientation names; Claude also loads it through ~/.claude/rules/yoke.md. Each command's --help ends with its recipe, and each refusal names its reason and fix. Native adapter/source files and automated install tests do not prove the complete actual payload received by an unrelated-project main or worker.",
+ "desired": "Keep existing project rules untouched; deliver only the shipped rules pointer. Add no second project startup block.",
  "plan_notes": ["JOURNEYS static-guidance principle", "Project-context routing proposal"],
- "sources": ["AGENTS.md", "docs/public/agents/harness-discovery.md", "docs/public/agents/rules.md", "docs/public/agents/claude.md", "packages/yoke-core/src/yoke_core/domain/install_bundle_managed.py"]
+ "sources": ["docs/public/agents/harness-discovery.md", "docs/public/agents/rules.md", "docs/public/agents/claude.md", "packages/yoke-contracts/src/yoke_contracts/agent_rules_pointer.py"]
 }

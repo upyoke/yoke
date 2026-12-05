@@ -168,11 +168,10 @@ yoke doctor run --install --project P
 
 This checks machine registration, relay, hook version, unattended permissions,
 configured GitHub auth, native CLI sign-in, dashboard build, observed session
-hook registration, foreign install residue and instruction discovery. Outside a
-project it runs the machine checks and reports GitHub auth, residue and
-discovery as N/A. Each failure gives one next step. Intentional GitHub disablement is
-N/A; absent or unknown evidence is not a pass. Discovery checks prove installed
-configuration. In an active agent session, the session check requires both
+hook registration and foreign install residue. Outside a
+project it runs the machine checks and reports GitHub auth and residue as N/A.
+Each failure gives one next step. Intentional GitHub disablement is
+N/A; absent or unknown evidence is not a pass. In an active agent session, the session check requires both
 registration and confirmed hook delivery; in an ordinary terminal, the install
 roster reports that check N/A with `session_required`. The other install checks
 still run normally. Full-corpus audits remain in the full Doctor selection.

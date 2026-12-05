@@ -98,8 +98,10 @@ completed work or restart an upload whose staging has gone.
 yoke project install ~/path/to/checkout
 ```
 
-Writes skills, agents, hooks, contract seeds, and `.yoke/docs` from the
-engine. The folder must already be a Git checkout root; initialize it with
+Registers the checkout, seeds the `.yoke/` contract files and the Claude and
+Cursor settings Yoke needs, and renders strategy docs. The `yoke` skill,
+agents and hooks install once per machine during setup; docs ship inside the
+installed engine. The folder must already be a Git checkout root; initialize it with
 `git init` before installing, or use project create for a new folder.
 Refresh after upgrades the same way. Install, refresh and uninstall never
 stage, commit, fetch, move a branch, rewrite a remote or push, and they never
