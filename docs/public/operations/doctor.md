@@ -50,8 +50,8 @@ checks, which read this machine's harness homes, hooks, relay and
 connections. It reports each project-scope check it skipped as N/A with
 `project_required` and the recovery: rerun from a project folder or add
 `--project P`. A selection with no machine-scope check refuses
-`project_required`. Repair missing machine setup, such as the `yoke` and
-`yoke-global` skills, the named agents or machine-wide harness hooks, from any
+`project_required`. Repair missing machine setup, such as the `yoke` skill,
+the named agents or machine-wide harness hooks, from any
 folder:
 
 ```bash

@@ -18,7 +18,6 @@
    "id": "component-documents",
    "title": "Component documentation",
    "include": ["packages/*", "events/*", "packaging/*", "brand/*", "ouroboros/*"],
-   "exclude": ["packages/*/global_skill/*"],
    "publication": "Repository-owned component reference, release guidance and learning records.",
    "concepts": ["contributing/source"]
   },
@@ -79,11 +78,5 @@
    "concepts": ["agents/harnesses", "context/startup"]
   }
  ],
- "ungraphed": [
-  {
-   "include": "packages/*/global_skill/*",
-   "reason": "The global skill has its own source node under Skills.",
-   "gap": "ungraphed-documentation"
-  }
- ]
+ "ungraphed": []
 }

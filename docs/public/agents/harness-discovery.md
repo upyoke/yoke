@@ -203,8 +203,8 @@ their embedded engine separately; the outer app version proves no capability.
 ## Harness setup and later installs
 
 Run `yoke doctor run --only harness-setup --fix` to repair folder trust,
-Codex hook trust, unattended permissions, machine-wide hooks and the
-`yoke-global` skill together.
+Codex hook trust, unattended permissions, machine-wide hooks, the `yoke`
+skill and the named agents together.
 Setup, project install/refresh, source launcher install and lane preparation
 call the same idempotent reconcile. The relay detects a newly present harness
 home and reconciles every registered checkout and its Git-registered lanes.
@@ -258,8 +258,7 @@ modes and preserves unrelated settings. `HC-harness-unattended-posture`
 requires those unattended modes; a command allow entry does not satisfy it.
 Repair with `yoke doctor run --only harness-setup --fix`.
 
-The `yoke` and `yoke-global` skills and the named agents install once per
-machine; see [Machine skills and agents](machine-skills-and-agents.md).
+The `yoke` skill and the named agents install once per machine; see [Machine skills and agents](machine-skills-and-agents.md).
 
 ## Guard scope
 
