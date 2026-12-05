@@ -1,8 +1,6 @@
 # Yoke — git worktrees
 .worktrees/
 .claude/worktrees/
-# Yoke — .yoke tree ignore policy lives IN the tree (.yoke/.gitignore,
-# a seeded contract file that must match what installs ship).
 # Yoke — generated design views (DB is source of truth)
 # Yoke — generated Atlas inventory (rendered locally on demand)
 /docs/atlas.md

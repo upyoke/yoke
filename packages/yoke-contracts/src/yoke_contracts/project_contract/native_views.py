@@ -80,35 +80,8 @@ def native_agents_link_drift(
     return []
 
 
-class SourceViewError(RuntimeError):
-    """The checkout's sources cannot produce its native harness views."""
-
-
-def refresh_source_native_views(root: Path) -> List[str]:
-    """Recreate missing or stale native views of a Yoke source checkout.
-
-    Returns the native paths it rewrote. Outside a Yoke source checkout this
-    does nothing: there machine setup owns the harness's native paths.
-    """
-    if not is_yoke_source_checkout(root):
-        return []
-    changed: List[str] = []
-    for native_dir, out_dir in NATIVE_AGENT_LINKS:
-        if not (root / out_dir).exists():
-            raise SourceViewError(
-                f"source_view_source_unreadable: {out_dir.as_posix()} (source of "
-                f"{native_dir.as_posix()}). Restore it from git and run "
-                "`yoke agents render`."
-            )
-        action, _target = ensure_native_agents_link(root, out_dir, native_dir, dry_run=False)
-        if action == "write":
-            changed.append(native_dir.as_posix())
-    return changed
-
-
 __all__ = [
     "ensure_native_agents_link",
     "native_agents_link_drift",
     "native_agents_link_target",
-    "refresh_source_native_views",
 ]
