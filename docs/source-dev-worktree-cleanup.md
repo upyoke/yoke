@@ -230,7 +230,7 @@ A finished lane or deploy-run driver tree is kept only for real work: a change
 to a tracked file, an untracked file the checkout does not ignore, an active
 claim or session, or a branch the target does not contain. Every gitignored
 file is disposable — build output, caches, virtualenvs, the `.yoke/docs/` and
-`.yoke/harness/` state Yoke renders into every checkout, and anything else the
+`.yoke/harness/` state Yoke renders into installed checkouts, and anything else the
 ignore rules cover — and is deleted with the tree when the tombstone removal
 finishes.
 

@@ -51,7 +51,10 @@ yoke dev ruff-changed --base main
 
 `yoke dev setup` owns source-link repair, editable installation and optional
 local PostgreSQL admin setup (`--with-test-postgres`, `--set-active-env`, and
-the tunnel/authority flags in `yoke dev setup --help`). The `install:` line of
+the tunnel/authority flags in `yoke dev setup --help`). It also seeds Yoke's
+Claude allow list, status line and auto-memory default into the excluded
+`.claude/settings.local.json`. Hooks, the `yoke` skill and named agents come
+from the per-machine install, not from files in this checkout. The `install:` line of
 `yoke status` says `packaged wheel <version>` or `source checkout <path>`.
 The editable shim reads the checkout path from machine config, so update
 that path after moving the checkout; a bare `pip install -e` needs reinstalling.

@@ -8,20 +8,22 @@ it neither executes epic work nor offers auto-fix.
 
 Inventory and inspect these surfaces, labeling every included artifact by path:
 
-- Rendered agent prompts: all `.claude/agents/yoke-*.md`, `.codex/agents/yoke-*.toml`, and `.cursor/agents/yoke-*.md`.
+- Rendered agent prompts: all `runtime/harness/claude/agents/yoke-*.md`,
+  `runtime/harness/codex/agents/yoke-*.toml` and `runtime/harness/cursor/agents/yoke-*.md`.
 - Claude adapter frontmatter; inspect generated adapters for drift/hook wiring.
 - Root and nested `.agents/skills/yoke/**/SKILL.md` routers and their phase maps.
 - Python owners named in their operational guidance: `yoke_core.domain`,
   `yoke_core.engines`, `yoke_core.cli`, `yoke_core.tools`, `yoke_contracts`,
   `yoke_cli` and `yoke_harness`. Resolve source through declared package roots.
-- All `.claude/rules/*.md` and `docs/*.md`.
-- `yoke hook evaluate` ownership, `.claude/settings.json`, `.codex/hooks.json`
+- All `docs/*.md`.
+- `yoke hook evaluate` ownership, `runtime/harness/claude/settings.json`,
+  `runtime/harness/codex/hooks.json`, `runtime/harness/cursor/hooks.json`
   and the hook-handler docstrings.
 
 Use the inspected source as evidence. Pass each artifact once; referenced
 owners need their selected implementation, rather than unrelated module bodies.
-Include the actual checkout and active harness. Generated adapter paths retain
-their installed names; they are views of the canonical agent source.
+Include the actual checkout and active harness. Generated adapters are
+renders of the canonical agent source under `runtime/agents/`.
 
 ## Dispatch the read-only Simulator
 

@@ -207,9 +207,9 @@ Also observed: `Grep` as a distinct tool name. MCP tools surface as
 ## Install surface and operational hazards
 
 - Installed Cursor artifacts include: `runtime/harness/cursor/`
-  (manifest, hooks.json, adapter, agents, smoke-test runbook), a
-  materialized `.cursor/hooks.json` copy kept byte-identical to the canonical
-  runtime file (Cursor rejects symlinked project hook configs), a root
+  (manifest, hooks.json, adapter, agents, smoke-test runbook), an installed
+  project's regular `.cursor/hooks.json` merged from the canonical runtime
+  file (Cursor rejects symlinked project hook configs), a root
   `docs/public/agents/cursor.md` reference guide, entries in the
   project-install hook-key/merge-target/bundle-validation constants and
   `INSTALL_BUNDLE_SOURCE_DIRS`, and managed install behavior for native skill discovery.

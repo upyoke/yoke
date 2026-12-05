@@ -20,7 +20,7 @@ decisions and executable recipes, with explicit topic depth discoverable via
 `yoke packets render --help`. `harness_contract` separately owns substrate
 facts. See the [packet reference](../databases/reference.md#agent-context-packet).
 
-`.cursor/hooks.json` is the primary project-policy hook owner in Cursor. Cursor may also list compatible entries discovered in the regular `.claude/settings.json` file when third-party config import is enabled; with matched Cursor process/payload provenance they defer only to a valid matching native owner and otherwise remain the compatibility path. For stop/sessionEnd the order is native project hook, machine-local backstop, then Claude compatibility, so one owner dispatches even after a worktree is deleted or a project config is missing. Project refresh and source-dev setup materialize both Cursor-scanned files and migrate legacy in-repo symlinks.
+`.cursor/hooks.json` is the primary project-policy hook owner in Cursor. Cursor may also list compatible entries discovered in the regular `.claude/settings.json` file when third-party config import is enabled; with matched Cursor process/payload provenance they defer only to a valid matching native owner and otherwise remain the compatibility path. For stop/sessionEnd the order is native project hook, machine-local backstop, then Claude compatibility, so one owner dispatches even after a worktree is deleted or a project config is missing. Project refresh writes both Cursor-scanned files as regular files and migrates legacy in-repo symlinks. A Yoke source checkout has neither file; Yoke's machine hooks in `~/.cursor/hooks.json` run every event there.
 
 ### Repo-local skill discovery
 
@@ -66,7 +66,7 @@ Cursor is a harness adapter, not a replacement for Yoke core. Routing decisions,
 
 ## Approvals and the network sandbox
 
-Cursor decides whether an agent command runs unprompted at three layers. Two are project files Yoke installs and keeps merged; the third is machine-level. Setup always selects Run Everything there, so commands run without asking even before a project exists.
+Cursor decides whether an agent command runs unprompted at three layers. Two are project files Yoke installs and keeps merged in an installed project; the third is machine-level. A Yoke source checkout has neither project file, so its approvals come from the machine layer alone. Setup always selects Run Everything there, so commands run without asking even before a project exists.
 
 | Layer | Where | Who owns it |
 |-------|-------|-------------|
@@ -87,7 +87,7 @@ onboarding may continue; the CLI file does not prove the desktop app’s mode.
 
 **Explicit non-choices.** The `all` permission tier is never the answer: it disables the sandbox wholesale, filesystem included, which is strictly broader than the zero-prompt posture needs. Yoke's installed regions default `networkPolicy.default` to `deny` and allow only this machine's configured control-plane and GitHub endpoints — resolved from machine config, so a self-hosted or differently-tenanted installation allows its own origins.
 
-Both files are regular files, never symlinks (Cursor refuses project config paths containing symlinks). Yoke unions its entries in and never removes or reorders yours; `yoke project install` — or `yoke dev setup` in a Yoke source checkout — reapplies them idempotently, and `HC-cursor-permission-config` reports a missing or emptied region.
+Both files are regular files, never symlinks (Cursor refuses project config paths containing symlinks). Yoke unions its entries in and never removes or reorders yours; `yoke project install` reapplies them idempotently, and `HC-cursor-permission-config` reports a missing or emptied region.
 
 ## Operational cautions
 

@@ -12,15 +12,14 @@ The substrate renderer expands one canonical body into each harness adapter:
 
 | Harness | Rendered adapter | Native discovery |
 |---|---|---|
-| Claude | `runtime/harness/claude/agents/yoke-{role}.md` | `.claude/agents` generated link or copy |
-| Codex | `runtime/harness/codex/agents/yoke-{role}.toml` | `.codex/agents` generated link or copy |
+| Claude | `runtime/harness/claude/agents/yoke-{role}.md` | `~/.claude/agents` per-machine copy |
+| Codex | `runtime/harness/codex/agents/yoke-{role}.toml` | `$CODEX_HOME/agents` per-machine copy |
 
-In a Yoke source checkout the six native views (`.claude/agents`,
-`.claude/rules`, `.claude/skills/yoke`, `.codex/hooks.json`, `.codex/agents`,
-`.cursor/agents`) are gitignored. `yoke dev setup` and lane preparation recreate missing or stale views.
-Run `yoke agents render` to refresh them directly. They use a
-symlink, directory junction, or content-checked copy; Git symlink support is
-not required. `HC-harness-substrate-drift` fails on a missing or stale view.
+A Yoke source checkout has no project-level agent, skill, rule or hook views.
+The per-machine install supplies the `yoke` skill and the named agents
+([machine skills and agents](public/agents/machine-skills-and-agents.md)).
+Run `yoke agents render` to regenerate the adapters under `runtime/harness/`.
+`HC-harness-substrate-drift` fails on a missing or stale adapter.
 
 Claude YAML metadata comes from `runtime/agents/{role}.claude.json`. Codex TOML
 uses `name`, `description`, `developer_instructions`; optional `model` is emitted
