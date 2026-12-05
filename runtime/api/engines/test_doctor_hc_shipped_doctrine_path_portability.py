@@ -17,7 +17,6 @@ def _seed(
     root: Path,
     *,
     doctrine_body: str,
-    rules_body: str = "",
     additional_doctrine: str = "",
 ) -> None:
     """Build a miniature tree with one shipped source of each kind."""
@@ -38,9 +37,6 @@ def _seed(
     decision = root / "docs/archive/decisions/some-topic.md"
     decision.parent.mkdir(parents=True)
     decision.write_text("repo-only decision record\n", encoding="utf-8")
-    rules = root / "runtime/harness/claude/rules/session.md"
-    rules.parent.mkdir(parents=True, exist_ok=True)
-    rules.write_text(f"# Session rules\n\n{rules_body}\n", encoding="utf-8")
     board = root / ".yoke/BOARD.md"
     board.parent.mkdir(parents=True)
     board.write_text("generated view\n", encoding="utf-8")
@@ -77,7 +73,6 @@ def test_passes_when_every_cited_path_ships(tmp_path: Path, monkeypatch) -> None
             "(.yoke/docs/workflows/lifecycle.md).\n"
             "- Guard config: `.yoke/lint-config`; hooks: `.claude/settings.json`.\n"
         ),
-        rules_body="- Full stance lives in `AGENTS.md`.",
     )
     result, detail = _run(tmp_path, monkeypatch)
     assert result == "PASS", detail
@@ -92,19 +87,6 @@ def test_fails_on_a_repo_only_path(tmp_path: Path, monkeypatch) -> None:
     assert result == "FAIL"
     assert "docs/archive/decisions/some-topic.md" in detail
     assert "ships nothing at that path" in detail
-
-
-def test_fails_on_a_repo_only_path_in_the_session_rules(
-    tmp_path: Path, monkeypatch
-) -> None:
-    _seed(
-        tmp_path,
-        doctrine_body="- Nothing cited here.",
-        rules_body="- Recipe: `docs/archive/decisions/some-topic.md`.",
-    )
-    result, detail = _run(tmp_path, monkeypatch)
-    assert result == "FAIL"
-    assert ".claude/rules/session.md" in detail
 
 
 def test_fails_on_a_repo_only_path_in_additional_shared_doctrine(

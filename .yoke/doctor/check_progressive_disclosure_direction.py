@@ -62,7 +62,6 @@ _BARE_PATH_RE = re.compile(
 _COMMAND_SECTION_RE = re.compile(r"^### ([a-z][a-z0-9_-]*)\s*$")
 _SKILL_ROOT = ".agents/skills/yoke"
 _LIFECYCLE_DOC = ".yoke/docs/workflows/lifecycle.md"
-_SESSION_RULES = "runtime/harness/claude/rules/session.md"
 _BOOTSTRAP_DOC = "docs/harness-bootstrap.md"
 _GENERATED_COMMAND_DOCS = frozenset(
     {".yoke/docs/agents/commands.md", ".yoke/docs/agents/maintenance-commands.md"}
@@ -94,7 +93,6 @@ _EXPLICIT_DIRECTION_EDGES = frozenset(
     {
         ("AGENTS.md", _LIFECYCLE_DOC),
         ("AGENTS.md", _BOOTSTRAP_DOC),
-        (_SESSION_RULES, f"{_SKILL_ROOT}/idea/path-claim-blocking.md"),
         ("docs/OVERVIEW.md", f"{_SKILL_ROOT}/SKILL.md"),
         (
             "runtime/agents/architect.md",

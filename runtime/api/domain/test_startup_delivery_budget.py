@@ -81,9 +81,7 @@ def test_root_rules_rows_name_their_contributing_files(report: dict) -> None:
         if row["channel"] != "root_rules":
             continue
         paths = [c["path"] for c in row["contributors"]]
-        assert "AGENTS.md" in paths
-        if row["harness_id"] == "claude":
-            assert "runtime/harness/claude/rules/session.md" in paths
+        assert paths == ["AGENTS.md"]
         assert row["bytes"] == sum(c["bytes"] for c in row["contributors"])
 
 

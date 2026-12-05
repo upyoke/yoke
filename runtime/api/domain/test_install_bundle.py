@@ -169,8 +169,7 @@ def test_bundle_ships_rendered_agent_adapters(conn) -> None:
     assert any(p.startswith(".claude/agents/references/") for p in paths), (
         "the Claude agent references tree must ship"
     )
-    # Session rules the lifecycle skills assume are installed.
-    assert ".claude/rules/session.md" in paths
+    assert not any(p.startswith(".claude/rules/") for p in paths)
 
 
 def test_hooks_subtrees_match_canonical_renderers_and_committed_files(
