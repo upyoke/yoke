@@ -112,6 +112,36 @@ def test_server_error_retries(monkeypatch) -> None:
     assert sleeps == [15.0]
 
 
+def test_status_above_599_retries_from_the_original_url(monkeypatch) -> None:
+    expired = urllib.error.HTTPError(URL + "/redirected", 618, "expired", {}, None)
+    calls, sleeps = _bind_transport(
+        monkeypatch, [expired, _Response(b"ok", content_length=2)]
+    )
+
+    result = resilient_fetch.fetch_bytes(URL)
+
+    assert result.body == b"ok"
+    assert result.attempts == 2
+    assert calls == [(URL, 120.0), (URL, 120.0)]
+    assert sleeps == [15.0]
+
+
+def test_status_above_599_stops_after_three_attempts(monkeypatch) -> None:
+    errors = [
+        urllib.error.HTTPError(URL, 618, "expired", {}, None) for _ in range(3)
+    ]
+    calls, sleeps = _bind_transport(monkeypatch, errors)
+
+    with pytest.raises(resilient_fetch.FetchError) as raised:
+        resilient_fetch.fetch_bytes(URL)
+
+    assert raised.value.attempts == 3
+    assert raised.value.status == 618
+    assert raised.value.retryable is True
+    assert calls == [(URL, 120.0), (URL, 120.0), (URL, 120.0)]
+    assert sleeps == [15.0, 60.0]
+
+
 def test_client_error_is_permanent_and_names_attempts(monkeypatch) -> None:
     missing = urllib.error.HTTPError(URL, 404, "missing", {}, None)
     calls, sleeps = _bind_transport(monkeypatch, [missing])
