@@ -51,12 +51,8 @@ from yoke_contracts.api.function_call import (
 from yoke_core.domain.yoke_function_permissions import dispatch_permission_for_request
 from yoke_core.domain.yoke_function_registry import (
     RegistryEntry,
-    list_entries,
     lookup,
 )
-
-_HANDLERS_REGISTERED = False
-
 
 def _idempotency_lookup(request_id: str) -> Optional[IdempotencyReplay]:
     """Compatibility seam that forwards to the idempotency domain owner."""
@@ -67,18 +63,17 @@ def _ensure_handlers_registered(function_id: str = "") -> None:
     """Register every handler before dispatch unless *function_id* is served.
 
     A registered *function_id* skips it, so a caller that registered only
-    its domain keeps that narrow load; any other id registers the rest. A
-    registry cleared by ``reset_registry_for_tests()`` re-arms registration.
+    its domain keeps that narrow load. Anything else asks the registrar,
+    which runs each missing domain once and returns at once when all are in;
+    a non-empty registry is not proof of a full one after a narrow load.
     """
-    global _HANDLERS_REGISTERED
-    if (_HANDLERS_REGISTERED and list_entries()) or (function_id and lookup(function_id)):
+    if function_id and lookup(function_id):
         return
     from yoke_core.domain.handler_registry_runtime import (
         ensure_handlers_registered,
     )
 
     ensure_handlers_registered()
-    _HANDLERS_REGISTERED = True
 
 
 def _error_response(

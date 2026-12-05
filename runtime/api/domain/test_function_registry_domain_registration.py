@@ -17,7 +17,6 @@ _OTHER_DOMAIN_FUNCTION = "actors.state.set"
 
 @pytest.fixture
 def empty_registry(monkeypatch):
-    monkeypatch.setattr(yoke_function_dispatch, "_HANDLERS_REGISTERED", False)
     yoke_function_registry.reset_registry_for_tests()
     yield
     yoke_function_registry.reset_registry_for_tests()
@@ -115,3 +114,25 @@ def test_narrow_registration_never_imports_the_whole_catalog() -> None:
         [sys.executable, "-c", probe], capture_output=True, text=True, check=True
     )
     assert result.stdout.strip() == "False", result.stderr
+
+
+def test_a_reset_registry_refilled_by_one_domain_still_serves_every_function(
+    empty_registry,
+) -> None:
+    """A narrow load after a reset must not pass for the whole catalog.
+
+    Order on one test worker: a dispatch registers the full catalog, a test
+    resets the registry, a hook-path probe registers only the sessions
+    domain, and a later dispatch asks for another domain's function.
+    """
+    expected = _full_catalog_ids()
+    yoke_function_dispatch._ensure_handlers_registered(_OTHER_DOMAIN_FUNCTION)
+    yoke_function_registry.reset_registry_for_tests()
+    yoke_function_registry.register_domain(
+        "yoke_core.domain.handlers._register_sessions"
+    )
+
+    yoke_function_dispatch._ensure_handlers_registered("resync.compare_prefetch")
+
+    assert yoke_function_registry.lookup("resync.compare_prefetch") is not None
+    assert _ids() == expected
