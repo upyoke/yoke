@@ -334,8 +334,8 @@ def test_a_lane_removed_after_the_registry_read_is_removed(
     assert str(worktree.resolve()) in sweep.removed
     assert str(second.resolve()) in sweep.removed
     assert not second.exists()
-    # The registration outlives this sweep's one prune; the next sweep
-    # drops it and retires the branch.
+    # The record outlives this sweep's one pass over missing records; the
+    # next sweep removes it and retires the branch.
     assert any("vanished mid-sweep" in line for line in lines)
     assert any("absent worktree" in line for line in lines)
     assert not any("not yet deleted" in line for line in lines)

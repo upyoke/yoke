@@ -302,9 +302,8 @@ one: a worker commits every completed change before it returns. A delivered
 `SubagentStop` still routes through the shared runner to `session_dispatch`.
 
 `session_dispatch` is a client-home policy. On HTTPS the client runs its
-machine-local SessionStart duties through `yoke_harness.hooks.session_lifecycle`:
-it fast-forwards the project's default-branch checkout (warning
-`YOKE_MAIN_CHECKOUT_NOT_SYNCED` with the recovery when it cannot) and persists
+machine-local SessionStart duty through `yoke_harness.hooks.session_lifecycle`:
+it never fetches or moves the default branch, and only persists
 `YOKE_SESSION_ID` into Claude's `CLAUDE_ENV_FILE`. The relay records the Codex
 runtime cache. The control-plane duties run on the server: registration through
 relay ensure-register, end-of-session cleanup and the stale-session reap through

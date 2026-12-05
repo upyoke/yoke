@@ -12,7 +12,6 @@ class HookSessionLifecycle(Protocol):
 
     env_file_session_id: Any
     persist_session_env: Any
-    sync_session_main_checkout: Any
 
 
 def get_hook_session_lifecycle() -> HookSessionLifecycle:

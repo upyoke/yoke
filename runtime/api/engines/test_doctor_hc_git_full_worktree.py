@@ -107,15 +107,18 @@ class TestWorktreeHealth:
     @patch("yoke_cli.config.credentialed_git.run")
     @patch("yoke_core.engines.doctor_report._resolve_repo_root", return_value=None)
     @patch("yoke_core.engines.doctor_report._run")
-    def test_dirty_worktree_warns(self, mock_run, mock_root, mock_remote):
+    def test_dirty_worktree_warns(self, mock_run, mock_root, mock_remote, tmp_path):
         """T9: Dirty worktree detected via git worktree list."""
+        lane = tmp_path / "YOK-9999"
+        lane.mkdir()
+        (lane / ".git").touch()
         mock_run.side_effect = [
             _completed(
                 stdout=(
                     "worktree /fake/repo\n"
                     "branch refs/heads/main\n"
                     "\n"
-                    "worktree /fake/wt/YOK-9999\n"
+                    f"worktree {lane}\n"
                     "branch refs/heads/YOK-9999\n"
                     "\n"
                 )

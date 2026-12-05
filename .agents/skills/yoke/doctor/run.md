@@ -10,8 +10,8 @@ yoke claims work release --claim-id {claim_id} --reason doctor_complete --json
 - Release on every exit, including failures.
 - Include `yoke events anomalies --since "24 hours ago"` as context.
 - Retry a timed-out check with `--only <slug>`.
-- After `--fix`, rerun the same scope; run `git worktree prune` for
-  missing-worktree warnings.
+- After `--fix`, rerun the same scope. For a missing-worktree warning, run
+  `git worktree remove <path>` only once that worktree is gone for good.
 - File remaining issues through `/yoke idea`.
 - On a long-stale installation, run read-only first and confirm the volume:
   `--fix` may edit many GitHub issues.
