@@ -1,6 +1,8 @@
 """HCs covering the Codex sub-agent surface.
 
-* ``HC-codex-agent-adapter-drift`` — every ``.codex/agents/yoke-*.toml``
+* ``HC-codex-agent-adapter-drift`` — every rendered
+  ``runtime/harness/codex/agents/yoke-*.toml`` (the source of each machine's
+  ``$CODEX_HOME/agents`` install)
   matches the canonical body at ``runtime/agents/{role}.md`` plus the
   per-role subdir fragments (``runtime/agents/{role}/*.md``), AND carries
   the current Codex custom-subagent schema rather than retired adapter
@@ -9,8 +11,6 @@
   allowlist, a turn-budget field, or a stale cross-provider model pin —
   defense-in-depth beyond byte parity, so a hand-edit or renderer
   regression that reintroduces the old shape is caught even if it parses.
-  PASS-with-note when the native ``.codex/agents/`` surface is not yet
-  provisioned.
 * ``HC-codex-subagent-surface-truth`` — ``OPERATOR_COMMANDS``, both
   manifests, and the operator-facing docs (``docs/public/agents/codex.md``, ``docs/agents.md``)
   agree on which Yoke commands Codex supports — specifically the
@@ -34,7 +34,7 @@ from yoke_core.domain.agents_render import AGENTS
 
 
 _CANONICAL_AGENTS_DIR = Path("runtime/agents")
-_CODEX_AGENTS_DIR = Path(".codex/agents")
+_CODEX_AGENTS_DIR = Path("runtime/harness/codex/agents")
 _CLAUDE_MANIFEST = Path("runtime/harness/claude/manifest.json")
 _CODEX_MANIFEST = Path("runtime/harness/codex/manifest.json")
 _CODEX_DOC = Path("docs/public/agents/codex.md")
@@ -106,9 +106,9 @@ def hc_codex_agent_adapter_drift(
         rec.record(
             name,
             desc,
-            "PASS",
-            f"{_CODEX_AGENTS_DIR} not provisioned yet; "
-            "Codex sub-agent surface absent — nothing to compare",
+            "FAIL",
+            f"{_CODEX_AGENTS_DIR} is missing; restore it from git or run "
+            "`yoke agents render`",
         )
         return
 

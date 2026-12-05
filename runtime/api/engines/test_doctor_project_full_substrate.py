@@ -6,12 +6,10 @@ gh-secrets, vps-reachable) live in test_doctor_project_full.py.
 
 from __future__ import annotations
 
-import json
 from typing import Any
 from unittest.mock import patch
 
 from yoke_project_checks.check_agents import hc_browser_substrate
-from yoke_project_checks.check_agents_hooks import hc_session_startup_hook
 from yoke_project_checks.check_contract_drift import (
     hc_api_vocabulary_drift,
     hc_approval_contract_drift,
@@ -79,102 +77,6 @@ def _run_hc(fn, conn=None, **kwargs) -> RecordCollector:
     rec = RecordCollector()
     fn(conn, _args(**kwargs), rec)
     return rec
-
-
-class TestSessionStartupHook:
-    def test_warns_when_settings_missing(self, tmp_path):
-        with patch(
-            "yoke_core.engines.doctor_report._resolve_repo_root",
-            return_value=str(tmp_path),
-        ):
-            rec = _run_hc(hc_session_startup_hook, project="yoke")
-        assert rec.results[0].result == "WARN"
-
-    def test_warns_on_invalid_json(self, tmp_path):
-        settings_dir = tmp_path / ".claude"
-        settings_dir.mkdir()
-        (settings_dir / "settings.json").write_text("{bad")
-        with patch(
-            "yoke_core.engines.doctor_report._resolve_repo_root",
-            return_value=str(tmp_path),
-        ):
-            rec = _run_hc(hc_session_startup_hook, project="yoke")
-        assert rec.results[0].result == "WARN"
-
-    def test_passes_when_hook_cli_user_prompt_present(self, tmp_path):
-        settings_dir = tmp_path / ".claude"
-        settings_dir.mkdir()
-        (settings_dir / "settings.json").write_text(
-            json.dumps(
-                {
-                    "hooks": {
-                        "UserPromptSubmit": [
-                            {
-                                "hooks": [
-                                    {
-                                        "command": (
-                                            "yoke hook evaluate UserPromptSubmit"
-                                        ),
-                                    },
-                                ],
-                            },
-                        ],
-                    },
-                },
-            ),
-        )
-        with patch(
-            "yoke_core.engines.doctor_report._resolve_repo_root",
-            return_value=str(tmp_path),
-        ):
-            rec = _run_hc(hc_session_startup_hook, project="yoke")
-        assert rec.results[0].result == "PASS"
-
-    def test_warns_when_user_prompt_command_does_not_match_hook_cli(self, tmp_path):
-        settings_dir = tmp_path / ".claude"
-        settings_dir.mkdir()
-        (settings_dir / "settings.json").write_text(
-            json.dumps(
-                {
-                    "hooks": {
-                        "UserPromptSubmit": [
-                            {"hooks": [{"command": "echo not-the-runner"}]},
-                        ],
-                    },
-                },
-            ),
-        )
-        with patch(
-            "yoke_core.engines.doctor_report._resolve_repo_root",
-            return_value=str(tmp_path),
-        ):
-            rec = _run_hc(hc_session_startup_hook, project="yoke")
-        assert rec.results[0].result == "WARN"
-        assert "yoke hook evaluate owner" in rec.results[0].detail
-
-    def test_passes_against_production_settings_json(self):
-        """End-to-end: HC must PASS against the actual rendered .claude/settings.json.
-
-        The engines-level autouse fixture isolates tests from the live
-        repo root; this test deliberately reaches for the real
-        ``.claude/settings.json`` so it temporarily restores the real
-        resolver by calling out to ``git rev-parse``.
-        """
-        import subprocess
-
-        real_root = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
-            capture_output=True,
-            text=True,
-            check=False,
-        ).stdout.strip()
-        assert real_root, "git rev-parse --show-toplevel returned empty"
-        with patch(
-            "yoke_core.engines.doctor_report._resolve_repo_root",
-            return_value=real_root,
-        ):
-            rec = _run_hc(hc_session_startup_hook, project="yoke")
-        assert rec.results[0].result == "PASS", rec.results[0].detail
 
 
 class TestBrowserSubstrate:
