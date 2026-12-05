@@ -125,3 +125,32 @@ def test_repository_ssh_url_rejects_nonstandard_port() -> None:
             "ssh://git@github.example:2222/owner/repo.git",
             web_url="https://github.example",
         )
+
+
+@pytest.mark.parametrize("web_url", [None, "https://github.com"])
+@pytest.mark.parametrize("value", ["/srv/origin.git", "//server/share"])
+def test_repository_rejects_an_absolute_path(value: str, web_url: str | None) -> None:
+    with pytest.raises(github_origin.GitHubApiOriginError, match="malformed"):
+        github_origin.normalize_github_repository(value, web_url=web_url)
+
+
+@pytest.mark.parametrize("web_url", [None, "https://github.com"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "owner/repo",
+        "owner/repo.git",
+        "owner/repo/",
+        "https://github.com/owner/repo.git",
+        "ssh://git@github.com/owner/repo.git",
+        "git@github.com:owner/repo.git",
+        "git@github.com:/owner/repo.git",
+    ],
+)
+def test_repository_accepts_every_supported_form(
+    value: str, web_url: str | None
+) -> None:
+    assert (
+        github_origin.normalize_github_repository(value, web_url=web_url)
+        == "owner/repo"
+    )

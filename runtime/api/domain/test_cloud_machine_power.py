@@ -17,12 +17,10 @@ import subprocess
 import pytest
 
 from yoke_contracts.machine_qa_failures import HostControlLocalError
-from yoke_core.domain import cloud_machine_power
+from yoke_core.domain import cloud_machine_power, cloud_machine_ssh_readiness
 from yoke_core.domain.deploy_remote import CommandResult
-from yoke_core.domain.cloud_machine_power import (
-    power_on,
-    wait_for_ssh_login,
-)
+from yoke_core.domain.cloud_machine_power import power_on
+from yoke_core.domain.cloud_machine_ssh_readiness import wait_for_ssh_login
 from runtime.api.domain.deploy_remote_test_support import FakeRunner
 
 
@@ -117,7 +115,7 @@ def ssh_key(monkeypatch, tmp_path):
     key = tmp_path / "ssh_private_key"
     key.write_text("key", encoding="utf-8")
     monkeypatch.setattr(
-        cloud_machine_power, "test_machine_secret_path", lambda *a: key
+        cloud_machine_ssh_readiness, "test_machine_secret_path", lambda *a: key
     )
     return key
 
@@ -145,7 +143,7 @@ def test_ssh_wait_on_a_non_windows_host_only_logs_in(ssh_key):
     runner = _LoginRunner([OK])
     wait_for_ssh_login("yoke", {**CLOUD, "os": "linux"}, lambda _l: None, runner=runner)
     assert runner.calls[0][-2:] == ["Administrator@54.0.0.1", "exit"]
-    assert runner.inputs == [None]
+    assert runner.inputs == [""]  # never the caller's inherited stdin
 
 
 def test_ssh_wait_timeout_refuses_with_the_last_error(ssh_key):
@@ -168,7 +166,7 @@ def test_ssh_wait_without_the_machine_key_leaves_the_refusal_to_host_control(
     monkeypatch, tmp_path
 ):
     monkeypatch.setattr(
-        cloud_machine_power,
+        cloud_machine_ssh_readiness,
         "test_machine_secret_path",
         lambda *a: tmp_path / "missing",
     )
@@ -224,7 +222,7 @@ def test_native_windows_ssh_readiness_does_not_invoke_wsl(ssh_key):
     assert "Get-LocalUser -Name $testUser" in script and "IsAccountLocked" in script
     assert "if ($auto -eq '0')" in script and "Automatic sign-in is off." in script
     assert not any(verb in script.lower() for verb in ("cim", "wmi", "add-type", "wsl", "'active'"))
-    assert runner.inputs == [None]
+    assert runner.inputs == [""]  # never the caller's inherited stdin
 
 
 def test_native_windows_waits_for_console_after_ssh(ssh_key):
@@ -286,3 +284,39 @@ def test_native_windows_other_failures_remain_ssh_unavailable(ssh_key, failure):
     assert failure.stderr in str(exc.value)
     assert len(output) == 1
     assert clock.now == 5.0
+
+
+@pytest.mark.parametrize("origin", ["held_before", "borrowed"])
+def test_held_lease_host_that_answers_ssh_skips_every_cloud_call(
+    monkeypatch, ssh_key, origin
+):
+    reads = []
+    monkeypatch.setattr(
+        cloud_machine_power, "_call",
+        lambda function, payload: reads.append(function)
+        or {"power_project": "yoke", "settings": CLOUD},
+    )
+    monkeypatch.setattr(cloud_machine_power, "machine_power", lambda *a: pytest.fail("cloud"))
+    runner = FakeRunner([OK])
+    lines: list[str] = []
+    power_on("yoke", CLOUD, runner=runner, emit=lines.append, lease_origin=origin)
+    assert [call["argv"][0] for call in runner.calls] == ["ssh"]
+    assert isinstance(runner.calls[0]["input_text"], str)  # never inherited stdin
+    assert runner.calls[0]["timeout"] == cloud_machine_ssh_readiness.SSH_PROBE_SECONDS
+    assert reads == ["test_machine.get"]  # registered_power_project still checks
+    assert "no cloud power read" in lines[0]
+
+
+@pytest.mark.parametrize(
+    "probe", [CommandResult(255, "", "refused"), subprocess.TimeoutExpired("ssh", 30)]
+)
+def test_held_lease_host_without_ssh_reads_cloud_power(monkeypatch, aws, ssh_key, probe):
+    runner = _LoginRunner([probe, _json(["running"])])
+    power_on("yoke", CLOUD, runner=runner, emit=lambda _l: None, lease_origin="borrowed")
+    assert [call[0] for call in runner.calls] == ["ssh", "aws"]
+
+
+def test_newly_acquired_lease_reads_cloud_power_even_if_ssh_would_answer(aws, ssh_key):
+    runner = FakeRunner([_json(["running"])])
+    power_on("yoke", CLOUD, runner=runner, emit=lambda _l: None, lease_origin="acquired")
+    assert _ec2_actions(runner) == ["describe-instances"]

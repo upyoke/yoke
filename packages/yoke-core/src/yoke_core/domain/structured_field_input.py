@@ -27,9 +27,9 @@ file-not-found surface) when they want resolved content.
 
 from __future__ import annotations
 
-import sys
 from dataclasses import dataclass
 from typing import Optional
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 MUTUAL_EXCLUSION_ERROR = "cannot use both --stdin and --body-file; pick one"
@@ -81,7 +81,7 @@ def resolve_content_input(
         raise ContentInputError(MISSING_INPUT_ERROR, exit_code=1)
     if body_file:
         return ContentInput(mode="body-file", file_path=body_file)
-    return ContentInput(mode="stdin", content=sys.stdin.read())
+    return ContentInput(mode="stdin", content=read_stdin_text())
 
 
 def read_body_file_or_raise(path: str) -> str:

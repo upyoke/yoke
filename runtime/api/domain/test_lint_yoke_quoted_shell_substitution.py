@@ -163,7 +163,7 @@ def test_unquoted_heredoc_delimiter_denies_and_names_quoting_it():
     assert outcome == "denied"
     assert "unquoted" in reason
     assert "Heredoc body" in reason
-    assert "<<'EOF'" in reason
+    assert "<<'E'" in reason
 
 
 def test_quoted_heredoc_body_is_literal_for_any_delimiter():

@@ -113,10 +113,10 @@ def _post_merge_cleanup(
             # Review publishes only the lane, so commits that exist only on the
             # local target stay local, exactly as after a direct delivery.
             _print(
-                f"WARNING: local {ctx.args.target} did not fast-forward to origin "
-                f"after the review landed; commits only on your local "
-                f"{ctx.args.target} were not published. Move them onto a lane or "
-                f"reset {ctx.args.target} to origin/{ctx.args.target}.",
+                f"WARNING: the review landed, but local {ctx.args.target} was not updated. "
+                f"Commits only on your local {ctx.args.target} were not published. "
+                "See the warning above. Keep any local edits and commits before updating "
+                f"{ctx.args.target}; don't reset it to fix this.",
                 err=True,
             )
         elif not synced:
@@ -250,7 +250,8 @@ def _post_merge_cleanup(
                 f"`git merge --ff-only origin/{ctx.args.target}` if {ctx.args.target} is "
                 f"checked out, or `git fetch origin {ctx.args.target}:{ctx.args.target}` "
                 f"if it is not; then resume with "
-                f"`/yoke usher {usher_ref}`.",
+                f"`/yoke usher {usher_ref}`; don't rerun a released lane. "
+                "If an active lane has no worktree, ask steering first.",
             ),
             err=True,
         )

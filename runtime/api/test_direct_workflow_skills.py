@@ -34,7 +34,7 @@ def test_idea_to_blitz_route_dispatches_the_typed_create_payload(monkeypatch):
 
     monkeypatch.setattr(items_create, "dispatch_create", _dispatch)
     monkeypatch.setattr(
-        "yoke_cli.commands.text_file.sys.stdin",
+        "sys.stdin",
         StringIO("Roll out the linked document; done when it lands."),
     )
 

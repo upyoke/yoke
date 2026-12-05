@@ -138,6 +138,7 @@ jobs:
             YOKE_ENGINE_VERSION=${{ needs.validate-tag.outputs.release_version }}
       - name: Verify native architecture and installed release metadata
         env:
+          PYTHONPATH: packages/yoke-contracts/src
           EXPECTED_ARCH: ${{ matrix.arch }}
           EXPECTED_BUILD: ${{ needs.validate-tag.outputs.source_sha }}
           EXPECTED_VERSION: ${{ needs.validate-tag.outputs.release_version }}

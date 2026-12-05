@@ -35,8 +35,11 @@ def held_host(lease: Any, test_machine: str, session_id: str | None = None) -> s
     )
     if session_id and str(lease.session_id) == str(session_id):
         text += (
-            ". This session holds it; if no execution of yours is still running, "
-            f"release it: {holder_release_command(lease.id)}"
+            ". This session holds it for one of its own executions; finish or "
+            "abort that execution. Reset and verify run on a lease you hold "
+            "yourself, so keep a lease you took for cleanup until verify passes. "
+            "If that execution crashed, release its lease: "
+            f"{holder_release_command(lease.id)}"
         )
     return text
 

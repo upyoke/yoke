@@ -33,6 +33,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
     from yoke_cli.config.native_windows_terminal import configure
     from yoke_contracts.standard_streams import InvalidStdinEncoding, use_utf8_stdin
+    from yoke_contracts.stdin_input import StdinUnavailable
 
     configure()  # UTF-8 output on Windows, hooks included.
     use_utf8_stdin()
@@ -47,6 +48,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             file=sys.stderr,
         )
         return 1
+    except StdinUnavailable as exc:
+        # The refusal already names its reason and recovery.
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
 
 def _run_command(argv: List[str]) -> int:

@@ -218,8 +218,8 @@ class TestHandleAlreadyDone:
         assert payload["new_status"] == "done"
 
 
-class TestPushFastPath:
-    def test_run_skips_push_when_no_merge_or_commit(self, dt_db):
+class TestCloseoutPublishesNothing:
+    def test_run_never_commits_or_pushes_from_the_checkout(self, dt_db):
         db_path, _ = dt_db
         repo_root = db_path.parent
         _insert_item(db_path, 77, status="implemented", worktree="YOK-77")
@@ -227,8 +227,6 @@ class TestPushFastPath:
 
         def fake_git(args, **kwargs):
             git_calls.append(args)
-            if args[0:3] == ["diff", "--cached", "--quiet"]:
-                return mock.Mock(returncode=0, stdout="")
             return mock.Mock(returncode=0, stdout="")
 
         with _patch_run_internals(
@@ -238,4 +236,4 @@ class TestPushFastPath:
             rc = done_transition.run(77)
 
         assert rc == 0
-        assert not any(args[:2] == ["push", "origin"] for args in git_calls)
+        assert not [args for args in git_calls if args[0] in {"commit", "push", "pull"}]

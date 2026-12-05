@@ -1,0 +1,10 @@
+{
+ "id": "shared-index",
+ "title": "Yoke commits only what it wrote",
+ "status": "observed",
+ "commands": ["yoke merge item"],
+ "text": "Every process in a checkout shares its Git index, so Yoke never commits or pushes changes it did not write. A bookkeeping commit before a merge names its own files with --only and refuses, committing nothing, when anything else is staged; commit or unstage those changes and rerun. Done's closeout commits and pushes nothing: every landing route publishes and proves its own merge. When Done returns the main checkout to the base branch it never stashes; if Git refuses the switch, Done stops with Git's error before marking the item done, and names the changes to commit or move before rerunning. A landing still waiting on review or in the merge queue has not landed: Done stops with landing_pending, keeps the lane and leaves the item open; rerun yoke merge item after the landing notice.",
+ "sources": ["packages/yoke-core/src/yoke_core/domain/bookkeeping_commit.py", "packages/yoke-core/src/yoke_core/engines/done_transition_finalize.py", "packages/yoke-core/src/yoke_core/engines/done_transition_merge_ops.py"],
+ "page": "merging",
+ "position": 5
+}

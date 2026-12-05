@@ -7,7 +7,6 @@ operator block above item body / detail output.
 from __future__ import annotations
 
 import argparse
-import sys
 from typing import Any, Callable, Dict, List
 
 from yoke_cli.commands._helpers import (
@@ -25,6 +24,7 @@ from yoke_cli.commands.adapters.workflow_instruction_delivery_args import (
     _delivery_payload,
 )
 from yoke_cli.commands.adapters.workflow_instruction_list import instruction_list_writer
+from yoke_contracts.stdin_input import read_stdin_text
 
 EXECUTION_INSTRUCTION_BLOCK_HEADER = (
     "# Workflow Execution Instructions (operator-authored — obey these)"
@@ -56,7 +56,7 @@ _DELIVERY_NOTE = (
 
 def _instruction_content(parsed: argparse.Namespace) -> str | None:
     if parsed.stdin:
-        return sys.stdin.read()
+        return read_stdin_text()
     return parsed.content
 
 

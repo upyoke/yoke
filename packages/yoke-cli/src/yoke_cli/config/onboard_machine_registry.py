@@ -14,7 +14,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Mapping
 
-from yoke_cli.config import onboard_apply_progress
+from yoke_cli.config import credential_repair, onboard_apply_progress
 from yoke_contracts.machine_authorization import retired_identity_notice
 from yoke_cli.config.machine_registration import (
     REGISTER_RECOVERY_COMMAND,
@@ -36,10 +36,17 @@ def apply(
     *,
     progress: onboard_apply_progress.ProgressCallback | None,
     report: dict[str, Any],
+    environment: str | None = None,
 ) -> None:
     """Register this machine, recording the outcome on the onboarding report."""
     onboard_apply_progress.emit(progress, REGISTER_ACTION, REGISTER_TARGET, "running")
-    outcome = register_this_machine(config_path)
+    if environment is None:
+        outcome = register_this_machine(config_path)
+    else:
+        outcome = register_this_machine(config_path, environment=environment)
+        notices = credential_repair.repair_after_rotation(environment, path=config_path)
+        if notices:
+            outcome = {**outcome, "notices": notices}
     onboard_apply_progress.emit(
         progress,
         REGISTER_ACTION,
@@ -53,14 +60,16 @@ def summary_lines(fragment: Any) -> tuple[str, ...]:
     """The Apply-summary lines a refusal or identity swap owes the operator."""
     if not isinstance(fragment, Mapping):
         return ()
+    notices = tuple(fragment.get("notices") or ())
     if fragment.get("registered"):
         retired = fragment.get("retired_machine_id")
-        return (retired_identity_notice(str(retired)),) if retired else ()
+        return (retired_identity_notice(str(retired)), *notices) if retired else notices
     reason = str(fragment.get("reason") or "the registry refused this machine")
     return (
         f"This machine is not in the machine registry: {reason}",
         f"Register it with `{REGISTER_RECOVERY_COMMAND}` — "
         "launches refuse an unregistered machine by name.",
+        *notices,
     )
 
 

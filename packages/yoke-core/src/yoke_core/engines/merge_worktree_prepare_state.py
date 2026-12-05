@@ -13,6 +13,7 @@ from yoke_core.domain.classify_dirty_files import (
     classify_dirty_files,
     is_yoke_managed_pattern,
 )
+from yoke_core.domain.bookkeeping_commit import commit_only
 from yoke_core.domain.merge_context import MergeContext, _matches_glob
 
 
@@ -24,9 +25,7 @@ def _parent():
 
 def check_and_clean_root_dirty_state(ctx: MergeContext) -> Optional[Tuple[int, str]]:
     """Classify and handle dirty files in repo root. Returns (4, msg) if user files block."""
-    mw = _parent()
-    _print = mw._print
-    _run_git = mw._run_git
+    _print = _parent()._print
 
     yoke_files, user_files = classify_dirty_files(
         repo_path=ctx.repo_root,
@@ -38,12 +37,12 @@ def check_and_clean_root_dirty_state(ctx: MergeContext) -> Optional[Tuple[int, s
     if not yoke_files and not user_files:
         return None
 
+    retry = (
+        f"`{ctx.args.resume_command}`"
+        if ctx.args.resume_command
+        else "the merge command you ran"
+    )
     if user_files:
-        retry = (
-            f"`{ctx.args.resume_command}`"
-            if ctx.args.resume_command
-            else "the merge command you ran"
-        )
         _print("", err=True)
         _print(
             compose_refusal(
@@ -61,20 +60,15 @@ def check_and_clean_root_dirty_state(ctx: MergeContext) -> Optional[Tuple[int, s
 
     if yoke_files:
         _print("Auto-committing Yoke-managed files before merge...", err=True)
-        for sf in yoke_files:
-            _run_git(["add", sf], cwd=ctx.repo_root)
-        result = _run_git(
-            [
-                "commit",
-                "-m",
-                f"chore: auto-commit Yoke bookkeeping before merge [{ctx.args.branch}]",
-            ],
-            cwd=ctx.repo_root,
-            capture=True,
+        outcome = commit_only(
+            ctx.repo_root,
+            yoke_files,
+            f"chore: auto-commit Yoke bookkeeping before merge [{ctx.args.branch}]",
+            retry=retry,
         )
-        if result.returncode != 0:
-            _print("Error: Auto-commit of Yoke-managed files failed.", err=True)
-            return (4, "auto-commit failed")
+        if outcome.refusal:
+            _print(f"Error: {outcome.refusal}", err=True)
+            return (4, "auto-commit refused")
         _print("Auto-committed Yoke bookkeeping files.", err=True)
 
     return None

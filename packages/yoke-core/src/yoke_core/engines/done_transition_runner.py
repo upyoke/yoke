@@ -44,11 +44,9 @@ def run(
     _check_merge_guard = mw._check_merge_guard
     _handle_resume_from_step6 = mw._handle_resume_from_step6
     _handle_already_done = mw._handle_already_done
-    _pre_merge_commit = mw._pre_merge_commit
     _check_deployment_redirect = mw._check_deployment_redirect
     _run_git = mw._run_git
     _cleanup_stale_branches = mw._cleanup_stale_branches
-    _verify_cwd_after_merge = mw._verify_cwd_after_merge
     _check_deployment_flow_guard = mw._check_deployment_flow_guard
     _update_status_to_done = mw._update_status_to_done
     _cascade_epic_tasks_to_done = mw._cascade_epic_tasks_to_done
@@ -163,8 +161,11 @@ def run(
     ):
         return rc
 
-    if not resume_from_step6:
-        _pre_merge_commit(repo_root)
+    retry = f'`yoke merge item {public_ref} --result "<result>" --verification "<evidence>"`'
+    if not resume_from_step6 and (refusal := mw._pre_merge_commit(repo_root, retry=retry)):
+        print(f"\n{refusal}", file=sys.stderr)
+        print(f"RESULT_FILE={result_file}")
+        return result.fail(result_file, 4, "3")
     result.add_step("3")
 
     if not resume_from_step6:
@@ -194,8 +195,11 @@ def run(
             )
             if merge_exit == 0:
                 merge_ran = True
-            elif merge_exit in (1, 3, 4):
-                if merge_exit == 1:
+            # 9 is also Done's blocked-flag refusal; no consumer tells them apart.
+            elif merge_exit in (1, 3, 4, 9):
+                if merge_exit == 9:
+                    print("\nLanding pending: the branch has not landed yet.", file=sys.stderr)
+                elif merge_exit == 1:
                     print(
                         f"\nError: Merge of branch '{lane_branch}' failed.",
                         file=sys.stderr,
@@ -248,7 +252,7 @@ def run(
     from yoke_core.engines.done_transition_cleanup import _has_foreign_claim
 
     cleanup_foreign_claim = _has_foreign_claim(public_ref)
-    cwd = _verify_cwd_after_merge(merge_ran, merge_output, project_repo)
+    cwd = mw._verify_cwd_after_merge(merge_ran, merge_output, project_repo, base_branch)
     if cwd is None:
         print(f"RESULT_FILE={result_file}")
         return result.fail(result_file, 2)
@@ -298,12 +302,7 @@ def run(
             f"Error: Status update failed after retries — item is still '{verify}'.",
             file=sys.stderr,
         )
-        print(
-            "Re-run `yoke merge item "
-            f'{public_ref} --result "<result>" --verification "<evidence>"` '
-            "to resume from step 6.",
-            file=sys.stderr,
-        )
+        print(f"Re-run {retry} to resume from step 6.", file=sys.stderr)
         print(f"RESULT_FILE={result_file}")
         return result.fail(result_file, 1)
     result.new_status = workflow.completion_stage_id

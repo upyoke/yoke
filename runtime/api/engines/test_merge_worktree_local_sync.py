@@ -1,9 +1,8 @@
 """Targeted regressions for the checked-out post-merge sync path.
 
-The broader behavioural coverage for ``_sync_local_target`` -- happy
-path, dirty-tree stash/restore, timeout handling, the AST regression
-guard -- lives in ``test_merge_worktree_sync``. This sibling file is the
-narrow guardrail: when the target branch is currently checked out in the
+General sync and timeout coverage lives in ``test_merge_worktree_sync``.
+Dirty-file coverage lives in ``test_merge_worktree_sync_real_git``.
+When the target branch is currently checked out in the
 main repo, the sync primitive must NOT run ``git pull`` (which can surface
 ``Cannot fast-forward to multiple branches`` under some tracking
 configs) and MUST instead issue an explicit

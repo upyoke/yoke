@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import socket
 import struct
 import uuid
@@ -58,6 +59,12 @@ def _string(value: Any, field: str) -> str:
     if not isinstance(value, str):
         raise HookEvaluatorProtocolError(f"{field} must be a string")
     return value
+
+
+def _monotonic(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if math.isfinite(value) else None
 
 
 def _event_id(value: Any) -> str:
@@ -121,6 +128,9 @@ class HookEvaluatorRequest:
     client_timing_id: str = ""
     #: The hook client's system-monotonic start; same machine as the resident.
     client_started_monotonic: float | None = None
+    #: When the client stops listening, on the same clock. Parsing tolerates
+    #: its absence so an older client still reaches the revision handshake.
+    deadline_monotonic: float | None = None
 
     def to_mapping(self) -> dict[str, Any]:
         return {
@@ -135,6 +145,7 @@ class HookEvaluatorRequest:
             "revision": self.revision,
             "client_timing_id": self.client_timing_id,
             "client_started_monotonic": self.client_started_monotonic,
+            "deadline_monotonic": self.deadline_monotonic,
         }
 
     @classmethod
@@ -158,9 +169,6 @@ class HookEvaluatorRequest:
             raise HookEvaluatorProtocolError("dry_run must be a boolean")
         raw_timing_id = value.get("client_timing_id")
         timing_id = "" if raw_timing_id in (None, "") else _event_id(raw_timing_id)
-        started = value.get("client_started_monotonic")
-        if isinstance(started, bool) or not isinstance(started, (int, float)):
-            started = None
         return cls(
             event_name=_string(value.get("event_name"), "event_name"),
             stdin=_string(value.get("stdin"), "stdin"),
@@ -171,7 +179,8 @@ class HookEvaluatorRequest:
             environment=dict(raw_environment),
             revision=_string(value.get("revision"), "revision"),
             client_timing_id=timing_id,
-            client_started_monotonic=None if started is None else float(started),
+            client_started_monotonic=_monotonic(value.get("client_started_monotonic")),
+            deadline_monotonic=_monotonic(value.get("deadline_monotonic")),
         )
 
 

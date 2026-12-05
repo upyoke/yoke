@@ -233,10 +233,10 @@ def test_reset_discovery_refuses_success_without_receipt():
     from yoke_harness.native_windows.profile_processes import stop_desktop_profile_processes
 
     c = SimpleNamespace(home=r"C:\Users\qa", _run=lambda _: subprocess.CompletedProcess([], 0, "unexpected", ""))
-    refusal, stopped, targets = stop_desktop_profile_processes(c, ())
+    refusal, stopped = stop_desktop_profile_processes(c, ())
     assert refusal.error_code == "windows_reset_profile_process_listing_failed"
     assert "missing or invalid discovery receipt" in refusal.evidence["recovery"]
-    assert stopped == targets == []
+    assert stopped == []
 
 
 def verify_staged_profile_discovery(c, executable):

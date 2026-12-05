@@ -33,3 +33,17 @@ CLOUD = {
 }
 
 MAC = {"resource_name": "mac-lab", "host": "10.0.0.2", "user": "qa", "os": "macos"}
+
+
+class TimingRunner(FakeRunner):
+    """A fake az whose scripted results may raise, such as a TimeoutExpired."""
+
+    def run(self, argv, *, input_text=None, env=None, timeout=600):
+        result = super().run(argv, input_text=input_text, env=env, timeout=timeout)
+        if isinstance(result, BaseException):
+            raise result
+        return result
+
+
+def timed_out(seconds=150):
+    return subprocess.TimeoutExpired(["az"], seconds)

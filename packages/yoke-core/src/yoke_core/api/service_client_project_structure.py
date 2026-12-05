@@ -23,6 +23,7 @@ from yoke_contracts.project_structure_errors import UsageError, ValidationError
 from yoke_core.domain import project_structure as ps
 from yoke_core.domain.project_structure_seeds import cmd_seed
 from yoke_core.domain.project_structure_write import apply_patch
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 def cmd_project_structure_get(argv: Sequence[str]) -> int:
@@ -46,7 +47,7 @@ def _load_patch_input(stdin: bool, ops_file: Optional[str]) -> Dict[str, Any]:
     if stdin == bool(ops_file):
         raise UsageError("patch requires exactly one of --stdin or --ops-file.")
     if stdin:
-        raw = sys.stdin.read()
+        raw = read_stdin_text()
     else:
         assert ops_file is not None
         with open(ops_file, "r", encoding="utf-8") as fh:

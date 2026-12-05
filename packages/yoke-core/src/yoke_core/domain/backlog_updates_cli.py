@@ -12,6 +12,7 @@ from typing import Optional
 
 from yoke_core.domain import backlog_updates as _bu
 from yoke_core.domain.session_ambient_identity import resolve_ambient_session_id
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -173,7 +174,7 @@ def _cli_structured_write(args: list[str]) -> int:
         return 2
 
     if use_stdin:
-        stdin_content = sys.stdin.read()
+        stdin_content = read_stdin_text()
         result = _bu.execute_structured_write(
             item_id=item_id,
             field=field,

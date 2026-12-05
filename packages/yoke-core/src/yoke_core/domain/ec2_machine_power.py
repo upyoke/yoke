@@ -15,6 +15,10 @@ from yoke_core.domain.ec2_instance_power import (
 )
 
 
+def stop_command(project: str, instance_id: str) -> str:
+    return f"yoke aws exec --project {project} -- ec2 stop-instances --instance-ids {instance_id}"
+
+
 @dataclass
 class Ec2MachinePower:
     runner: CommandRunner
@@ -29,7 +33,7 @@ class Ec2MachinePower:
 
     @property
     def stop_command(self) -> str:
-        return f"yoke aws exec --project {self.project} -- ec2 stop-instances --instance-ids {self.instance_id}"
+        return stop_command(self.project, self.instance_id)
 
     def start(self):
         return ensure_instance_running(

@@ -25,6 +25,7 @@ from yoke_core.domain.project_structure import (
 )
 from yoke_core.domain.project_structure_seeds import cmd_seed
 from yoke_core.domain.project_structure_write import apply_patch
+from yoke_contracts.stdin_input import read_stdin_text
 
 _USAGE = """\
 Usage: python3 -m yoke_core.domain.project_structure <subcmd> [args...]
@@ -42,7 +43,7 @@ def _parse_patch_input(stdin: bool, ops_file: Optional[str]) -> Dict[str, Any]:
     if stdin == bool(ops_file):
         raise UsageError("patch requires exactly one of --stdin or --ops-file.")
     if stdin:
-        raw = sys.stdin.read()
+        raw = read_stdin_text()
     else:
         assert ops_file is not None  # type narrowing
         raw = Path(ops_file).read_text(encoding="utf-8")

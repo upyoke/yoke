@@ -6,13 +6,13 @@ import os
 import socket
 import subprocess
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from yoke_contracts import hook_resident_paths
 from yoke_cli.hook_resident_start import _start_resident
 from yoke_contracts.hook_resident_transport import connect_pipe, uses_named_pipe
-from yoke_contracts.hook_budget import TOTAL_TIMEOUT_ENV, hook_budget_ms
+from yoke_contracts.hook_budget import TOTAL_TIMEOUT_ENV, hook_deadline
 from yoke_contracts.execution_provenance import collect_execution_provenance
 from yoke_contracts.hook_evaluator_protocol import (
     HookClientWallReport,
@@ -65,7 +65,7 @@ def _budget_deadline(
         if client_started_monotonic is None
         else client_started_monotonic
     )
-    return started + hook_budget_ms(environment) / 1000.0
+    return hook_deadline(environment, started)
 
 
 def _request(
@@ -117,7 +117,7 @@ def _exchange(
 ) -> dict:
     """Send one request; the resident evaluates inside what is left."""
     remaining = deadline - time.monotonic()
-    payload = request.to_mapping()
+    payload = replace(request, deadline_monotonic=deadline).to_mapping()
     payload["environment"] = {
         **request.environment,
         TOTAL_TIMEOUT_ENV: str(max(1, int((remaining - _SETTLEMENT_SECONDS) * 1000))),

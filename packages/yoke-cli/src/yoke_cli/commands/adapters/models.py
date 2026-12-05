@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from typing import Any, Dict, List, TextIO
 
 from yoke_cli.commands._helpers import (
@@ -16,6 +15,7 @@ from yoke_cli.commands._helpers import (
 )
 from yoke_cli.commands.adapters.models_shipped import write_read, write_shipped_notice
 from yoke_contracts.api.function_call import TargetRef
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 LOOKUP_FUNCTION_ID = "models.lookup.run"
@@ -151,7 +151,7 @@ def models_validate(args: List[str]) -> int:
     if not parsed.stdin:
         return usage_error("models validate requires --stdin")
     try:
-        record = json.loads(sys.stdin.read())
+        record = json.loads(read_stdin_text())
     except json.JSONDecodeError as exc:
         return usage_error(f"models validate stdin is not JSON: {exc}")
     if not isinstance(record, dict):
@@ -167,7 +167,7 @@ def models_validate(args: List[str]) -> int:
 
 def _catalog_from_stdin() -> list[dict[str, Any]] | None:
     try:
-        candidate = json.loads(sys.stdin.read())
+        candidate = json.loads(read_stdin_text())
     except json.JSONDecodeError as exc:
         usage_error(f"model catalog stdin is not JSON: {exc}")
         return None

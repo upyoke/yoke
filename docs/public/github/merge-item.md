@@ -62,6 +62,8 @@ landing asks one resolver per repository, each time, and remembers nothing:
   review with the repository's own sign-in (below). With no Yoke App, `gh`
   or `glab` sign-in, `review_route_unavailable` changes nothing and names
   installing `gh` or `glab` or merging on the host yourself.
+  If Git tracks `.yoke/project.config`, commit `always_send_to_review=true`
+  or pass `--pr` for each item.
 - Otherwise push directly: the policy allows it, the checkout has no remote,
   or no sign-in can read the policy.
 

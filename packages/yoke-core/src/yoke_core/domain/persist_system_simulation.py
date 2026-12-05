@@ -11,6 +11,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from yoke_contracts.stdin_input import StdinUnavailable, read_stdin_text
+
 RELATIVE_HEALTH_DIR = Path("ouroboros") / "health"
 REPORT_NAME_TEMPLATE = "simulation-system-{stamp}.md"
 
@@ -60,11 +62,13 @@ def main(argv: list[str] | None = None) -> int:
         help="Explicit report path (skips dated default under ouroboros/health/)",
     )
     args = parser.parse_args(argv)
-    if sys.stdin.isatty():
-        print("Error: report body must be piped to stdin.", file=sys.stderr)
+    try:
+        body = read_stdin_text("the report body")
+    except StdinUnavailable as exc:
+        print(f"Error: {exc}", file=sys.stderr)
         return 2
     out = persist_system_simulation_report(
-        sys.stdin.read(),
+        body,
         repo_root=args.repo_root,
         path=args.path,
     )

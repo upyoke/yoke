@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from typing import Any, Dict, List
 
 from yoke_cli.commands._helpers import (
@@ -15,6 +14,7 @@ from yoke_cli.commands._helpers import (
     usage_error,
 )
 from yoke_cli.commands.text_file import add_text_file_pair, resolve_text_file
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 __all__ = [
@@ -74,7 +74,7 @@ def db_claim_amend(args: List[str]) -> int:
     else:
         try:
             if parsed.stdin:
-                raw = sys.stdin.read()
+                raw = read_stdin_text()
             else:
                 raw = resolve_text_file(
                     parsed.payload,

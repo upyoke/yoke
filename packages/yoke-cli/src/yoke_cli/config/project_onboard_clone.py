@@ -28,6 +28,7 @@ from yoke_cli.config.project_git_transport import (
     git_current_branch,
     https_remote,
 )
+from yoke_cli.config.project_git_remote_url import existing_checkout_origin
 from yoke_cli.config.project_onboard_support import (
     ProjectOnboardError,
     ensure_new_checkout,
@@ -75,13 +76,14 @@ def prepare_clone_plan(
 def normalize_clone_request(
     remote_url: str,
     plan: ClonePlan | None,
+    *,
+    existing_checkout: bool = False,
 ) -> tuple[ClonePlan, str]:
-    """Return a plan and its credential-free canonical source URL."""
+    """Return a plan and its credential-free source URL."""
 
     selected = plan or ClonePlan()
-    return selected, clean_remote_url(
-        remote_url, web_url=selected.fork_web_url,
-    )
+    accept = existing_checkout_origin if existing_checkout else clean_remote_url
+    return selected, accept(remote_url, web_url=selected.fork_web_url)
 
 
 def machine_token_provider(

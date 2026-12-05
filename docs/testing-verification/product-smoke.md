@@ -44,7 +44,9 @@ Each job builds and installs the tree's product wheels into a fresh environment.
 Every job then onboards a Git project non-interactively into a fresh local universe with GitHub
 adoption disabled, and replays native SessionStart and allowed/denied shell
 payloads through the exact commands in its installed `.claude/settings.json`,
-`.codex/hooks.json`, and `.cursor/hooks.json`. The proposed denied command is
+`.codex/hooks.json`, and `.cursor/hooks.json`, each in the shell its harness
+runs hooks in (`/bin/sh`; on Windows the manifest's `windows_hook_shell`: Git
+Bash for Claude Code, cmd for Codex, Windows PowerShell for Cursor). The proposed denied command is
 never executed. It creates a disposable untracked file so the denied
 `git clean -fd` probe threatens real state the guard must preserve. It asserts
 a stored session with the correct executor and canonical workspace path,

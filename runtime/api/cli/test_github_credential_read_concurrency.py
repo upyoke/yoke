@@ -38,6 +38,24 @@ def _service_config(config):
     config.write_text(json.dumps(payload))
 
 
+def _record_credential_locks(monkeypatch):
+    """Record every credential-file lock path taken, then take the real lock."""
+    taken = []
+    real_lock = credential_file.exclusive_lock
+
+    @contextmanager
+    def recording_lock(path, **kwargs):
+        taken.append(credential_file.lock_path(path))
+        with real_lock(path, **kwargs):
+            yield
+
+    monkeypatch.setattr(credential_file, "exclusive_lock", recording_lock)
+    machine_lock = credential_file.lock_path(
+        github_machine_operation.operation_lock_target()
+    )
+    return taken, machine_lock
+
+
 def test_concurrent_valid_git_and_local_reads_ignore_held_locks(tmp_path, monkeypatch):
     monkeypatch.setenv(machine_config.HOME_ENV, str(tmp_path))
     config, credential = configured_credential(
@@ -174,9 +192,13 @@ def test_binding_proof_and_valid_token_read_do_not_hold_machine_lock(
     monkeypatch.setattr(
         github_binding_auth.machine_config_file, "exclusive_lock", config_lock
     )
+    taken, machine_lock = _record_credential_locks(monkeypatch)
     with github_machine_operation.operation_lock(config):
+        assert taken == [machine_lock], "the recorder must see the machine lock"
+        taken.clear()
         # Holding a lock in this thread would use its reentrant fast path;
-        # the actual binding read runs on another thread.
+        # the actual binding read runs on another thread. Had it taken the
+        # held lock, the credential lock's own bounded wait raises busy.
         def bind():
             with github_binding_auth.locked_profile_bound_access_for_binding(
                 config
@@ -184,19 +206,24 @@ def test_binding_proof_and_valid_token_read_do_not_hold_machine_lock(
                 assert authority.token.access_token == "stored-access"
 
         with ThreadPoolExecutor(max_workers=1) as pool:
-            pool.submit(bind).result(timeout=1)
+            pool.submit(bind).result()
     assert phases == ["proof", "binding-write"]
+    assert machine_lock not in taken
 
 
 def test_connection_change_does_not_take_github_machine_lock(tmp_path, monkeypatch):
     monkeypatch.setenv(machine_config.HOME_ENV, str(tmp_path))
     config = _two_service_config(tmp_path)
+    taken, machine_lock = _record_credential_locks(monkeypatch)
     with github_machine_operation.operation_lock(config):
+        assert taken == [machine_lock], "the recorder must see the machine lock"
+        taken.clear()
+        # Had another thread taken the held lock, the credential lock's own
+        # bounded wait would raise its busy error.
         with ThreadPoolExecutor(max_workers=1) as pool:
-            result = pool.submit(
-                writer.set_active_env, "service-b", path=config
-            ).result(timeout=1)
+            result = pool.submit(writer.set_active_env, "service-b", path=config).result()
     assert result["active_env"] == "service-b"
+    assert machine_lock not in taken
 
 
 def test_lock_wait_notice_starts_after_two_seconds(tmp_path, monkeypatch):

@@ -64,10 +64,10 @@ def cleanup_context(tmp_path, monkeypatch):
 # Tests: Post-merge dirty file handling
 # ===========================================================================
 class TestPostMergeDirty:
-    """File dirtied during merge is stashed/restored."""
+    """An unrelated edit made during merge survives local sync."""
 
     def test_yok128_dirty_post_merge_rebase(self, merge_env: MergeEnv) -> None:
-        """File dirtied during merge is stashed/restored.
+        """An unrelated edit made during merge survives local sync.
 
         The dirty side-effect is now wired through the REST merge fake's
         ``side_effect`` shell hook (the legacy ``MOCK_GH_DIRTY_SCRIPT``
@@ -102,8 +102,6 @@ class TestPostMergeDirty:
 
         result = run_merge(merge_env)
         assert result.exit_code == 0
-        assert "Stashing dirty files before sync" in result.stdout
-        assert "Restoring stashed files" in result.stdout
 
         content = dirty_file.read_text().strip()
         assert content == "modified during merge"
@@ -130,6 +128,8 @@ class TestPostMergeOps:
         assert result.exit_code == 0, result.stdout + result.stderr
         assert "Successfully merged" in result.stdout
         assert "were not published" in result.stderr
+        assert "reset main to origin/main" not in result.stderr
+        assert "don't reset it to fix this" in result.stderr
         log = _git(merge_env.origin, "log", "main", "--oneline").stdout
         assert "bookkeeping: board update" not in log
 

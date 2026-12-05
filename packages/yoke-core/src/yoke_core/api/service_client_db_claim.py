@@ -31,11 +31,12 @@ import sys
 from typing import Any, Dict
 
 from yoke_core.domain.cli_text_file import add_text_file_pair, resolve_text_file
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 def _load_payload(raw: str) -> Dict[str, Any]:
     if raw == "-":
-        raw = sys.stdin.read()
+        raw = read_stdin_text("--payload -")
     if not raw or not raw.strip():
         raise ValueError("--payload is empty")
     try:

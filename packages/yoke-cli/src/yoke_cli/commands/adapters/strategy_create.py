@@ -31,6 +31,7 @@ from yoke_cli.commands.adapters.strategy_render_client import (
 )
 from yoke_cli.commands.text_file import add_text_file_pair, resolve_text_file
 from yoke_cli.transport.dispatcher import build_actor, call_dispatcher, emit_response
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 STRATEGY_DOC_CREATE_USAGE = (
@@ -92,7 +93,7 @@ def strategy_doc_create(args: List[str]) -> int:
     if parsed is None:
         return 2
     if parsed.stdin:
-        content = sys.stdin.read()
+        content = read_stdin_text()
     else:
         try:
             content = resolve_text_file(

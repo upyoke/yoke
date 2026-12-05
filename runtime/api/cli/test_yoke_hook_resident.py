@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from unittest.mock import Mock
 
 import pytest
@@ -154,6 +155,7 @@ def test_resident_dry_run_matches_inprocess_for_every_hook_event(
                 payload.stdin,
                 dry_run=True,
                 cursor_invocation=False,
+                deadline_monotonic=payload.deadline_monotonic,
             )
         actual = _round_trip(socket_path, payload)
         assert actual == {
@@ -216,6 +218,22 @@ def test_revision_change_requests_resident_reexec(resident_process, tmp_path) ->
     # Both revisions ride the handshake so a stuck upgrade is readable.
     assert response["loaded_revision"] == revision
     assert response["requested_revision"] == f"different-{revision}"
+
+
+def test_a_request_without_a_deadline_is_refused_after_the_handshake(
+    resident_process, tmp_path
+) -> None:
+    socket_path, revision = resident_process()
+    request = _request("SessionStart", cwd=str(tmp_path), revision=revision)
+    older = replace(request, deadline_monotonic=None)
+
+    refused = _round_trip(socket_path, older)
+    assert refused["code"] == "YOKE_HOOK_RESIDENT_PROTOCOL_ERROR"
+    for named in ("deadline_monotonic", "yoke update", "yoke hook resident restart"):
+        assert named in refused["detail"]
+    # An older client of another revision still gets the upgrade handshake.
+    other = replace(older, revision=f"different-{revision}")
+    assert _round_trip(socket_path, other)["status"] == "restart"
 
 
 @pytest.mark.parametrize("tool", ["Read", "Grep", "Glob", "WebSearch"])

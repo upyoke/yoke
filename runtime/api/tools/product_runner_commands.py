@@ -25,7 +25,7 @@ class Commands:
             "correct the named step and rerun the plan"
         )
 
-    def run(self, name, command, *, cwd, stdin=None, accepted=(0,), shell=False):
+    def run(self, name, command, *, cwd, stdin=None, accepted=(0,)):
         self.sequence += 1
         capture = self.output / f"{self.sequence:02d}-{name}.txt"
         self.step, self.capture = name, capture
@@ -40,7 +40,6 @@ class Commands:
                 errors="replace",
                 capture_output=True,
                 timeout=900,
-                shell=shell,
                 check=False,
             )
         except (subprocess.TimeoutExpired, OSError) as exc:

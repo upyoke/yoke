@@ -4,7 +4,7 @@ import time
 
 from yoke_contracts.test_machine_types import HostActionResult
 from yoke_harness.desktop_geometry import is_desktop_resolution
-from yoke_harness.native_windows import desktop
+from yoke_harness.native_windows import console_status, desktop
 from yoke_harness.native_windows.display_geometry import DEFINITION
 
 RECOVERY = (
@@ -92,12 +92,28 @@ def probe_console(control, *, wsl=False, set_resolution=False):
 
 
 def verify_console(control, check_bridge, *, wsl=False):
+    task = console_status.read_task_status(control)
     console = probe_console(control, wsl=wsl)
     if not console.ok:
-        return console
+        return HostActionResult(
+            False, {**console.evidence, "console_return_task": task.summary}, console.error_code
+        )
+    if task.read_failed:
+        return HostActionResult(
+            False,
+            {"diagnostic": task.summary, "recovery": console_status.READ_RECOVERY},
+            "windows_console_task_status_unreadable",
+        )
+    if not task.current:
+        return HostActionResult(
+            False,
+            {"diagnostic": task.summary, "recovery": console_status.STALE_RECOVERY},
+            "windows_console_task_stale",
+        )
     bridge = check_bridge()
+    evidence = {**console.evidence, "console_return_task": task.summary}
     return HostActionResult(
-        bridge.ok, {**bridge.evidence, "windows_console": console.evidence}, bridge.error_code
+        bridge.ok, {**bridge.evidence, "windows_console": evidence}, bridge.error_code
     )
 
 

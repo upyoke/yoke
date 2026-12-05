@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from runtime.hook_deadline_test_support import orient
 from yoke_contracts.hook_inline_context import INLINE_CONTEXT_BYTES
 from yoke_core.domain import global_orientation as go
 from yoke_core.domain import session_orientation as so
@@ -27,7 +28,7 @@ _REAL_PROJECT_FOLDERS = go._project_folders
 @pytest.fixture(autouse=True)
 def isolated(tmp_path_factory, monkeypatch) -> None:
     monkeypatch.setenv(SCRATCH_ROOT_ENV_KEY, str(tmp_path_factory.mktemp("markers")))
-    delivery._composed_session.set(None)
+    delivery._request_claim.set(None)
     monkeypatch.setattr(go, "_project_folders", lambda: [])
 
 
@@ -109,8 +110,8 @@ def test_hook_entry_orients_outside_a_project_once(
         }
     stdin = json.dumps(payload)
 
-    out = so.orientation_for_hook(event_name, stdin, cursor=cursor)
+    out = orient(event_name, stdin, cursor=cursor)
 
     assert out is not None and "`yoke-global`" in out
     delivery.confirm_orientation_delivery(out)
-    assert so.orientation_for_hook(event_name, stdin, cursor=cursor) is None
+    assert orient(event_name, stdin, cursor=cursor) is None

@@ -50,6 +50,9 @@ def safe_remote_url(value: Any) -> str:
                 host = f"[{host}]"
             port = parsed.port
             netloc = f"{host}:{port}" if port is not None else host
+            if parsed.scheme == "ssh" and parsed.netloc.rpartition("@")[0] == "git":
+                # A resumed run matches this login. Any other could be a secret.
+                netloc = f"git@{netloc}"
             return urllib.parse.urlunsplit(
                 (
                     parsed.scheme,
@@ -61,6 +64,11 @@ def safe_remote_url(value: Any) -> str:
             )
     except (TypeError, ValueError):
         pass
+    raw = re.sub(r"^(ssh://)[^/]*@", r"\1", raw, flags=re.IGNORECASE)
+    # Like Git, read a ":" before any slash as SSH, so local paths stay as they are.
+    scp = re.fullmatch(r"([^/\\]*)@([^/\\@]+:.*)", raw)
+    if scp and scp[1] != "git":
+        raw = scp[2]
     return sanitize_text(raw)
 
 

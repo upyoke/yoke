@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from functools import partial
 from typing import Any, List
 
@@ -110,6 +111,7 @@ def machine_register(args: List[str]) -> int:
 
 
 def _store_rotated_machine_credential(response, _actor, payload):
+    from yoke_cli.config import credential_repair
     from yoke_cli.config.machine_registration import (
         _persist_credential,
         retry_if_retired,
@@ -121,6 +123,9 @@ def _store_rotated_machine_credential(response, _actor, payload):
     failure = _persist_credential(getattr(response, "result", None) or {}, None)
     if failure is None:
         result = dict(getattr(response, "result", None) or {})
+        if result.get("credential"):
+            for notice in credential_repair.repair_after_rotation():
+                print(notice, file=sys.stderr)
         result["credential"] = {"status": "stored"}
         if retired is not None:
             result["retired_machine_id"] = retired

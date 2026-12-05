@@ -48,17 +48,6 @@ def _sync_local_target(ctx: MergeContext) -> bool:
     _print("")
     _print(f"Syncing local {ctx.args.target} with origin...")
 
-    stashed = False
-    status = _run_git(["status", "--porcelain"], cwd=ctx.repo_root, capture=True)
-    if status.stdout.strip():
-        _print("Stashing dirty files before sync...")
-        _run_git(
-            ["stash", "push", "--include-untracked", "-m", "yoke-post-merge-sync"],
-            cwd=ctx.repo_root,
-            capture=True,
-        )
-        stashed = True
-
     success = False
     timeout = runtime_settings.get_seconds("post_merge_rebase_timeout", 120)
 
@@ -137,11 +126,5 @@ def _sync_local_target(ctx: MergeContext) -> bool:
             f"(exit {sync.returncode}): {stderr}",
             err=True,
         )
-
-    if stashed:
-        _print("Restoring stashed files...")
-        pop = _run_git(["stash", "pop"], cwd=ctx.repo_root, capture=True)
-        if pop.returncode != 0:
-            _print("Warning: stash pop had conflicts.", err=True)
 
     return success

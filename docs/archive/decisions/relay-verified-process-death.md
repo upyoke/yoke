@@ -1,6 +1,6 @@
 # The machine reports a session whose native process it can prove is gone
 
-Decision recorded 2026-08-27.
+Decision recorded 2026-08-27. Record ownership between relays added 2026-11-30.
 
 The holdings boundary was refined by
 [`relay-process-death-respects-session-holdings.md`](relay-process-death-respects-session-holdings.md),
@@ -9,9 +9,11 @@ and the staleness precondition by
 
 ## Decision
 
-Each poll cycle, a machine's relay scans its own session process records
-and reports to the control plane every session whose recorded pid is no
-longer the recorded process. The control plane applies a report only when
+Each poll cycle, a relay scans the machine's session process records and
+reports to its control plane every session whose recorded pid is no longer
+the recorded process, except a session whose launch handle or custody record
+[belongs to a sibling relay, or whose owner cannot be
+checked](#relays-on-one-machine-share-records). The control plane applies a report only when
 the session belongs to the reporting machine and sits in a project that
 relay is authorized for. A report naming the launch the machine started
 applies immediately; one resting on a hook-written anchor alone still waits
@@ -94,6 +96,38 @@ trimmed to fit: a batch that never left keeps its records exactly as a refused
 one does, and the next ordinary poll reports them again. The same split covers
 the launch deaths reported through the same request, whose custody records are
 likewise released only for a batch the control plane actually received.
+
+## Relays on one machine share records
+
+A machine runs one relay per connection. They share custody records, launch
+handles and anchors, and report the same relay id. A "not found" answer is
+final only from the server that created the attempt, launch or session: acting
+on another server's answer deleted records before their owner could report the
+exit, so the next message waited out the hook route instead of waking the
+session on the next poll.
+
+Each capture is written under the state folder of the relay that started the
+native, so a record's `capture_path` names its owner. Resume settlement, launch
+reports and session reports skip a record whose capture is in a sibling's
+`native-diagnostics` folder, before reporting. A session with any such custody
+record or handle is skipped whole, so a shared anchor cannot end it either.
+Missing, legacy and unrecognized paths are handled by whichever relay reads
+them. Duplicate-wake checks and containment still read every record.
+
+When a relay cannot check the owner, including when it cannot find its own
+state folder, it keeps the record, logs `relay_record_owner_unchecked` and
+continues the poll. Spending another relay's record loses it for good.
+
+- An anchor does not name its owner, so a session known only by its anchor is
+  still open to every relay.
+- A relay build without this check can still delete a sibling's records.
+- The folder name comes from the config path and connection name, and siblings
+  share one home. After any of these changes, including a linked home, or while
+  a relay is removed, revoked or cannot connect, its old records can get stuck
+  and sessions with them can go unreported. Some normal sign-ins save the same
+  server under a new connection name, so this can happen with one server. No
+  relay takes over those records. `yoke connect` can repair revoked access, but
+  that does not always restart the relay.
 
 ## Why the report is not authority
 

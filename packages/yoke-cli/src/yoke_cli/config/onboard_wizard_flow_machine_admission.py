@@ -1,13 +1,14 @@
 """Choose own-machine approval, a teammate invite, or an explicit token."""
 
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any
 
 from yoke_contracts.machine_authorization import HostedMachineCredential
 from yoke_contracts.refusal_recovery import compose_refusal
 
 from yoke_cli.config import hosted_machine_authorization as authorization
-from yoke_cli.config import local_reachability, teammate_invite_redemption
+from yoke_cli.config import credential_repair, local_reachability, teammate_invite_redemption
 from yoke_cli.config import writer, yoke_token_verify
 from yoke_cli.config import onboard_wizard_run_connection as run_connection
 from yoke_cli.config import setup_release_start
@@ -20,6 +21,7 @@ class SavedMachineApproval:
     api_url: str
     verification: dict[str, Any]
     token_file: str
+    config_path: str | Path | None = None
     followed: ReleaseFollowed | None = None
 
 
@@ -49,7 +51,9 @@ def store_machine_credential(
         path=config_path,
     )
     token_file = str(connection["connection"]["credential_source"]["path"])
-    return SavedMachineApproval(env_name, credential.api_url, verification, token_file)
+    return SavedMachineApproval(
+        env_name, credential.api_url, verification, token_file, config_path=config_path
+    )
 
 
 def follow_stored_credential(stored: SavedMachineApproval) -> SavedMachineApproval:
@@ -58,6 +62,7 @@ def follow_stored_credential(stored: SavedMachineApproval) -> SavedMachineApprov
     This runs before any project question; the rerun reuses the saved
     connection. A refusal here is an install failure, not a sign-in failure.
     """
+    credential_repair.repair_after_rotation(stored.env_name, path=stored.config_path)
     return replace(
         stored, followed=setup_release_start.follow_after_sign_in(stored.api_url)
     )

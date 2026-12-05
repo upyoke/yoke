@@ -62,11 +62,10 @@ Import reads a private GitHub repository through this machine's connected
 GitHub App. Run `yoke github connect` first; when the App cannot see the
 repository, add it with `yoke github connect --add-installation` and check
 `yoke github status` before you retry. A new empty repository imports
-too: the checkout stays on its default branch until install adds the first
-commit, which publication pushes as the remote's first branch. Setup records
-the checkout's path snapshot after that commit; if the setup checklist still
-shows `setup-checklist-handoff` blocked, `yoke project snapshot sync` repairs
-the snapshot and clears that row.
+too: the checkout stays on its default branch with no commits. Install does not
+commit for you. Make the first commit, then run `yoke project snapshot sync`. It
+records the checkout's path snapshot and clears a blocked
+`setup-checklist-handoff` row in the setup checklist.
 
 ## Checkout repository identity
 

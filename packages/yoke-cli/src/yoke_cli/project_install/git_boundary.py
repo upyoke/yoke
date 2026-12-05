@@ -160,8 +160,10 @@ def exclude_entries(root: Path, manifest: dict[str, Any], tracked: TrackedPaths)
     """Clone-exclude lines for every untracked file the install created.
 
     A file the operator already had, such as their own settings file Yoke
-    merged hooks into, keeps its ordinary Git visibility. A Yoke-owned
-    directory with nothing tracked under it takes one line.
+    merged hooks into, keeps its ordinary Git visibility. A directory only
+    Yoke writes to, with nothing tracked under it, takes one line. In a
+    directory people share, such as ``.claude/rules``, each Yoke file takes
+    its own line: Git overwrites or discards an excluded file without asking.
     """
     from yoke_contracts.cursor_permissions import CURSOR_PERMISSIONS_MANIFEST_KEY
     from yoke_contracts.project_contract import installed_layer as layer
@@ -184,7 +186,6 @@ def exclude_entries(root: Path, manifest: dict[str, Any], tracked: TrackedPaths)
             f"{layer.PROJECT_CONTRACT_DEST}/docs",
             layer.CANONICAL_SKILLS_DEST,
             layer.CLAUDE_SKILLS_DEST,
-            layer.CLAUDE_RULES_DEST,
         )
         if not tracked.covers(rel)
     ]

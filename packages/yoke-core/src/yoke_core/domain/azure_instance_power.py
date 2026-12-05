@@ -7,14 +7,23 @@ import re
 import subprocess
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from yoke_contracts.azure_admin import AzureAdminError, run_checked
+from yoke_contracts.azure_admin import (
+    AzureAdminError,
+    AzureAdminTimeout,
+    ReadRetry,
+    run_checked,
+)
 from yoke_contracts.machine_fixture_verify import MachineFixtureFailed, verify_records
 from yoke_contracts.designed_wait import announce_designed_wait, poll_every
 from yoke_core.domain.deploy_remote import CommandRunner
+
+
+def stop_command(project: str, instance_id: str) -> str:
+    return f"yoke azure exec --project {project} -- vm deallocate --ids {instance_id}"
 
 
 @dataclass
@@ -26,7 +35,13 @@ class AzureMachinePower:
     project: str
     emit: Callable[[str], None]
     clock: Callable[[], float] = time.monotonic
-    sleeper: Callable[[float], None] = time.sleep
+    sleeper: Callable[[float], None] = field(default_factory=lambda: time.sleep)
+    # One power operation reads the VM once; waits re-read it.
+    _cached: dict[str, Any] | None = field(default=None, init=False, repr=False)
+
+    @property
+    def _read_retry(self) -> ReadRetry:
+        return ReadRetry(emit=self.emit, sleeper=self.sleeper)
 
     @property
     def read_command(self):
@@ -34,9 +49,9 @@ class AzureMachinePower:
 
     @property
     def stop_command(self) -> str:
-        return f"yoke azure exec --project {self.project} -- vm deallocate --ids {self.instance_id}"
+        return stop_command(self.project, self.instance_id)
 
-    def _run(self, action, *args, timeout=60):
+    def _run(self, action, *args, timeout=60, retry=None):
         return run_checked(
             self.runner.run,
             [
@@ -52,10 +67,13 @@ class AzureMachinePower:
             self.env,
             action=f"vm {action}",
             timeout=timeout,
+            retry=retry,
         )
 
-    def _details(self):
-        result = self._run("show", "--show-details")
+    def _details(self, *, fresh=False):
+        if self._cached is not None and not fresh:
+            return self._cached
+        result = self._run("show", "--show-details", retry=self._read_retry)
         try:
             details = json.loads(result.stdout)
         except ValueError:
@@ -66,7 +84,23 @@ class AzureMachinePower:
             raise AzureAdminError(
                 "Azure vm show returned no powerState; check the resource id and retry"
             )
+        self._cached = details
         return details
+
+    def _mutate(self, action, progressing):
+        """Send one state change; after a timeout, re-read instead of resending."""
+        try:
+            self._run(action, timeout=600)
+        except AzureAdminTimeout:
+            state = self._details(fresh=True)["powerState"]
+            self.emit(
+                f"  Azure vm {action} timed out; re-read the VM instead of sending it again: {state}"
+            )
+            if state not in progressing:
+                raise AzureAdminError(
+                    f"Azure vm {action} timed out and the VM is {state}; "
+                    f"inspect it with `{self.read_command}` and rerun"
+                ) from None
 
     def start(self):
         state = self._details()["powerState"]
@@ -89,7 +123,7 @@ class AzureMachinePower:
         self._attach_public_ip()
         if state != "VM starting":
             self._announce("start")
-            self._run("start", timeout=600)
+            self._mutate("start", ("VM starting", "VM running"))
         self._wait("VM running")
         return state
 
@@ -105,7 +139,7 @@ class AzureMachinePower:
         self._announce(f"to reach {target}")
         deadline = self.clock() + 600
         while self.clock() < deadline:
-            if self._details()["powerState"] == target:
+            if self._details(fresh=True)["powerState"] == target:
                 return
             self.sleeper(5)
         raise AzureAdminError(
@@ -163,7 +197,7 @@ class AzureMachinePower:
         if self._details()["powerState"] != "VM deallocated":
             # A stopped but allocated VM still bills.
             self._announce("deallocate")
-            self._run("deallocate", timeout=600)
+            self._mutate("deallocate", ("VM deallocating", "VM deallocated"))
             self._wait("VM deallocated")
             self.emit(f"  deallocated Azure VM {self.instance_id}")
         self._delete_public_ip()
@@ -176,13 +210,14 @@ class AzureMachinePower:
             f"{group}/providers/Microsoft.Network/publicIPAddresses/{name}-yoke-power"
         )
 
-    def _network(self, *args):
+    def _network(self, *args, retry=None):
         return run_checked(
             self.runner.run,
             [*self.command, "network", *args, "--output", "json"],
             self.env,
             action="network " + " ".join(args),
             timeout=120,
+            retry=retry,
         )
 
     def _ip_config(self):
@@ -192,7 +227,9 @@ class AzureMachinePower:
             raise AzureAdminError(
                 "Azure power needs one NIC and a location; inspect the VM network profile and retry"
             )
-        result = self._network("nic", "show", "--ids", nics[0]["id"])
+        result = self._network(
+            "nic", "show", "--ids", nics[0]["id"], retry=self._read_retry
+        )
         try:
             configs = json.loads(result.stdout)["ipConfigurations"]
             (config,) = configs

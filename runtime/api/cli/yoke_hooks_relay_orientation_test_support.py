@@ -51,5 +51,5 @@ def oriented(monkeypatch):
     """Make the client-side orientation composer return fixed text."""
     monkeypatch.setattr(
         "yoke_core.domain.session_orientation.orientation_for_hook",
-        lambda event_name, stdin_data, *, cursor=False: ORIENTATION,
+        lambda event_name, stdin_data, **_kwargs: ORIENTATION,
     )

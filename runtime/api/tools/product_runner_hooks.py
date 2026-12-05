@@ -8,6 +8,9 @@ import os
 from pathlib import Path
 import uuid
 
+from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
+from yoke_contracts.project_command_shell import project_command_shell
+
 # (config, start event, tool-call event, executor[, first-prompt event]).
 # A harness with a first-prompt event registers on its first saved prompt,
 # not at start: Codex skips registration for a startup without a transcript.
@@ -42,6 +45,34 @@ def rendered_command(
             "update replay selection for the rendered hook structure"
         )
     return commands.pop()
+
+
+def hook_shell_argv(
+    harness_id: str, command: str, *, windows: bool | None = None
+) -> list[str]:
+    """The argv that hands *command* to the shell *harness_id* runs hooks in.
+
+    POSIX harnesses run ``/bin/sh -c``. On Windows each harness declares its
+    ``windows_hook_shell``: Codex runs cmd, Cursor Windows PowerShell and
+    Claude Code Git Bash, so a rendered command replays in the shell whose
+    syntax it was written for.
+    """
+    windows = os.name == "nt" if windows is None else windows
+    if not windows:
+        return ["/bin/sh", "-c", command]
+    shell = HARNESS_MACHINE_HOOKS[harness_id].windows_hook_shell
+    if shell == "cmd":
+        return [os.environ.get("COMSPEC", "cmd.exe"), "/d", "/s", "/c", command]
+    if shell == "powershell":
+        return ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command]
+    bash = Path(project_command_shell(platform_name="win32")).with_name("bash.exe")
+    if not bash.is_file():
+        raise ValueError(
+            f"git_bash_unavailable: {bash} is missing beside Git for Windows' sh.exe; "
+            f"reinstall Git for Windows with Git Bash so {harness_id} hooks replay "
+            "in the shell the harness runs them in, then rerun"
+        )
+    return [str(bash), "--noprofile", "--norc", "-c", command]
 
 
 def remap_recording(
@@ -213,14 +244,13 @@ def replay_hooks(root: Path, project: Path, commands, yoke: str) -> list[dict]:
         session = str(uuid.uuid4())
         commands.run(
             f"{harness}-session-start",
-            rendered_command(project, config, start_event),
+            hook_shell_argv(executor, rendered_command(project, config, start_event)),
             cwd=project,
             stdin=json.dumps(
                 remap_recording(
                     fixture["session_start"], project=project, session=session
                 )
             ),
-            shell=True,
         )
         if prompt_event:
             require_registration(
@@ -229,14 +259,15 @@ def replay_hooks(root: Path, project: Path, commands, yoke: str) -> list[dict]:
             write_codex_transcript(Path(commands.env["HOME"]), project, session)
             commands.run(
                 f"{harness}-first-prompt",
-                rendered_command(project, config, prompt_event[0]),
+                hook_shell_argv(
+                    executor, rendered_command(project, config, prompt_event[0])
+                ),
                 cwd=project,
                 stdin=json.dumps(
                     remap_recording(
                         fixture["user_prompt_submit"], project=project, session=session
                     )
                 ),
-                shell=True,
             )
         rows = require_registration(
             commands, yoke, project, harness, session, executor, expected=1
@@ -257,11 +288,12 @@ def replay_hooks(root: Path, project: Path, commands, yoke: str) -> list[dict]:
             )
             result = commands.run(
                 f"{harness}-{outcome}",
-                rendered_command(project, config, call_event),
+                hook_shell_argv(
+                    executor, rendered_command(project, config, call_event)
+                ),
                 cwd=project,
                 stdin=json.dumps(payload),
                 accepted=(0, 2),
-                shell=True,
             )
             require_wire(result, harness=harness, outcome=outcome)
             dispatch = commands.document(

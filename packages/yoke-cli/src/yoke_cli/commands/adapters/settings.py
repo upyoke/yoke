@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 
 from yoke_contracts.refusal_recovery import compose_refusal
 from yoke_contracts.settings_catalog import CATALOG, SCOPES, resolve_setting
@@ -19,6 +18,7 @@ from yoke_cli.commands._helpers import (
 )
 from yoke_cli.commands.adapters.settings_store import SettingsCallError, SettingsStore
 from yoke_cli.config.machine_config_mutation import MachineConfigWriteError
+from yoke_contracts.stdin_input import read_stdin_text
 
 _SYNOPSES = {
     "list": "yoke settings list [--scope machine|project|org|universe] [--project P] [--session-id S] [--json]",
@@ -70,7 +70,7 @@ def run(args, operation):
         else:
             _, spec = resolve_setting(parsed.key)
             if operation == "set":
-                text = sys.stdin.read() if parsed.value == "-" else parsed.value
+                text = read_stdin_text("VALUE -") if parsed.value == "-" else parsed.value
                 store.write(parsed.key, spec.parse(parsed.key, text))
             elif operation == "unset":
                 store.write(parsed.key, unset=True)

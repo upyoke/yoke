@@ -44,6 +44,7 @@ def test_short_lived_client_reports_wall_time_after_resident_response(
             try:
                 received = HookEvaluatorRequest.from_mapping(receive_frame(peer))
                 assert received.client_timing_id == timing_id
+                assert received.deadline_monotonic == deadline
                 send_frame(
                     peer,
                     {"status": "ok", "stdout": "allowed", "stderr": "", "exit_code": 0},
@@ -52,6 +53,7 @@ def test_short_lived_client_reports_wall_time_after_resident_response(
             finally:
                 peer.close()
 
+        deadline = time.monotonic() + 5
         thread = threading.Thread(target=serve)
         thread.start()
         request = HookEvaluatorRequest(
@@ -68,7 +70,7 @@ def test_short_lived_client_reports_wall_time_after_resident_response(
         response = _round_trip(
             paths,
             request,
-            time.monotonic() + 5,
+            deadline,
             client_started_monotonic=time.monotonic() - 0.01,
         )
         thread.join(timeout=2)

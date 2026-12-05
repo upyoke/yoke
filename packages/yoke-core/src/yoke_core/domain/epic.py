@@ -15,8 +15,6 @@ from yoke_core.domain.simulation_report_headers import SimulationReceipt
 
 import contextlib
 import io
-import select
-import sys
 from typing import List, Optional
 
 # Re-exports from child modules (backward compatibility)
@@ -74,19 +72,13 @@ from yoke_core.domain.epic_cascade import (  # noqa: F401
 
 from yoke_core.domain.db_helpers import connect, query_one  # noqa: F401 -- patch target
 from yoke_core.domain import epic_task_sync  # noqa: F401  -- patch target for sibling modules
+from yoke_contracts.stdin_input import read_stdin_text
 from yoke_core.domain.qa import cmd_requirement_add, cmd_run_add
 
 
 def _read_stdin_safe() -> str:
-    """Read a ready stdin pipe; return empty for tty, closed or unready input."""
-    if sys.stdin.isatty():
-        return ""
-    # On Unix, use select to check if stdin has data
-    if hasattr(select, "select"):
-        readable, _, _ = select.select([sys.stdin], [], [], 0.1)
-        if not readable:
-            return ""
-    return sys.stdin.read()
+    """Read the piped body; refuse a terminal or the harness's own stream."""
+    return read_stdin_text("the body on stdin")
 
 
 def _qa_requirement_add_silent(**kwargs) -> int:

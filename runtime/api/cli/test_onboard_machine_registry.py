@@ -22,7 +22,7 @@ def _apply(tmp_path: Path, monkeypatch, outcome: dict) -> dict:
     )
     calls: list[object] = []
 
-    def register(config_path=None):
+    def register(config_path=None, *, environment=None):
         calls.append(config_path)
         return outcome
 

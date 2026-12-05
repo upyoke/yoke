@@ -225,7 +225,7 @@ class AnswerFlow:
         summary = report.get("apply_report")
         changed = list((self.result.path_repair or {}).get("changed_files") or [])
         checkout = self.result.project_checkout
-        next_steps = []
+        next_steps = list((report.get("machine_registry") or {}).get("notices") or ())
         if changed:
             next_steps.append(
                 "Open a new terminal so the changed shell files take effect: "

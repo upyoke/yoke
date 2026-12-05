@@ -208,3 +208,64 @@ def test_windows_azure_cli_bypasses_batch_reparsing(monkeypatch, tmp_path):
     monkeypatch.setattr(prerequisite.subprocess, "run", run)
     assert prerequisite.check_azure_cli().command == (str(python), "-IBm", "azure.cli")
     assert calls == [[str(python), "-IBm", "azure.cli", "--version"]]
+
+
+@pytest.mark.parametrize("step", ["login", "account"])
+def test_power_session_retries_a_timed_out_sign_in_once_in_a_fresh_cache(
+    credentials, step
+):
+    calls, lines, sleeps = [], [], []
+
+    def run(argv, **kwargs):
+        calls.append((argv[1], kwargs["timeout"], kwargs["env"]["AZURE_CONFIG_DIR"]))
+        if argv[1] == step and [c[0] for c in calls].count(step) == 1:
+            raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    retry = admin.ReadRetry(emit=lines.append, sleeper=sleeps.append)
+    with admin.azure_session("project", SETTINGS, run=run, retry=retry) as (_, env):
+        cache = Path(env["AZURE_CONFIG_DIR"])
+    assert [c[0] for c in calls].count(step) == 2 and len(calls) == 3
+    assert {c[1] for c in calls} == {admin.POWER_READ_TIMEOUT_SECONDS}
+    assert {c[2] for c in calls} == {str(cache)} and not cache.exists()
+    assert len(lines) == 1 and "retrying (attempt 2 of 3)" in lines[0]
+    assert "test-secret" not in lines[0] and sleeps == [admin.POWER_READ_BACKOFF_SECONDS]
+    with admin.azure_session("project", SETTINGS, run=run, retry=retry) as (_, env):
+        assert env["AZURE_CONFIG_DIR"] != str(cache)  # no sign-in reuse
+
+
+def test_power_read_timeout_exceeds_the_slowest_observed_read():
+    assert admin.POWER_READ_TIMEOUT_SECONDS > 80
+
+
+def _always_times_out(calls):
+    def run(argv, **kwargs):
+        calls.append(kwargs["timeout"])
+        raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+
+    return run
+
+
+def test_generic_run_checked_keeps_one_sixty_second_attempt():
+    calls = []
+    with pytest.raises(admin.AzureAdminTimeout, match=r"after 60s\)"):
+        admin.run_checked(_always_times_out(calls), ["az", "vm", "show"], {}, action="vm show")
+    assert calls == [60]
+
+
+@pytest.mark.parametrize("command", ["exec", "admin-status"])
+def test_azure_commands_keep_one_sign_in_attempt(credentials, monkeypatch, capsys, command):
+    monkeypatch.setattr(azure, "_project", lambda _: "project")
+    monkeypatch.setattr(azure, "_settings", lambda _: SETTINGS)
+    calls = []
+    original = admin.azure_session
+    monkeypatch.setattr(
+        azure, "azure_session",
+        lambda *a, **kw: original(*a, run=_always_times_out(calls), **kw),
+    )
+    if command == "exec":
+        assert azure.azure_exec(["--", "vm", "show", "--ids", "vm-id"]) == 1
+    else:
+        assert azure.azure_admin_status(["--json"]) == 0
+        assert json.loads(capsys.readouterr().out)["ready"] is False
+    assert calls == [60]

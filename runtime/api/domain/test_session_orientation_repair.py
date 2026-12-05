@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from runtime.hook_deadline_test_support import orient
 from yoke_contracts.hook_runner.chain_registry import (
     session_orientation_event,
     session_orientation_redelivery_events,
@@ -48,7 +49,7 @@ def isolated_markers(tmp_path_factory, monkeypatch) -> None:
         SCRATCH_ROOT_ENV_KEY,
         str(tmp_path_factory.mktemp("markers")),
     )
-    delivery._composed_session.set(None)
+    delivery._request_claim.set(None)
     monkeypatch.setenv("CURSOR_INVOKED_AS", "cursor-agent")
     monkeypatch.setattr(
         "yoke_harness.hooks.identity.detect_executor", lambda: "claude-code"
@@ -84,9 +85,9 @@ def test_a_lost_block_comes_back_on_the_next_prompt(project: Path) -> None:
     # The composing process never confirmed delivery, so as far as the
     # session is concerned the block never arrived — and the next prompt is
     # the first chance to say so.
-    lost = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    lost = orient("UserPromptSubmit", _payload(project))
     delivery.settle_orientation_attempt()
-    repeat = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    repeat = orient("UserPromptSubmit", _payload(project))
 
     assert lost is not None
     assert repeat is not None
@@ -95,20 +96,20 @@ def test_a_lost_block_comes_back_on_the_next_prompt(project: Path) -> None:
 
 
 def test_the_repeat_lands_exactly_once(project: Path) -> None:
-    so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    orient("UserPromptSubmit", _payload(project))
     delivery.settle_orientation_attempt()
-    repeat = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    repeat = orient("UserPromptSubmit", _payload(project))
     so.confirm_orientation_delivery(repeat)
-    third = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    third = orient("UserPromptSubmit", _payload(project))
 
     assert repeat is not None
     assert third is None
 
 
 def test_a_delivered_block_is_never_sent_twice(project: Path) -> None:
-    first = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    first = orient("UserPromptSubmit", _payload(project))
     so.confirm_orientation_delivery(first)
-    second = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    second = orient("UserPromptSubmit", _payload(project))
 
     assert first is not None
     assert "NOTE:" not in first
@@ -121,10 +122,10 @@ def test_the_miss_is_visible_to_the_operator_and_the_agent(
 ) -> None:
     # A session that started without its bearings is otherwise invisible:
     # the block simply never appeared and nothing later says so.
-    so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    orient("UserPromptSubmit", _payload(project))
     delivery.settle_orientation_attempt()
     capsys.readouterr()
-    repeat = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    repeat = orient("UserPromptSubmit", _payload(project))
 
     assert repeat is not None
     assert repeat.startswith("NOTE: this session's startup orientation")
@@ -140,19 +141,19 @@ def test_confirming_delivery_needs_the_composing_process(project: Path) -> None:
     so.confirm_orientation_delivery("")
 
     assert not delivery.orientation_delivered("sess-abc")
-    assert so.orientation_for_hook("UserPromptSubmit", _payload(project)) is not None
+    assert orient("UserPromptSubmit", _payload(project)) is not None
 
 
 def test_cursor_repairs_on_its_tool_result_event(project: Path) -> None:
     # Cursor's prompt hook answers block/allow only, so the tool-result
     # event is the session's one repeating injection channel.
-    lost = so.orientation_for_hook(
+    lost = orient(
         "SessionStart",
         _cursor_payload(project),
         cursor=True,
     )
     delivery.settle_orientation_attempt()
-    repeat = so.orientation_for_hook(
+    repeat = orient(
         "PostToolUse",
         _cursor_payload(project, event="postToolUse"),
         cursor=True,
@@ -164,9 +165,9 @@ def test_cursor_repairs_on_its_tool_result_event(project: Path) -> None:
 
 
 def test_cursor_stays_silent_once_its_startup_block_landed(project: Path) -> None:
-    so.orientation_for_hook("SessionStart", _cursor_payload(project), cursor=True)
+    orient("SessionStart", _cursor_payload(project), cursor=True)
     so.confirm_orientation_delivery("orientation body")
-    repeat = so.orientation_for_hook(
+    repeat = orient(
         "PostToolUse",
         _cursor_payload(project, event="postToolUse"),
         cursor=True,
@@ -178,13 +179,13 @@ def test_cursor_stays_silent_once_its_startup_block_landed(project: Path) -> Non
 def test_cursor_first_prompt_orients_a_chat_that_had_no_session_start(project: Path) -> None:
     # Cursor desktop fires no sessionStart for the first chat in a new window;
     # its beforeSubmitPrompt reply carries additional_context, so it orients.
-    block = so.orientation_for_hook(
+    block = orient(
         "UserPromptSubmit",
         _cursor_payload(project, event="beforeSubmitPrompt"),
         cursor=True,
     )
     so.confirm_orientation_delivery(block)
-    repeat = so.orientation_for_hook(
+    repeat = orient(
         "UserPromptSubmit",
         _cursor_payload(project, event="beforeSubmitPrompt"),
         cursor=True,
@@ -195,11 +196,11 @@ def test_cursor_first_prompt_orients_a_chat_that_had_no_session_start(project: P
 
 
 def test_cursor_prompt_stays_silent_once_session_start_landed(project: Path) -> None:
-    so.orientation_for_hook("SessionStart", _cursor_payload(project), cursor=True)
+    orient("SessionStart", _cursor_payload(project), cursor=True)
     so.confirm_orientation_delivery("orientation body")
 
     assert (
-        so.orientation_for_hook(
+        orient(
             "UserPromptSubmit",
             _cursor_payload(project, event="beforeSubmitPrompt"),
             cursor=True,
@@ -231,9 +232,9 @@ def test_a_session_registered_midway_is_oriented_exactly_once(
     payload = (
         _cursor_payload(project, event="postToolUse") if cursor else _payload(project)
     )
-    first = so.orientation_for_hook(event, payload, cursor=cursor)
+    first = orient(event, payload, cursor=cursor)
     so.confirm_orientation_delivery(first)
-    second = so.orientation_for_hook(event, payload, cursor=cursor)
+    second = orient(event, payload, cursor=cursor)
 
     assert first is not None and so.ORIENTATION_HEADING in first
     assert second is None
@@ -266,7 +267,7 @@ def test_parallel_cursor_tool_hooks_deliver_the_block_once(project: Path) -> Non
 
     def hook() -> str | None:
         start.wait()
-        return so.orientation_for_hook("PostToolUse", payload, cursor=True)
+        return orient("PostToolUse", payload, cursor=True)
 
     with ThreadPoolExecutor(4) as pool:
         blocks = list(
@@ -280,16 +281,48 @@ def test_parallel_cursor_tool_hooks_deliver_the_block_once(project: Path) -> Non
 
 def test_a_killed_hooks_claim_expires_into_a_repair(project: Path, monkeypatch) -> None:
     # A hook the harness kills never settles; its claim must not silence the
-    # session past the longest any hook request can live.
+    # session past that hook's own deadline.
     import time
 
-    first = so.orientation_for_hook("UserPromptSubmit", _payload(project))
-    delivery._composed_session.set(None)  # the killed request's context is gone
-    assert so.orientation_for_hook("UserPromptSubmit", _payload(project)) is None
+    first = orient("UserPromptSubmit", _payload(project))
+    delivery._request_claim.set(None)  # the killed request's context is gone
+    assert orient("UserPromptSubmit", _payload(project)) is None
 
-    later = time.time() + delivery._CLAIM_STALE_SECONDS + 1
-    monkeypatch.setattr(delivery.time, "time", lambda: later)
-    repeat = so.orientation_for_hook("UserPromptSubmit", _payload(project))
+    later = time.monotonic() + delivery._LONGEST_CLAIM_SECONDS
+    monkeypatch.setattr(delivery.time, "monotonic", lambda: later)
+    repeat = orient("UserPromptSubmit", _payload(project))
 
     assert first is not None
     assert repeat is not None and repeat.startswith("NOTE:")
+
+
+def test_a_claim_from_before_a_reboot_does_not_silence_the_session(
+    project: Path, monkeypatch
+) -> None:
+    # A reboot restarts the monotonic clock, so an old deadline can be days
+    # ahead. No live hook's deadline is further off than the largest budget.
+    assert orient("UserPromptSubmit", _payload(project)) is not None
+    monkeypatch.setattr(delivery.time, "monotonic", lambda: 5.0)
+    attempt = delivery._attempt_marker("sess-abc")
+    attempt.write_text(
+        json.dumps({"state": "composing", "deadline_monotonic": 900_000.0})
+    )
+
+    repeat = so.orientation_for_hook(
+        "UserPromptSubmit", _payload(project), deadline_monotonic=15.0
+    )
+    assert repeat is not None and repeat.startswith("NOTE:")
+
+
+def test_a_busy_session_lock_names_why_delivery_was_not_recorded(
+    project: Path, monkeypatch, capsys
+) -> None:
+    block = orient("UserPromptSubmit", _payload(project))
+    monkeypatch.setattr(delivery, "_LOCK_TIMEOUT_SECONDS", 0.05)
+    with delivery.FileLock(str(delivery._marker("session-orientation-sess-abc.lock"))):
+        so.confirm_orientation_delivery(block)
+
+    assert not delivery.orientation_delivered("sess-abc")
+    warning = capsys.readouterr().err
+    assert "orientation_delivery_lock_busy" in warning
+    assert "yoke hook resident restart" in warning

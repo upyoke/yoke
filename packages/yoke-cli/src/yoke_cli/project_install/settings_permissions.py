@@ -111,9 +111,10 @@ def _plan(
     """
     allow_wanted, auto_wanted = _validate(managed)
     prior = local_record(prior_record)
+    owned_allow = prior.get("rendered_allow") or []
     retired = [
         entry
-        for entry in prior.get("rendered_allow") or []
+        for entry in owned_allow
         if entry not in allow_wanted
     ]
     payload = dict(payload) if payload else {}
@@ -130,7 +131,9 @@ def _plan(
         payload["autoMemoryEnabled"] = auto_wanted
         set_auto = True
     record = {
-        "rendered_allow": allow_wanted,
+        "rendered_allow": [
+            entry for entry in allow_wanted if entry in owned_allow or entry in added
+        ],
         "added_allow": added,
         "removed_allow": removed,
         "set_auto_memory": set_auto,
@@ -167,8 +170,8 @@ def apply_settings_permissions(
     """Reconcile our permissions region into ``.claude/settings.local.json``.
 
     Returns ``(record, report)``. ``record`` (manifest-persisted) carries the
-    full rendered allow set so the next refresh retires what Yoke stops
-    rendering and uninstall removes it. ``report`` carries the user-facing
+    owned allow set so refresh can retire entries and uninstall can remove
+    them. ``report`` carries the user-facing
     action line.
     """
     if not managed:
@@ -268,7 +271,7 @@ def remove_settings_permissions(
         else:
             payload["permissions"] = permissions
     unset_auto = False
-    if record.get("set_auto_memory") and "autoMemoryEnabled" in payload:
+    if record.get("set_auto_memory") and payload.get("autoMemoryEnabled") is False:
         payload.pop("autoMemoryEnabled", None)
         unset_auto = True
     deleted_file = False

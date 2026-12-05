@@ -12,7 +12,6 @@ from yoke_cli.commands.adapters.item_flow_output import (
 
 import argparse
 from yoke_cli.transport.human_values import write_human
-import sys
 from typing import Any, Dict, List
 
 from yoke_cli.commands._helpers import (
@@ -37,6 +36,7 @@ from yoke_cli.commands.text_file import (
     resolve_text_file,
 )
 from yoke_contracts.items_projection import render_field_catalog
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 __all__ = [
@@ -187,7 +187,7 @@ def items_progress_log_append(args: List[str]) -> int:
     if parsed is None:
         return 2
     if parsed.stdin:
-        content = sys.stdin.read()
+        content = read_stdin_text()
     else:
         try:
             content = resolve_text_file(
@@ -251,7 +251,7 @@ def items_structured_field_replace(args: List[str]) -> int:
     if parsed is None:
         return 2
     if parsed.stdin:
-        content = sys.stdin.read()
+        content = read_stdin_text()
     else:
         try:
             content = resolve_text_file(

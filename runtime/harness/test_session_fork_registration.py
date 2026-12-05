@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from runtime.hook_deadline_test_support import fresh_deadline
 from yoke_contracts.session_identity import AMBIENT_ENV_VARS
 from yoke_contracts.session_model_facts import SessionModelFacts
 from yoke_core.hooks import session_dispatch, session_dispatch_cursor
@@ -112,6 +113,7 @@ def test_unsaved_codex_prompt_reaches_authoritative_registration(
             json.dumps({"session_id": "child", "forked_from_id": "parent"}),
             dry_run=False,
             cursor_invocation=False,
+            deadline_monotonic=fresh_deadline(),
             on_complete=completed,
         )
         == 0
@@ -158,6 +160,7 @@ def test_codex_start_gates_before_registration_transport(
         json.dumps({"session_id": "child", "source": source,
                     "transcript_path": transcript_path}),
         dry_run=False, cursor_invocation=False, on_complete=completed,
+        deadline_monotonic=fresh_deadline(),
     ) == 0
     assert conn.execute("SELECT session_id FROM harness_sessions").fetchall() == (
         [("child",)] if transcript_path else []

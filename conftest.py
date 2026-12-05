@@ -332,3 +332,15 @@ def _keep_git_sign_in_off_the_network(monkeypatch: pytest.MonkeyPatch):
         "provider_signed_in",
         lambda tool, host: (False, f"{tool} is not signed in to {host}"),
     )
+
+
+@pytest.fixture(autouse=True)
+def isolate_credential_repair(monkeypatch: pytest.MonkeyPatch):
+    """Only credential-repair tests may restore the real network-facing repair."""
+    from yoke_cli.config import credential_repair
+
+    repair = getattr(credential_repair, "repair_after_rotation", None)
+    monkeypatch.setattr(
+        credential_repair, "repair_after_rotation", lambda *a, **kw: (), raising=False
+    )
+    yield repair

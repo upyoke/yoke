@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import argparse
-import sys
 
 from yoke_cli.commands.text_file import resolve_text_file
+from yoke_contracts.stdin_input import read_stdin_text
 
 
 def add_create_text_args(parser: argparse.ArgumentParser) -> None:
@@ -42,7 +42,7 @@ def resolve_create_text(parsed: argparse.Namespace, shortcut: str | None, comman
     try:
         title = resolve_text_file(parsed.title, parsed.title_file, "--title-file")
         if parsed.stdin:
-            spec = sys.stdin.read()
+            spec = read_stdin_text()
         else:
             spec = resolve_text_file(None, parsed.spec_file, "--spec-file")
     except (OSError, UnicodeError, ValueError) as exc:

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from yoke_contracts.field_note_text import DENIAL_FOOTER
 from yoke_cli.transport.settled_response import settle_response as _settle_response
-
 import importlib
 import os
 from pathlib import Path
@@ -28,6 +27,7 @@ from yoke_contracts.api.function_call import (
     TargetRef,
 )
 from yoke_contracts import direct_database_access, qa_evidence_plane
+from yoke_contracts.control_plane_locality import local_authority_exempt
 from yoke_contracts.machine_config import setup_status
 from yoke_contracts.session_identity import (
     ANCHORS_DIR_NAME,
@@ -64,8 +64,6 @@ def _client_label_overrides() -> Dict[str, str]:
     global _label_overrides_loaded, _label_overrides_value
     if not _label_overrides_loaded:
         try:
-            from pathlib import Path
-
             from yoke_cli.config.checkout_context import resolve_repo_root_from_cwd
             from yoke_contracts.project_contract.label_policy import (
                 overrides_delta,
@@ -133,7 +131,7 @@ def call_dispatcher(
 ) -> FunctionCallResponse:
     """Build a request envelope and route it via the active transport.
 
-    HTTPS relays to the server; other connections dispatch in-process.
+    HTTPS relays to the server; a non-HTTPS one, even if just switched to, runs here.
     *relay_env* selects an HTTPS connection, optionally in *relay_config_path*.
     A named env without HTTPS is refused. A ``*-db-admin``
     door refuses routine calls. Self-deploy sends to paired HTTPS first and
@@ -226,7 +224,10 @@ def call_dispatcher(
     refused = direct_database_access.use_https_env_error(
         function_id
     ) or setup_status.not_set_up_error(machine_config.load_config(), os.environ)
-    answer = _refusal(request, refused) if refused else _call_local(request, _local_dispatch)
+    if refused:
+        return _settle_response(_refusal(request, refused), sensitive_values, actor=request.actor)
+    with local_authority_exempt():
+        answer = _call_local(request, _local_dispatch)
     return _settle_response(answer, sensitive_values, actor=request.actor)
 
 

@@ -2,27 +2,20 @@
 
 from __future__ import annotations
 
-from yoke_contracts.runtime_ports.test_machine_remote_exec import (
-    get_test_machine_remote_exec,
-)
-
 import json
-import subprocess
-import sys
-import time
 from collections.abc import Callable, Mapping, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Protocol
-from yoke_contracts.azure_admin import AzureAdminError, azure_session
-from yoke_contracts.azure_cli_prerequisite import AzureCliPrerequisiteError
-from typing import Any
+from typing import Any, Literal, Protocol
 
 from yoke_contracts.api.function_call import TargetRef
-from yoke_contracts.designed_wait import announce_designed_wait, poll_every
-from yoke_contracts.machine_qa_failures import SSH_UNAVAILABLE, HostControlLocalError
-from yoke_contracts.machine_config.capability_secret_store import (
-    test_machine_secret_path,
+from yoke_contracts.azure_admin import AzureAdminError, ReadRetry, azure_session
+from yoke_contracts.azure_cli_prerequisite import AzureCliPrerequisiteError
+from yoke_contracts.machine_qa_failures import HostControlLocalError
+from yoke_core.domain.cloud_machine_ssh_readiness import (
+    emit_stderr,
+    host_answers_ssh,
+    wait_for_ssh_login,
 )
 from yoke_core.domain.deploy_remote import (
     DEFAULT_AWS_CAPABILITY_TYPE,
@@ -33,30 +26,16 @@ from yoke_core.domain.ec2_instance_power import (
     Ec2InstancePowerError,
 )
 
-from yoke_core.domain.windows_console_readiness import (
-    CONSOLE_MISSING,
-    CONSOLE_MISSING_EXIT,
-    windows_console_readiness_command,
-)
-
-SSH_WAIT_SECONDS = 600
-SSH_LOGIN_SECONDS = 60
-SSH_POLL_SECONDS = 10.0
-SSH_PROBE_OPTIONS = (
-    "LogLevel=ERROR",
-    "ConnectTimeout=10",
-    "BatchMode=yes",
-)
+# How the command running power_on came to hold its host lease: "held_before"
+# (this session held it when the command started), "borrowed" (it runs under
+# the session's live lease or walk lease) or "acquired" (this command took it).
+LeaseOrigin = Literal["held_before", "borrowed", "acquired"]
 
 
 def _refused(code: str, detail: str, recovery: str) -> HostControlLocalError:
     return HostControlLocalError(
         code=code, phase="power", detail=detail, recovery_hint=recovery
     )
-
-
-def _emit(line: str) -> None:
-    print(line, file=sys.stderr, flush=True)
 
 
 _power_scope: ContextVar[dict[str, Any] | None] = ContextVar(
@@ -125,111 +104,6 @@ def _aws_env(project: str) -> dict[str, str]:
         ) from exc
 
 
-def _readiness_command(os_name: str, user: str) -> tuple[str, str | None]:
-    """The login probe and its stdin: on a WSL host, the WSL Python host facts use.
-
-    A freshly booted Windows host accepts a login long before WSL can start
-    Python inside the 20 seconds host control allows its first command.
-    """
-    if os_name == "windows":
-        return windows_console_readiness_command(user), None
-    if os_name != "wsl":
-        return "exit", None
-    from yoke_contracts.windows_wsl_command import (
-        windows_wsl_command,
-        windows_wsl_input,
-    )
-
-    reader, framed = windows_wsl_input("/usr/bin/python3 -c pass", None)
-    return windows_wsl_command(reader), framed
-
-
-def wait_for_ssh_login(
-    project: str,
-    settings: Mapping[str, str],
-    emit: Callable[[str], None] = _emit,
-    *,
-    runner: CommandRunner | None = None,
-    timeout_s: int = SSH_WAIT_SECONDS,
-    sleeper: Callable[[float], None] = time.sleep,
-    clock: Callable[[], float] = time.monotonic,
-) -> None:
-    """Wait for a key login and, on native Windows, the autologon console.
-
-    Without the machine-local key there is nothing to try: the host-control
-    runner then refuses with its own credential recovery.
-    """
-    key = test_machine_secret_path(
-        settings["resource_name"], "ssh_private_key"
-    )
-    if not key.exists():
-        return
-    name, host = settings["resource_name"], settings["host"]
-    argv = ["ssh", "-i", str(key)]
-    argv += [part for option in SSH_PROBE_OPTIONS for part in ("-o", option)]
-    host_key_options = get_test_machine_remote_exec().host_key_options
-
-    argv += host_key_options(settings)
-    user = settings["user"]
-    native_windows = settings["os"] == "windows"
-    command, probe_input = _readiness_command(settings["os"], user)
-    argv += [f"{user}@{host}", command]
-    waiting_for = f"Test Machine {name} to accept an SSH login on {host}"
-    if native_windows:
-        waiting_for += f" and start {user}'s console session"
-    announce_designed_wait(
-        waiting_for,
-        max_wait_seconds=timeout_s,
-        cadence=poll_every(SSH_POLL_SECONDS),
-        write=emit,
-    )
-    started = clock()
-    deadline = started + timeout_s
-    runner = runner or CommandRunner()
-    last_error = "no attempt"
-    console_missing = ssh_ready = False
-    while (remaining := deadline - clock()) > 0:
-        probe_timeout = min(SSH_LOGIN_SECONDS, remaining)
-        try:
-            result = runner.run(argv, input_text=probe_input, timeout=probe_timeout)
-        except subprocess.TimeoutExpired:
-            console_missing = False
-            last_error = f"login timed out after {probe_timeout:g}s"
-        else:
-            console_missing = native_windows and result.returncode == CONSOLE_MISSING_EXIT
-            if (result.ok or console_missing) and not ssh_ready:
-                emit(f"  Test Machine {name} accepts SSH logins on {host}")
-                ssh_ready = True
-            if result.ok:
-                if native_windows:
-                    emit(f"  Test Machine {name}: {user} signed in at its console after {clock() - started:.1f}s")
-                return
-            limit = 450 if console_missing else 300
-            last_error = (result.stderr or result.stdout).strip()[-limit:] or (
-                f"ssh exited {result.returncode}"
-            )
-        delay = min(SSH_POLL_SECONDS, deadline - clock())
-        if delay > 0:
-            sleeper(delay)
-    if console_missing:
-        # Keep SSH and desktop access available to diagnose a broken autologon.
-        details = ' '.join(last_error.removeprefix(CONSOLE_MISSING).split())
-        emit(
-            f"{CONSOLE_MISSING}: Test Machine {name} booted but {user} never signed "
-            f"in at its console within {timeout_s}s; autologon failed: rerun Windows "
-            "desktop provisioning (see the native Windows desktop guide)"
-            + (f"; {details}" if details else "")
-        )
-        return
-    raise _refused(
-        SSH_UNAVAILABLE,
-        f"Test Machine {name} is running but refused SSH logins on {host} for "
-        f"{timeout_s}s ({last_error})",
-        "confirm Tailscale is running, the controller resolves the registered "
-        "MagicDNS name and sshd is running, then rerun",
-    )
-
-
 def registered_power_project(settings: Mapping[str, str]) -> str:
     """The project whose credentials power this cloud Test Machine, as registered now."""
     name = str(settings["resource_name"])
@@ -249,10 +123,13 @@ def power_on(
     settings: Mapping[str, str],
     *,
     runner: CommandRunner | None = None,
-    emit: Callable[[str], None] = _emit,
+    emit: Callable[[str], None] = emit_stderr,
+    lease_origin: LeaseOrigin = "acquired",
 ) -> None:
     """Start a cloud Test Machine for its lease; no-op without an instance id.
 
+    A lease this command did not newly acquire kept the host from being
+    stopped, so one answered SSH probe stands in for the cloud power read.
     Raises ``HostControlLocalError`` naming the failed step and its recovery.
     """
     instance_id = str(settings.get("cloud_instance_id") or "")
@@ -260,6 +137,9 @@ def power_on(
         return
     name = str(settings["resource_name"])
     project = registered_power_project(settings)
+    if lease_origin != "acquired" and host_answers_ssh(settings, runner):
+        emit(f"  Test Machine {name} answers SSH under its {lease_origin} lease; no cloud power read")
+        return
     read_command = (
         f"yoke {settings.get('cloud_provider', 'aws')} admin-status --project {project}"
     )
@@ -296,6 +176,15 @@ class CloudMachinePower(Protocol):
     def stop(self) -> None: ...
 
 
+def stop_command(project: str, settings: Mapping[str, str]) -> str:
+    """The operator command that stops this cloud Test Machine by hand."""
+    if settings.get("cloud_provider", "aws") == "azure":
+        from yoke_core.domain.azure_instance_power import stop_command as azure_stop
+        return azure_stop(project, settings["cloud_instance_id"])
+    from yoke_core.domain.ec2_machine_power import stop_command as ec2_stop
+    return ec2_stop(project, settings["cloud_instance_id"])
+
+
 @contextmanager
 def machine_power(
     project: str,
@@ -324,7 +213,9 @@ def machine_power(
             raise AzureAdminError(
                 "VM resource id names a different subscription; correct azure-admin or the VM id and retry"
             )
-        with azure_session(project, config, run=runner.run) as (command, env):
+        with azure_session(
+            project, config, run=runner.run, retry=ReadRetry(emit=emit)
+        ) as (command, env):
             yield AzureMachinePower(runner, command, env, instance_id, project, emit)
     else:
         raise _refused(
@@ -335,8 +226,9 @@ def machine_power(
 
 
 __all__ = [
+    "LeaseOrigin",
     "machine_power",
     "power_on",
     "registered_power_project",
-    "wait_for_ssh_login",
+    "stop_command",
 ]

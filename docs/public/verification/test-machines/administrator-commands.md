@@ -58,6 +58,25 @@ verify the registered user's administrator rights and the stored password.
 These procedures ship with Yoke. Run `yoke project refresh` after upgrading
 to receive the current documentation.
 
+## Reset and verify a held host
+
+To work on a host by hand, hold its lease through cleanup, reset and verify,
+then release it, so no other session takes it dirty:
+
+```text
+yoke claims coordination-claim acquire --project P --key QA_HOST:NAME --reason "lab cleanup"
+yoke test-machine reset --test-machine NAME
+yoke test-machine verify --test-machine NAME
+yoke claims coordination-claim release --project P --key QA_HOST:NAME --reason "lab handed back"
+```
+
+Reset and verify run on the lease your session holds and keep it, even
+when they fail or abort; an aborted reset still records `machine_needs_repair`,
+so run the reset again before release. While one operation runs on the lease,
+a second refuses `test_machine_operation_running`. Another session's lease
+refuses as in use; the same session under a different actor refuses as a
+conflicting lease.
+
 ## Delete a registration
 
 ```text

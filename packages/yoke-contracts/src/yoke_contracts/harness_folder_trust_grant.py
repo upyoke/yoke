@@ -117,7 +117,8 @@ def _grant_codex(path: str, config_path: Optional[Path]) -> List[str]:
     def trust(text, document):
         # The same pass that writes Codex's approval posture also owns its
         # trust table, so trusting a path reuses it rather than re-deriving
-        # the TOML surgery. Posture keys already present are left untouched.
+        # the TOML surgery. When this adds folder trust, it also sets any
+        # missing or different posture keys to their unattended values.
         updated, record = plan(text, path)
         return (updated if record["trusted_checkouts"] else text), record
 
