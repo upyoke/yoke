@@ -46,6 +46,12 @@ def test_dismissal_runs_hidden_in_the_desktop_session_and_records_what_it_stoppe
     assert "SendKeys" not in seen["script"] and "{ESC}" not in seen["script"]
 
 
+def test_a_shell_host_in_the_foreground_stops_every_shell_host_in_the_session():
+    # One host can own the foreground while another draws the open Start menu.
+    assert "Get-Process -Name $shellUi" in shell_ui.DISMISS
+    assert "foreground_after=" in shell_ui.DISMISS
+
+
 @pytest.mark.parametrize("outcome", [
     subprocess.CompletedProcess([], 1, "", "Access is denied"),
     subprocess.CompletedProcess([], 0, "no receipt", ""),
@@ -60,25 +66,27 @@ def test_a_dismissal_that_cannot_answer_fails_reset_with_its_recovery(monkeypatc
     assert result.evidence["diagnostic"]
 
 
-def _run_fixture(tmp_path, foreground, restarts):
-    fixture = rf"""$foregroundName='{foreground}'
-$restarts=${'true' if restarts else 'false'}
+def _run_fixture(tmp_path, foreground, restarts, others=()):
+    # Id 10 owns the foreground; each other (name, session) gets the next id.
+    rows = [(foreground, 1), ("explorer", 1), *others]
+    entries = ",\n".join(
+        f" [pscustomobject]@{{Id={10 + i};ProcessName='{name}';SessionId={session}}}"
+        for i, (name, session) in enumerate(rows)
+    )
+    fixture = f"$restarts=${'true' if restarts else 'false'}\n$script:entries=@(\n{entries}\n)\n" + r"""
 $script:stops=@()
-$script:entries=@(
- [pscustomobject]@{{Id=10;ProcessName=$foregroundName;SessionId=1}},
- [pscustomobject]@{{Id=11;ProcessName='explorer';SessionId=1}}
-)
-function Get-YokeForegroundProcessId {{10}}
-function Get-Process([int]$Id,[string]$Name,$ErrorAction){{
- if($Id -eq $PID){{return [pscustomobject]@{{SessionId=1}}}}
- if($Id){{return $script:entries | Where-Object Id -eq $Id}}
- $script:entries | Where-Object ProcessName -eq $Name
-}}
-function Stop-Process([int]$Id,[switch]$Force,$ErrorAction){{
+function Get-YokeForegroundProcessId {10}
+function Get-Process([int]$Id,[string[]]$Name,$ErrorAction){
+ if($Id -eq $PID){return [pscustomobject]@{SessionId=1}}
+ if($Id){return $script:entries | Where-Object Id -eq $Id}
+ $script:entries | Where-Object {$Name -contains $_.ProcessName}
+}
+function Stop-Process([int]$Id,[switch]$Force,$ErrorAction){
  $script:stops+=$Id
+ $stopped=$script:entries | Where-Object Id -eq $Id
  $script:entries=@($script:entries | Where-Object Id -ne $Id)
- if($restarts){{$script:entries+=[pscustomobject]@{{Id=20;ProcessName=$foregroundName;SessionId=1}}}}
-}}
+ if($restarts){$script:entries+=[pscustomobject]@{Id=$Id+100;ProcessName=$stopped.ProcessName;SessionId=1}}
+}
 """
     script_file = tmp_path / "shell-ui.ps1"
     script_file.write_text(
@@ -109,14 +117,34 @@ def test_foreground_start_menu_is_stopped_and_its_restart_recorded(tmp_path, res
     assert receipt == {
         "foreground": "StartMenuExperienceHost",
         "stopped": [{"process": "StartMenuExperienceHost", "id": 10, "restarted": restarts}],
+        "foreground_after": "",
+    }
+
+
+@pytest.mark.windows_only(reason="requires Windows PowerShell")
+def test_start_search_in_the_foreground_also_stops_the_start_menu_host(tmp_path):
+    # Windows 11 hosts the open Start menu's search box in SearchHost, so the
+    # foreground host is not the one drawing the menu.
+    stops, receipt = _run_fixture(
+        tmp_path, "SearchHost", True,
+        others=[("StartMenuExperienceHost", 1), ("ShellExperienceHost", 2)],
+    )
+    assert stops == [10, 12]
+    assert receipt == {
+        "foreground": "SearchHost",
+        "stopped": [
+            {"process": "SearchHost", "id": 10, "restarted": True},
+            {"process": "StartMenuExperienceHost", "id": 12, "restarted": True},
+        ],
+        "foreground_after": "",
     }
 
 
 @pytest.mark.windows_only(reason="requires Windows PowerShell")
 def test_an_ordinary_foreground_app_is_left_running(tmp_path):
-    stops, receipt = _run_fixture(tmp_path, "Codex", True)
+    stops, receipt = _run_fixture(tmp_path, "Codex", True, others=[("StartMenuExperienceHost", 1)])
     assert stops == []
-    assert receipt == {"foreground": "Codex", "stopped": []}
+    assert receipt == {"foreground": "Codex", "stopped": [], "foreground_after": "Codex"}
 
 
 def test_reset_surfaces_a_console_refusal_from_the_bridge_check(monkeypatch):
