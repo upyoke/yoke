@@ -30,7 +30,6 @@ import pytest
 from yoke_core.domain.agents_render import (
     AGENTS,
     CANONICAL_DIR,
-    CODEX_NATIVE_AGENTS_DIR,
     CODEX_OUT_DIR,
     ROLES_WITH_INLINE_REFERENCES,
     detect_substrate_drift,
@@ -89,23 +88,11 @@ def test_render_codex_agent_tree_present(repo_root: Path) -> None:
         assert out.exists(), f"missing rendered Codex adapter for {agent}: {out}"
 
 
-def test_codex_agent_runtime_path_is_surfaced_to_native_location(
-    isolated_repo: Path,
-) -> None:
-    """Codex dispatch descriptors name the native ``.codex/agents`` path."""
+def test_render_writes_no_native_harness_path(isolated_repo: Path) -> None:
+    """A source checkout's render stays inside its committed harness tree."""
     write_all(target_root=isolated_repo)
-    native_dir = isolated_repo / CODEX_NATIVE_AGENTS_DIR
-    rendered_dir = isolated_repo / CODEX_OUT_DIR
-
-    assert native_dir.is_dir(), f"missing .codex/agents: {native_dir}"
-    assert sorted(p.name for p in native_dir.iterdir()) == sorted(
-        p.name for p in rendered_dir.iterdir()
-    )
-
-    for agent in ["architect"]:
-        assert (native_dir / f"yoke-{agent}.toml").is_file(), (
-            f"native Codex adapter path missing {agent}"
-        )
+    for native in (".claude", ".codex", ".cursor"):
+        assert not (isolated_repo / native).exists(), native
 
 
 def test_render_codex_agent_body_includes_unconditional_references(
@@ -291,17 +278,3 @@ def test_bash_capable_actors_have_packet_markers(repo_root: Path) -> None:
         body = (canonical / f"{agent}.md").read_text("utf-8")
         assert marker in body, f"Bash-capable agent {agent!r} has no packet markers"
 
-
-def test_drift_detection_reports_missing_codex_native_view(tmp_path: Path) -> None:
-    """The drift gate covers Codex's native custom-agent discovery path."""
-    _seed_minimal_canonical_tree(tmp_path)
-    with patch("yoke_core.domain.agents_render.AGENTS", ["architect"]):
-        write_all(target_root=tmp_path, dry_run=False)
-        native_dir = tmp_path / CODEX_NATIVE_AGENTS_DIR
-        from yoke_contracts.platform_fs import remove_tree
-
-        remove_tree(native_dir)
-        drift = detect_substrate_drift(target_root=tmp_path)
-    assert any(CODEX_NATIVE_AGENTS_DIR.as_posix() in d for d in drift), (
-        f"expected drift entry for missing native symlink, got: {drift}"
-    )
