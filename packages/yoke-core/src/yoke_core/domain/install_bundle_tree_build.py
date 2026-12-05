@@ -2,7 +2,7 @@
 
 ``yoke_core.install_bundle_tree`` is the server tree a product wheel serves
 through ``server_tree_root()``: byte-exact copies of the declared source dirs
-and source files (the doctrine body and the harness manifests). The
+and source files (the harness manifests). The
 repository commits only the sources; ``packages/yoke-core/setup.py`` calls
 :func:`write_tree` while it builds a wheel or sdist. Source checkouts and
 editable installs read the sources directly and never need this tree.

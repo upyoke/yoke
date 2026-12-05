@@ -1,4 +1,9 @@
-"""Positive ownership proof and durable recovery for interrupted installs."""
+"""Durable recovery record for an interrupted install.
+
+``.yoke/install-pending.json`` names the clone excludes the run may add and
+the planned bytes of every path it may write, so a rerun can finish a killed
+install and clear the temp files its atomic writes left behind.
+"""
 
 from __future__ import annotations
 
@@ -11,11 +16,7 @@ from typing import Any
 
 from yoke_cli.project_install import checkout_gate, clone_excludes
 from yoke_contracts.project_contract.install_error import ProjectInstallError
-from yoke_cli.project_install.files import (
-    assert_safe_bundle_paths,
-    assert_resolved_targets_within,
-    sha256_text,
-)
+from yoke_cli.project_install.files import assert_resolved_targets_within
 
 PENDING_REL = ".yoke/install-pending.json"
 
@@ -36,7 +37,7 @@ def atomic_text(path: Path, content: str) -> None:
         raise ProjectInstallError(
             f"install_write_failed: could not atomically write {path}. "
             "Restore filesystem space/permissions, then rerun yoke project "
-            "refresh; the prior file and interrupted-apply record are preserved."
+            "install; the prior file and interrupted-apply record are preserved."
         ) from exc
     finally:
         if name is not None:
@@ -52,21 +53,11 @@ def pending_record(root: Path) -> dict[str, Any]:
         value = json.loads(path.read_text(encoding="utf-8"))
         if (
             not isinstance(value, dict)
-            or set(value) - {"files", "checkout", clone_excludes.KEY}
-            or not {"files", "checkout"} <= set(value)
+            or set(value) - {"checkout", clone_excludes.KEY}
+            or "checkout" not in value
         ):
             raise ValueError("invalid recovery record")
-        files = value["files"]
         checkout = value["checkout"]
-        if not isinstance(files, dict) or not all(
-            isinstance(k, str)
-            and isinstance(v, str)
-            and len(v) == 64
-            and all(c in "0123456789abcdef" for c in v)
-            for k, v in files.items()
-        ):
-            raise ValueError("invalid file digests")
-        assert_safe_bundle_paths(files)
         if not isinstance(checkout, dict) or not all(
             isinstance(k, str)
             and isinstance(v, list)
@@ -88,66 +79,12 @@ def pending_record(root: Path) -> dict[str, Any]:
         ) from exc
 
 
-def pending(root: Path) -> dict[str, str]:
-    return pending_record(root).get("files", {})
-
-
-def plan(root: Path, bundle: dict[str, Any], prior: dict[str, Any]) -> dict[str, Any]:
-    """Refuse real edits; missing files and positively proven drift are repairable."""
-    incoming = {e["path"]: sha256_text(e["content"]) for e in bundle["files"]}
-    previous = dict(prior.get("files") or {})
-    interrupted = pending(root)
-    missing, changed = [], []
-    from yoke_cli.project_install.released_bundle_files import ReleasedBundleFiles
-
-    archives = ReleasedBundleFiles()
-    for rel in sorted(set(previous) | set(incoming)):
-        baseline = previous.get(rel)
-        target = root / rel
-        if not target.is_file():
-            if rel in previous:
-                missing.append(rel)
-            continue
-        try:
-            content = target.read_bytes().decode("utf-8")
-        except (OSError, UnicodeError) as exc:
-            raise ProjectInstallError(
-                f"install_drift_unreadable: {rel} cannot be compared. "
-                "Restore its recorded UTF-8 content, then rerun project refresh."
-            ) from exc
-        digest = sha256_text(content)
-        if baseline == digest:
-            continue
-        changed.append(rel)
-        if digest in {incoming.get(rel), interrupted.get(rel)}:
-            previous[rel] = digest
-            continue
-        if archives.proves(rel, target.read_text(encoding="utf-8")):
-            previous[rel] = digest
-            continue
-        raise ProjectInstallError(
-            f"install_drift_local_edits: {rel} differs from the install record "
-            "and has no bundle or released-file proof. Preserved all files. "
-            "Save the local edits outside installer-owned paths, restore the "
-            "recorded release bytes, then rerun yoke project refresh."
-        )
-    return {
-        "missing": sorted(missing),
-        "changed": sorted(changed),
-        "interrupted": bool(interrupted),
-        "candidate": incoming,
-        "prior_files": previous,
-    }
-
-
-def begin(root: Path, plan: dict[str, Any], manifest: dict[str, Any]) -> dict:
-    value = {"files": plan["candidate"], "checkout": plan["checkout"]}
+def begin(root: Path, checkout: dict[str, list[str]], manifest: dict[str, Any]) -> dict:
+    """Record the planned path states and own the base excludes before writing."""
+    value: dict[str, Any] = {"checkout": dict(checkout)}
     previous = pending_record(root)
-    if previous.get("files") == value["files"]:
-        for rel, states in previous["checkout"].items():
-            value["checkout"][rel] = sorted(
-                set(states) | set(value["checkout"].get(rel, []))
-            )
+    for rel, states in previous.get("checkout", {}).items():
+        value["checkout"][rel] = sorted(set(states) | set(value["checkout"].get(rel, [])))
 
     # Keep exclude ownership recoverable until the manifest is written.
     prior = [
@@ -168,20 +105,9 @@ def begin(root: Path, plan: dict[str, Any], manifest: dict[str, Any]) -> dict:
     return {"added": added, "owned": value[clone_excludes.KEY]}
 
 
-def finish(root: Path, hashes: dict[str, str], *, clear_pending: bool = True) -> None:
-    for rel, expected in hashes.items():
-        target = root / rel
-        if (
-            not target.is_file()
-            or sha256_text(target.read_bytes().decode("utf-8")) != expected
-        ):
-            raise ProjectInstallError(
-                f"install_apply_incomplete: {rel} does not match the completed "
-                "install record. Rerun yoke project refresh; the interrupted "
-                "apply record was retained."
-            )
-    if clear_pending:
-        (root / PENDING_REL).unlink(missing_ok=True)
+def finish(root: Path) -> None:
+    """Drop the recovery record once the install record is written."""
+    (root / PENDING_REL).unlink(missing_ok=True)
 
 
 def clear_staging_leftovers(root: Path) -> None:

@@ -1,4 +1,4 @@
-"""Project install, refresh and uninstall leave Git state alone.
+"""Project install and uninstall leave Git state alone.
 
 Every scenario snapshots what Git records — HEAD, every ref, the index,
 local config (remotes and branches), the linked worktrees and the bytes of
@@ -35,7 +35,7 @@ def _offline_install(monkeypatch, tmp_path):
     bind_bundle(monkeypatch)
     from yoke_cli.project_install import harness_machine_persist
 
-    monkeypatch.setattr(harness_machine_persist, "persist_install_glue", lambda *a: None)
+    monkeypatch.setattr(harness_machine_persist, "persist_harness_report", lambda *a: None)
     monkeypatch.setattr(runner, "sync_local_snapshot_for_write", lambda **_k: {})
 
 

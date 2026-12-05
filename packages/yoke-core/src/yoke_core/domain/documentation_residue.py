@@ -31,11 +31,7 @@ def _excluded(path: str) -> bool:
     return (
         path.startswith("docs/archive/")
         or re.match(r"^packs/[^/]+/versions/[^/]+/", path) is not None
-        or path
-        in {
-            ".test_durations",
-            "packages/yoke-cli/src/yoke_cli/project_install/released_bundle_hashes.json",
-        }
+        or path == ".test_durations"
     )
 
 

@@ -34,7 +34,6 @@ images = ["Pillow>=10.0,<12"]
 
 [project.entry-points."yoke.runtime"]
 universe_ui_daemon_state = "yoke_cli.config.universe_ui_daemon_state"
-instruction_discovery = "yoke_cli.project_install.instruction_discovery"
 pack_prerequisites = "yoke_cli.packs.prerequisites"
 command_targets = "yoke_cli.commands._helpers"
 help_invocation = "yoke_cli.commands.help_invocation"
@@ -88,6 +87,3 @@ where = ["src"]
 
 # One-line command summaries ship as data beside the command catalog.
 "yoke_cli.commands" = ["summaries/*.json"]
-
-# Immutable ownership evidence lets packaged clients retire known released copies.
-"yoke_cli.project_install" = ["released_bundle_hashes.json"]

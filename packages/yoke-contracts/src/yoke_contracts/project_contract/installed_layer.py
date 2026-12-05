@@ -12,7 +12,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Optional
 
 from yoke_contracts.project_contract.install_manifest import (
     has_install_manifest,
@@ -105,21 +105,6 @@ def render_installed_layer_receipt(
     return json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n"
 
 
-def installed_layer_receipt_entry(
-    source_engine_release: str,
-    *,
-    source_build: str = "",
-) -> Dict[str, str]:
-    """Install-bundle file entry carrying the layer's release provenance."""
-    return {
-        "path": INSTALLED_LAYER_RECEIPT_REL,
-        "content": render_installed_layer_receipt(
-            source_engine_release,
-            source_build=source_build,
-        ),
-    }
-
-
 def _validated_receipt(
     payload: object,
     project_root: Path,
@@ -204,7 +189,6 @@ __all__ = [
     "InstalledLayerReceipt",
     "SOURCE_ENGINE_RELEASE_KEY",
     "SOURCE_BUILD_KEY",
-    "installed_layer_receipt_entry",
     "read_installed_layer_receipt",
     "render_installed_layer_receipt",
 ]

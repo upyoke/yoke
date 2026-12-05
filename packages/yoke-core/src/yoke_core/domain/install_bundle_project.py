@@ -8,16 +8,9 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List
 
-from yoke_contracts.execution_provenance import collect_execution_provenance
 from yoke_contracts.install_binding import is_yoke_source_checkout
-from yoke_contracts.project_contract.install_bundle import (
-    BUNDLE_SCHEMA,
-    SKILL_DISCOVERY_LINKS,
-)
-from yoke_contracts.project_contract.installed_layer import (
-    FULL_COMMIT_PATTERN,
-    installed_layer_receipt_entry,
-)
+from yoke_contracts.project_contract.install_bundle import BUNDLE_SCHEMA
+from yoke_contracts.project_contract.installed_layer import FULL_COMMIT_PATTERN
 from yoke_core.domain import install_bundle as bundle_sources
 
 
@@ -70,31 +63,6 @@ def proven_source_build(root: Path, *, require_clean: bool = False) -> str:
         return commit
     except (OSError, subprocess.SubprocessError):
         return ""
-
-
-def bundle_source_build(root: Path) -> str:
-    """Resolve the commit a bundle tree came from, or ``""`` when unproven.
-
-    A source checkout proves its own HEAD. The packaged wheel tree carries the
-    installed release's build: the loaded process provenance of an installed
-    wheel, whose full commit the server image bakes into ``YOKE_BUILD_SHA``.
-    Any other root (a custom ``YOKE_SERVER_TREE_ROOT``) claims no build.
-    """
-    if is_yoke_source_checkout(root):
-        return proven_source_build(root)
-    try:
-        packaged = bundle_sources.packaged_tree_root()
-    except bundle_sources.InstallBundleError:
-        return ""
-    loaded = collect_execution_provenance()
-    commit = loaded.get("source_sha", "")
-    if (
-        root.resolve() != packaged.resolve()
-        or loaded.get("install_kind") != "installed_wheel"
-        or not FULL_COMMIT_PATTERN.fullmatch(commit)
-    ):
-        return ""
-    return commit
 
 
 def _project_row(project_id: int, conn: Any) -> tuple[str, str, str]:
@@ -153,42 +121,25 @@ def build_project_bundle(project_id: int, conn: Any) -> Dict[str, Any]:
 
     policy_capabilities = ensure_default_policy_capabilities(conn, project_id)
     conn.commit()
-    root = bundle_sources.server_tree_root()
-    source_engine_release = bundle_sources.yoke_version()
-    files: List[Dict[str, str]] = []
-    files.extend(bundle_sources._skill_files(root))
-    files.extend(bundle_sources._agent_files(root))
-    files.extend(bundle_sources._rules_files(root))
-    files.extend(managed.docs_bundle_files(root))
-    from yoke_core.domain.install_bundle_sources import harness_manifest_files
-
-    files.extend(harness_manifest_files(root))
-    files.append(
-        installed_layer_receipt_entry(
-            source_engine_release,
-            source_build=bundle_source_build(root),
-        )
-    )
-    files.sort(key=lambda entry: entry["path"])
     return {
         "bundle_schema": BUNDLE_SCHEMA,
-        "yoke_version": source_engine_release,
+        "yoke_version": bundle_sources.yoke_version(),
         "project_id": project_id,
         "project_slug": slug,
         "default_branch": default_branch,
-        "files": files,
-        "skill_discovery_links": dict(SKILL_DISCOVERY_LINKS),
+        # Older CLIs require this key; the install delivers no files.
+        "files": [],
+        # Older CLIs require this key; hooks install once per machine.
+        "hooks": {},
         "project_contract_files": _contract_files(display_name),
         "strategy_files": _strategy_files(project_id, display_name, conn),
         "project_policy_capabilities": policy_capabilities,
-        "hooks": bundle_sources._hooks_block(),
-        **managed.managed_bundle_keys(root),
+        **managed.managed_bundle_keys(),
     }
 
 
 __all__ = [
     "CandidateIdentityError",
     "build_project_bundle",
-    "bundle_source_build",
     "proven_source_build",
 ]

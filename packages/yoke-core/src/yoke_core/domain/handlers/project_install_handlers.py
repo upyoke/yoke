@@ -51,14 +51,6 @@ class ProjectInstallResponse(BaseModel):
     git_hooks_removed: Optional[List[str]] = None
     project_id: Optional[int] = None
     project_slug: Optional[str] = None
-    files_written: Optional[List[str]] = None
-    files_unchanged: Optional[int] = None
-    files_pruned: Optional[List[str]] = None
-    files_skipped_modified: Optional[List[str]] = None
-    hooks_added: Optional[Dict[str, Any]] = None
-    # The harness approval step each written or updated hook file re-requires.
-    harness_hook_trust: Optional[List[str]] = None
-    created_settings_files: Optional[List[str]] = None
     # Source-link-strategy fields (absent from copy reports).
     materialized_files_created: Optional[int] = None
     materialized_files_updated: Optional[int] = None
@@ -75,12 +67,7 @@ class ProjectUninstallResponse(BaseModel):
     operation: str
     mode: str
     repo_root: str
-    files_removed: List[str]
-    files_skipped_modified: List[str]
-    files_already_absent: List[str]
-    hooks_removed: Dict[str, Any]
     git_hooks_removed: List[str]
-    settings_files_deleted: List[str]
     manifest_removed: bool
     warnings: List[str]
 

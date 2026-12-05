@@ -54,7 +54,6 @@ REPAIR_COMMAND: str = "python3 -m yoke_core.tools.render_read_recipe_inline"
 # Inventory of every file that participates in the generated-block render.
 # One entry per surface where a reader is choosing how to invoke a command.
 INVENTORY: tuple[str, ...] = (
-    "runtime/harness/project-rules.md",
     "runtime/agents/engineer/large-output.md",
 )
 

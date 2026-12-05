@@ -1,4 +1,4 @@
-"""Install readiness from install-residue and instruction diagnostics."""
+"""Install readiness from install-residue diagnostics."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ from pathlib import Path
 
 from yoke_contracts.machine_config.schema import mapped_checkouts
 from yoke_contracts.machine_config import reader as machine_config
-from yoke_contracts.runtime_ports.instruction_discovery import get_instruction_discovery
 from yoke_contracts.runtime_ports.project_install_files import get_project_install_files
 from yoke_core.engines.doctor_hc_launcher_authority import (
     _machine_launcher_env,
@@ -68,31 +67,4 @@ def hc_install_residue(conn, args, rec) -> None:
         "No configuration from another install",
         "PASS",
         "Launcher, hook commands and manifest project binding have no foreign install residue.",
-    )
-
-
-def hc_instruction_discovery(conn, args, rec) -> None:
-    try:
-        root = project_root(args)
-        if (
-            not (root / "AGENTS.md").is_file()
-            or not (root / ".yoke/docs/agents/harness-discovery.md").is_file()
-        ):
-            raise ValueError(
-                "canonical instructions or their discovery pointer are missing"
-            )
-        get_instruction_discovery().preflight(root)
-    except Exception as exc:
-        rec.record(
-            "instruction-discovery",
-            "Canonical instructions are reachable",
-            "FAIL",
-            f"INSTRUCTION_DISCOVERY_UNVERIFIED: {exc}. Repair the named instruction setting and run `yoke project install` in that checkout.",
-        )
-        return
-    rec.record(
-        "instruction-discovery",
-        "Canonical instructions are reachable",
-        "PASS",
-        "Canonical instruction entry and discovery pointer are reachable; installed harness loading preflight passed.",
     )

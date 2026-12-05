@@ -1,4 +1,4 @@
-"""Filesystem paths, manifest reads, bundle writes, and refresh pruning."""
+"""Filesystem paths, manifest reads and writes, and contract seeding."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from typing import Any, Dict, Iterable, List, Tuple
 from yoke_cli.project_install.line_endings import fold_newlines
 from yoke_contracts.platform_links import resolve_links
 from yoke_cli.project_install.retired_git_hooks import LEGACY_HASH_KEY, remove as remove_retired_git_hooks
-from yoke_contracts.cursor_permissions import CURSOR_CONFIG_RELS
 from yoke_contracts.project_contract.install_manifest import (
     InstallRecordUnavailable,
     install_manifest_path,
@@ -28,13 +27,6 @@ MODE_COPY = "copy"
 MODE_SOURCE_LINK = "source-link"
 DISCARDED_PRIOR_CONTRACT_RECORDS_KEY = "_discarded_prior_contract_records"
 DISCARDED_PRIOR_STRATEGY_RECORDS_KEY = "_discarded_prior_strategy_records"
-
-HOOK_MERGE_TARGETS = (
-    ".claude/settings.json",
-    ".codex/hooks.json",
-    ".cursor/hooks.json",
-)
-
 
 def resolve_repo_root(repo_root) -> Path:
     """Resolve and validate the target repo root (default: cwd)."""
@@ -127,7 +119,7 @@ def assert_resolved_targets_within(
         except (OSError, RuntimeError) as exc:
             raise install_error.ProjectInstallError(
                 f"{context} target {rel!r} cannot be resolved safely: {exc}. Grant read "
-                "access to its links or move the link aside, then rerun yoke project refresh."
+                "access to its links or move the link aside, then rerun yoke project install."
             ) from exc
         if resolved != root and root not in resolved.parents:
             raise install_error.ProjectInstallError(
@@ -158,28 +150,6 @@ def assert_file_targets_plannable(
         if parent.exists() and not parent.is_dir():
             raise install_error.ProjectInstallError(
                 f"{context} target {rel!r} has a non-directory parent"
-            )
-
-
-def assert_safe_bundle_paths(paths: Iterable[str]) -> None:
-    """Admit managed docs/manifests and refuse unsafe or merge-managed paths."""
-    managed = ((".yoke", "docs"), (".yoke", "harness"))
-    for raw in paths:
-        path = Path(raw)
-        bad = (
-            not raw
-            or path.is_absolute()
-            or ".." in path.parts
-            or raw in HOOK_MERGE_TARGETS + CURSOR_CONFIG_RELS
-            or (path.parts[0] == ".yoke" and path.parts[:2] not in managed)
-        )
-        if bad:
-            raise install_error.ProjectInstallError(
-                f"bundle names an unsafe path {raw!r}: paths must be "
-                "repo-relative, must not traverse '..', must not land under "
-                ".yoke/ (except .yoke/docs/ and .yoke/harness/), and "
-                "merge-managed harness "
-                "config flows through its install pass, not a literal file"
             )
 
 
@@ -230,78 +200,6 @@ def reconcile_gitignore(
     return apply(repo_root, contract_entries)
 
 
-def apply_files(
-    repo_root: Path, bundle_files: List[Dict[str, str]]
-) -> Tuple[Dict[str, str], List[str]]:
-    """Write bundle files idempotently; return (path->sha256, written paths)."""
-    assert_resolved_targets_within(
-        repo_root,
-        (entry["path"] for entry in bundle_files),
-        context="bundle file mutation",
-    )
-    hashes: Dict[str, str] = {}
-    written: List[str] = []
-    for entry in bundle_files:
-        rel, content = entry["path"], entry["content"]
-        digest = sha256_text(content)
-        hashes[rel] = digest
-        target = repo_root / rel
-        if target.is_file():
-            try:
-                current = target.read_bytes().decode("utf-8")
-            except (OSError, UnicodeDecodeError):
-                current = None
-            if current is not None and sha256_text(current) == digest:
-                continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        from yoke_cli.project_install.install_recovery import atomic_text
-
-        atomic_text(target, content)
-        written.append(rel)
-    return hashes, written
-
-
-def prune_files(
-    repo_root: Path,
-    old_files: Dict[str, str],
-    new_paths: Iterable[str],
-) -> Tuple[List[str], List[str], List[str]]:
-    """Delete old-manifest files absent from the new bundle.
-
-    Returns (pruned, skipped_modified, warnings). Only files whose current
-    hash still matches the old manifest hash are deleted; locally modified
-    files are preserved with a warning and drop out of Yoke management.
-    """
-    assert_resolved_targets_within(
-        repo_root,
-        old_files,
-        context="bundle prune",
-    )
-    keep = set(new_paths)
-    pruned: List[str] = []
-    skipped: List[str] = []
-    warnings: List[str] = []
-    for rel in sorted(set(old_files) - keep):
-        target = repo_root / rel
-        if not target.is_file():
-            continue
-        try:
-            current = target.read_bytes().decode("utf-8")
-        except (OSError, UnicodeDecodeError):
-            current = None
-        if current is None or sha256_text(current) != old_files[rel]:
-            skipped.append(rel)
-            warnings.append(
-                f"{rel} left the bundle but has local modifications; "
-                "preserved and no longer Yoke-managed"
-            )
-            continue
-        target.unlink()
-        remove_empty_parents(repo_root, rel)
-        pruned.append(rel)
-    return pruned, skipped, warnings
-
-
 def remove_empty_parents(repo_root: Path, rel: str) -> None:
     """Remove now-empty parent dirs of ``rel`` up to (excluding) repo root."""
     assert_resolved_targets_within(
@@ -320,20 +218,16 @@ def remove_empty_parents(repo_root: Path, rel: str) -> None:
 
 
 __all__ = [
-    "HOOK_MERGE_TARGETS",
     "MANIFEST_SCHEMA",
     "MODE_COPY",
     "MODE_KEY",
     "MODE_SOURCE_LINK",
     "apply_contract_files",
-    "apply_files",
     "assert_file_targets_plannable",
     "assert_resolved_targets_within",
-    "assert_safe_bundle_paths",
     "assert_safe_contract_paths",
     "load_manifest",
     "load_manifest_path",
-    "prune_files",
     "remove_empty_parents",
     "remove_retired_git_hooks",
     "resolve_repo_root",

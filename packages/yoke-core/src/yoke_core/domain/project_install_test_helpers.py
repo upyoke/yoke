@@ -7,12 +7,9 @@ network or DB dependency.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict
 
-from yoke_contracts.project_contract.install_bundle import (
-    BUNDLE_SCHEMA,
-    SKILL_DISCOVERY_LINKS,
-)
+from yoke_contracts.project_contract.install_bundle import BUNDLE_SCHEMA
 
 from yoke_core.domain.project_contract import (
     CATEGORY_PROJECT_POLICY,
@@ -21,20 +18,6 @@ from yoke_core.domain.project_contract import (
 from yoke_core.domain.project_install_strategy import STRATEGY_INSTALL_POLICY
 from yoke_core.domain.strategy_docs_header import render_file_text
 from yoke_core.domain.strategy_docs_paths import strategy_view_rel_path
-
-from yoke_contracts.machine_hooks_render import evaluate_hook_command
-
-CLAUDE_PRE_CMD = evaluate_hook_command(
-    "claude-code", "PreToolUse", config_owner="claude"
-)
-CLAUDE_STOP_CMD = evaluate_hook_command("claude-code", "Stop", config_owner="claude")
-CODEX_PRE_CMD = evaluate_hook_command("codex", "PreToolUse", config_owner=None)
-
-
-DEFAULT_FILES = [
-    {"path": ".agents/skills/yoke/SKILL.md", "content": "# yoke\n"},
-    {"path": ".agents/skills/yoke/onboard/SKILL.md", "content": "# onboard\n"},
-]
 
 # Sentinels: build a bundle WITHOUT the project_contract_files /
 # strategy_files keys (the shapes pre-contract / pre-strategy servers emit).
@@ -71,34 +54,9 @@ DEFAULT_CONTRACT_FILES = [
 ]
 
 
-def entry(command: str, matcher: Optional[str] = None) -> Dict[str, Any]:
-    built: Dict[str, Any] = {"hooks": [{"type": "command", "command": command}]}
-    if matcher is not None:
-        built["matcher"] = matcher
-    return built
-
-
-def claude_hooks() -> Dict[str, Any]:
-    return {
-        "PreToolUse": [
-            entry(CLAUDE_PRE_CMD, "Bash"),
-            entry(CLAUDE_PRE_CMD, "Edit"),
-        ],
-        "Stop": [entry(CLAUDE_STOP_CMD)],
-    }
-
-
-def codex_hooks() -> Dict[str, Any]:
-    """The server bundle's Codex hooks: POSIX only; the client adds commandWindows."""
-    return {"PreToolUse": [entry(CODEX_PRE_CMD, "Bash")]}
-
-
 def make_bundle(
-    files: Optional[List[Dict[str, str]]] = None,
     *,
     bundle_schema: int = BUNDLE_SCHEMA,
-    claude: Optional[Dict[str, Any]] = None,
-    codex: Optional[Dict[str, Any]] = None,
     contract: Any = None,
     strategy: Any = None,
 ) -> Dict[str, Any]:
@@ -106,19 +64,13 @@ def make_bundle(
     drop the matching key entirely (pre-feature server shapes)."""
     bundle = {
         "bundle_schema": bundle_schema,
-        "skill_discovery_links": dict(SKILL_DISCOVERY_LINKS),
         "yoke_version": "9.9.9",
         "project_id": 7,
         "project_slug": "demo",
-        "files": DEFAULT_FILES if files is None else files,
         "project_contract_files": (
             DEFAULT_CONTRACT_FILES if contract is None else contract
         ),
         "strategy_files": [] if strategy is None else strategy,
-        "hooks": {
-            "claude_settings_hooks": claude_hooks() if claude is None else claude,
-            "codex_hooks": codex_hooks() if codex is None else codex,
-        },
     }
     if contract is OMIT_CONTRACT:
         del bundle["project_contract_files"]
@@ -128,17 +80,10 @@ def make_bundle(
 
 
 __all__ = [
-    "CLAUDE_PRE_CMD",
-    "CLAUDE_STOP_CMD",
-    "CODEX_PRE_CMD",
     "DEFAULT_CONTRACT_FILES",
-    "DEFAULT_FILES",
     "OMIT_CONTRACT",
     "OMIT_STRATEGY",
-    "claude_hooks",
-    "codex_hooks",
     "contract_entry",
-    "entry",
     "make_bundle",
     "strategy_entry",
 ]

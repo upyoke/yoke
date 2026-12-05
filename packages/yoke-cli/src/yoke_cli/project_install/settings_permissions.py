@@ -31,8 +31,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_cli.project_install.files import assert_resolved_targets_within, remove_empty_parents
-from yoke_cli.project_install.hooks import CLAUDE_SETTINGS_REL
 
+#: The team's tracked Claude settings, read to respect its choices.
+CLAUDE_SETTINGS_REL = ".claude/settings.json"
 #: The excluded per-checkout settings file Yoke seeds.
 CLAUDE_LOCAL_SETTINGS_REL = ".claude/settings.local.json"
 

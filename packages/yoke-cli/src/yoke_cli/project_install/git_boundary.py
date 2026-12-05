@@ -64,7 +64,7 @@ CLAUDE_LOCAL_SETTINGS_REL = ".claude/settings.local.json"
 
 def writable_bundle(bundle: dict[str, Any], tracked: TrackedPaths) -> tuple[dict[str, Any], list[str]]:
     """Drop every bundle write whose target Git tracks; name what was kept."""
-    from yoke_cli.project_install import managed_markdown, settings_status_line, strategy
+    from yoke_cli.project_install import settings_status_line, strategy
 
     kept: list[str] = []
 
@@ -80,18 +80,8 @@ def writable_bundle(bundle: dict[str, Any], tracked: TrackedPaths) -> tuple[dict
         view[key] = selected
 
     view = dict(bundle)
-    entries("files")
     entries("project_contract_files")
     entries("strategy_files", lambda entry: strategy.strategy_mutation_paths([entry]))
-    markdown = bundle.get("managed_markdown")
-    if markdown:
-        targets = managed_markdown.resolve_targets(markdown)
-        blocked = {entry["path"] for entry in targets if tracked.covers(entry["path"])}
-        kept.extend(sorted(blocked))
-        view["managed_markdown"] = {
-            **markdown,
-            "targets": [t for t in markdown["targets"] if t.get("path") not in blocked],
-        }
     if tracked.covers(CLAUDE_LOCAL_SETTINGS_REL):
         kept.append(CLAUDE_LOCAL_SETTINGS_REL)
         for key in ("claude_settings_permissions", settings_status_line.MANAGED_STATUS_LINE_KEY):
@@ -109,12 +99,11 @@ def writable_inputs(
     ``manifest=None`` reads the checkout's own install record.
     """
     from yoke_cli.project_install.files import load_manifest
-    from yoke_cli.project_install.hook_platform import native_bundle_hooks
 
     tracked = TrackedPaths.read(root)
     if manifest is None:
         manifest = load_manifest(root) or {}
-    view, preserved = writable_bundle(native_bundle_hooks(bundle), tracked)
+    view, preserved = writable_bundle(bundle, tracked)
     return tracked, view, writable_manifest(manifest, tracked), preserved
 
 
@@ -122,9 +111,7 @@ def settings_targets() -> list[str]:
     """Every merged settings file a layer may write."""
     from yoke_contracts.cursor_permissions import CURSOR_CONFIG_RELS
 
-    from yoke_cli.project_install.hooks import SETTINGS_FILE_BY_HOOKS_KEY
-
-    return sorted({*SETTINGS_FILE_BY_HOOKS_KEY.values(), *CURSOR_CONFIG_RELS})
+    return sorted(CURSOR_CONFIG_RELS)
 
 
 def writable_manifest(manifest: dict[str, Any], tracked: TrackedPaths) -> dict[str, Any]:
@@ -140,14 +127,13 @@ def writable_manifest(manifest: dict[str, Any], tracked: TrackedPaths) -> dict[s
     if not manifest:
         return manifest
     view = dict(manifest)
-    for key in ("files", "contract_files", "strategy_files", "managed_markdown", "hook_entries", CURSOR_PERMISSIONS_MANIFEST_KEY):
+    for key in ("contract_files", "strategy_files", CURSOR_PERMISSIONS_MANIFEST_KEY):
         section = manifest.get(key)
         if isinstance(section, dict):
             view[key] = {rel: value for rel, value in section.items() if not tracked.covers(rel)}
-    for key in ("created_settings_files", "created_strategy_files"):
-        created = manifest.get(key)
-        if isinstance(created, list):
-            view[key] = [rel for rel in created if not tracked.covers(rel)]
+    created = manifest.get("created_strategy_files")
+    if isinstance(created, list):
+        view["created_strategy_files"] = [rel for rel in created if not tracked.covers(rel)]
     if tracked.covers(CLAUDE_LOCAL_SETTINGS_REL):
         view.pop("settings_permissions", None)
         view.pop(settings_status_line.STATUS_LINE_MANIFEST_KEY, None)
@@ -157,43 +143,27 @@ def writable_manifest(manifest: dict[str, Any], tracked: TrackedPaths) -> dict[s
 def exclude_entries(root: Path, manifest: dict[str, Any], tracked: TrackedPaths) -> list[str]:
     """Clone-exclude lines for every untracked file the install created.
 
-    A file the operator already had, such as their own settings file Yoke
-    merged hooks into, keeps its ordinary Git visibility. A directory only
-    Yoke writes to, with nothing tracked under it, takes one line. In a
-    directory people share, such as ``.claude/rules``, each Yoke file takes
-    its own line: Git overwrites or discards an excluded file without asking.
+    A file the operator already had, such as their own Cursor config Yoke
+    merged a region into, keeps its ordinary Git visibility. Each file Yoke
+    created takes its own line: Git overwrites or discards an excluded file
+    without asking.
     """
     from yoke_contracts.cursor_permissions import CURSOR_PERMISSIONS_MANIFEST_KEY
-    from yoke_contracts.project_contract import installed_layer as layer
 
     from yoke_cli.project_install import clone_excludes
     from yoke_cli.project_install.install_recovery import PENDING_REL
 
     paths: list[str] = [PENDING_REL]
-    for key in ("files", "contract_files", "strategy_files", "skill_discovery_links"):
+    for key in ("contract_files", "strategy_files"):
         paths.extend(dict(manifest.get(key) or {}))
-    paths.extend(manifest.get("created_settings_files") or [])
-    for key in ("managed_markdown", CURSOR_PERMISSIONS_MANIFEST_KEY):
-        for rel, record in dict(manifest.get(key) or {}).items():
-            if isinstance(record, dict) and (record.get("file_created") or record.get("created_file")):
-                paths.append(rel)
-    owned_dirs = [
-        rel
-        for rel in (
-            f"{layer.PROJECT_CONTRACT_DEST}/docs",
-            layer.CANONICAL_SKILLS_DEST,
-            layer.CLAUDE_SKILLS_DEST,
-        )
-        if not tracked.covers(rel)
-    ]
+    for rel, record in dict(manifest.get(CURSOR_PERMISSIONS_MANIFEST_KEY) or {}).items():
+        if isinstance(record, dict) and (record.get("file_created") or record.get("created_file")):
+            paths.append(rel)
     entries: list[str] = []
     for rel in sorted(set(paths)):
-        on_disk = (root / rel).exists() or (root / rel).is_symlink()
-        if tracked.covers(rel) or not on_disk:
+        if tracked.covers(rel) or not (root / rel).exists():
             continue
-        home = next((d for d in owned_dirs if rel == d or rel.startswith(d + "/")), None)
-        # No trailing slash: a discovery entry may be a link, not a directory.
-        entry = clone_excludes.entry_for(home or rel)
+        entry = clone_excludes.entry_for(rel)
         if entry not in entries:
             entries.append(entry)
     return entries

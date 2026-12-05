@@ -38,7 +38,7 @@ def _offline_install(monkeypatch, tmp_path):
     bind_bundle(monkeypatch, bundle)
     from yoke_cli.project_install import harness_machine_persist
 
-    monkeypatch.setattr(harness_machine_persist, "persist_install_glue", lambda *a: None)
+    monkeypatch.setattr(harness_machine_persist, "persist_harness_report", lambda *a: None)
     monkeypatch.setattr(runner, "sync_local_snapshot_for_write", lambda **_k: {})
 
 

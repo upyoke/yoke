@@ -18,7 +18,6 @@ TEACHING_GLOBS: Tuple[str, ...] = (
     "packages/yoke-core/src/yoke_core/engines/doctor_hc*.py",
     "runtime/api/domain/lint_*.py",
     "AGENTS.md",
-    "runtime/harness/project-rules.md",
     "docs/public/agents/codex.md",
     "docs/public/agents/cursor.md",
     "docs/**/*.md",

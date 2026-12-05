@@ -72,7 +72,6 @@ CITATION_SCAN_SURFACES: tuple[str, ...] = INVENTORY + (
     "docs/harness-cursor-assessment.md",
     "docs/harness-bootstrap.md",
     "AGENTS.md",
-    "runtime/harness/project-rules.md",
 )
 
 # A line naming both a harness family and a wake primitive is making a wake

@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Optional
 
 from yoke_contracts.project_contract.installed_layer import (
     INSTALLED_LAYER_AGENT_DIR_RELS,
@@ -30,7 +30,11 @@ from yoke_contracts.project_contract.installed_layer import (
     INSTALLED_LAYER_MARKDOWN_RELS,
     read_installed_layer_receipt,
 )
-from yoke_contracts.project_contract.managed_block import block_span
+
+# The AGENTS.md block markers an earlier install wrote; the scan reports the
+# block and the removal strips it.
+PRIOR_BLOCK_BEGIN = "<!-- BEGIN YOKE MANAGED BLOCK -->"
+PRIOR_BLOCK_END = "<!-- END YOKE MANAGED BLOCK -->"
 
 # What an operator may decide about a layer a repository already carries.
 LAYER_DECISION_KEEP = "keep"
@@ -173,9 +177,16 @@ def _adapter_paths(directory: Path) -> Iterable[Path]:
     )
 
 
+def prior_block_span(text: str) -> Optional[tuple[int, int]]:
+    """Offsets of an earlier install's AGENTS.md block, markers included."""
+    start = text.find(PRIOR_BLOCK_BEGIN)
+    end = text.find(PRIOR_BLOCK_END, start) if start != -1 else -1
+    return None if end == -1 else (start, end + len(PRIOR_BLOCK_END))
+
+
 def _has_managed_block(path: Path) -> bool:
     try:
-        return block_span(path.read_text(encoding="utf-8")) is not None
+        return prior_block_span(path.read_text(encoding="utf-8")) is not None
     except (OSError, UnicodeDecodeError):
         return False
 

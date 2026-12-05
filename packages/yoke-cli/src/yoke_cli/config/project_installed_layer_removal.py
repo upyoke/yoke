@@ -23,7 +23,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from yoke_contracts.project_contract.managed_block import block_span
 from yoke_contracts.project_contract import installed_layer_scan as layer
 from yoke_cli.project_install.git_boundary import TrackedPaths
 
@@ -112,7 +111,7 @@ def _strip_managed_block(target: Path, rel: str, report: LayerRemovalReport) -> 
         text = target.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return
-    span = block_span(text)
+    span = layer.prior_block_span(text)
     if span is None:
         return
     start, end = span

@@ -10,12 +10,10 @@ from yoke_cli.project_install.clone_excludes import KEY as CLONE_EXCLUDES_KEY, v
 from yoke_cli.project_install.files import (
     DISCARDED_PRIOR_CONTRACT_RECORDS_KEY,
     DISCARDED_PRIOR_STRATEGY_RECORDS_KEY,
-    HOOK_MERGE_TARGETS,
     MANIFEST_SCHEMA,
     MODE_COPY,
     MODE_KEY,
     MODE_SOURCE_LINK,
-    assert_safe_bundle_paths,
 )
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_contracts.cursor_permissions import CURSOR_PERMISSIONS_MANIFEST_KEY
@@ -165,34 +163,6 @@ def sanitize_prior_manifest_records(
     return sanitized
 
 
-def _validate_hook_records(records: Any, *, source: str, settings_rel: str) -> None:
-    if not isinstance(records, list):
-        raise ProjectInstallError(
-            f"{source} hook_entries[{settings_rel!r}] must be an array"
-        )
-    for record in records:
-        if not isinstance(record, dict):
-            raise ProjectInstallError(
-                f"{source} hook_entries[{settings_rel!r}] contains a "
-                "non-object record"
-            )
-        event = record.get("event")
-        matcher = record.get("matcher")
-        commands = record.get("commands")
-        if (
-            not isinstance(event, str)
-            or not event
-            or (matcher is not None and not isinstance(matcher, str))
-            or not isinstance(commands, list)
-            or not commands
-            or not all(isinstance(command, str) and command for command in commands)
-        ):
-            raise ProjectInstallError(
-                f"{source} hook_entries[{settings_rel!r}] contains an invalid "
-                "event/matcher/commands record"
-            )
-
-
 def validate_manifest(manifest: Any, *, source: str = "install manifest") -> None:
     """Validate every owned schema-1 field before any mutation."""
     if not isinstance(manifest, dict):
@@ -204,10 +174,8 @@ def validate_manifest(manifest: Any, *, source: str = "install manifest") -> Non
             f"{MANIFEST_SCHEMA} — upgrade the CLI (rerun the public installer) "
             "or delete the manifest and reinstall"
         )
-    files = _path_map(manifest, "files", source=source)
     contracts = _path_map(manifest, "contract_files", source=source)
     strategies = _path_map(manifest, "strategy_files", source=source)
-    assert_safe_bundle_paths(files)
     _assert_safe_prior_contract_paths(contracts)
     _assert_safe_prior_strategy_paths(strategies)
     created_views = manifest.get("created_strategy_files", [])
@@ -217,33 +185,6 @@ def validate_manifest(manifest: Any, *, source: str = "install manifest") -> Non
         raise ProjectInstallError(
             f"{source} created_strategy_files must name only recorded strategy_files"
         )
-    created = manifest.get("created_settings_files", [])
-    if (
-        not isinstance(created, list)
-        or not all(isinstance(path, str) for path in created)
-        or any(path not in HOOK_MERGE_TARGETS for path in created)
-    ):
-        raise ProjectInstallError(
-            f"{source} created_settings_files must contain only known hook "
-            "settings paths"
-        )
-    hook_entries = manifest.get("hook_entries", {})
-    if not isinstance(hook_entries, dict):
-        raise ProjectInstallError(f"{source} hook_entries must be an object")
-    for settings_rel, records in hook_entries.items():
-        if settings_rel not in HOOK_MERGE_TARGETS:
-            raise ProjectInstallError(
-                f"{source} hook_entries names unknown settings path {settings_rel!r}"
-            )
-        _validate_hook_records(records, source=source, settings_rel=settings_rel)
-    managed_markdown = manifest.get("managed_markdown", {})
-    if not isinstance(managed_markdown, dict):
-        raise ProjectInstallError(f"{source} managed_markdown must be an object")
-    for rel, record in managed_markdown.items():
-        if not isinstance(rel, str) or not rel or not isinstance(record, dict):
-            raise ProjectInstallError(
-                f"{source} managed_markdown contains an invalid entry"
-            )
     settings_permissions = manifest.get("settings_permissions", {})
     if not isinstance(settings_permissions, dict):
         raise ProjectInstallError(

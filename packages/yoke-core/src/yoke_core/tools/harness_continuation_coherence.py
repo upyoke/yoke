@@ -24,7 +24,6 @@ STREAMING_RE = re.compile(
 
 SCAN_SURFACES: tuple[str, ...] = (
     "AGENTS.md",
-    "runtime/harness/project-rules.md",
     "runtime/harness/claude/rules/session.md",
     ".claude/rules/session.md",
     "docs/hook-parity-map.md",

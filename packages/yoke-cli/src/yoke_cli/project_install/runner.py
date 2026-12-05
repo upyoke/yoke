@@ -7,11 +7,13 @@ tracked content, which no run edits. Source checkout wiring belongs to
 
 from __future__ import annotations
 
+import shlex
 import sys
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 from yoke_contracts.machine_config.checkout import main_checkout
+from yoke_contracts.refusal_recovery import compose_refusal
 
 from yoke_cli.project_repository_identity import assert_install_repository
 from yoke_contracts.machine_config import reader as machine_config
@@ -23,7 +25,6 @@ from yoke_cli.project_install import files as files_layer
 from yoke_cli.project_install import checkout_gate
 from yoke_cli.project_install import git_boundary
 from yoke_cli.project_install import owned_cleanup
-from yoke_cli.project_install import repository_layer
 
 # Re-exported: ``project_install`` reaches the bundle write through this
 # module's name.
@@ -66,6 +67,7 @@ def install(
             f"project_git_required: {root} is not a Git checkout root; "
             "run `git init` in that folder, then rerun project install."
         )
+    _refuse_linked_worktree(root)
     resolved_mode, reason = source_dev.resolve_mode(root, mode)
     print(
         f"yoke project install: delivery strategy = {resolved_mode} ({reason})",
@@ -84,7 +86,7 @@ def install(
 
     clear_staging_leftovers(root)
     tracked, writable, prior, _ = git_boundary.writable_inputs(root, bundle)
-    preflight_apply(root, writable, prior, {}, tracked=tracked)
+    preflight_apply(root, writable, prior, tracked=tracked)
     # Register between bundle resolution and apply: the fetch has already
     # validated the project id against the env (a 404 aborts before any
     # mapping is recorded), and an unwritable machine config fails fast
@@ -99,12 +101,7 @@ def install(
         or owns_registration
         or owned_cleanup.registration_intended(root, config_path)
     )
-    report = repository_layer.write_repository_layer(
-        root,
-        bundle,
-        source=source,
-        mode=resolved_mode,
-    )
+    report = apply_bundle(root, bundle, source=source, retain_pending=True)
     if owned:
         owned_cleanup.record_registration(root, resolved_id, config_path)
     from yoke_harness.harness_setup_reconcile import reconcile_harness_setup
@@ -117,10 +114,10 @@ def install(
     report["machine_config_newly_registered"] = registered
     try:
         from yoke_cli.project_install.harness_machine_persist import (
-            persist_install_glue,
+            persist_harness_report,
         )
 
-        persist_install_glue(root, int(resolved_id), report)
+        persist_harness_report(root, int(resolved_id), report)
     except Exception as exc:
         report.setdefault("warnings", []).append(
             f"harness machine report was not persisted: {exc}"
@@ -134,6 +131,27 @@ def install(
     )
     (root / PENDING_REL).unlink(missing_ok=True)
     return report
+
+
+def _refuse_linked_worktree(root: Path) -> None:
+    """Install only from the main checkout.
+
+    The install record lives in the clone's common Git directory and is shared
+    by every worktree, so a run from a linked worktree would overwrite it with
+    that worktree's view of the files.
+    """
+    primary = main_checkout(root)
+    if primary == root:
+        return
+    raise ProjectInstallError(
+        compose_refusal(
+            f"project_install_linked_worktree: {root} is a linked worktree of "
+            f"{primary}; its install record is shared by every worktree of "
+            "that clone, so install runs only from the main checkout. "
+            "Nothing was changed",
+            recovery=f"run `yoke project install {shlex.quote(str(primary))}`",
+        )
+    )
 
 
 def _resolve_project_id(
@@ -179,7 +197,7 @@ def _register_in_machine_config(
         return False
     owned_cleanup.intend_registration(repo_root, config_path)
     machine_config_writer.register_project(
-        main_checkout(repo_root),
+        repo_root,
         project_id,
         reassign=False,
         path=config_path,
