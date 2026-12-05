@@ -61,9 +61,10 @@ def wizard_defaults(
 ) -> onboard_wizard.WizardDefaults:
     """The presets every setup shell starts from, taken from the command line."""
     private_connect_alias = None
-    if parsed.connect_url and destination in (
-        onboard_destinations.DESTINATION_SERVER,
-        onboard_destinations.DESTINATION_HOSTED,
+    if (
+        destination
+        in (onboard_destinations.DESTINATION_SERVER, onboard_destinations.DESTINATION_HOSTED)
+        and parsed.connect_url
     ):
         private_connect_alias = (
             parsed.env_name or os.environ.get(ENV_OVERRIDE, "").strip() or None
