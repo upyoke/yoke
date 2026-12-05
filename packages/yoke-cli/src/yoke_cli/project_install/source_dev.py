@@ -60,9 +60,8 @@ def install_source_link(
 
 def source_link_uninstall_refusal(root: Path) -> ProjectInstallError:
     return ProjectInstallError(
-        f"refusing to uninstall: {root} uses the source-link strategy. The "
-        "harness links and materialized configs are git-tracked source-dev files, "
-        "not an installed product copy."
+        f"refusing to uninstall: {root} is a Yoke source checkout. `yoke dev "
+        "setup` owns it, and it holds no installed product copy to remove."
     )
 
 

@@ -83,7 +83,7 @@ def detect_project_install_drift(
             drift.append(f"drift: {rel_path}")
     if not copy_skills:
         for link_path in (_CLAUDE_SKILL_LINK, _CODEX_SKILL_LINK, _CURSOR_SKILL_LINK):
-            from yoke_contracts.project_contract.source_native_views import native_agents_link_drift
+            from yoke_contracts.project_contract.native_views import native_agents_link_drift
 
             drift.extend(native_agents_link_drift(root, Path(".agents/skills/yoke"), link_path))
     return drift
@@ -228,7 +228,7 @@ def _copied_tree_outputs(source_dir: Path, target_dir: Path) -> list[tuple[Path,
 
 
 def _ensure_skill_link(link_path: Path, *, dry_run: bool) -> str:
-    from yoke_contracts.project_contract.source_native_views import ensure_native_agents_link
+    from yoke_contracts.project_contract.native_views import ensure_native_agents_link
     from yoke_core.domain.workspace_authority import (
         assert_target_under_session_work_authority,
     )

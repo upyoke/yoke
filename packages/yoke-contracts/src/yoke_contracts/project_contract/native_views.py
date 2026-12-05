@@ -1,29 +1,16 @@
-"""Native harness views onto render-owned trees and files.
+"""Native harness paths kept as views onto render-owned trees.
 
-Each harness discovers its agents, rules, skills or hooks at a fixed native
-path (``.claude/agents``, ``.codex/hooks.json`` ...). A Yoke source checkout
-tracks only the rendered sources under ``runtime/harness`` and ``.agents``;
-the native paths are gitignored views that ``yoke agents render`` and
-``refresh_source_installed_views`` (run by ``yoke dev setup``, lane
-preparation) recreate. ``platform_links`` chooses a
-symlink, a junction or a copy, so drift compares content, not link targets.
+A harness discovers some content only at a fixed native path. An installed
+project gets ``.claude/skills/yoke`` as a view onto ``.agents/skills/yoke``.
+``platform_links`` chooses a symlink, a junction or a copy, so drift compares
+content, not link targets.
 """
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Callable, Optional, Tuple
-
-# (native path, render-owned source), both relative to the checkout root.
-NATIVE_AGENT_LINKS: Tuple[Tuple[Path, Path], ...] = (
-    (Path(".claude/agents"), Path("runtime/harness/claude/agents")),
-    (Path(".claude/rules"), Path("runtime/harness/claude/rules")),
-    (Path(".claude/skills/yoke"), Path(".agents/skills/yoke")),
-    (Path(".codex/hooks.json"), Path("runtime/harness/codex/hooks.json")),
-    (Path(".codex/agents"), Path("runtime/harness/codex/agents")),
-    (Path(".cursor/agents"), Path("runtime/harness/cursor/agents")),
-)
+from typing import Callable, Optional
 
 
 def native_agents_link_target(target_root: Path, out_dir: Path, native_dir: Path) -> str:
@@ -94,7 +81,6 @@ def native_agents_link_drift(
 
 
 __all__ = [
-    "NATIVE_AGENT_LINKS",
     "ensure_native_agents_link",
     "native_agents_link_drift",
     "native_agents_link_target",

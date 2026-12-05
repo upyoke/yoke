@@ -5,7 +5,7 @@ import shutil
 
 import pytest
 
-from yoke_contracts.project_contract import source_native_views as native
+from yoke_contracts.project_contract import native_views as native
 
 
 pytestmark = pytest.mark.windows
@@ -58,16 +58,6 @@ def test_before_write_guards_only_real_writes(tmp_path):
     assert len(seen) == 1
 
 
-def test_renderer_constants_match_the_native_view_list():
-    from yoke_core.domain import agents_render
-
-    sources = dict(native.NATIVE_AGENT_LINKS)
-    assert sources[agents_render.CODEX_NATIVE_AGENTS_DIR] == agents_render.CODEX_OUT_DIR
-    assert sources[agents_render.CURSOR_NATIVE_AGENTS_DIR] == agents_render.CURSOR_OUT_DIR
-    assert sources[Path(".claude/agents")] == agents_render.CLAUDE_OUT_DIR
-    assert sources[Path(".codex/hooks.json")] == agents_render.CODEX_HOOKS_PATH
-
-
 def test_file_copy_drift(tmp_path, monkeypatch):
     from yoke_contracts import platform_links
 
@@ -87,7 +77,7 @@ def test_generated_tree_retains_real_browser_reference():
     assert reference.read_bytes() == (root / "runtime/agents/tester-browser.md").read_bytes()
 
 
-def test_ci_checks_committed_outputs_without_ignored_native_views(tmp_path, monkeypatch):
+def test_ci_checks_committed_outputs(tmp_path, monkeypatch):
     from runtime.api.domain.agents_render_substrate_test_support import _seed_minimal_canonical_tree
     from yoke_core.domain import agents_render
     from yoke_core.tools.ci_generated_surfaces import check_agent_render
@@ -101,7 +91,11 @@ def test_ci_checks_committed_outputs_without_ignored_native_views(tmp_path, monk
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content, encoding="utf-8")
     assert check_agent_render(tmp_path, None)[0]
-    assert "missing: .codex/agents" in agents_render.detect_substrate_drift(target_root=tmp_path)
+    assert not any(
+        part.startswith((".claude", ".codex", ".cursor"))
+        for path, _content in agents_render._enumerate_outputs(tmp_path)
+        for part in path.parts[:1]
+    )
     (tmp_path / agents_render.CODEX_OUT_DIR / "yoke-architect.toml").write_text("stale")
     assert not check_agent_render(tmp_path, None)[0]
 
