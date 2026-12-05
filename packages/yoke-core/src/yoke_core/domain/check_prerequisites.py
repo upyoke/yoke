@@ -120,13 +120,6 @@ def run_checks(repo_root: Path, *, strict: bool = False) -> int:
     _add_result(results, "Directory structure", "✅" if dirs_ok else "❌")
     critical_fail = critical_fail or not dirs_ok
 
-    agents_ok = all(
-        (repo_root / ".claude" / "agents" / f"{agent}.md").is_file()
-        for agent in AGENT_FILES
-    )
-    _add_result(results, "Agent files in .claude/agents/", "✅" if agents_ok else "❌")
-    critical_fail = critical_fail or not agents_ok
-
     canonical_agents = repo_root / "runtime" / "harness" / "claude" / "agents"
     canonical_agents_ok = all(
         (canonical_agents / f"{agent}.md").is_file() for agent in AGENT_FILES
@@ -144,11 +137,16 @@ def run_checks(repo_root: Path, *, strict: bool = False) -> int:
     _add_result(results, "Python entrypoints present", "✅" if entrypoints_ok else "❌")
     critical_fail = critical_fail or not entrypoints_ok
 
-    settings = repo_root / ".claude" / "settings.json"
+    # `yoke dev setup` seeds Yoke's tool permissions into this excluded file.
+    settings = repo_root / ".claude" / "settings.local.json"
     settings_ok = settings.is_file() and all(
         rule in settings.read_text(encoding="utf-8") for rule in PERMISSION_RULES
     )
-    _add_result(results, "Permission rules configured", "✅" if settings_ok else "❌")
+    _add_result(
+        results,
+        "Permission rules in .claude/settings.local.json (run `yoke dev setup`)",
+        "✅" if settings_ok else "❌",
+    )
     critical_fail = critical_fail or not settings_ok
 
     canonical_settings = repo_root / "runtime" / "harness" / "claude" / "settings.json"
