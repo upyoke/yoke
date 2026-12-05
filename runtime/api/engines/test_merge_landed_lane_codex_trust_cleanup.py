@@ -1,4 +1,4 @@
-"""Codex path trust retires with a landed worktree lane."""
+"""Codex folder trust retires with a landed worktree lane."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from yoke_core.engines.branch_landed_evidence import (
 from yoke_core.engines.merge_worktree_cleanliness import LaneResidueAssessment
 
 
-def test_landed_lane_removes_only_its_codex_path_trust(monkeypatch, tmp_path: Path):
+def test_landed_lane_removes_only_its_codex_folder_trust(monkeypatch, tmp_path: Path):
     lane = tmp_path / "repo/.worktrees/YOK-CLEANUP"
     lane.mkdir(parents=True)
     main = tmp_path / "repo"
@@ -67,6 +67,7 @@ trust_level = "trusted"
     text = config.read_text(encoding="utf-8")
     assert preserved == ()
     document = tomllib.loads(text)
-    assert document.get("hooks", {}).get("state", {}) == {}
+    # Hook trust for the lane's own hooks file is not Yoke's, so it stays.
+    assert document["hooks"]["state"] == {json.loads(hook_key): {"trusted_hash": "lane"}}
     assert set(document["projects"]) == {str(main)}
     assert f"[projects.{json.dumps(str(main))}]" in text

@@ -34215,7 +34215,7 @@
   "runtime/api/engines/test_merge_landed_lane_cleanup.py::test_row_release_warning_is_returned_from_prune": 0.110212,
   "runtime/api/engines/test_merge_landed_lane_cleanup.py::test_unmerged_detached_lane_is_preserved_with_the_reason_named": 0.06347,
   "runtime/api/engines/test_merge_landed_lane_cleanup.py::test_unmerged_lane_is_preserved_with_the_reason_named": 0.062486,
-  "runtime/api/engines/test_merge_landed_lane_codex_trust_cleanup.py::test_landed_lane_removes_only_its_codex_path_trust": 0.009999,
+  "runtime/api/engines/test_merge_landed_lane_codex_trust_cleanup.py::test_landed_lane_removes_only_its_codex_folder_trust": 0.009999,
   "runtime/api/engines/test_merge_outcome_recording.py::test_a_ci_failure_records_the_label_the_stage_strip_shows": 0.003936,
   "runtime/api/engines/test_merge_outcome_recording.py::test_a_missing_verification_refusal_records_its_own_label": 0.003936,
   "runtime/api/engines/test_merge_outcome_recording.py::test_a_push_failure_records_its_phase_and_reason": 0.003936,
