@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import json
 import re
+import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Mapping, Optional, Union
+from typing import TYPE_CHECKING, Any, Mapping, NamedTuple, Optional, Union
 
 if TYPE_CHECKING:
     from importlib.metadata import Distribution
@@ -41,6 +43,58 @@ SOURCE_DEV_RUN_ROOT_ENV = "YOKE_SOURCE_DEV_RUN_ROOT"
 # setuptools-scm writes the build's version control facts into each wheel.
 SCM_VERSION_FILENAME = "scm_version.json"
 _FULL_COMMIT = re.compile(r"^[0-9a-f]{40}$")
+
+
+class _Wheel(NamedTuple):
+    """Metadata and file paths for one installed wheel."""
+
+    version: str
+    read_metadata: Callable[[str], str | None]
+    locate_file: Callable[[str], Path]
+
+
+class _LocalWheel(NamedTuple):
+    """Metadata next to an imported package in a native Windows install."""
+
+    dist_info: Path
+
+    def read_metadata(self, filename: str) -> str:
+        return (self.dist_info / filename).read_text(encoding="utf-8")
+
+    def locate_file(self, filename: str) -> Path:
+        return self.dist_info.parent / filename
+
+
+def _windows_local_wheel(name: str, module_path: Path) -> _Wheel | None:
+    """Use the module's own wheel directory without importing metadata discovery."""
+
+    site = next(
+        (p for p in module_path.parents if p.name in {"site-packages", "dist-packages"}),
+        None,
+    )
+    if site is None:
+        return None
+    normalized = name.replace("-", "_")
+    candidates = list(site.glob(f"{normalized}-*.dist-info"))
+    if len(candidates) != 1:
+        return None
+    dist_info = candidates[0]
+    fields = {}
+    with (dist_info / "METADATA").open(encoding="utf-8") as metadata:
+        for line in metadata:
+            if not line.strip():
+                break
+            field, _, value = line.partition(":")
+            field = field.casefold()
+            if field in {"name", "version"}:
+                if field in fields:
+                    return None
+                fields[field] = value.strip()
+    version = fields.get("version", "")
+    if not version or fields.get("name", "").casefold() != name.casefold():
+        return None
+    local = _LocalWheel(dist_info)
+    return _Wheel(version, local.read_metadata, local.locate_file)
 
 
 def is_yoke_source_checkout(root: Path) -> bool:
@@ -114,7 +168,7 @@ def distribution_source_commit_for_module(
     if installed is None:
         return ""
     try:
-        recorded = json.loads(installed.read_text(SCM_VERSION_FILENAME) or "{}")
+        recorded = json.loads(installed.read_metadata(SCM_VERSION_FILENAME) or "{}")
     except (OSError, ValueError):
         return ""
     node = str(recorded.get("node") or "") if isinstance(recorded, dict) else ""
@@ -131,7 +185,7 @@ def _module_path(module_file: Union[str, Path, None]) -> Optional[Path]:
         return None
 
 
-def _recorded_paths(installed: Distribution) -> list[str]:
+def _recorded_paths(installed: _Wheel) -> list[str]:
     """RECORD's path column, without the per-file stat ``Distribution.files`` does.
 
     ``Distribution.files`` checks every recorded file exists; a wheel records
@@ -140,17 +194,26 @@ def _recorded_paths(installed: Distribution) -> list[str]:
     """
     import csv
 
-    text = installed.read_text("RECORD") or ""
+    text = installed.read_metadata("RECORD") or ""
     return [row[0] for row in csv.reader(text.splitlines()) if row]
 
 
 def _owning_distribution(
     distribution_name: str, module_path: Path
-) -> Optional[Distribution]:
+) -> _Wheel | None:
     """The installed distribution whose recorded files include ``module_path``."""
 
     try:
-        installed = _distribution(distribution_name)
+        installed = (
+            _windows_local_wheel(distribution_name, module_path)
+            if sys.platform == "win32"
+            else None
+        )
+        if installed is None:
+            distribution = _distribution(distribution_name)
+            installed = _Wheel(
+                distribution.version, distribution.read_text, distribution.locate_file
+            )
         distribution_root = Path(installed.locate_file("")).resolve()
     except (ModuleNotFoundError, OSError, TypeError, ValueError):
         return None
