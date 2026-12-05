@@ -185,3 +185,160 @@ def test_session_readiness_outside_a_session(outside_project, monkeypatch, capsy
     assert hook["severity"] == "N/A"
     assert "Folder is unregistered" in hook["detail"]
     assert {row["severity"] for row in session_rows} == ({"N/A", "FAIL"} if expected == "FAIL" else {"N/A"})
+
+
+@pytest.fixture
+def isolated_bare_machine(bare_machine, monkeypatch):
+    from yoke_contracts import harness_settings_ledger as ledger
+    from yoke_core.engines import doctor_hc_harness_setup
+
+    for key, path in {
+        "YOKE_HOME": bare_machine / ".yoke", "YOKE_MACHINE_HOME": bare_machine / ".yoke",
+        "USERPROFILE": bare_machine, "XDG_CACHE_HOME": bare_machine / "cache",
+        "LOCALAPPDATA": bare_machine / "local", "APPDATA": bare_machine / "roaming",
+    }.items():
+        assert path.resolve().is_relative_to(bare_machine.parent.resolve())
+        monkeypatch.setenv(key, str(path))
+    monkeypatch.chdir(bare_machine)
+    monkeypatch.setattr(doctor_hc_harness_setup, "connected_state_path", lambda: None)
+    assert ledger.ledger_path().resolve().is_relative_to(bare_machine.parent.resolve())
+
+    return bare_machine
+
+
+@pytest.mark.parametrize("surface", ["doctor", "setup"])
+@pytest.mark.parametrize("owner,failure", [
+    (owner, failure)
+    for owner in ("rules", "global", "skill", "agent")
+    for failure in ("save", "flush")
+] + [("retired_cleanup", "lock")])
+def test_harness_setup_reports_ownership_failures(
+    outside_project, isolated_bare_machine, monkeypatch, capsys, surface, owner, failure
+):
+    from yoke_cli.config import harness_posture_install
+    from yoke_contracts import harness_settings_ledger as ledger
+    from yoke_contracts import machine_skill_agents_install as agents
+    from yoke_contracts.agent_rules_pointer import CLAUDE_PERSONAL_RULES_FILE
+    from yoke_core.engines import doctor_hc_harness_setup
+
+    bare_machine = isolated_bare_machine
+
+    harness = "claude-code"
+    facet = "skill_agents"
+    if owner == "rules":
+        target = bare_machine / ".claude" / CLAUDE_PERSONAL_RULES_FILE
+        facet = "machine_hooks"
+    elif owner == "global":
+        (bare_machine / ".claude").rmdir()
+        (bare_machine / ".codex").mkdir()
+        monkeypatch.setattr(doctor_hc_harness_setup, "codex_home_without_codex", lambda: "")
+        target = bare_machine / ".agents" / "skills" / "yoke-global"
+        harness, facet = "codex", "global_skill"
+    elif owner == "skill":
+        target = agents.skill_folder(harness)
+    else:
+        target = agents.agents_dir(harness) / "yoke-engineer.md"
+    assert target.resolve().is_relative_to(bare_machine.resolve())
+
+    if owner == "retired_cleanup":
+        def refuse_cleanup(*_):
+            raise BlockingIOError("simulated retired-agent ledger lock failure")
+
+        monkeypatch.setattr(agents, "_remove_retired", refuse_cleanup)
+        expected = "simulated retired-agent ledger lock failure"
+    else:
+        entry = (ledger.created_dir_entry(target) if owner in {"global", "skill"}
+                 else ledger.created_file_entry(target))
+        if failure == "save":
+            replace = ledger.os.replace
+
+            def refuse_save(source, path):
+                if path == ledger.ledger_path() and entry in json.loads(source.read_text(encoding="utf-8")):
+                    raise OSError("simulated ownership save failure")
+                return replace(source, path)
+
+            monkeypatch.setattr(ledger.os, "replace", refuse_save)
+        else:
+            fsync = ledger.os.fsync
+            skill_files = agents.skill_files(agents.shipped_tree_root()) if owner == "skill" else {}
+            attempted = False
+
+            def refuse_flush(descriptor):
+                nonlocal attempted
+                ready = target.exists()
+                if owner == "global":
+                    ready = (target / "SKILL.md").is_file()
+                if owner == "skill":
+                    ready = all((target / rel).is_file() and (target / rel).read_bytes() == data
+                                for rel, data in skill_files.items())
+                if not attempted and ready:
+                    attempted = True
+                    raise OSError("simulated flush failure after the final bytes were written")
+                fsync(descriptor)
+
+            monkeypatch.setattr(ledger.os, "fsync", refuse_flush)
+        expected = "left without a record"
+
+    if surface == "doctor":
+        status = doctor.doctor_run(["--only", "harness-setup", "--fix", "--json"])
+        [row] = json.loads(capsys.readouterr().out)["result"]["results"]
+        assert status == 1 and row["severity"] == "FAIL"
+        detail = row["detail"]
+    else:
+        result = harness_posture_install.apply_reported()
+        [row] = [row for row in result.rows if row.harness_id == harness and row.facet == facet]
+        assert result.failed and row.outcome == "failed"
+        detail = row.detail
+
+    assert target.exists()
+    if owner != "retired_cleanup":
+        assert entry not in ledger.read() and str(target) in detail
+    assert expected in detail
+
+    if failure == "flush":
+        assert attempted and "simulated flush failure" in detail
+    if owner == "global":
+        assert f"move {target} aside" in detail
+        if failure == "save":
+            monkeypatch.setattr(ledger.os, "replace", replace)
+        else:
+            monkeypatch.setattr(ledger.os, "fsync", fsync)
+        backup = target.with_name(target.name + "-left-behind")
+        target.rename(backup)
+        assert doctor.doctor_run(["--only", "harness-setup", "--fix", "--json"]) == 0
+        assert (backup / "SKILL.md").is_file() and (target / "SKILL.md").is_file()
+        assert entry in ledger.read()
+
+
+def test_matching_unrecorded_global_skill_retries_through_setup(
+    outside_project, isolated_bare_machine, monkeypatch
+):
+    from yoke_cli.config import onboard_global_skill
+    from yoke_contracts import global_skill_install as skill
+    from yoke_contracts import harness_settings_ledger as ledger
+
+    folder = skill.shared_skill_dir(isolated_bare_machine)
+    entry = ledger.created_dir_entry(folder)
+    assert not skill.ensure_global_skill().warning
+    with ledger.mutation() as entries:
+        entries.remove(entry)
+
+    replace = ledger.os.replace
+
+    def refuse_save(source, path):
+        if path == ledger.ledger_path():
+            raise OSError("simulated ownership save failure")
+        return replace(source, path)
+
+    with monkeypatch.context() as changes:
+        changes.setattr(ledger.os, "replace", refuse_save)
+        warning = skill.ensure_global_skill().warning
+    assert str(folder) in warning and "run `yoke setup` again" in warning
+    assert f"move {folder} aside" not in warning
+    assert doctor.doctor_run(["--only", "harness-setup", "--fix", "--json"]) == 0
+    assert entry not in ledger.read()
+
+    report = {}
+    onboard_global_skill.apply(progress=None, report=report)
+    assert report["global_skill"]["reason"] == ""
+    assert (folder / "SKILL.md").is_file() and entry in ledger.read()

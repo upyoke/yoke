@@ -8,6 +8,8 @@ not write is never overwritten.
 
 from __future__ import annotations
 
+import os
+import stat
 import tomllib
 from pathlib import Path
 
@@ -175,3 +177,40 @@ def test_malformed_shipped_agent_is_named() -> None:
         install.render_agent('name = "x"\n', fact, Path("/tree"))
     with pytest.raises(ValueError, match="frontmatter"):
         install.render_agent("no frontmatter", personal_agents_for_harness("cursor"), Path("/tree"))
+
+
+@pytest.mark.posix_only(reason="POSIX umask and mode bits")
+def test_new_harness_files_are_not_writable_by_other_users(home, monkeypatch):
+    from yoke_contracts import global_skill_install
+    from yoke_contracts.agent_rules_pointer import CLAUDE_PERSONAL_RULES_FILE
+    from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
+    from yoke_harness.hooks.machine_personal_files import ensure_personal_files
+
+    env = _env(home)
+    for key, path in {
+        "HOME": home, "USERPROFILE": home,
+        "YOKE_HOME": home / ".yoke", "YOKE_MACHINE_HOME": home / ".yoke",
+        "XDG_CONFIG_HOME": home / "config", "XDG_CACHE_HOME": home / "cache",
+    }.items():
+        monkeypatch.setenv(key, str(path))
+    claude = HARNESS_MACHINE_HOOKS["claude-code"]
+    paths = [
+        install.agents_dir("codex", env) / "yoke-engineer.toml",
+        install.skill_folder("codex", env) / "SKILL.md",
+        claude.home_path(env) / CLAUDE_PERSONAL_RULES_FILE,
+        global_skill_install.shared_skill_dir(home) / "SKILL.md",
+    ]
+    assert all(path.resolve().is_relative_to(home.resolve()) for path in paths)
+    assert ledger.ledger_path().resolve().is_relative_to(home.parent.resolve())
+
+    previous_umask = os.umask(0)
+    try:
+        assert not install.ensure_skill_and_agents(env, harnesses=["codex"]).warning
+        assert not ensure_personal_files(claude, env)
+        assert not global_skill_install.ensure_global_skill(env).warning
+    finally:
+        os.umask(previous_umask)
+
+    assert {path: stat.S_IMODE(path.stat().st_mode) for path in paths} == {
+        path: 0o644 for path in paths
+    }

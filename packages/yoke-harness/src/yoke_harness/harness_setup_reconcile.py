@@ -17,6 +17,7 @@ from yoke_contracts.codex_hook_trust_store import (
     retrust_recovery,
 )
 from yoke_contracts.global_skill_install import ensure_global_skill, global_skill_ready
+from yoke_contracts.harness_settings_ledger import CLEANUP_FAILED, SAVE_FAILED
 from yoke_contracts.codex_lane_hook_trust import inspect_hook_trust, mirror_hook_trust
 from yoke_contracts.harness_folder_trust import (
     claude_state_path,
@@ -192,13 +193,12 @@ def _facet(
         output = ""
         if apply:
             output = str(write() or "")
+            if any(reason in output for reason in (CLEANUP_FAILED, SAVE_FAILED)):
+                return HarnessSetupRow(str(target), harness, name, "failed", output)
             ready, detail = inspect()
         outcome = "written" if ready else "refused"
         return HarnessSetupRow(
-            str(target),
-            harness,
-            name,
-            outcome,
+            str(target), harness, name, outcome,
             "" if ready else f"harness_setup_incomplete: {detail}; {output}",
             "" if ready else recovery() if callable(recovery) else recovery,
         )
@@ -327,7 +327,7 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
                 harness,
                 "machine_hooks",
                 lambda: _machine_hooks(harness),
-                lambda: ensure_machine_hooks([harness]),
+                lambda: ensure_machine_hooks([harness])[0].line(),
                 apply,
             )
         )
