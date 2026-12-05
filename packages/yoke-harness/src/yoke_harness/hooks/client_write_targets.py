@@ -26,6 +26,7 @@ from yoke_contracts.hook_runner.bash_paths import (
     BashPathResolutionError,
     resolve_bash_path,
     canonical_native_path,
+    git_bash_mount_roots,
 )
 from yoke_contracts.hook_runner.shell_parse import (
     ShellParse,
@@ -277,8 +278,12 @@ def write_targets_fact(payload: Mapping[str, object], shell: ShellParse) -> dict
     if os.name == "nt":
         from yoke_contracts.free_paths import STATIC_FREE_PATH_PREFIXES
 
-        for root in STATIC_FREE_PATH_PREFIXES:
-            _observe(mount_paths, unresolved, root, cwd, "bash")
+        roots = git_bash_mount_roots(STATIC_FREE_PATH_PREFIXES)
+        if roots:
+            mount_paths.update(roots)
+        else:
+            for root in STATIC_FREE_PATH_PREFIXES:
+                _observe(mount_paths, unresolved, root, cwd, "bash")
     canonical = {}
     data = tool_input(dict(payload))
     native_paths = [

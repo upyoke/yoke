@@ -107,6 +107,15 @@ def process_command_lines() -> list[ProcessInfo]:
     return result
 
 
+def process_arguments() -> tuple[tuple[str, ...], ...]:
+    """Read visible command arguments without collecting unrelated process fields."""
+    return tuple(
+        tuple(arguments)
+        for process in psutil.process_iter(["cmdline"])
+        if (arguments := process.info["cmdline"])
+    )
+
+
 def ancestors(pid: int) -> list[ProcessInfo]:
     """Return the visible parent prefix, nearest first, stopping at denied/exited parents."""
     result = []
@@ -326,5 +335,5 @@ def stop_group(handle: GroupHandle, timeout: float) -> bool:
             handle._job = None
 
 
-__all__ = ["ProcessInfo", "GroupHandle", "start_identity", "pid_alive", "process_command_lines", "process_info",
+__all__ = ["ProcessInfo", "GroupHandle", "start_identity", "pid_alive", "process_command_lines", "process_arguments", "process_info",
            "ancestors", "handle_from_pid", "spawn_group", "stop_group", "spawn_group_process", "detach_current_process"]

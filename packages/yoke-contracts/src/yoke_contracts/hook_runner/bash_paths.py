@@ -175,11 +175,11 @@ def _converter_failure(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {exc}"[:240]
 
 
-@lru_cache(maxsize=1024)
-def _mount_path(path: str) -> str:
+def _convert_mount_paths(paths: tuple[str, ...]) -> tuple[str, ...]:
+    subject = repr(paths[0]) if len(paths) == 1 else repr(paths)
     try:
         result = subprocess.run(
-            [git_cygpath(), "-w", "--", path],
+            [git_cygpath(), "-w", "--", *paths],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -189,16 +189,37 @@ def _mount_path(path: str) -> str:
     except (OSError, subprocess.SubprocessError) as exc:
         raise BashPathResolutionError(
             "git_bash_path_resolution_failed: Git for Windows could not resolve "
-            f"{path!r} ({_converter_failure(exc)}); check its cygpath.exe "
+            f"{subject} ({_converter_failure(exc)}); check its cygpath.exe "
             "installation and retry."
         ) from exc
-    converted = result.stdout.strip()
-    if not windows_path(converted):
+    converted = tuple(line.strip() for line in result.stdout.splitlines())
+    if len(converted) != len(paths) or not all(windows_path(path) for path in converted):
         raise BashPathResolutionError(
-            f"git_bash_path_resolution_failed: cygpath returned no native path for {path!r}; "
+            f"git_bash_path_resolution_failed: cygpath returned no native path for {subject}; "
             "repair Git for Windows and retry."
         )
     return converted
+
+
+@lru_cache(maxsize=1024)
+def _mount_path(path: str) -> str:
+    return _convert_mount_paths((path,))[0]
+
+
+@lru_cache(maxsize=16)
+def _batch_mount_paths(paths: tuple[str, ...]) -> tuple[str, ...]:
+    return _convert_mount_paths(paths)
+
+
+def git_bash_mount_roots(paths: tuple[str, ...]) -> dict[str, str]:
+    """Observe fixed Git Bash roots together, or leave per-root recovery to the caller."""
+    if os.name != "nt" or _CLIENT_PATHS.get() is not None or not paths:
+        return {}
+    try:
+        native = _batch_mount_paths(paths)
+    except BashPathResolutionError:
+        return {}
+    return {raw: canonical_native_path(path) for raw, path in zip(paths, native)}
 
 
 def expand_home(path: str, *, home: str | None = None) -> str:

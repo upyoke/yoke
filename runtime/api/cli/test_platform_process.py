@@ -16,6 +16,18 @@ from yoke_contracts.process_ancestry import process_start_time
 pytestmark = pytest.mark.windows
 
 
+def test_process_arguments_reads_only_visible_command_lines(monkeypatch):
+    def iter_processes(attrs):
+        assert attrs == ["cmdline"]
+        return iter(
+            SimpleNamespace(info={"cmdline": arguments})
+            for arguments in (["python", "-m", "yoke_core.tools.watch_fleet"], None, [])
+        )
+
+    monkeypatch.setattr(psutil, "process_iter", iter_processes)
+    assert processes.process_arguments() == (("python", "-m", "yoke_core.tools.watch_fleet"),)
+
+
 def test_start_identity_survives_denied_snapshot_fields(monkeypatch):
     process = psutil.Process()
     expected = processes.start_identity(process)

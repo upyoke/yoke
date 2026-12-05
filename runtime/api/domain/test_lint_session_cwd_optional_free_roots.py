@@ -97,6 +97,11 @@ def windows_collector(monkeypatch: pytest.MonkeyPatch):
                 raise BashPathResolutionError(FAILURE.format(root=raw))
         return original(raw, cwd, shell)
 
+    def unavailable_mount_roots(roots):
+        assert set(roots) == set(UNRESOLVED)
+        return {}
+
+    monkeypatch.setattr(targets, "git_bash_mount_roots", unavailable_mount_roots)
     monkeypatch.setattr(targets, "_resolve", resolve)
     monkeypatch.setattr(targets, "os", _WindowsOs())
 

@@ -79,7 +79,9 @@ AUTHORITY_TRANSPORT = (
         "yoke_contracts.direct_database_access:use_https_env_error",
         "yoke_contracts.install_binding:_module_path",
         "yoke_contracts.install_binding:_owning_distribution",
-        "yoke_contracts.install_binding:_recorded_paths",
+        # Version and build provenance come from the evaluating process's own wheel.
+        "yoke_contracts.install_binding:_LocalWheel.read_metadata",
+        "yoke_contracts.install_binding:_windows_local_wheel",
         "yoke_contracts.install_binding:is_yoke_source_checkout",
         "yoke_contracts.machine_config.paths:_ambient_config_path",
         "yoke_contracts.machine_config.paths:config_path",
@@ -143,7 +145,6 @@ EVALUATING_PROCESS_TELEMETRY = (
     (
         "yoke_contracts.execution_provenance:_collect_execution_provenance",
         "yoke_contracts.execution_provenance:_git_sha",
-        "yoke_contracts.install_binding:distribution_source_commit_for_module",
         "yoke_contracts.machine_config.schema_projects:_path_key",
         "yoke_contracts.machine_config.schema_projects:checkout_path_candidates",
         "yoke_contracts.machine_config.schema_projects:project_entry_for_checkout",
@@ -222,7 +223,7 @@ CLIENT_PATH_CANONICALIZATION = (
         "yoke_contracts.hook_runner.bash_paths:expand_home",
         "yoke_contracts.hook_runner.bash_paths:resolve_bash_path",
         "yoke_contracts.hook_runner.bash_paths:git_cygpath",
-        "yoke_contracts.hook_runner.bash_paths:_mount_path",
+        "yoke_contracts.hook_runner.bash_paths:_convert_mount_paths",
         "yoke_contracts.hook_runner.shell_parse:advance_cwd",
         "yoke_contracts.free_paths:free_path_prefixes",
         "yoke_contracts.machine_config.runtime:_machine_path",
