@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from yoke_contracts import global_skill_install, owner_private_path
+from yoke_contracts import global_skill_install, harness_settings_ledger, owner_private_path
 from yoke_cli.config import browser_profile
 from yoke_harness import linux_command_custody, linux_platform_payload, linux_desktop_state
 from yoke_core.domain import gate_stall_report, process_group_reaping
@@ -52,21 +52,34 @@ print(posix_uid())
 
 
 def test_global_skill_copy_is_owned_and_refreshed(tmp_path, monkeypatch):
-    placement = tmp_path / "placement"
-    owned = set()
-    def record(path, result, parents=()):
-        owned.add(str(path))
-        return True
-    monkeypatch.setattr(global_skill_install, "_record", record)
-    result = global_skill_install.GlobalSkillResult()
-    assert global_skill_install._install_folder(placement, "first", owned, result)
+    home = tmp_path / "profile"
+    (home / ".claude").mkdir(parents=True)
+    env = {"HOME": str(home), "CODEX_HOME": str(home / ".codex")}
+    for key, path in {
+        "USERPROFILE": home, "YOKE_HOME": home / ".yoke",
+        "YOKE_MACHINE_HOME": home / ".yoke", "XDG_CACHE_HOME": home / "cache",
+    }.items():
+        monkeypatch.setenv(key, str(path))
+    assert harness_settings_ledger.ledger_path().resolve().is_relative_to(tmp_path.resolve())
+    placement = global_skill_install.copy_path("claude-code", home)
+    assert placement.resolve().is_relative_to(tmp_path.resolve())
+    entry = harness_settings_ledger.created_dir_entry(placement)
+
+    monkeypatch.setattr(global_skill_install, "skill_text", lambda: "first")
+    assert not global_skill_install.ensure_global_skill(env).refused
+    assert entry in harness_settings_ledger.read()
     assert global_skill_install._is_current(placement, "first")
     assert not global_skill_install._is_current(placement, "second")
-    assert global_skill_install._install_folder(placement, "second", owned, result)
+
+    monkeypatch.setattr(global_skill_install, "skill_text", lambda: "second")
+    assert not global_skill_install.ensure_global_skill(env).refused
     assert (placement / "SKILL.md").read_text(encoding="utf-8") == "second"
-    owned.clear()
-    assert not global_skill_install._install_folder(placement, "third", owned, result)
-    assert result.reason == global_skill_install.NOT_OWNED
+
+    with harness_settings_ledger.mutation() as entries:
+        entries.remove(entry)
+    monkeypatch.setattr(global_skill_install, "skill_text", lambda: "third")
+    assert global_skill_install.ensure_global_skill(env).reason == global_skill_install.NOT_OWNED
+    assert (placement / "SKILL.md").read_text(encoding="utf-8") == "second"
 
 
 def test_live_profile_uses_authoritative_store_and_refuses_linked_root(tmp_path, monkeypatch):

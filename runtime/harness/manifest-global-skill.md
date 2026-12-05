@@ -10,8 +10,9 @@ same placement; see [Personal agents](manifest-personal-agents.md).
 
 The skill lives once, in `~/.agents/skills/yoke-global`. `yoke setup` and
 project install or refresh install it for every harness whose home folder
-exists, and record each folder in the harness settings ledger so
-`yoke uninstall` removes them.
+exists. Yoke checks, writes and records each folder under the harness settings
+ledger lock so `yoke uninstall` can remove it. A busy lock requires retrying
+the install. A failed save names the paths left without a record.
 
 | Key | Type | Description |
 |-----|------|-------------|

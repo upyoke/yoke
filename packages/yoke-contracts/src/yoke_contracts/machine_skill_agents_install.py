@@ -15,9 +15,9 @@ needs no Yoke files for ``/yoke`` or a named agent to work.
   updates; setup, doctor's harness-setup fix and every session-start hook
   rewrite them.
 
-Every folder and file Yoke writes is recorded in the harness settings ledger
-(skill folders as ``created_dir``, agent files as ``created_file``, folders it
-had to create as ``created_parent_dir``), so ``yoke uninstall`` removes them.
+Yoke checks, writes and records each path under the harness settings ledger
+lock. Uninstall uses those records. A busy lock requires retrying, and a failed
+save names the paths left without a record.
 A path is Yoke's only while it is recorded and still holds Yoke's content
 (:mod:`yoke_contracts.skill_agents_ownership`). Anything else is never
 overwritten: the result names ``skill_agents_path_not_owned``, the path and
@@ -40,7 +40,6 @@ from yoke_contracts.agent_rules_pointer import (
     rules_pointer_line,
     shipped_tree_root,
 )
-from yoke_contracts.filesystem_safety import atomic_replace_bytes
 from yoke_contracts.harness_global_skill import (
     SHARED_SKILLS_DIR,
     global_skill_for_harness,
@@ -91,6 +90,14 @@ class SkillAgentsResult:
             f"yoke skill and named agents not fully installed: {self.reason}: "
             f"{'; '.join(self.refused)}; {self.recovery}"
         )
+
+    @property
+    def save_failed(self) -> bool:
+        return any(line.startswith(ledger.SAVE_FAILED) for line in self.refused)
+
+    def not_tried(self, path: Path) -> None:
+        self.refuse(ledger.SAVE_FAILED, ledger.RETRY_INSTALL,
+                    f"{path}: not tried after an earlier failure")
 
     def to_json(self) -> dict:
         return {
@@ -176,20 +183,16 @@ def _installed(environ: Optional[Mapping[str, str]], harnesses: Optional[Iterabl
     ]
 
 
-def _recorded() -> List[dict]:
-    try:
-        return ledger.read()
-    except (OSError, ValueError):
-        return []
-
-
 def _tree_matches(folder: Path, files: Mapping[str, bytes]) -> bool:
-    if is_link(folder) or not folder.is_dir():
+    try:
+        if is_link(folder) or not folder.is_dir():
+            return False
+        present = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+        return present == set(files) and all(
+            (folder / rel).read_bytes() == data for rel, data in files.items()
+        )
+    except OSError:
         return False
-    present = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
-    if present != set(files):
-        return False
-    return all((folder / rel).read_bytes() == data for rel, data in files.items())
 
 
 def _file_matches(path: Path, text: str) -> bool:
@@ -199,62 +202,43 @@ def _file_matches(path: Path, text: str) -> bool:
         return False
 
 
-def _missing_parents(path: Path) -> List[Path]:
-    missing: List[Path] = []
-    for parent in path.parents:
-        if parent.exists() or parent.is_symlink():
-            break
-        missing.append(parent)
-    return missing
+def _install(path, content, current, result, label, update_folder=None) -> bool:
+    try:
+        return ledger.install_path(path, content, current, update_folder=update_folder)
+    except ledger.UnownedPath:
+        result.refuse(NOT_OWNED, RECOVERY_NOT_OWNED, f"{path} is not Yoke's; {label} is not installed there")
+    except ledger.InstallPathError as exc:
+        result.refuse(exc.reason, ledger.RETRY_INSTALL, str(exc))
+    return False
 
 
-def _record(result: SkillAgentsResult, entries: List[dict]) -> None:
-    for entry in entries:
-        problem = ledger.record(entry)
-        if problem:
-            result.lines.append(problem)
+def _install_skill(folder: Path, files: Mapping[str, bytes], result: SkillAgentsResult) -> None:
+    if _install(folder, files, lambda: _tree_matches(folder, files), result,
+                "the yoke skill", lambda: shutil.rmtree(folder)):
+        result.lines.append(f"yoke skill: installed {folder}")
 
 
-def _install_skill(folder: Path, files: Mapping[str, bytes], owned: List[dict], result: SkillAgentsResult) -> None:
-    if _tree_matches(folder, files):
-        return
-    if os.path.lexists(folder) and (
-        ledger.created_dir_entry(folder) not in owned or replaced_by_user(folder)
-    ):
-        result.refuse(NOT_OWNED, RECOVERY_NOT_OWNED, f"{folder} is not Yoke's; the yoke skill is not installed there")
-        return
-    if folder.is_dir():
-        shutil.rmtree(folder)
-    parents = _missing_parents(folder)
-    for rel, data in files.items():
-        target = folder / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        atomic_replace_bytes(target, data)
-    _record(result, [ledger.created_dir_entry(folder)] + [ledger.created_parent_dir_entry(p) for p in parents])
-    result.lines.append(f"yoke skill: installed {folder}")
-
-
-def _install_agents(harness_id: str, files: Mapping[str, str], owned: List[dict], result: SkillAgentsResult, environ) -> None:
+def _install_agents(harness_id: str, files: Mapping[str, str], result: SkillAgentsResult, environ) -> None:
     folder = agents_dir(harness_id, environ)
-    parents = [folder, *_missing_parents(folder)] if not folder.exists() else []
-    written: List[str] = []
+    written = 0
     for name, text in files.items():
         target = folder / name
-        if _file_matches(target, text):
-            continue
-        if os.path.lexists(target) and (
-            ledger.created_file_entry(target) not in owned or replaced_by_user(target)
-        ):
-            result.refuse(NOT_OWNED, RECOVERY_NOT_OWNED, f"{target} is not Yoke's; that named agent is not installed")
-            continue
-        folder.mkdir(parents=True, exist_ok=True)
-        atomic_replace_bytes(target, text.encode("utf-8"))
-        written.append(name)
-        _record(result, [ledger.created_file_entry(target)])
-    _record(result, [ledger.created_parent_dir_entry(p) for p in parents if p.is_dir()])
-    _remove_retired(harness_id, folder, files, result)
+        if result.save_failed:
+            if not _file_matches(target, text):
+                result.not_tried(target)
+        elif _install(target, text.encode("utf-8"), lambda: _file_matches(target, text),
+                      result, "that named agent"):
+            written += 1
+    if not result.save_failed:
+        try:
+            _remove_retired(harness_id, folder, files, result)
+        except (OSError, ValueError) as exc:
+            failure = ledger.InstallPathError(
+                ledger.CLEANUP_FAILED, f"could not remove retired agents in {folder} ({exc})",
+            )
+            result.refuse(failure.reason, ledger.RETRY_INSTALL, str(failure))
     if written:
-        result.lines.append(f"{harness_id}: installed {len(written)} named agents in {folder}")
+        result.lines.append(f"{harness_id}: installed {written} named agents in {folder}")
 
 
 def _remove_retired(harness_id: str, folder: Path, files: Mapping[str, str], result: SkillAgentsResult) -> None:
@@ -297,11 +281,16 @@ def ensure_skill_and_agents(
     except (OSError, ValueError) as exc:
         result.refuse(NOT_SHIPPED, RECOVERY_NOT_SHIPPED, f"yoke skill and named agents are not shipped with this Yoke: {exc}")
         return result
-    owned = _recorded()
-    for folder in dict.fromkeys(skill_folder(h, environ) for h in installed):
-        _install_skill(folder, skill, owned, result)
+    folders = iter(dict.fromkeys(skill_folder(h, environ) for h in installed))
+    for folder in folders:
+        _install_skill(folder, skill, result)
+        if result.save_failed:
+            break
+    for skipped in folders:
+        if not _tree_matches(skipped, skill):
+            result.not_tried(skipped)
     for harness_id in installed:
-        _install_agents(harness_id, agents[harness_id], owned, result, environ)
+        _install_agents(harness_id, agents[harness_id], result, environ)
     return result
 
 

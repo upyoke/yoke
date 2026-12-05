@@ -5,10 +5,10 @@ because the shipped rules path changes when a release updates. Each harness
 declares its channels in ``HarnessMachineHooks.rules_channels``:
 
 * Claude Code reads ``~/.claude/rules/yoke.md`` at launch in every project,
-  child agents included. Yoke writes that one file whole and records it (and
-  a ``rules`` folder it had to create) in the harness settings ledger, so
-  ``yoke uninstall`` removes them. A file there Yoke did not record is never
-  overwritten: the result names it and the recovery.
+  child agents included. Yoke checks, writes and records it under the
+  harness settings ledger lock. A busy lock, write or save failure is reported
+  in hook output. Uninstall removes the recorded file and an empty recorded
+  parent. A file there Yoke did not record is kept and named with a recovery.
 * Cursor reads files outside the workspace only from its sandbox Read
   Allowlist when the Read boundary is ``workspace``. A file-owned list
   replaces the in-app list, and Cursor Desktop's ``terminalAllowlist`` in
@@ -65,25 +65,29 @@ def _recorded() -> list[dict[str, Any]]:
 def _claude_rules(spec: HarnessMachineHooks, env, rules: Path, apply: bool) -> str:
     target = spec.home_path(env) / CLAUDE_PERSONAL_RULES_FILE
     text = claude_personal_rules_text(rules)
+
+    def current() -> bool:
+        try:
+            return target.is_file() and target.read_text(encoding="utf-8") == text
+        except (OSError, UnicodeError):
+            return False
+
     try:
-        if target.is_file() and target.read_text(encoding="utf-8") == text:
+        if apply:
+            ledger.install_path(target, text.encode("utf-8"), current)
             return ""
-    except (OSError, UnicodeError):
-        pass  # unreadable: ownership below decides whether Yoke rewrites it
-    if os.path.lexists(target) and ledger.created_file_entry(target) not in _recorded():
+        if current():
+            return ""
+        if os.path.lexists(target) and ledger.created_file_entry(target) not in _recorded():
+            raise ledger.UnownedPath(target)
+        return f"rules pointer {target} is stale; run `yoke setup` to refresh it"
+    except ledger.UnownedPath:
         return compose_refusal(
             f"{target} exists and Yoke did not write it, so the Yoke rules pointer is not installed.",
             recovery="move that file aside, then run `yoke setup` again",
         )
-    if not apply:
-        return f"rules pointer {target} is stale; run `yoke setup` to refresh it"
-    created_dir = not target.parent.exists()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    _write(target, text)
-    entries = [ledger.created_file_entry(target)]
-    if created_dir:
-        entries.append(ledger.created_parent_dir_entry(target.parent))
-    return "; ".join(filter(None, map(ledger.record, entries)))
+    except ledger.InstallPathError as exc:
+        return str(exc)
 
 
 def _cursor_list(

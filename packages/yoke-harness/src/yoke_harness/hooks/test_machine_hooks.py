@@ -228,3 +228,24 @@ def test_session_start_installs_skill_and_agents_and_other_hooks_do_not(tmp_path
     ensure_machine_hooks_for_executor("claude-code", hook="SessionStart")
     assert (claude / "agents" / "yoke-engineer.md").is_file()
     assert (claude / "skills" / "yoke" / "SKILL.md").is_file()
+
+def test_rules_warning_does_not_show_other_hook_notes(tmp_path, capsys, monkeypatch):
+    from yoke_contracts import harness_settings_ledger as ledger
+    from yoke_contracts.agent_rules_pointer import CLAUDE_PERSONAL_RULES_FILE
+
+    for key, path in {
+        "HOME": tmp_path, "USERPROFILE": tmp_path,
+        "YOKE_HOME": tmp_path / ".yoke", "YOKE_MACHINE_HOME": tmp_path / ".yoke",
+        "XDG_CONFIG_HOME": tmp_path / "config", "XDG_CACHE_HOME": tmp_path / "cache",
+    }.items():
+        monkeypatch.setenv(key, str(path))
+    claude = HARNESS_MACHINE_HOOKS["claude-code"].home_path()
+    assert claude.resolve().is_relative_to(tmp_path.resolve())
+    assert ledger.ledger_path().resolve().is_relative_to(tmp_path.resolve())
+    claude.mkdir()
+    monkeypatch.setattr(machine_hooks, "_record_created", lambda *_: "unrelated hook note")
+    with ledger.mutation():
+        ensure_machine_hooks_for_executor("claude-code", hook="PreToolUse")
+    diagnostic = capsys.readouterr().err
+    assert str(claude / CLAUDE_PERSONAL_RULES_FILE) in diagnostic
+    assert "unrelated hook note" not in diagnostic

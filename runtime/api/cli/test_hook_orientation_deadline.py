@@ -26,7 +26,7 @@ from runtime.api.cli.hook_transport_test_support import resident_test_paths
 from yoke_cli import hook_resident_client as client
 from yoke_cli.commands.adapters import hooks
 from yoke_contracts import hook_resident_paths
-from yoke_contracts.hook_budget import TOTAL_TIMEOUT_DEFAULT_MS
+from yoke_contracts.hook_budget import TOTAL_TIMEOUT_DEFAULT_MS, TOTAL_TIMEOUT_ENV
 from yoke_core.domain import session_orientation_delivery as delivery
 
 HEADING = "## Yoke Orientation"
@@ -291,8 +291,6 @@ def test_a_late_inprocess_fallback_is_not_delivered(
     newer_confirms_first,
 ) -> None:
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
-    if budget_ms:
-        monkeypatch.setenv("YOKE_HOOK_TOTAL_TIMEOUT_MS", budget_ms)
     process_age = [age]
     monkeypatch.setattr(
         "yoke_cli.hook_client_wall._process_age", lambda: process_age[0]
@@ -311,11 +309,14 @@ def test_a_late_inprocess_fallback_is_not_delivered(
     )
 
     def run_hook() -> None:
-        monkeypatch.setattr(sys, "stdin", io.StringIO(session()))
-        # Each hook is its own process, so none inherits another's claim.
-        assert contextvars.Context().run(
-            hooks.hook_evaluate, ["UserPromptSubmit"]
-        ) == 0
+        # Each hook is its own process: it inherits no claim, and starts from
+        # the configured budget, not the one an outer fallback narrowed.
+        with monkeypatch.context() as fresh:
+            fresh.setattr(sys, "stdin", io.StringIO(session()))
+            fresh.setenv(TOTAL_TIMEOUT_ENV, budget_ms or str(TOTAL_TIMEOUT_DEFAULT_MS))
+            assert contextvars.Context().run(
+                hooks.hook_evaluate, ["UserPromptSubmit"]
+            ) == 0
 
     budget_left = (int(budget_ms or TOTAL_TIMEOUT_DEFAULT_MS) / 1000) - age
     ends = time.monotonic() + budget_left
