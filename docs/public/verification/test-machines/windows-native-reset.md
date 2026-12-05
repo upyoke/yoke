@@ -59,9 +59,11 @@ removes both, keeping its own stage folder, and fails with that code and
 
 After the console probe, reset clears shell UI that holds the test user's
 foreground: when the foreground window belongs to `StartMenuExperienceHost`,
-`SearchHost` or `ShellExperienceHost`, a hidden desktop task stops that process,
-which Windows starts again, and records it in `shell_ui` with whether it
-restarted. It sends no keys. A task that cannot answer refuses
+`SearchHost` or `ShellExperienceHost`, a hidden desktop task stops every one of
+those processes in the session, because the open Start menu's search box belongs
+to `SearchHost` while `StartMenuExperienceHost` draws the menu. Windows starts
+them again. `shell_ui` records the foreground process, each stopped process with
+whether it restarted, and the foreground afterwards. It sends no keys. A task that cannot answer refuses
 `windows_reset_shell_ui_dismiss_failed`. Reset then runs the same terminal
 bridge check as verify and reports ready only when it passes; otherwise it
 exits with the bridge's error code, such as `windows_terminal_input_failed`,

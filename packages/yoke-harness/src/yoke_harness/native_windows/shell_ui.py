@@ -39,30 +39,44 @@ function Get-YokeForegroundProcessId {
 """ + "$shellUi=@(" + ",".join(f"'{name}'" for name in SHELL_UI_PROCESSES) + ")\n"
 
 DISMISS = r"""$session=(Get-Process -Id $PID).SessionId
-$owner=Get-YokeForegroundProcessId
-$process=if($owner){Get-Process -Id $owner -ErrorAction SilentlyContinue}
-$foreground=if($process){$process.ProcessName}else{''}
+function Get-YokeForegroundName {
+ $owner=Get-YokeForegroundProcessId
+ $process=if($owner){Get-Process -Id $owner -ErrorAction SilentlyContinue}
+ if($process){[pscustomobject]@{name=$process.ProcessName;session=$process.SessionId}}
+ else{[pscustomobject]@{name='';session=-1}}
+}
+$foreground=Get-YokeForegroundName
 $stopped=@()
-if($process -and $process.SessionId -eq $session -and $shellUi -contains $foreground){
- Stop-Process -Id $owner -Force -ErrorAction Stop
- $replacement=@()
- # Windows starts the shell host again on its own; record whether it did.
+if($foreground.session -eq $session -and $shellUi -contains $foreground.name){
+ # One shell host can own the foreground while another draws the UI: the
+ # open Start menu's search box belongs to SearchHost. Stop every shell host.
+ $hosts=@(Get-Process -Name $shellUi -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session)
+ foreach($shellHost in $hosts){Stop-Process -Id $shellHost.Id -Force -ErrorAction SilentlyContinue}
+ $stoppedIds=@($hosts | ForEach-Object {$_.Id})
+ # Windows starts each shell host again on its own; record whether it did.
  $deadline=[DateTime]::UtcNow.AddSeconds(15)
  do {
-  $replacement=@(Get-Process -Name $foreground -ErrorAction SilentlyContinue | Where-Object {
-   $_.SessionId -eq $session -and $_.Id -ne $owner
+  $missing=@($hosts | Where-Object {
+   $name=$_.ProcessName
+   !@(Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object {
+    $_.SessionId -eq $session -and $stoppedIds -notcontains $_.Id
+   }).Count
   })
-  if($replacement.Count){break}
+  if(!$missing.Count){break}
   Start-Sleep -Milliseconds 250
  } while([DateTime]::UtcNow -lt $deadline)
- $stopped+=@{process=$foreground;id=$owner;restarted=($replacement.Count -gt 0)}
+ $missingIds=@($missing | ForEach-Object {$_.Id})
+ $stopped=@($hosts | ForEach-Object {
+  @{process=$_.ProcessName;id=$_.Id;restarted=($missingIds -notcontains $_.Id)}
+ })
 }
-Write-Output ('YOKE_RESET_SHELL_UI '+(ConvertTo-Json -Compress -Depth 3 -InputObject @{foreground=$foreground;stopped=@($stopped)}))
+$after=(Get-YokeForegroundName).name
+Write-Output ('YOKE_RESET_SHELL_UI '+(ConvertTo-Json -Compress -Depth 3 -InputObject @{foreground=$foreground.name;stopped=@($stopped);foreground_after=$after}))
 """
 
 
 def dismiss_shell_ui(control):
-    """Stop the shell host owning the foreground window and record it."""
+    """Stop every shell host when one owns the foreground window, and record it."""
     from yoke_harness.native_windows.desktop import desktop_script
 
     script = "$ErrorActionPreference='Stop'\n" + SELECTION + DISMISS
