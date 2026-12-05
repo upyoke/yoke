@@ -47,4 +47,4 @@ narrowing parse it. One bullet per file with the path in backticks; a task that
 touches no repository file writes exactly `None — no repository files`.
 
 A consumer-proof criterion uses the release-time exact-pair gate
-(`.yoke/docs/verification/consumer-proof.md`), not a consumer build before merge.
+(`docs/public/verification/consumer-proof.md`), not a consumer build before merge.

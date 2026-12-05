@@ -6,7 +6,7 @@ from pathlib import Path
 
 import json
 
-from yoke_cli.project_install.harness_machine_persist import persist_install_glue
+from yoke_cli.project_install.harness_machine_persist import persist_harness_report
 from yoke_contracts.api.function_call import (
     ActorContext,
     FunctionCallRequest,
@@ -108,7 +108,7 @@ def test_install_payload_is_accepted_and_scoped_to_this_machine(
     )
 
     report: dict = {}
-    persist_install_glue(tmp_path, PROJECT_ID, report)
+    persist_harness_report(tmp_path, PROJECT_ID, report)
 
     assert report.get("warnings", []) == []
     payload = captured["payload"]
@@ -156,7 +156,7 @@ def test_install_persist_initializes_stable_machine_id_and_reports(
     )
 
     report: dict = {}
-    persist_install_glue(tmp_path, PROJECT_ID, report)
+    persist_harness_report(tmp_path, PROJECT_ID, report)
 
     first = captured["payload"]["machine_id"]
     assert report.get("warnings", []) == []
@@ -164,7 +164,7 @@ def test_install_persist_initializes_stable_machine_id_and_reports(
     assert first == ensure_machine_id()
     assert upserts[0]["machine_id"] == first
 
-    persist_install_glue(tmp_path, PROJECT_ID, report)
+    persist_harness_report(tmp_path, PROJECT_ID, report)
 
     assert captured["payload"]["machine_id"] == first
     assert read_machine_id() == first
@@ -192,7 +192,7 @@ def test_install_persist_fail_softs_when_machine_config_is_missing(
     )
 
     report: dict = {}
-    persist_install_glue(tmp_path, PROJECT_ID, report)
+    persist_harness_report(tmp_path, PROJECT_ID, report)
 
     assert dispatched == []
     assert report["warnings"]
@@ -231,7 +231,7 @@ def test_install_persist_reuses_existing_machine_id_without_rewriting_config(
     )
 
     report: dict = {}
-    persist_install_glue(tmp_path, PROJECT_ID, report)
+    persist_harness_report(tmp_path, PROJECT_ID, report)
 
     assert report.get("warnings", []) == []
     assert captured["payload"]["machine_id"] == MACHINE

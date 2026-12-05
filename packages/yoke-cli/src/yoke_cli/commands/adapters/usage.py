@@ -87,7 +87,6 @@ from yoke_cli.commands.adapters.release_pin_record import RECORD_USAGE
 from yoke_cli.commands.adapters.hooks import HOOK_EVALUATE_USAGE
 from yoke_cli.commands.adapters.install import (
     PROJECT_INSTALL_USAGE,
-    PROJECT_REFRESH_USAGE,
     PROJECT_UNINSTALL_USAGE,
 )
 from yoke_cli.commands.adapters.project_snapshot import PROJECT_SNAPSHOT_SYNC_USAGE
@@ -316,7 +315,6 @@ ADAPTER_USAGE: Dict[str, str] = {
     "auth.set.run": AUTH_SET_USAGE,
     "project.register.run": PROJECT_REGISTER_USAGE,
     "project.install.run": PROJECT_INSTALL_USAGE,
-    "project.refresh.run": PROJECT_REFRESH_USAGE,
     "project.uninstall.run": PROJECT_UNINSTALL_USAGE,
     "project.snapshot.sync": PROJECT_SNAPSHOT_SYNC_USAGE,
     "packs.list": PACKS_LIST_USAGE,

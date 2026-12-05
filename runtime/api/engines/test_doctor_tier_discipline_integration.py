@@ -145,7 +145,7 @@ _CLI_CASES = [
     ),
     (
         "drifted_claim_list_subcommand",
-        ".yoke/docs/agents/commands.md",
+        "docs/public/agents/commands.md",
         2,
         "    python3 -m yoke_core.api.service_client claim-list --item YOK-1674\n",
         {
@@ -182,7 +182,7 @@ _CLI_CASES = [
     ),
     (
         "confabulated_subcommand",
-        ".yoke/docs/agents/commands.md",
+        "docs/public/agents/commands.md",
         2,
         "    python3 -m yoke_core.engines.nonexistent-cmd --help\n",
         {
@@ -208,7 +208,7 @@ def test_cli_shape_bleed_cases(
 
 
 def test_module_path_resolution_confabulated_module(tmp_path, monkeypatch, conn):
-    rel = ".yoke/docs/workflows/lifecycle.md"
+    rel = "docs/public/workflows/lifecycle.md"
     _materialize(
         tmp_path,
         {rel: "See `yoke_core.domain.yoke_function_envelope` for the request shape.\n"},
@@ -316,7 +316,7 @@ def test_distinct_bad_shape_count_meets_floor():
 
 @pytest.mark.parametrize("name", ["commands.md", "maintenance-commands.md"])
 def test_command_homes_retain_real_scan_coverage(tmp_path, monkeypatch, conn, name):
-    rel = f".yoke/docs/agents/{name}"
+    rel = f"docs/public/agents/{name}"
     _materialize(tmp_path, {rel: "Inspect the item_worktrees.branch column.\n"})
     for mod in (schema_mod, cli_mod, mod_path_mod, disc_mod):
         assert (2, tmp_path / rel) in list(mod.iter_tier_paths(tmp_path))

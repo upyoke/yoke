@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from unittest import mock
 
+from runtime.api.public_docs_test_support import unresolved_doc_url
 from yoke_core.domain import qa_plan_execution_cli
 
 
@@ -84,11 +85,9 @@ def test_plan_engine_cli_forwards_checkout_path(capsys) -> None:
     assert execute.call_args.kwargs["deployment_run_id"] == deployment_run_id
 
 
-def test_failure_notice_help_reaches_installed_recovery_without_execution(
+def test_failure_notice_help_reaches_published_recovery_without_execution(
     capsys,
 ) -> None:
-    from pathlib import Path
-
     from yoke_cli.commands import qa_case
     from yoke_core.domain.deployment_qa_failure_handoff import failure_handoff_message
 
@@ -100,10 +99,9 @@ def test_failure_notice_help_reaches_installed_recovery_without_execution(
         assert qa_case.qa_plan_partitions(["--help"]) == 0
     execute.assert_not_called()
     help_text = capsys.readouterr().out
-    installed_recipe = ".yoke/docs/verification/failed-item-qa.md"
-    assert installed_recipe in help_text
-    root = Path(__file__).resolve().parents[3]
-    assert (root / "docs/public/verification/failed-item-qa.md").is_file()
+    recipe = "https://upyoke.com/docs/verification/failed-item-qa"
+    assert recipe in help_text
+    assert unresolved_doc_url(recipe) is None
 
 
 def test_run_recipe_without_project_parses(capsys):

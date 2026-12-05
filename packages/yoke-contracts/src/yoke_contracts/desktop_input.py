@@ -60,7 +60,7 @@ def refuse_secret_text(text: str, secrets: Sequence[str]) -> None:
             "desktop_input_secret_refused",
             "the text carries a secret or credential-shaped value",
             "Ask for the credential entry through the mission human-gate route "
-            "in .yoke/docs/verification/walking.md so a person enters it",
+            "in https://upyoke.com/docs/verification/walking so a person enters it",
         )
 
 

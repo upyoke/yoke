@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
-from pathlib import Path
 
 import pytest
 
@@ -12,9 +10,8 @@ from runtime.api.fixtures import pg_testdb
 from yoke_contracts.response_limits import BUNDLE_JSON_RESPONSE_LIMIT_BYTES
 from yoke_core.domain import install_bundle
 from yoke_core.domain.strategy_docs_schema import STRATEGY_DOCS_CREATE_TABLE_SQL
-
-
-REPO_ROOT = Path(__file__).resolve().parents[3]
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from runtime.api.domain.project_install_test_support import git_checkout
 
 
 @pytest.fixture()
@@ -77,54 +74,12 @@ def test_build_bundle_is_deterministic(conn) -> None:
     assert first["project_id"] == 2
     assert first["project_slug"] == "externalwebapp"
     assert first["yoke_version"]
-    paths = [entry["path"] for entry in first["files"]]
-    assert paths == sorted(paths)
-    assert len(paths) == len(set(paths)), "bundle paths must be unique"
-    by_path = {entry["path"]: entry["content"] for entry in first["files"]}
-    for harness in ("claude", "codex", "cursor"):
-        assert (
-            by_path[f".yoke/harness/{harness}/manifest.json"]
-            == (REPO_ROOT / f"runtime/harness/{harness}/manifest.json").read_text(encoding="utf-8")
-        )
-
-
-def test_full_skill_suite_has_one_canonical_source(conn) -> None:
-    bundle = install_bundle.build_bundle(1, conn)
-    assert len(json.dumps(bundle).encode("utf-8")) < BUNDLE_JSON_RESPONSE_LIMIT_BYTES
-    by_path = {e["path"]: e["content"] for e in bundle["files"]}
-    prefixes = {
-        "canonical": ".agents/skills/yoke/",
-        "claude": ".claude/skills/yoke/",
-        "codex": ".codex/skills/yoke/",
-    }
-    skills = {
-        name: sorted(p for p in by_path if p.startswith(prefix))
-        for name, prefix in prefixes.items()
-    }
-    canonical_skills = skills["canonical"]
-    assert canonical_skills, "bundle must carry canonical skill files"
-    canonical_rels = [p.removeprefix(prefixes["canonical"]) for p in canonical_skills]
-    assert skills["claude"] == []
-    assert skills["codex"] == []
-    assert bundle["skill_discovery_links"] == {
-        ".claude/skills/yoke": "../../.agents/skills/yoke"
-    }
-    rels = set(canonical_rels)
-    source = install_bundle.server_tree_root() / install_bundle.SKILLS_SOURCE
-    source_rels = {
-        p.relative_to(source).as_posix() for p in source.rglob("*") if p.is_file()
-    }
-    assert rels == source_rels
-    dash_recipe = by_path[f"{prefixes['canonical']}dash/file-and-claim.md"]
-    assert "yoke items detail get ITEM --include= --json" in dash_recipe.splitlines()
-    skill_ref = r"\.agents/skills/yoke/[A-Za-z0-9_./-]+\.md"
-    referenced = {
-        ref for path in canonical_skills for ref in re.findall(skill_ref, by_path[path])
-    }
-    assert sorted(referenced - set(by_path)) == []
-    shipped_skill_text = "\n".join(by_path[path] for path in canonical_skills)
-    assert ".agents/skills/yoke/scripts" not in shipped_skill_text
-    assert "SCRIPT_DIR" not in shipped_skill_text
+    # Older CLIs require both keys; the bundle delivers no files or hooks.
+    assert first["files"] == []
+    assert first["hooks"] == {}
+    for retired in ("managed_markdown", "skill_discovery_links"):
+        assert retired not in first
+    assert len(json.dumps(first).encode("utf-8")) < BUNDLE_JSON_RESPONSE_LIMIT_BYTES
 
 
 def test_server_tree_root_honors_declared_env_override(tmp_path, monkeypatch) -> None:
@@ -143,69 +98,6 @@ def test_server_tree_root_rejects_invalid_declared_override(
         install_bundle.server_tree_root()
 
 
-def test_bundle_ships_rendered_agent_adapters(conn) -> None:
-    # A managed project needs the lifecycle subagents (Architect/Engineer/
-    # Tester/…) to run /yoke conduct etc., so the bundle ships the rendered
-    # adapters for both harnesses plus the Claude references tree. (The earlier
-    # "product-safe" boundary that withheld these — and the matching
-    # no-internal-recipes guard — was removed: it left managed projects unable
-    # to run any lifecycle command. The full operating layer is the contract;
-    # scrubbing operator-debug fallback recipes from skills is separate work.)
-    bundle = install_bundle.build_bundle(1, conn)
-
-    paths = {e["path"] for e in bundle["files"]}
-    roles = (
-        "architect",
-        "boss",
-        "engineer",
-        "product-designer",
-        "product-manager",
-        "simulator",
-        "tester",
-    )
-    for role in roles:
-        assert f".claude/agents/yoke-{role}.md" in paths
-        assert f".codex/agents/yoke-{role}.toml" in paths
-    assert any(p.startswith(".claude/agents/references/") for p in paths), (
-        "the Claude agent references tree must ship"
-    )
-    assert not any(p.startswith(".claude/rules/") for p in paths)
-
-
-def test_hooks_subtrees_match_canonical_renderers_and_committed_files(
-    conn,
-) -> None:
-    from yoke_core.domain.agents_render_hooks import (
-        render_claude_hooks_block,
-        render_codex_hooks_block,
-    )
-
-    bundle = install_bundle.build_bundle(1, conn)
-
-    def posix_only(block):
-        for entries in block.values():
-            for entry in entries:
-                for handler in entry["hooks"]:
-                    handler.pop("commandWindows", None)
-        return block
-
-    assert bundle["hooks"]["claude_settings_hooks"] == render_claude_hooks_block()
-    # The installing client composes codex commandWindows, so an older CLI
-    # never receives a Windows command it cannot parse.
-    assert bundle["hooks"]["codex_hooks"] == posix_only(render_codex_hooks_block())
-    root = install_bundle.server_tree_root()
-    committed_claude = json.loads(
-        (root / "runtime/harness/claude/settings.json").read_text("utf-8")
-    )
-    committed_codex = json.loads(
-        (root / "runtime/harness/codex/hooks.json").read_text("utf-8")
-    )
-    # Server bundles and tracked files hold the POSIX form on every host
-    # (decision 15934); only the installing client selects a native form.
-    assert bundle["hooks"]["claude_settings_hooks"] == committed_claude["hooks"]
-    assert bundle["hooks"]["codex_hooks"] == posix_only(committed_codex["hooks"])
-
-
 def test_build_bundle_round_trips_through_apply_bundle(conn, tmp_path) -> None:
     # The server renders the bundle; the client installer applies it. These
     # halves are otherwise tested with hand-built dicts and never meet — this
@@ -215,21 +107,15 @@ def test_build_bundle_round_trips_through_apply_bundle(conn, tmp_path) -> None:
     from yoke_cli.project_install.runner import apply_bundle
 
     bundle = install_bundle.build_bundle(2, conn)
-    repo = tmp_path / "proj"
-    repo.mkdir()
+    repo = git_checkout(tmp_path / "proj")
 
     report = apply_bundle(repo, bundle, source="test")
 
-    bundle_paths = {e["path"] for e in bundle["files"]}
-    # Every rendered file landed on disk and is recorded in the manifest.
-    assert set(report["files_written"]) == bundle_paths
-    for path in bundle_paths:
-        assert (repo / path).is_file()
-    manifest = json.loads((repo / ".yoke/install-manifest.json").read_text("utf-8"))
-    assert set(manifest["files"]) == bundle_paths
-    # Hook subtrees merged into the harness settings files.
-    assert (repo / ".claude/settings.json").is_file()
-    assert (repo / ".codex/hooks.json").is_file()
+    manifest = json.loads(install_manifest_path(repo).read_text("utf-8"))
+    assert set(manifest["contract_files"]) == set(report["contract_files_written"])
+    # No project hooks: hooks install once per machine.
+    assert not (repo / ".claude/settings.json").exists()
+    assert not (repo / ".codex/hooks.json").exists()
     # Seed-if-missing project contract landed.
     for entry in bundle["project_contract_files"]:
         assert (repo / entry["path"]).is_file()

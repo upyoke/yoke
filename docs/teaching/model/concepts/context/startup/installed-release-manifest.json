@@ -3,8 +3,8 @@
  "title": "Installed-release manifest",
  "status": "observed",
  "surface_refs": ["packets-help"],
- "sources": ["packages/yoke-core/src/yoke_core/domain/install_bundle_sources.py", "runtime/api/domain/test_installed_project_context.py"],
- "detail": "Managed .yoke/harness manifests publish rendered release bytes. Source and HTTPS transport tests prove install/refresh ownership; receiving-harness proof waits for release.",
+ "sources": ["packages/yoke-core/src/yoke_core/domain/install_bundle_sources.py", "runtime/api/cli/test_yoke_core_wheel_resources.py"],
+ "detail": "Each harness manifest ships at runtime/harness/<dir>/manifest.json inside the installed yoke-core package; projects receive no copy. The wheel resource test proves the packaged bytes match the release; receiving-harness proof waits for release.",
  "page": "context",
  "position": 3
 }

@@ -35,7 +35,7 @@ print('issue mirroring remained disabled; deliberate unbound enable refused')
 def issue_sync_cases(command_case, local_setup):
     """Use the existing campaign's command recipe and isolated local setup."""
     case = command_case(
-        25,
+        23,
         "issue-sync-default",
         local_setup
         + '; "$(uv tool dir)/yoke-cli-releases/python" -c '

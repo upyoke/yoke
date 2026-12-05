@@ -43,11 +43,6 @@ from yoke_contracts.machine_hooks_render import render_user_hook_entries
 _EVALUATE = re.compile(r"yoke hook evaluate (\w+)")
 
 
-_BUNDLE_KEY = {
-    "claude-code": "claude_settings_hooks",
-    "codex": "codex_hooks",
-    "cursor": "cursor_hooks",
-}
 
 
 @pytest.fixture(autouse=True)
@@ -65,16 +60,15 @@ def _yoke_on_path(monkeypatch) -> None:
 
 
 def _project_hooks(harness_id: str) -> dict:
-    """The project hook map as project install writes it on this host."""
-    from yoke_cli.project_install.hook_platform import native_bundle_hooks
+    """A project hook map in this host's command form."""
+    from runtime.api.cli.machine_hook_dedup_test_support import native_project_hooks
 
     hooks = {
         "claude-code": render_claude_hooks_block,
         "codex": render_codex_hooks_block,
         "cursor": lambda: render_cursor_hooks_block()["hooks"],
     }[harness_id]()
-    key = _BUNDLE_KEY[harness_id]
-    return native_bundle_hooks({"hooks": {key: hooks}})["hooks"][key]
+    return native_project_hooks(harness_id, hooks)
 
 
 def _handlers(entry: dict) -> list[dict]:

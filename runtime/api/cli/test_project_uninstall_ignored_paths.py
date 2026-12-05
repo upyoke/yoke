@@ -1,9 +1,9 @@
 """Project uninstall commits nothing, and owns its own edits.
 
-Removal deletes the ``.yoke/.gitignore`` that kept the manifest, strategy
-views and other local views ignored. Uninstall must still leave HEAD and the
-index alone and the strategy views out of Git. The install's own append to
-``.yoke/project.config`` must not read as an operator edit at uninstall.
+Removal drops the clone-local ``/.yoke/`` exclude that kept the strategy
+views and other local views ignored. Uninstall must still leave HEAD and
+the index alone and the strategy views out of Git. A seeded
+``.yoke/project.config`` leaves with uninstall; an edited one stays.
 """
 
 import subprocess
@@ -20,8 +20,7 @@ from yoke_core.domain.project_install_test_helpers import (
     strategy_entry,
 )
 
-IGNORED = (".yoke/install-manifest.json", ".yoke/local-view.md")
-GITIGNORE = "install-manifest.json\nstrategy/\nlocal-view.md\n"
+IGNORED = (".yoke/local-view.md",)
 
 
 def git(root, *args):
@@ -32,19 +31,13 @@ def git(root, *args):
 
 
 def _bundle():
-    bundle = make_bundle(
+    return make_bundle(
         contract=[
             *DEFAULT_CONTRACT_FILES,
-            contract_entry(".yoke/.gitignore", GITIGNORE),
             contract_entry(PROJECT_CONFIG_REL, "file_line_limit=350\n"),
         ],
         strategy=[strategy_entry("mission", "Our mission.\n")],
     )
-    bundle["managed_markdown"] = {
-        "blocks": {"doctrine": "# Yoke doctrine\n"},
-        "targets": [{"path": "AGENTS.md", "block": "doctrine"}],
-    }
-    return bundle
 
 
 @pytest.fixture
@@ -82,7 +75,6 @@ def test_removal_commits_nothing_and_tracks_no_ignored_path(checkout):
     assert "commit" not in report
     assert git(checkout, "rev-parse", "HEAD") == head
     assert git(checkout, "ls-files", "-s") == index
-    assert not (checkout / ".yoke/.gitignore").exists()
     assert not git(checkout, "ls-files", "--", *IGNORED, *strategy)
 
 
@@ -113,8 +105,7 @@ def test_check_previews_the_kept_strategy_views_the_real_run_names(checkout):
     assert check["warnings"] == kept and len(kept) == 1
 
 
-def test_install_appended_project_config_is_removed_without_warning(checkout):
-    assert "AGENTS.md" in (checkout / PROJECT_CONFIG_REL).read_text()
+def test_seeded_project_config_is_removed_without_warning(checkout):
     report = uninstall(checkout)
     assert PROJECT_CONFIG_REL in report["contract_files_removed"]
     assert not (checkout / PROJECT_CONFIG_REL).exists()

@@ -23,7 +23,7 @@ from the Engineer's list). FAIL on:
 - leftover shims, orphaned fixtures, stale docs or obsolete residue;
 - duplication, needless indirection or infrastructure, repeated work on a hot
   path, or a diff larger than the task needs;
-- names that break `.yoke/docs/agents/rules.md` **Names**;
+- names that break `docs/public/agents/rules.md` **Names**;
 - tests that write real backlog, counters or GitHub state instead of fixtures;
 - untracked files the tests left in the lane (`git -C {worktree-path} status
   --porcelain`);

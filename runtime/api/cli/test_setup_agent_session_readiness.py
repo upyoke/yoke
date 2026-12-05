@@ -17,7 +17,7 @@ ACTION = {
     "status": "unknown",
     "reason": "first_item_not_done",
     "command": "/yoke steer CURRENT-PLAN",
-    "home": ".yoke/docs/start/terminal-onboarding.md",
+    "home": "https://upyoke.com/docs/start/terminal-onboarding",
 }
 
 

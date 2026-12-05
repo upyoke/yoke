@@ -10,7 +10,7 @@ import argparse
 import dataclasses
 from pathlib import Path
 
-from yoke_contracts.skill_registry import SKILLS
+from yoke_contracts.skill_registry import SKILLS, SKILLS_BY_ID
 from yoke_core.domain.agents_render_workspace import resolve_target_root_for_cli
 from yoke_core.domain.json_helper import dumps_compact
 from yoke_core.domain.workspace_authority import (
@@ -54,6 +54,9 @@ def content_for_path(path: str) -> str:
         lines.extend(
             [
                 "Operator: " + _names(public),
+                "",
+                "Outside every Yoke project (no `.yoke/` folder at or above this"
+                " session's folder): " + _names([SKILLS_BY_ID["outside"]]) + ".",
                 "",
                 "Internal: "
                 + " · ".join(

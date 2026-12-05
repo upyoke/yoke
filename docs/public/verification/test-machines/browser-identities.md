@@ -7,7 +7,7 @@
 A browser identity is one persona's whole browser profile, signed into every
 site that persona uses. A project declares its identities, each with a
 signed-in check per site, in its `browser-control` capability settings; the
-product reference `.yoke/docs/verification/browser-identities.md`
+product reference [browser identities](../browser-identities.md)
 owns the declaration shape and the `yoke browser verify` and `yoke browser
 authorize --identity NAME` commands.
 
@@ -154,8 +154,8 @@ clean-home golden.
    the candidate and prepare its Chromium runtime and real headed desktop.
    Declare the project's identities and each identity's per-site sign-in
    checks in its `browser-control` capability settings; see
-   the installed declaration reference
-   `.yoke/docs/verification/browser-identities.md`.
+   the declaration reference
+   [browser identities](../browser-identities.md).
 3. For each identity, agents run `yoke browser authorize --project P
    --identity NAME` as the test user in the real headed desktop; read
    `--help`. It checks every declared site first and opens a window only for

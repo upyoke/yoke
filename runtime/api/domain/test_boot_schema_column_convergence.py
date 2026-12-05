@@ -67,7 +67,7 @@ _HISTORY_CONVERGED_COLUMNS = frozenset(
 # a machine beside the verification row that decides its readiness, and the
 # machines table — one row per registered Yoke machine, net-new and
 # pure-additive, so every column is born with it — the landing-record and
-# project-refresh tables, which introduce durable queue observations and a
+# per-project landing refresh tables, which introduce durable queue observations and a
 # shared server-side refresh cadence without altering an existing table, and
 # the pending-CI-wait table (session_ci_run_waits), where every column
 # describes one run a session is owed the verdict for: who dispatched it,

@@ -171,11 +171,11 @@ def test_validate_golden_refuses_a_baseline_the_clear_would_destroy(
 
 
 @pytest.mark.macos_only(reason="executes the generated macOS reset program")
-def test_validate_golden_refuses_a_dangling_global_skill_before_clear(tmp_path):
+def test_validate_golden_refuses_a_dangling_yoke_skill_before_clear(tmp_path):
     golden, home = _baseline_pair(tmp_path.resolve())
-    skill = golden / ".claude/skills/yoke-global"
+    skill = golden / ".claude/skills/yoke"
     skill.parent.mkdir(parents=True)
-    skill.symlink_to(home / ".agents/skills/yoke-global")
+    skill.symlink_to(home / ".agents/skills/yoke")
     sentinel = _write(home / "live-only.txt", "protect the live home")
 
     result = _run_functions(

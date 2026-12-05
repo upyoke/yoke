@@ -151,7 +151,6 @@ def _reported(**overrides) -> dict:
         "channel": "stable",
         "channel_version": "0.2.0.202610140434",
         "base_url": "https://distribution.example",
-        "project_refresh": {"status": "not_installed"},
     }
     return {**result, **overrides}
 

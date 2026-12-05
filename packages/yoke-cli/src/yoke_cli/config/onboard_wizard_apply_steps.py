@@ -14,7 +14,6 @@ from typing import Any, Sequence
 from rich.markup import escape
 from textual.widgets import Static
 
-from yoke_cli.config import onboard_global_skill
 from yoke_cli.config import onboard_hook_resident
 from yoke_cli.config import onboard_machine_registry
 from yoke_cli.config.onboard_terminal import RICH_GLYPHS, glyphs
@@ -32,7 +31,6 @@ from yoke_cli.config.onboard_wizard_apply_prompts import (
     APPLY_SUCCESS_ROWS,
     apply_failure_rows,
 )
-from yoke_cli.project_install import hook_trust_report
 
 APPLY_STATUS_GLYPHS = {
     "pending": RICH_GLYPHS.apply_pending,
@@ -212,18 +210,13 @@ def apply_success_body_from_report(
     after the report is written, so the caller passes that outcome in.
     """
     report = report if isinstance(report, dict) else {}
-    project_report = report.get("project_onboarding")
     relay = report.get("session_relay")
     return apply_success_body(
         report_path,
-        hook_trust_report.report_lines(
-            project_report.get("install") if isinstance(project_report, dict) else None
-        ),
         relay_lines=onboard_session_relay.report_complete_lines(relay),
         registry_lines=onboard_machine_registry.summary_lines(
             report.get("machine_registry")
         )
-        + onboard_global_skill.summary_lines(report.get("global_skill"))
         + onboard_skill_agents.summary_lines(report.get("skill_agents"))
         + onboard_hook_resident.summary_lines(report.get("hook_evaluator")),
         board_art_written=board_art_written,
@@ -232,7 +225,6 @@ def apply_success_body_from_report(
 
 def apply_success_body(
     report_path: str | None,
-    hook_trust: Sequence[str] = (),
     *,
     relay_lines: Sequence[str] = (),
     registry_lines: Sequence[str] = (),
@@ -266,10 +258,6 @@ def apply_success_body(
     for line in registry_lines:
         widgets.append(Static("", classes="onboard-spacer"))
         widgets.append(Static(escape(line), classes="onboard-plan-line"))
-    # The one step the wizard wrote glue for but cannot perform itself.
-    for teaching in hook_trust:
-        widgets.append(Static("", classes="onboard-spacer"))
-        widgets.append(Static(escape(teaching), classes="onboard-plan-line"))
     if report_path:
         widgets.append(Static("", classes="onboard-spacer"))
         widgets.append(

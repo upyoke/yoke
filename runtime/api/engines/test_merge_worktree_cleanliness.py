@@ -42,7 +42,7 @@ def lane(tmp_path: Path) -> tuple[Path, Path]:
     _git(repo, "config", "user.email", "test@example.com")
     _git(repo, "config", "user.name", "Test")
     (repo / ".gitignore").write_text(
-        ".yoke/docs/\n.yoke/harness/\nout/\ndeploy/secrets/\n.venv/\n", encoding="utf-8"
+        "dist/\nbuild/\nout/\ndeploy/secrets/\n.venv/\n", encoding="utf-8"
     )
     (repo / "a.txt").write_text("a\n", encoding="utf-8")
     _git(repo, "add", ".")
@@ -54,8 +54,8 @@ def lane(tmp_path: Path) -> tuple[Path, Path]:
 
 def _fill_ignored(path: Path) -> None:
     for relative in (
-        ".yoke/docs/agents/rules.md",
-        ".yoke/harness/claude/hooks.json",
+        "dist/app/index.js",
+        "build/cache/hooks.json",
         "out/film/frame.png",
         "deploy/secrets/token",
     ):

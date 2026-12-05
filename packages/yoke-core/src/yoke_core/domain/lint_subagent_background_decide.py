@@ -105,8 +105,8 @@ def format_reason(
         "If the turn budget cannot accommodate the foreground run, ask "
         "the parent orchestrator for a tighter dispatch scope. Growing "
         "the budget to fit a self-armed background pattern is not a "
-        "workaround. See `.yoke/docs/agents/claude.md` "
-        "`## Long commands and waits` for the full rule."
+        "workaround. Full rule: "
+        "https://upyoke.com/docs/agents/claude#long-commands-and-waits."
     )
     text = "DENIED: " + body + guidance
     if suppressed:

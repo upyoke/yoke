@@ -193,8 +193,8 @@ cycles. The server binds loopback only and refuses remote-facing hosts.
 
 ## Project-local `.yoke/`
 
-Installed into each managed repo: skills, agent adapters, hooks, policy,
-and `.yoke/docs` (this public corpus). Board markdown under `.yoke/BOARD.md`
+Project install seeds the project's settings and policy files here; the
+`yoke` skill, agents and these docs ship with the engine instead. Board markdown under `.yoke/BOARD.md`
 is a generated view — do not hand-edit it as source of truth.
 
 Project-scoped commands use your registered checkout or explicit project

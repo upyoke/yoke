@@ -53,7 +53,7 @@ Item-bound batch release — who runs what:
   The deploy driver owns run-scoped QA. Read the stage's plan partitions:
     yoke qa plan partitions --deployment-run-id RUN-ID --stage STAGE --plan PLAN --project P
   The driver runs command-only partitions. For each free walk, use the
-  itemless launch recipe in .yoke/docs/verification/walking.md#launch-a-walker
+  itemless launch recipe in https://upyoke.com/docs/verification/walking#launch-a-walker
   with your own level explicitly in --level.
 
   The member owner stays parked at its release wait holding its own claim, and

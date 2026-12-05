@@ -10,8 +10,6 @@ from __future__ import annotations
 from typing import Any
 
 from yoke_cli.config import onboard_project
-from yoke_contracts.project_contract import installed_layer_scan as installed_layer
-from yoke_cli.config.project_onboard_installed_layer import REMOVE_LAYER_ACTION
 from yoke_cli.config.project_clone_support import (
     CLONE_OUTCOME_FORK,
     CLONE_OUTCOME_JUST_CLONE,
@@ -40,10 +38,8 @@ SCAFFOLD_PROJECT_MODES = frozenset(
 def post_checkout_steps(
     project_mode: str,
     project_inputs: dict[str, Any],
-    *,
-    reuse: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    """List destination configuration and operating-layer writes for Review."""
+    """List destination configuration and project install writes for Review."""
     steps: list[dict[str, Any]] = []
     if project_inputs.get("clone") is not None:
         clone = project_inputs.get("clone") if project_inputs else None
@@ -56,33 +52,12 @@ def post_checkout_steps(
             steps.append({"action": "project-rehome-push", "target": ""})
         elif outcome == CLONE_OUTCOME_FORK:
             steps.append({"action": "project-fork-remotes", "target": ""})
-    if _removes_installed_layer(project_inputs):
-        steps.append(
-            {
-                "action": REMOVE_LAYER_ACTION,
-                "target": str(project_inputs.get("checkout") or ""),
-            }
-        )
     if project_mode in SCAFFOLD_PROJECT_MODES:
-        steps.append(
-            {
-                "action": (
-                    "project-refresh-scaffold"
-                    if reuse.get("project_scaffold")
-                    else "project-install-scaffold"
-                ),
-                "target": "",
-            }
-        )
-        # The scaffold install (and refresh) also writes the Yoke rules blocks,
-        # tool-permission regions, and harness hooks.
-        # Name each so the review screen is explicit about every path it touches.
-        steps.append({"action": "project-install-agent-rules", "target": ""})
+        # The scaffold step's line also names the clone exclude and harness
+        # folder trust; the tool-permission regions get their own line so
+        # Review names every settings file the install touches.
+        steps.append({"action": "project-install-scaffold", "target": ""})
         steps.append({"action": "project-install-tool-permissions", "target": ""})
-        steps.append({
-            "action": "project-install-harness-hooks",
-            "target": str(project_inputs.get("checkout") or ""),
-        })
         if _needs_board_art(project_inputs):
             steps.append({"action": "project-write-board-art", "target": ""})
     return steps
@@ -93,12 +68,6 @@ def _needs_board_art(project_inputs: dict[str, Any]) -> bool:
     if not checkout:
         return True
     return not board_art_path_for_config(None, repo_root=checkout).is_file()
-
-
-def _removes_installed_layer(project_inputs: dict[str, Any]) -> bool:
-    clone = project_inputs.get("clone") if project_inputs else None
-    decision = str(getattr(clone, "existing_layer_decision", "") or "")
-    return decision == installed_layer.LAYER_DECISION_REMOVE
 
 
 __all__ = ["SCAFFOLD_PROJECT_MODES", "post_checkout_steps"]

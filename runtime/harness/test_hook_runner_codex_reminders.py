@@ -86,7 +86,7 @@ def lifecycle(monkeypatch, tmp_path, capsys):
         prompt,
     )
     monkeypatch.setattr(
-        orientation, "_advisory_lines", lambda _: ["Install: yoke setup --agent"]
+        orientation, "_advisory_lines", lambda: ["Install: yoke setup --agent"]
     )
     monkeypatch.setattr(orientation, "_git_line", lambda *a: "")
     monkeypatch.setattr(

@@ -103,8 +103,9 @@ the applicable complete recipe and its installed deeper home. The generated
 Outside an installed project, read [public documentation](https://upyoke.com/docs)
 and [this help reference](https://upyoke.com/docs/cli/help).
 `yoke <command> --help` works from any directory and describes the installed
-CLI's options; public docs describe the current service. A project-relative
-`.yoke/docs` path applies only after that project's operating layer is installed.
+CLI's options; public docs describe the current service. The installed engine
+carries these docs under its `docs/public/` folder, beside the agent rules
+file each session's orientation names.
 
 Agents run Yoke operations as `yoke` commands, never as HTTP requests, runtime
 imports or database calls. Most function ids name their command: dots become

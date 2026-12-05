@@ -50,7 +50,7 @@ You change no files and no state. The parent writes your spec to the item with
   every consumer and residue rather than a remembered file list, and say which
   old code, docs, tests, config and compatibility paths must go.
 - Consumer compatibility is proved at release time
-  (`.yoke/docs/verification/consumer-proof.md`); never require a separate
+  (`docs/public/verification/consumer-proof.md`); never require a separate
   consumer build before merge.
 - Keep the title brief; item creation refuses one over the project's limit.
   Scope beyond about 20 tasks gets a split recommendation.

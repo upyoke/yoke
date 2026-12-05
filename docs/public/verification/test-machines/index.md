@@ -93,8 +93,8 @@ decision and never satisfies an all-pass aggregate.
 
 These four methods ship in core Yoke and are available without installing a pack.
 The installer exploration example is owned by core Yoke and feeds the saved
-`installer-exploration` plan. Host procedures ship under
-`.yoke/docs/verification/test-machines/`; the universe owns host registrations and each controller keeps its own credentials.
+`installer-exploration` plan. Host procedures are the pages in this
+section; the universe owns host registrations and each controller keeps its own credentials.
 
 ## Host prerequisites
 

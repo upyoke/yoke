@@ -37,12 +37,9 @@
         "login"
       ]
     },
-    "project_discovery": {
-      "instruction_file": "AGENTS.md",
-      "skill_source": ".agents/skills/yoke",
-      "native_skill_entry": ".agents/skills/yoke",
+    "discovery": {
       "minimum_engine_version": "2026.10.01",
-      "recovery_doc": ".yoke/docs/agents/harness-discovery.md"
+      "recovery_doc": "https://upyoke.com/docs/agents/harness-discovery"
     }
   },
   "runtime_minimums": {
@@ -167,16 +164,6 @@
     "verified_on_surface": "",
     "evidence": "Cursor dispatches named sub-agents through its Task tool, but no session has been observed running several at once. Conduct dispatches one sub-agent at a time here and records that deferral until a probe adds a measured entry."
   },
-  "global_skill": {
-    "source": "yoke_contracts.harness_global_skill.HARNESS_GLOBAL_SKILLS",
-    "name": "yoke-global",
-    "harness_home": "~/.cursor",
-    "user_skills_dir": "~/.agents/skills",
-    "placement": "shared",
-    "shared_skill_dir": "~/.agents/skills/yoke-global",
-    "verified_on_surface": "cursor-cli",
-    "evidence": "Observed 2026-10-18: cursor-agent 2026.10.14 started outside every project listed yoke-global from $HOME/.agents/skills with the ~/.claude/skills link moved aside, and through the link otherwise."
-  },
   "personal_agents": {
     "source": "yoke_contracts.harness_personal_agents.HARNESS_PERSONAL_AGENTS",
     "agents_dir": "~/.cursor/agents",
@@ -184,6 +171,10 @@
     "suffix": ".md",
     "format": "markdown",
     "skill": "yoke",
+    "user_skills_dir": "~/.agents/skills",
+    "skill_placement": "shared",
+    "shared_skill_dir": "~/.agents/skills/yoke",
+    "skill_evidence": "Observed 2026-10-18: cursor-agent 2026.10.14 started outside every project listed a user skill from $HOME/.agents/skills.",
     "dispatch": "deferred",
     "verified_on_surface": "",
     "evidence": "Observed 2026-11-24 (run 73300): cursor-agent CLI did not dispatch personal named agents from ~/.cursor/agents. Yoke still installs them there; CLI dispatch of personal named agents stays deferred until a live session shows it."

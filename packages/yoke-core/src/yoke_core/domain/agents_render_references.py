@@ -1,9 +1,10 @@
 """Render canonical-agent reference material into portable prompt surfaces.
 
 Canonical agent bodies may refer to source fragments under
-``runtime/agents``.  Installed projects do not carry that source tree, so
+``runtime/agents``.  Machine agent copies do not carry that source tree, so
 rendered adapters either embed an always-needed fragment or point at its
-materialized file under ``.claude/agents/references``.
+materialized file under ``.claude/agents/references``, which machine install
+rewrites to the shipped tree's copy.
 """
 
 from __future__ import annotations

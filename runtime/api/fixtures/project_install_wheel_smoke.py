@@ -4,10 +4,8 @@ from __future__ import annotations
 
 from runtime.product_wheel_environment import product_env
 
-from yoke_contracts.project_contract.install_bundle import (
-    BUNDLE_SCHEMA,
-    SKILL_DISCOVERY_LINKS,
-)
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from yoke_contracts.project_contract.install_bundle import BUNDLE_SCHEMA
 
 import hashlib
 import http.server
@@ -48,26 +46,18 @@ def _write_https_config(machine_home: Path, token_file: Path, api_url: str) -> P
 
 
 def _assert_installed(checkout: Path, config: Path) -> None:
-    for rel in (
-        ".agents/skills/yoke/idea/SKILL.md",
-        ".claude/agents/yoke-engineer.md",
-        ".claude/settings.json",
-        ".codex/hooks.json",
-        ".yoke/lint-config",
-        ".yoke/strategy/MISSION.md",
-    ):
+    for rel in (".yoke/lint-config", ".yoke/strategy/MISSION.md"):
         assert (checkout / rel).is_file()
+    for rel in (".agents", ".claude/agents", ".claude/settings.json", ".codex"):
+        assert not (checkout / rel).exists()
 
     assert all(p.name.endswith(".sample") for p in (checkout / ".git/hooks").glob("*"))
-    manifest = json.loads((checkout / ".yoke/install-manifest.json").read_text("utf-8"))
+    manifest = json.loads(install_manifest_path(checkout).read_text("utf-8"))
     assert manifest["manifest_schema"] == 1
     assert manifest["mode"] == "copy"
     assert manifest["project_id"] == 7
     assert manifest["project_slug"] == "demo"
-    assert sorted(manifest["files"]) == [
-        ".agents/skills/yoke/idea/SKILL.md",
-        ".claude/agents/yoke-engineer.md",
-    ]
+    assert "files" not in manifest
     assert sorted(manifest["contract_files"]) == [".yoke/lint-config"]
     assert sorted(manifest["strategy_files"]) == [".yoke/strategy/MISSION.md"]
     config_payload = json.loads(config.read_text("utf-8"))
@@ -76,19 +66,13 @@ def _assert_installed(checkout: Path, config: Path) -> None:
     ]
 
 
-def _bundle(files: list[dict[str, str]] | None = None) -> dict[str, Any]:
+def _bundle() -> dict[str, Any]:
     body = "# Mission\n\nKeep the product installer clean.\n"
     return {
         "bundle_schema": BUNDLE_SCHEMA,
-        "skill_discovery_links": dict(SKILL_DISCOVERY_LINKS),
         "yoke_version": "9.9.9",
         "project_id": 7,
         "project_slug": "demo",
-        "files": files
-        or [
-            {"path": ".agents/skills/yoke/idea/SKILL.md", "content": "# idea\n"},
-            {"path": ".claude/agents/yoke-engineer.md", "content": "engineer\n"},
-        ],
         "project_contract_files": [
             {
                 "path": ".yoke/lint-config",
@@ -104,26 +88,6 @@ def _bundle(files: list[dict[str, str]] | None = None) -> dict[str, Any]:
                 "install_policy": "db_render",
             }
         ],
-        "hooks": {
-            "claude_settings_hooks": {
-                "PreToolUse": [_hook("yoke hook evaluate PreToolUse")]
-            },
-            "codex_hooks": {
-                "PreToolUse": [
-                    _hook(
-                        "env YOKE_EXECUTOR=codex YOKE_PROVIDER=openai "
-                        "yoke hook evaluate PreToolUse"
-                    )
-                ]
-            },
-        },
-    }
-
-
-def _hook(command: str) -> dict[str, Any]:
-    return {
-        "matcher": "Bash",
-        "hooks": [{"type": "command", "command": f"/bin/zsh -lc '{command}'"}],
     }
 
 

@@ -68,8 +68,6 @@ def update(args: List[str]) -> int:
         print(json.dumps({"ok": not failed, **result}))
         return 1 if failed else 0
     print(_summary(result))
-    if result.get("project_refresh", {}).get("status") == "refreshed":
-        print("Refreshed the current checkout’s installed Yoke operating layer.")
     for line in relay_service_upkeep.summary_lines(result.get("relay_services") or []):
         print(line)
     return 1 if failed else 0

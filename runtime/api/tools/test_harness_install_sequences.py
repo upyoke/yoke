@@ -11,7 +11,7 @@ import pytest
 
 from runtime.api.tools.test_harness_install_lock import _later_release
 from runtime.api.tools.test_harness_install_lock import home as home, install as install
-from yoke_contracts import global_skill_install, harness_settings_ledger as ledger
+from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts import machine_skill_agents_install as agents
 from yoke_contracts.agent_rules_pointer import claude_personal_rules_text
 from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
@@ -41,8 +41,6 @@ def test_busy_ledger_leaves_install_path_absent(install, monkeypatch):
 
 def _release_content(install, home):
     tree = agents.shipped_tree_root()
-    if install.path.name == "yoke-global":
-        return global_skill_install.skill_text().encode()
     if install.path.name == "yoke":
         return agents.skill_files(tree)["SKILL.md"]
     if install.path.suffix == ".toml":

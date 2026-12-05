@@ -110,7 +110,7 @@ def observe_pending_landings(
     no queued landing left to wait for. The marker remains while its notice
     is queued. Anything GitHub is still holding stays silent. A notice
     failure is returned under ``notice_errors`` for that item without
-    poisoning the rest of the project refresh.
+    poisoning the rest of the project's landing refresh.
     """
     current = utc_now() if now is None else parse_instant(now)
     projects = claim_due_projects(

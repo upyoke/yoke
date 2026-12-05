@@ -11,7 +11,6 @@ from typing import Any, Dict, Iterator, Mapping, Optional, Tuple
 
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_contracts.project_contract.install_error import ProjectInstallError
-from yoke_cli.project_install.hook_platform import native_bundle_hooks
 from yoke_contracts.control_plane_locality import local_authority_exempt
 from yoke_contracts.bounded_json_http import (
     BoundedJsonHttpError,
@@ -55,9 +54,7 @@ def resolve_bundle(
 
     if str(connection.get("transport") or "") in POSTGRES_TRANSPORTS:
         return (
-            native_bundle_hooks(
-                _fetch_bundle_local_postgres(project_id, connection, config_path)
-            ),
+            _fetch_bundle_local_postgres(project_id, connection, config_path),
             f"local-postgres:{connection.get('env') or '<env>'}",
         )
 
@@ -74,9 +71,7 @@ def resolve_bundle(
             "run `yoke status`, switch with `yoke env use <https-env>`, "
             "or use the explicit Yoke source-dev/admin setup branch"
         )
-    return native_bundle_hooks(
-        _fetch_bundle_https(connection, project_id)
-    ), connection.api_url
+    return _fetch_bundle_https(connection, project_id), connection.api_url
 
 
 def _fetch_bundle_local_postgres(

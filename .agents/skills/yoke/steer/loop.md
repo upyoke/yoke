@@ -1,5 +1,5 @@
 <!-- BEGIN GENERATED: harness-wake-capability -->
-Source: `agent_wake` and `session_control` (`message_stopped`) in `.yoke/harness/<harness-dir>/manifest.json`.
+Source: `agent_wake` and `session_control` (`message_stopped`) in the engine's `runtime/harness/<harness-dir>/manifest.json`.
 
 - `claude-code` — idle wake: supported (`Monitor`), subscriptions: interactive 30 minutes, headless 10 minutes (`timeout_ms`); re-arm the same tail on the expiry notice; timer wake: supported (`ScheduleWakeup`); message resumes a parked worker: claude-cli. Verified on claude-cli.
 - `codex` — idle wake: none; timer wake: none; message resumes a parked worker: codex-cli. Verified on codex-cli.
@@ -108,7 +108,7 @@ git -C {CHECKOUT} diff {BASE_SHA}...{LANDED_SHA}
 Route problems to [rework](worker-launch.md#rework), keeping them outside release;
 never select `merge_candidate_review`. Follow [release batches](release-batches.md),
 including [manual-wake QA](release-batches.md#manual-wake-member-qa).
-Failed QA: follow `.yoke/docs/verification/failed-item-qa.md` for correction,
+Failed QA: follow [failed item qa](../../../../docs/public/verification/failed-item-qa.md) for correction,
 retained-owner waits and retesting.
 
 ## 5. Live status

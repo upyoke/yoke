@@ -1,0 +1,9 @@
+{
+ "id": "repair-installed-checkout",
+ "title": "Repair an installed checkout",
+ "status": "observed",
+ "summary": "yoke project install installs and repairs a checkout; rerunning it converges the files it owns. A CLI update, whether yoke update or the active relay following a served release, moves only the CLI and runs nothing in registered checkouts. A Yoke source checkout is set up with yoke dev setup instead.",
+ "sources": ["packages/yoke-cli/src/yoke_cli/config/operator_cli_release_follow.py", "packages/yoke-cli/src/yoke_cli/config/self_update.py", "docs/public/start/install.md"],
+ "page": "projects",
+ "position": 1
+}

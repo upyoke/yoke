@@ -7,7 +7,7 @@ yoke qa plan partitions --item PREFIX-N --transition <verification-stage>
 ```
 
 Run command-only and lane cases yourself and launch free walk partitions using
-`.yoke/docs/verification/walking.md#launch-a-walker`. Run cases through their registered commands.
+[launch a walker](../../../../../docs/public/verification/walking.md#launch-a-walker). Run cases through their registered commands.
 Reread partitions on walker reports before advancing.
 - `HUMAN_GATE`: checkpoint, route to steering or the owner, resume after.
 - A `machine_qa.operator_gate` line with `self_approving: true` needs no

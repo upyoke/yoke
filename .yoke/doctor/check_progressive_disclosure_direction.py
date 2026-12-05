@@ -13,7 +13,6 @@ import re
 from pathlib import Path
 from typing import Iterable, List, Set, Tuple
 
-from yoke_contracts.project_contract.source_installed_views import view_or_source_present
 from yoke_contracts.project_contract.strategy_docs_paths import is_strategy_view_path
 from yoke_core.engines.doctor_registry_tier_discipline import (
     BARE_NAME_CITATION_FAMILIES,
@@ -61,20 +60,20 @@ _BARE_PATH_RE = re.compile(
 )
 _COMMAND_SECTION_RE = re.compile(r"^### ([a-z][a-z0-9_-]*)\s*$")
 _SKILL_ROOT = ".agents/skills/yoke"
-_LIFECYCLE_DOC = ".yoke/docs/workflows/lifecycle.md"
+_LIFECYCLE_DOC = "docs/public/workflows/lifecycle.md"
 _BOOTSTRAP_DOC = "docs/harness-bootstrap.md"
 _GENERATED_COMMAND_DOCS = frozenset(
-    {".yoke/docs/agents/commands.md", ".yoke/docs/agents/maintenance-commands.md"}
+    {"docs/public/agents/commands.md", "docs/public/agents/maintenance-commands.md"}
 )
 _GENERATED_SKILL_REFERENCE_DOCS = _GENERATED_COMMAND_DOCS | {
     _LIFECYCLE_DOC,
-    ".yoke/docs/workflows/transitions.md",
+    "docs/public/workflows/transitions.md",
 }
 _EXPLICIT_CITATION_ALIASES = {
     (_LIFECYCLE_DOC, "body-and-sync.md"): f"{_SKILL_ROOT}/idea/body-and-sync.md",
     (_LIFECYCLE_DOC, "infer-and-create.md"): f"{_SKILL_ROOT}/idea/infer-and-create.md",
     (_BOOTSTRAP_DOC, "manifest-schema.md"): "runtime/harness/manifest-schema.md",
-    ("runtime/agents/boss.md", "reference.md"): ".yoke/docs/databases/reference.md",
+    ("runtime/agents/boss.md", "reference.md"): "docs/public/databases/reference.md",
     (
         f"{_SKILL_ROOT}/shared/tester-dispatch-template.md",
         "dispatch-context.md",
@@ -99,7 +98,7 @@ _EXPLICIT_DIRECTION_EDGES = frozenset(
             f"{_SKILL_ROOT}/conduct/entry-activation-resolution.md",
         ),
         # Help consults the generated catalogue for the full skill inventory.
-        (f"{_SKILL_ROOT}/help/SKILL.md", ".yoke/docs/agents/commands.md"),
+        (f"{_SKILL_ROOT}/help/SKILL.md", "docs/public/agents/commands.md"),
     }
 )
 
@@ -114,7 +113,7 @@ def _classify_path(cited: str, repo_root: Path) -> int | None:
     if is_strategy_view_path(cited):
         return 3
     target = repo_root / cited
-    if not view_or_source_present(repo_root, cited):
+    if not target.is_file():
         return None
     if _is_archive_relpath(cited):
         return 6
@@ -130,7 +129,7 @@ def _classify_path(cited: str, repo_root: Path) -> int | None:
             return 5
         if cited.startswith("runtime/agents/"):
             return 4
-        if cited.startswith(("docs/", ".yoke/docs/", "ouroboros/", "runtime/harness/")):
+        if cited.startswith(("docs/", "ouroboros/", "runtime/harness/")):
             return 3
     return None
 
@@ -171,7 +170,7 @@ def _normalize_cited(
     if cited.startswith("yoke/ouroboros/"):
         candidates.append(cited.removeprefix("yoke/"))
     for candidate in candidates:
-        if candidate and view_or_source_present(repo_root, candidate):
+        if candidate and (repo_root / candidate).is_file():
             return candidate
     if citing_rel in _GENERATED_SKILL_REFERENCE_DOCS and "/" not in cited:
         matches = [

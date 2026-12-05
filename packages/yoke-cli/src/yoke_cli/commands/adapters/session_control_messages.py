@@ -58,7 +58,7 @@ MESSAGE_ACKNOWLEDGE_USAGE = (
     "yoke messages acknowledge MESSAGE-ID [MESSAGE-ID ...] [--session-id S] [--json]"
 )
 MESSAGE_CANCEL_USAGE = "yoke messages cancel MESSAGE-ID [--session-id S] [--json]"
-MESSAGE_WORKFLOW_HELP = "Messaging workflow: .yoke/docs/sessions/inbox.md"
+MESSAGE_WORKFLOW_HELP = "Messaging workflow: https://upyoke.com/docs/sessions/inbox"
 
 
 def _refuse_subagent_message_operation(operation: str) -> int | None:

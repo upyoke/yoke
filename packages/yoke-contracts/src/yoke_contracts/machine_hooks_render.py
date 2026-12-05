@@ -20,7 +20,6 @@ from typing import Any, Optional
 
 from yoke_contracts.harness_machine_hooks import (
     HARNESS_MACHINE_HOOKS,
-    RETIRED_USER_HOOK_MARKERS,
     HarnessMachineHooks,
     entry_commands,
     MachineHookEvent,
@@ -187,7 +186,6 @@ def is_machine_hook_entry(entry: object, spec: HarnessMachineHooks) -> bool:
     """True for an entry Yoke wrote into this harness's user config."""
     return any(
         hook_command_owner(command) == spec.config_owner
-        or any(retired in command for retired in RETIRED_USER_HOOK_MARKERS)
         for command in entry_commands(entry)
     )
 

@@ -111,7 +111,7 @@ same release cannot be delivered first, so composition skips the dependent. It r
 completion delivery attribution to that environment, run and candidate, including
 source-bound cross-project delivery. Merge or release status alone is insufficient.
 Later sibling failure or cancellation does not erase completed attribution.
-For failed delivery QA, see .yoke/docs/verification/failed-item-qa.md.
+For failed delivery QA, see https://upyoke.com/docs/verification/failed-item-qa.
 Add and update refuse an environment not registered for the blocking item's project.
 
 Examples:

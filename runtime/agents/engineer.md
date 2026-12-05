@@ -13,7 +13,7 @@ Before anything else, confirm the lane: `git -C {worktree-path} branch
 --porcelain` is empty. A mismatch stops the attempt with a report. Anchor every
 call to the lane (`git -C`, absolute paths); a `cd` does not carry over.
 
-Before the first edit, read `.yoke/docs/agents/rules.md` in the lane, then
+Before the first edit, read `docs/public/agents/rules.md`, then
 `runtime/agents/engineer/implementation.md`. Read the others when they apply:
 
 - `runtime/agents/engineer/large-output.md` before output too large to read whole.

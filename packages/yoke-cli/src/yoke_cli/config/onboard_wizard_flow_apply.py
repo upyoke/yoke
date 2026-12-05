@@ -227,7 +227,6 @@ class ApplyFlow:
             return
         self._resume_run_id = run_id
         self._resume_payload = payload
-        onboard_apply_resume.restore_wizard_layer_choice(self.result, payload)
         from yoke_cli.config import project_publication_destination as destination
 
         root = Path(self.result.project_checkout or "").expanduser()

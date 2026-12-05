@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from runtime.api.cli.install_record_test_support import write_install_record
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import asyncio
 import subprocess
 from pathlib import Path
@@ -32,9 +34,11 @@ def _stub_path_doctor(monkeypatch):
 
 def _linked_checkout(tmp_path: Path) -> Path:
     checkout = tmp_path / "externalwebapp"
+    # The earlier install left its layer behind, so setup offers to inspect it.
     (checkout / ".yoke").mkdir(parents=True)
-    (checkout / ".yoke" / "install-manifest.json").write_text(
-        '{"manifest_schema": 1, "project_id": 1}\n', encoding="utf-8"
+    (checkout / ".yoke/project.config").write_text("file_line_limit=350\n")
+    write_install_record(
+        checkout, '{"manifest_schema": 1, "project_id": 1}\n', encoding="utf-8"
     )
     for args in (
         ["init", "--initial-branch", "main"],
@@ -100,7 +104,7 @@ def test_unlink_continues_setup_without_the_old_project(tmp_path, monkeypatch):
             assert "Unlink and set up fresh" in body
             assert "API token" not in body
             await pilot.press("enter")  # Unlink and set up fresh
-            await wait_for_view(pilot, "project.checkout_layer", "SelectionList")
+            await wait_for_view(pilot, "project.clone_outcome", "SelectionList")
             assert "different Yoke install" not in _body_text(app)
 
     asyncio.run(scenario())
@@ -108,7 +112,7 @@ def test_unlink_continues_setup_without_the_old_project(tmp_path, monkeypatch):
     assert by_id == [1]
     assert by_repo == ["https://github.com/example-org/externalwebapp.git"]
     assert app.result.existing_project_id is None
-    assert (checkout / ".yoke" / "install-manifest.json").is_file()
+    assert install_manifest_path(checkout).is_file()
 
 
 def test_access_denied_link_names_the_account_not_a_token():

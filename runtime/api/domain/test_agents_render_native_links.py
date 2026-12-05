@@ -11,15 +11,6 @@ from yoke_contracts.project_contract import native_views as native
 pytestmark = pytest.mark.windows
 
 
-@pytest.fixture
-def owned(monkeypatch):
-    from yoke_core.domain import workspace_authority
-
-    monkeypatch.setattr(
-        workspace_authority, "assert_target_under_session_work_authority", lambda _path: None,
-    )
-
-
 def test_copy_drift_is_checked_and_refreshed(tmp_path, monkeypatch):
     from yoke_contracts import platform_links
 
@@ -99,19 +90,3 @@ def test_ci_checks_committed_outputs(tmp_path, monkeypatch):
     (tmp_path / agents_render.CODEX_OUT_DIR / "yoke-architect.toml").write_text("stale")
     assert not check_agent_render(tmp_path, None)[0]
 
-
-def test_project_skill_copies_follow_content_drift(tmp_path, monkeypatch, owned):
-    from yoke_contracts import platform_links
-    from yoke_core.domain.agents_render_project_install import write_project_install, detect_project_install_drift
-
-    monkeypatch.setenv("USERPROFILE", str(tmp_path))
-    monkeypatch.setenv("YOKE_MACHINE_HOME", str(tmp_path / ".yoke"))
-    monkeypatch.setattr(platform_links, "link", lambda source, target: shutil.copytree(source, target))
-    target = tmp_path / "project"
-    target.mkdir()
-    write_project_install(target_root=target)
-    assert detect_project_install_drift(target_root=target) == []
-    (target / ".claude/skills/yoke/SKILL.md").write_text("stale", encoding="utf-8")
-    assert "drift: .claude/skills/yoke" in detect_project_install_drift(target_root=target)
-    write_project_install(target_root=target)
-    assert detect_project_install_drift(target_root=target) == []

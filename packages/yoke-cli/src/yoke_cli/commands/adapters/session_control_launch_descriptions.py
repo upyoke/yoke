@@ -23,7 +23,7 @@ _ROUTING = (
     "Omit selection flags: Yoke routes by the item's workflow stage level, "
     "then picks surface, model, effort and machine. --level, --surface and "
     "--machine are overrides; when to use each: "
-    ".yoke/docs/agents/level-launches.md#overrides."
+    "https://upyoke.com/docs/agents/level-launches#overrides."
 )
 
 LAUNCH_PREVIEW_DESCRIPTION = (

@@ -22,7 +22,7 @@ def setup_read_only(tmp_path, monkeypatch):
     from yoke_cli.project_install import harness_machine_persist
 
     monkeypatch.setattr(
-        harness_machine_persist, "persist_install_glue", lambda *args: None
+        harness_machine_persist, "persist_harness_report", lambda *args: None
     )
     monkeypatch.setattr(runner, "sync_local_snapshot_for_write", lambda **kwargs: {})
     writer = onboard_apply_report.ApplyReportWriter.start(

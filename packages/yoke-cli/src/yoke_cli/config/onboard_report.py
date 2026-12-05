@@ -10,7 +10,6 @@ from yoke_contracts import harness_unattended_posture
 from yoke_contracts import hosting_posture
 from yoke_cli.config import onboard_project
 from yoke_cli.config import onboard_machine_setup
-from yoke_cli.config import onboard_global_skill
 from yoke_cli.config import onboard_skill_agents
 from yoke_cli.config import onboard_hook_resident
 from yoke_cli.config import onboard_machine_registry
@@ -115,8 +114,6 @@ def build_plan(
                 environment=env_name,
             )
         )
-    if not reuse.get(onboard_machine_reuse.GLOBAL_SKILL):
-        steps.extend(onboard_global_skill.plan_steps())
     if not reuse.get(onboard_machine_reuse.SKILL_AGENTS):
         steps.extend(onboard_skill_agents.plan_steps())
     steps.extend(onboard_hook_resident.plan_steps())
@@ -161,7 +158,6 @@ def build_plan(
             onboard_post_checkout_plan.post_checkout_steps(
                 project_mode,
                 project_inputs,
-                reuse=reuse,
             )
         )
         if not reuse.get("project_github_auth"):
@@ -227,9 +223,6 @@ def _public_clone(value: Any) -> dict[str, Any] | None:
         return None
     return {
         "outcome": str(getattr(value, "outcome", "") or ""),
-        "existing_layer_decision": str(
-            getattr(value, "existing_layer_decision", "") or ""
-        ),
         "keep_upstream": bool(getattr(value, "keep_upstream", True)),
         "fork_api_url": str(getattr(value, "fork_api_url", "") or ""),
         "publish": _public_publish(getattr(value, "publish", None)),

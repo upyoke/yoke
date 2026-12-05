@@ -103,7 +103,6 @@ def onboard_existing(
     checkout_target: str | None = None,
     github_auth_target: str = "skip",
     reuse_checkout: bool = False,
-    scaffold_action: str = "project-install-scaffold",
     reuse_github_auth: bool = False,
     existing_project_id: int | None = None,
     clone_remote_url: str | None = None,
@@ -212,7 +211,7 @@ def onboard_existing(
         public_item_prefix=public_item_prefix,
         github_sync_mode=github_sync_mode(github_adoption),
     )
-    with onboard_apply_progress.step(progress, scaffold_action):
+    with onboard_apply_progress.step(progress, "project-install-scaffold"):
         persist_sync_mode = True
         try:
             result = operations.dispatch(
@@ -238,7 +237,6 @@ def onboard_existing(
             config_path=config_path,
             progress=progress,
             github_auth_target=github_auth_target,
-            scaffold_action=scaffold_action,
             reuse_github_auth=reuse_github_auth,
             persist_sync_mode=persist_sync_mode,
             service_api_url=service_api_url,

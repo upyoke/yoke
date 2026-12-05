@@ -73,25 +73,6 @@ To update a bound source checkout, update Git rather than using `yoke update`.
 Run `yoke dev yokepedia` to browse the local map of rules, skills, roles and
 teaching surfaces.
 
-### Preview an unshipped project layer
-
-Source maintainers can preview a local checkout's skills, agents, rules and
-docs without changing the target or its machine configuration:
-
-```bash
-yoke project refresh /absolute/path/to/project \
-  --source-checkout /absolute/path/to/yoke \
-  --project-id PROJECT_ID --project-slug PROJECT_SLUG --json
-```
-
-After reviewing it, repeat with `--apply`. For a linked worktree lacking its
-ignored manifest, also pass `--manifest-from /absolute/path/to/main/.yoke/install-manifest.json`.
-Apply requires a clean target, preserves edited project contracts and strategy,
-and does not fetch bundles, register a checkout or sync environment snapshots.
-Managed source namespaces prune unchanged retired files; edited retired files
-are preserved and released from management. Other managed namespaces retain
-their prior hashes. See `yoke project refresh --help` for the full contract.
-
 Source-dev/admin work also includes release builds, install-bundle and packet
 rendering, server provisioning and repair, actor grants, migration and recovery.
 These are separate from normal project onboarding; use the owning runbook and

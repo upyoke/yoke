@@ -60,14 +60,6 @@ CODEX_EDIT_MATCHER = "apply_patch|Write|Edit"
 #: ``preToolUse`` through this JavaScript regex.
 CURSOR_NON_SHELL_TOOL_MATCHER = "^(?!Shell$).+$"
 
-#: Retired machine-hook markers. Install and uninstall delete entries that
-#: carry one; nothing reads them for any other purpose.
-RETIRED_USER_HOOK_MARKERS: tuple[str, ...] = (
-    "YOKE_CURSOR_LIFECYCLE_ROOT=1",
-    "yoke-cursor-stop-canary",
-)
-
-
 @dataclass(frozen=True)
 class MachineHookEvent:
     """One native event Yoke writes into the user config."""
@@ -301,7 +293,6 @@ __all__ = [
     "HarnessMachineHooks",
     "MACHINE_HOOKS_PLAN_ACTION",
     "MachineHookEvent",
-    "RETIRED_USER_HOOK_MARKERS",
     "entry_commands",
     "installed_machine_hooks",
     "machine_hooks_for_harness",

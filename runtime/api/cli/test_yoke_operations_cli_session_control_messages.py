@@ -240,7 +240,7 @@ def test_say_help_links_the_inbox_doc_within_the_size_limit(capsys) -> None:
 
     assert exit_info.value.code == 0
     rendered = capsys.readouterr().out
-    assert ".yoke/docs/sessions/inbox.md" in rendered
+    assert "https://upyoke.com/docs/sessions/inbox" in rendered
     assert len(rendered) <= 4300
 
 

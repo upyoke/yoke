@@ -256,7 +256,6 @@ from yoke_cli.commands.adapters.config_write import (
 )
 from yoke_cli.commands.adapters.install import (
     project_install,
-    project_refresh,
     project_uninstall,
 )
 from yoke_cli.commands.adapters.project_snapshot import project_snapshot_sync

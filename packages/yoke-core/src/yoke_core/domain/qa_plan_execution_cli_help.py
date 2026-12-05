@@ -201,7 +201,7 @@ outside the old lineage requires a later run. Case corrections use --replaces
 above. The verdict owner receives its result without a duplicate failure notice.
 
 Complete owner/steering recipe (installed project documentation):
-  .yoke/docs/verification/failed-item-qa.md
+  https://upyoke.com/docs/verification/failed-item-qa
 Source: docs/public/verification/failed-item-qa.md
 
 """

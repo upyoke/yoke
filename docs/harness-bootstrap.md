@@ -90,6 +90,7 @@ yoke_core.tools.render_skill_registry_inline --target-root CHECKOUT`.
 | `/yoke implement {PREFIX-N} [--no-worktree] [--force] [--qa-bypass]` | stage | autonomous execution | implement and review an item |
 | `/yoke models lookup MODEL_ID \| get \| validate \| diff \| publish \| revisions \| restore \| follow-shipped \| level-proposal` | utility | follow skill decision gates | follow Yoke's model catalog or publish an override; propose level changes |
 | `/yoke onboard [--project P] [--run-id RUN]` | orchestrator | follow skill decision gates | plan dashes and hand off to steer |
+| `/yoke outside (no arguments)` | utility | follow skill decision gates | pick or add a project from a session outside every project |
 | `/yoke polish {PREFIX-N}` | stage | autonomous execution | review and finish implementation |
 | `/yoke refine {PREFIX-N}` | stage | follow skill decision gates | critique and improve item artifacts |
 | `/yoke resync [--fix]` | utility | follow skill decision gates | detect and repair GitHub drift |
@@ -283,11 +284,9 @@ preserve unrelated settings, and report each write or refusal. Inventory/Doctor 
 
 Folder trust is separate and path-specific. The shared
 `yoke_harness.harness_setup_reconcile` owns setup orchestration: folder trust,
-Codex hook trust, posture and machine-wide hooks through existing writers.
-Codex hook trust is checked for each checkout or lane unless its own project
-hooks file is confirmed absent; a fresh lane without the file runs machine-wide
-hooks only, while its main checkout's file is checked as its own target.
-Present, dangling or unreadable files stay checked.
+posture, machine-wide hooks (with Codex trust for Yoke's machine handlers),
+skill and agents through existing writers. A project or lane hook file gets no
+trust from Yoke.
 Setup, project install/refresh, source launcher install and lane preparation
 call it; lane preparation scopes folder work to that lane. The relay detects
 installed-harness home changes and covers registered checkouts and Git lanes.

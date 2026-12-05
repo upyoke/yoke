@@ -244,7 +244,7 @@ The observer saves the current PR's head branch, target, head SHA and merge
 SHA in the item's existing Merge Receipts document in the same transaction as
 its landing stamps, before sending the completion notice. Missing identity
 leaves the landing unstamped and records `merge_landing_identity_missing` in
-the project refresh error; retry with a complete GitHub PR readback. Release
+the project's landing refresh error; retry with a complete GitHub PR readback. Release
 containment can use this identity while worker closeout is still pending.
 The worker still records results and verification and enriches that exact
 receipt with changed files and contributed commits. Re-observation is

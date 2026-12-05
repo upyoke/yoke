@@ -237,7 +237,7 @@ MACHINE_ADMISSION_CASES = tuple(
             LOCAL_REFUSAL_HUMAN,
             LOCAL_REFUSAL_AGENT,
         ),
-        30,
+        28,
     )
 )
 

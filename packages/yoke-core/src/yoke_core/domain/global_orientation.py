@@ -2,8 +2,8 @@
 
 A session whose folder is not inside a project checkout still runs on a
 machine where Yoke is installed. It gets one compact block: Yoke is here,
-this folder is outside every project, the one next action — the
-user-level ``yoke-global`` skill picks or adds the project and names the
+this folder is outside every project, the one next action — ``/yoke outside``,
+the ``yoke`` skill's subcommand that picks or adds the project and names the
 folder where a new session does the item work — and the rules for writing to
 the user, which inside a project arrive with ``AGENTS.md``.
 
@@ -16,18 +16,17 @@ cannot be read.
 
 from __future__ import annotations
 
-from yoke_contracts.runtime_ports.operator_cli_release_follow import get_operator_cli_release_follow
 from yoke_contracts.runtime_ports.setup_facts_summary import get_setup_facts_summary
 
 from pathlib import Path
 from typing import Any
 
-from yoke_contracts.harness_global_skill import GLOBAL_SKILL_NAME
 from yoke_contracts.hook_inline_context import INLINE_CONTEXT_BYTES
+from yoke_contracts.public_docs import PUBLIC_DOCS_URL
 from yoke_contracts.user_writing_rules import RULES as WRITING_RULES
 from yoke_core.domain.session_orientation import ORIENTATION_HEADING
 
-DOCS_URL = "https://upyoke.com/docs"
+DOCS_URL = PUBLIC_DOCS_URL
 
 #: Optional project folders listed before the rest is summarized.
 _PROJECT_LINES = 5
@@ -49,17 +48,14 @@ def render_global_orientation(
         f"Your Session: {session_id}",
         f"Yoke is installed on this machine. This folder is outside every Yoke project: {cwd}",
         "",
-        "Project selection: ask the user what they want to work on, then use the "
-        f"`{GLOBAL_SKILL_NAME}` skill to pick or add its project. Item work "
+        "Project selection: ask the user what they want to work on, then run "
+        "`/yoke outside` to pick or add its project. Item work "
         "happens in a new session opened in that project's folder.",
         f"Machine status: `yoke status`. Command help: `yoke --help` or {DOCS_URL}.",
         "",
         f"Writing to the user: {WRITING_RULES}",
     ]
     required.extend(required_lines or [])
-    refresh_skip_lines = get_operator_cli_release_follow().refresh_skip_lines
-
-    required.extend(refresh_skip_lines())
     budget = min(INLINE_CONTEXT_BYTES.values())
     folders = _project_folders()
     from yoke_core.domain.session_orientation_setup import render_with_setup

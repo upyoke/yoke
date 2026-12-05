@@ -19,7 +19,7 @@ ordered account, sign-in, permissions, desktop and save/restore procedures:
 
 See the [provisioning index](../public/verification/test-machines/host-provisioning.md)
 for disk sizing (40 GiB minimum) and online disk growth. These procedures
-ship at `.yoke/docs/verification/test-machines/`; project records own the host inventory.
+ship with the engine and on the docs site; project records own the host inventory.
 This page describes execution and evidence contracts.
 
 A Test Machine capability owns its settings, credentials, QA leases and

@@ -1,28 +1,30 @@
-"""Exercise project-bundle rendering from the image's installed packaged tree."""
+"""Check the image serves its packaged tree and renders a project bundle."""
 
 from __future__ import annotations
 
 import argparse
-import json
-import os
 
-from yoke_contracts.project_contract.installed_layer import (
-    FULL_COMMIT_PATTERN,
-    INSTALLED_LAYER_RECEIPT_REL,
-)
 from yoke_core.domain.install_bundle_sources import HARNESS_MANIFEST_SOURCES
+
+# Packaged-tree files the machine skill and agent install and the docs
+# readers need; a tree without them is incomplete.
+REQUIRED_TREE_FILES = (
+    "docs/public/index.md",
+    "docs/public/agents/rules.md",
+    ".agents/skills/yoke/SKILL.md",
+    *HARNESS_MANIFEST_SOURCES,
+)
 
 
 class ContainerBundleError(AssertionError):
-    """The image's rendered bundle is incomplete or misattributed."""
+    """The image's packaged tree or rendered bundle is incomplete."""
 
 
-def verify_project_bundle(build_sha: str | None = None) -> dict:
+def verify_project_bundle() -> dict:
     """Render from the real server tree, replacing only project database state.
 
-    The server tree must be the installed wheel's packaged tree. A full
-    ``YOKE_BUILD_SHA`` must reach the receipt as ``source_build``; any other
-    build value must leave the receipt unattributed.
+    The server tree must be the installed wheel's packaged tree, and it must
+    carry every file in :data:`REQUIRED_TREE_FILES`.
     """
     from unittest.mock import Mock, patch
 
@@ -35,6 +37,13 @@ def verify_project_bundle(build_sha: str | None = None) -> dict:
             f"IMAGE_SERVER_TREE_NOT_PACKAGED: the image serves {root}, not the "
             "installed wheel's packaged tree. Remove YOKE_SERVER_TREE_ROOT from "
             "the image environment and rebuild."
+        )
+    missing = [rel for rel in REQUIRED_TREE_FILES if not (root / rel).is_file()]
+    if missing:
+        raise ContainerBundleError(
+            f"IMAGE_TREE_INCOMPLETE: the packaged tree at {root} lacks "
+            f"{', '.join(missing)}. Rebuild the yoke-core wheel from a full "
+            "source checkout."
         )
     # Image construction has no tenant database. Keep every filesystem reader
     # and renderer real while supplying the project-owned database boundaries.
@@ -51,27 +60,7 @@ def verify_project_bundle(build_sha: str | None = None) -> dict:
             return_value={},
         ),
     ):
-        bundle = install_bundle_project.build_project_bundle(1, Mock())
-    files = {entry["path"]: entry["content"] for entry in bundle["files"]}
-    for relative in HARNESS_MANIFEST_SOURCES:
-        installed = relative.replace("runtime/harness/", ".yoke/harness/", 1)
-        assert files[installed].encode() == (root / relative).read_bytes()
-    assert files[".yoke/docs/index.md"]
-    assert files[".agents/skills/yoke/help/SKILL.md"]
-    assert bundle["managed_markdown"]["blocks"]["doctrine"]
-    build = (
-        os.environ.get("YOKE_BUILD_SHA", "") if build_sha is None else build_sha
-    ).strip()
-    expected = build if FULL_COMMIT_PATTERN.fullmatch(build) else ""
-    recorded = json.loads(files[INSTALLED_LAYER_RECEIPT_REL]).get("source_build", "")
-    if recorded != expected:
-        raise ContainerBundleError(
-            f"IMAGE_BUNDLE_BUILD_MISMATCH: the rendered receipt records "
-            f"source_build={recorded or '<none>'} but YOKE_BUILD_SHA="
-            f"{build or '<unset>'} expects {expected or '<none>'}. Build the "
-            "image with YOKE_BUILD_SHA set to the full 40-character source commit."
-        )
-    return bundle
+        return install_bundle_project.build_project_bundle(1, Mock())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -80,7 +69,10 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("verify")
     parser.parse_args(argv)
     bundle = verify_project_bundle()
-    print(f"container project bundle passed: {len(bundle['files'])} files")
+    print(
+        "container project bundle passed: "
+        f"{len(bundle['project_contract_files'])} contract files"
+    )
     return 0
 
 

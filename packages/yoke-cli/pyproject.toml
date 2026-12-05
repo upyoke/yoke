@@ -34,7 +34,6 @@ images = ["Pillow>=10.0,<12"]
 
 [project.entry-points."yoke.runtime"]
 universe_ui_daemon_state = "yoke_cli.config.universe_ui_daemon_state"
-instruction_discovery = "yoke_cli.project_install.instruction_discovery"
 pack_prerequisites = "yoke_cli.packs.prerequisites"
 command_targets = "yoke_cli.commands._helpers"
 help_invocation = "yoke_cli.commands.help_invocation"
@@ -48,7 +47,6 @@ credentialed_git = "yoke_cli.config.credentialed_git"
 github_publish = "yoke_cli.config.github_publish"
 hosted_machine_browser = "yoke_cli.config.hosted_machine_browser"
 onboard_project_github_inputs = "yoke_cli.config.onboard_project_github_inputs"
-operator_cli_release_follow = "yoke_cli.config.operator_cli_release_follow"
 launcher_path_doctor = "yoke_cli.config.path_doctor"
 project_git_bootstrap = "yoke_cli.config.project_git_bootstrap"
 project_git_prerequisite = "yoke_cli.config.project_git_prerequisite"
@@ -60,7 +58,6 @@ repo_upstream_git = "yoke_cli.config.repo_upstream_git"
 setup_facts_summary = "yoke_cli.config.setup_facts_summary"
 machine_config_writes = "yoke_cli.config.writer"
 manifest = "yoke_cli.manifest"
-operating_layer_drift = "yoke_cli.operating_layer_drift"
 packs = "yoke_cli.packs"
 receipt = "yoke_cli.packs.receipt"
 project_install_files = "yoke_cli.project_install.files"
@@ -91,6 +88,3 @@ where = ["src"]
 
 # One-line command summaries ship as data beside the command catalog.
 "yoke_cli.commands" = ["summaries/*.json"]
-
-# Immutable ownership evidence lets packaged clients retire known released copies.
-"yoke_cli.project_install" = ["released_bundle_hashes.json"]

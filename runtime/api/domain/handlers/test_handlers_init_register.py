@@ -203,7 +203,6 @@ def test_register_all_handlers_includes_project_install_family() -> None:
     ids = {entry.function_id for entry in yoke_function_registry.list_entries()}
     assert {
         "project.install.run",
-        "project.refresh.run",
         "project.uninstall.run",
     } <= ids
 

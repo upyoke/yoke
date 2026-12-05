@@ -278,18 +278,15 @@ counts. Starts or client wall inside the delivery window remain pending.
 ## Configuration and trust
 
 - A Yoke source checkout has no project hook files; machine hooks run every event ([guard scope](public/agents/harness-discovery.md#guard-scope)).
-- Claude: install merges `runtime/harness/claude/settings.json` into a project's
-  `.claude/settings.json`. Hook ordering is preserved. Claude owner markers
+- Claude: `runtime/harness/claude/settings.json` is the rendered hook pack;
+  project install writes no `.claude/settings.json` hooks. Claude owner markers
   make those entries no-op when Cursor scans them; `.cursor/hooks.json` is
   Cursor's sole Yoke hook owner.
-- Codex: install merges `runtime/harness/codex/hooks.json` into `.codex/hooks.json`.
-  Install/refresh mints normalized hashes for the authored file or refuses with
-  Hooks → Trust recovery. Preparation refreshes main-checkout hashes before
-  mirroring hooks that match after folding CRLF to LF to each literal lane path.
-  For recovery from stale trust or changed hooks, see [Codex](public/agents/codex.md).
-  Teardown removes lane hook/project records. Inspect deleted-path residue with
-  `yoke codex hook-trust sweep --dry-run`; `yoke codex hook-trust sweep` removes
-  only that residue. Doctor checks main/lane hashes and sweep need.
+- Codex: `runtime/harness/codex/hooks.json` is the rendered hook pack; no project copy.
+  Setup trusts only Yoke's handlers in `$CODEX_HOME/hooks.json` (normalized
+  `trusted_hash` in `$CODEX_HOME/config.toml`) and keeps a person's handlers'
+  trust as it was. Yoke trusts no project or lane `.codex/hooks.json`; see
+  [Codex](public/agents/codex.md).
 
 Per-agent lifecycle hooks belong to adapter frontmatter: canonical bodies in
 `runtime/agents/`, generated Claude adapters in `runtime/harness/claude/agents/`,

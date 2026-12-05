@@ -32,14 +32,13 @@ def test_actual_fork_destination_is_saved_before_later_work(tmp_path, monkeypatc
         ),
     )
 
-    def layer(*a, **k):
+    def later_work(*a, **k):
         persisted = json.loads(writer.path.read_text())
         assert persisted["target_github_repo"] == "owner/widgets"
         if later_failure:
-            raise RuntimeError("later layer failure")
+            raise RuntimeError("later apply failure")
 
-    monkeypatch.setattr(project_onboard.project_onboard_installed_layer, "removal_requested", layer)
-    monkeypatch.setattr(project_onboard.progress_steps, "record_mutated_repository", lambda *a, **k: None)
+    monkeypatch.setattr(project_onboard.progress_steps, "record_mutated_repository", later_work)
     monkeypatch.setattr(project_onboard, "dispatch", lambda *a, **k: {})
     monkeypatch.setattr(project_onboard.project_onboard_apply, "finish_after_dispatch", lambda **k: {})
     monkeypatch.setattr(project_onboard, "_finish_github_binding", lambda *a: None)
@@ -52,7 +51,7 @@ def test_actual_fork_destination_is_saved_before_later_work(tmp_path, monkeypatc
             )
         except RuntimeError as error:
             assert later_failure
-            assert str(error) == "later layer failure"
+            assert str(error) == "later apply failure"
             writer.fail(error)
         else:
             assert not later_failure

@@ -11,7 +11,7 @@ yoke qa plan partitions --item PREFIX-N --transition <review-stage>
 ```
 
 Run command-only and lane cases and launch free walks using
-`.yoke/docs/verification/walking.md#launch-a-walker`.
+[launch a walker](../../../../docs/public/verification/walking.md#launch-a-walker).
 
 Prompt or large-script changes also run `yoke watch doctor -- --quick`.
 Save the capture with

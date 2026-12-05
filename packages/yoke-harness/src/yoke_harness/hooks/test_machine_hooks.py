@@ -104,22 +104,6 @@ def test_malformed_config_is_never_overwritten(tmp_path, harness_id):
     assert state.outcome == "malformed"
 
 
-def test_retired_cursor_entries_are_replaced(tmp_path):
-    env = _env(tmp_path, ".cursor")
-    path = _config(tmp_path, "cursor")
-    retired = "env YOKE_CURSOR_LIFECYCLE_ROOT=1 yoke hook evaluate Stop"
-    canary = "/bin/zsh -lc 'echo >> /tmp/yoke-cursor-stop-canary.log'"
-    path.write_text(
-        json.dumps({"version": 1, "hooks": {"stop": [{"command": retired}, {"command": canary}]}})
-    )
-
-    ensure_machine_hooks(["cursor"], env)
-    commands = _commands(json.loads(path.read_text()))
-    assert not any("YOKE_CURSOR_LIFECYCLE_ROOT" in c or "canary" in c for c in commands)
-    installed = len(HARNESS_MACHINE_HOOKS["cursor"].events)
-    assert sum("YOKE_HOOK_CONFIG_OWNER=cursor-user " in c for c in commands) == installed
-
-
 @pytest.mark.parametrize("harness_id", HARNESSES)
 def test_remove_keeps_operator_entries_and_deletes_a_file_left_empty(tmp_path, harness_id):
     spec = HARNESS_MACHINE_HOOKS[harness_id]

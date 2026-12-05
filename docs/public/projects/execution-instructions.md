@@ -125,9 +125,9 @@ private copy with its concise pointer. Immediately before an authorized source
 replacement, re-read the private record and save fresh durable private rollback
 evidence; an earlier planning capture is not that rollback.
 
-Inside an installed project, point at `.yoke/docs/<concept>/<page>.md` from the
-matching release. Outside a project, use the corresponding
-`https://upyoke.com/docs/<concept>/<page>` route and label its service identity;
-a global session cannot assume this directory contains `.yoke/docs`. Preserve
+Point at the published `https://upyoke.com/docs/<concept>/<page>` route and
+label its service identity; no project holds a copy of Yoke's docs. A session
+can also read the page beside the agent rules file its `Yoke rules: read` line
+names, which matches the installed release. Preserve
 the instruction's scope and delivery settings. A pointer alone does not prove
 that a main agent or worker received the required guidance before acting.

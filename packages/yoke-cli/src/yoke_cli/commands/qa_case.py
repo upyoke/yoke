@@ -113,8 +113,7 @@ def qa_plan_run(args: List[str]) -> int:
         "Steering staffs and delivers corrections and arranges supported manual resume when needed. "
         "Reread all blockers and the deployed target on resume; a dependency notice cannot "
         "retarget a frozen run. Run scoped QA on a candidate containing the fix.\n"
-        "Complete recovery: .yoke/docs/verification/failed-item-qa.md "
-        "(source: docs/public/verification/failed-item-qa.md).",
+        "Complete recovery: https://upyoke.com/docs/verification/failed-item-qa.",
     ):
         return 0
     return run_execution_module(
@@ -127,8 +126,8 @@ def qa_plan_partitions(args: List[str]) -> int:
     if show_delegate_help(
         args, QA_PLAN_PARTITIONS_USAGE,
         "Read each partition's cases, hosts and custody. Item reads also record the lane head. "
-        "Walk launch: .yoke/docs/verification/walking.md#launch-a-walker. "
-        "Failed item QA recovery: .yoke/docs/verification/failed-item-qa.md.",
+        "Walk launch: https://upyoke.com/docs/verification/walking#launch-a-walker. "
+        "Failed item QA recovery: https://upyoke.com/docs/verification/failed-item-qa.",
     ):
         return 0
     return run_execution_module("yoke_core.domain.qa_plan_partitions_cli", args)

@@ -3,7 +3,7 @@
 Read before a schema change. Find this project's own owners in source first;
 in Yoke they are `create_core_tables`, `apply_additive_schema`,
 `_add_column_if_not_exists` and `_EXPECTED_SCHEMA_STR`. Governed history rules
-live in `.yoke/docs/databases/migrations.md`.
+live in `docs/public/databases/migrations.md`.
 
 ## Classify before writing
 

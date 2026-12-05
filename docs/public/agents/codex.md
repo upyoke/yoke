@@ -6,9 +6,9 @@
 
 This file is the Codex-facing entry point for Yoke. It references the shared bootstrap contract and lists the narrow safe command surface for Codex sessions.
 
-Shared project rules load from the canonical `AGENTS.md`. This guide explains Codex-specific operations; it is an ordinary reference, not an additional auto-loaded instruction file.
+Codex loads the project's own `AGENTS.md` natively; Yoke writes nothing there, and session orientation names the installed agent rules file. This guide explains Codex-specific operations; it is an ordinary reference, not an additional auto-loaded instruction file.
 
-Judgment no command can check lives in [`.yoke/docs/agents/rules.md`](rules.md), the same for every harness. Each command's `--help` ends with its recipe, and each refusal names its reason and fix.
+Judgment no command can check lives in [rules](rules.md), the same for every harness. Each command's `--help` ends with its recipe, and each refusal names its reason and fix.
 
 The `## Simplify — three-axis doctrine` section in `AGENTS.md` defines the shared **reuse / quality / efficiency** vocabulary, future-concept pull-forward lens, and stage weights used by every authoring step (idea, refine, implement, shepherd, conduct, polish). Codex sessions read it from `AGENTS.md`; this file does not duplicate it. The doctrine is Yoke-owned and harness-neutral — do not treat any Claude-only built-in as a dependency.
 
@@ -27,9 +27,14 @@ topic depth stays available through `yoke packets render --help`.
 `harness_contract` separately owns manifest/bootstrap substrate facts.
 See the [packet reference](../databases/reference.md#agent-context-packet).
 
-### Repo-local skill discovery
+### Skill discovery
 
-Yoke skills live canonically in the hidden directory `.agents/skills/yoke/`. Codex treats that repo-local `.agents/skills` tree as a native skill source, so no `.codex/skills` mirror or plugin install is required for ordinary Yoke work. Codex progressive disclosure loads each skill's frontmatter first and reads the full `SKILL.md` only when the skill is invoked. Claude requires `.claude/skills/yoke`, a local discovery entry onto the canonical tree that install creates in each checkout and keeps out of Git. Codex and Cursor discover `.agents/skills` directly. See [native discovery](harness-discovery.md).
+Setup installs the `yoke` skill once per machine in `~/.agents/skills/yoke`,
+which Codex reads natively, so no `.codex/skills` mirror or plugin install is
+needed. Codex progressive disclosure loads each skill's frontmatter first and
+reads the full `SKILL.md` only when the skill is invoked. See
+[machine skills and agents](machine-skills-and-agents.md) and
+[native discovery](harness-discovery.md).
 
 ## Approval and sandbox posture
 
@@ -45,15 +50,17 @@ The shared harness reconcile writes what Codex needs into that file:
 plane already passes launched workers, plus a `[projects."<checkout>"]` trust
 entry so Codex does not ask about the directory either. It only writes a key
 that is absent, reports rather than overwrites a value you set yourself, and
-leaves your model choices in place. It mints checkout hook trust and mirrors
-that trust to lanes whose hooks match after folding CRLF to LF. Run
-`yoke project refresh` in the main checkout to install current hooks and renew
-source trust. If the lane's hooks differ, restore them to match the trusted
-source, then run `yoke doctor run --only harness-setup --fix`. To keep an
-intentional lane-only change, open the lane in Codex and use **Hooks → Trust**.
+leaves your model choices in place.
+
+Yoke's hooks live in `$CODEX_HOME/hooks.json` and serve every checkout and
+lane. Setup trusts only the handlers Yoke wrote there and keeps the trust of
+handlers you added. If Doctor reports the machine hooks untrusted, run
+`yoke doctor run --only harness-setup --fix`. Yoke does not trust a project or
+lane `.codex/hooks.json`; to run one, open that folder in Codex and use
+**Hooks → Trust**.
 
 On Windows, Yoke records both drive-letter spellings, such as `C:\` and
-`c:\`, for folder and hook trust. The Codex VS Code extension looks up
+`c:\`, for folder trust. The Codex VS Code extension looks up
 the lowercase drive letter.
 
 Yoke serializes its folder trust, posture, hook trust and owned-setting removal
@@ -221,7 +228,7 @@ The opening hook records these as session identity. Yoke core derives supported 
 
 ## Yoke function-call surface
 
-Yoke control-plane writes (item structured fields, sections, epic-task amendment, DB-claim amendment, claim mutation, QA writes) route through the Yoke function-call surface. Agents call typed function ids (`items.structured_field.replace`, `items.structured_field.append_addendum`, `items.progress_log.append`, `workflow_item.epic_task.body_replace`, `db_claim.amend`, `claims.work.acquire`, etc.); the CLI adapters (`yoke items structured-field replace`, `yoke items structured-field append-addendum`, `yoke items section upsert`, `yoke workflow-item epic-task body-replace`, `yoke db-claim amend`, `yoke claims work acquire`, etc.) construct the matching `FunctionCallRequest` and dispatch through the same registry. See [`.yoke/docs/functions/index.md`](../functions/index.md) for the envelope, the per-family reference, and the `YokeFunctionCalled` / `DispatcherIdempotencyReplay` / `DispatcherDownstreamDegraded` dispatcher-event schemas.
+Yoke control-plane writes (item structured fields, sections, epic-task amendment, DB-claim amendment, claim mutation, QA writes) route through the Yoke function-call surface. Agents call typed function ids (`items.structured_field.replace`, `items.structured_field.append_addendum`, `items.progress_log.append`, `workflow_item.epic_task.body_replace`, `db_claim.amend`, `claims.work.acquire`, etc.); the CLI adapters (`yoke items structured-field replace`, `yoke items structured-field append-addendum`, `yoke items section upsert`, `yoke workflow-item epic-task body-replace`, `yoke db-claim amend`, `yoke claims work acquire`, etc.) construct the matching `FunctionCallRequest` and dispatch through the same registry. See [functions](../functions/index.md) for the envelope, the per-family reference, and the `YokeFunctionCalled` / `DispatcherIdempotencyReplay` / `DispatcherDownstreamDegraded` dispatcher-event schemas.
 
 External tooling (git, pytest, package managers, `rg` / `grep`) stays command-shaped under the permanent-boundary classification. Yoke-owned control-plane reads, writes, and checks are function-shaped.
 
@@ -239,7 +246,7 @@ Codex hooks (when available) are optional enhancements that improve ergonomics a
 ## Lifecycle & Routing
 
 The canonical lifecycle guide is
-[.yoke/docs/workflows/lifecycle.md](../workflows/lifecycle.md). It explains how immutable
+[lifecycle](../workflows/lifecycle.md). It explains how immutable
 workflow versions own stages, transitions, target-stage gates, policies, and
 registered runner bindings. For a live item, read
 `yoke workflows item get PREFIX-N` and then
@@ -247,7 +254,7 @@ registered runner bindings. For a live item, read
 guide or a workflow-name branch, is the source of truth for which executor
 owns the current stage.
 
-Frontier computation lives in [.yoke/docs/strategy/charge-frontier.md](../strategy/charge-frontier.md). Yoke core derives Codex's supported-path set server-side from the shared registry plus any manifest limitations; the adapter does not self-report capabilities via `YOKE_SUPPORTED_PATHS`.
+Frontier computation lives in [charge frontier](../strategy/charge-frontier.md). Yoke core derives Codex's supported-path set server-side from the shared registry plus any manifest limitations; the adapter does not self-report capabilities via `YOKE_SUPPORTED_PATHS`.
 
 ## Related docs
 

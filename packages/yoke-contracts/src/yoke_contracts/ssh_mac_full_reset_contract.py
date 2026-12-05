@@ -14,12 +14,11 @@ from yoke_contracts.ssh_mac_full_reset_path_state import (
     canonical_posix_path_state_contract,
 )
 from yoke_contracts.ssh_mac_preserved_state import PRESERVED_HOME_ENTRIES
-from yoke_contracts.harness_global_skill import (
-    GLOBAL_SKILL_NAME,
-    HARNESS_GLOBAL_SKILLS,
+from yoke_contracts.harness_personal_agents import (
+    HARNESS_PERSONAL_AGENTS,
     SHARED_SKILLS_DIR,
+    YOKE_SKILL_NAME,
 )
-from yoke_contracts.harness_personal_agents import YOKE_SKILL_NAME
 
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -87,12 +86,11 @@ YOKE_ABSENT_RELATIVE_DIRECTORIES = (
     "Library/Caches/uv",
     "Library/Application Support/uv",
     "Library/Application Support/yoke",
-    *(f"{SHARED_SKILLS_DIR}/{name}" for name in (GLOBAL_SKILL_NAME, YOKE_SKILL_NAME)),
+    f"{SHARED_SKILLS_DIR}/{YOKE_SKILL_NAME}",
     *(
-        f"{skill.user_skills_dir.removeprefix('~/')}/{name}"
-        for skill in HARNESS_GLOBAL_SKILLS.values()
-        if skill.placement == "copy"
-        for name in (GLOBAL_SKILL_NAME, YOKE_SKILL_NAME)
+        f"{fact.user_skills_dir.removeprefix('~/')}/{YOKE_SKILL_NAME}"
+        for fact in HARNESS_PERSONAL_AGENTS.values()
+        if fact.skill_placement == "copy"
     ),
 )
 YOKE_ABSENT_TEMP_FILES = (INSTALLER_TEMP_PATH,)

@@ -29,7 +29,7 @@ before writing each part:
 - `runtime/agents/architect/cross-script-contracts.md` before specifying either
   side of a file, schema, command, output or error boundary.
 
-Read `.yoke/docs/agents/rules.md` before specifying names or changed behavior;
+Read `docs/public/agents/rules.md` before specifying names or changed behavior;
 the plan's new names and scope follow it. Name the existing surface each task
 reuses, or say there is none and justify the new one.
 

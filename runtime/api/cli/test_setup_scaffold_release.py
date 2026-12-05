@@ -34,10 +34,6 @@ def test_release_mismatch_leaves_registration_for_resumed_setup(monkeypatch, tmp
     )
     calls = []
     monkeypatch.setattr(
-        project_onboard_apply.project_onboard_installed_layer, "remove_layer",
-        lambda *_args, **_kwargs: calls.append("remove"),
-    )
-    monkeypatch.setattr(
         project_onboard_apply.progress_steps, "store_github_binding",
         lambda *_args, **_kwargs: calls.append("binding"),
     )
@@ -47,9 +43,8 @@ def test_release_mismatch_leaves_registration_for_resumed_setup(monkeypatch, tmp
             operation="onboard", root=checkout,
             result={"project": {"id": 42}}, github_adoption={},
             config_path=config, progress=None,
-            github_auth_target="", scaffold_action="project-install-scaffold",
+            github_auth_target="",
             reuse_github_auth=False,
-            remove_existing_layer=True,
         )
 
     with pytest.raises(ProjectInstallError, match="setup_bundle_version_mismatch") as exc:
@@ -76,4 +71,4 @@ def test_release_mismatch_leaves_registration_for_resumed_setup(monkeypatch, tmp
     with pytest.raises(ProjectInstallError, match="scaffold started"):
         apply()
 
-    assert calls == ["remove", "binding", "install"]
+    assert calls == ["binding", "install"]

@@ -78,7 +78,7 @@ def test_doctor_hc_discovery_empty_when_no_python_paths(tmp_path: Path) -> None:
         task_num=1,
         file_budget_paths=_file_budget_paths(
             "runtime/agents/architect.md",
-            ".yoke/docs/workflows/lifecycle.md",
+            "docs/public/workflows/lifecycle.md",
         ),
         repo_root=root,
     )

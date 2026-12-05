@@ -7,7 +7,7 @@
  "encounter": "Project work or a project question",
  "location": "Existing project docs + Project Structure context_routing",
  "basis": "Existing routing · clearer entry proposed",
- "note": "Preserve a mature repository’s useful structure. A new repository can grow this index; neither needs its project docs moved into .yoke/docs.",
+ "note": "Preserve a mature repository’s useful structure. A new repository can grow this index; neither needs its project docs moved.",
  "current": "Registered project-structure get help is available; end-to-end Conduct delivery in an external project remains to be proved.",
  "desired": "Reuse project-owned guidance through context_routing; preserve existing docs and settled choices.",
  "plan_notes": ["FIRST-USER 24", "Project-context routing proposal"],

@@ -90,33 +90,6 @@ def all_hook_entries(document: dict[str, Any]) -> dict[str, Any]:
     return dict(state) if isinstance(state, dict) else {}
 
 
-def project_entries(document: dict[str, Any]) -> dict[str, Any]:
-    projects = document.get("projects") or {}
-    return dict(projects) if isinstance(projects, dict) else {}
-
-
-def hook_path(key: str) -> Optional[str]:
-    parts = key.rsplit(":", 3)
-    if (
-        len(parts) != 4
-        or not parts[0]
-        or not parts[1]
-        or not all(part.isdigit() for part in parts[2:])
-    ):
-        return None
-    return parts[0]
-
-
-def path_is_gone(value: str) -> bool:
-    path = Path(value).expanduser()
-    if not path.is_absolute():
-        return False
-    try:
-        return not path.exists()
-    except OSError:
-        return False
-
-
 def append_hook_entries(text: str, hooks_path: Path, entries: dict[str, str]) -> str:
     body = text
     if body and not body.endswith(("\n", "\r")):
@@ -303,10 +276,7 @@ __all__ = [
     "append_hook_entries",
     "entries_for",
     "filter_tables",
-    "hook_path",
     "mutate",
-    "path_is_gone",
-    "project_entries",
     "read_config",
     "read_trust_state",
 ]

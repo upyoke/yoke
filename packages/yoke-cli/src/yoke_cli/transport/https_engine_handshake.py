@@ -12,7 +12,7 @@ It prints nothing itself. A warning on every relay response said the same
 thing hundreds of times a session, which is how a real signal becomes
 scenery; skew belongs where it explains a failure, not ahead of output that
 succeeded. Operator-facing drift reporting is a separate comparison —
-:mod:`yoke_cli.operating_layer_drift` — and never depended on this banner.
+:mod:`yoke_cli.running_release_skew` — and never depended on this banner.
 
 The handshake never blocks a relay. An absent header (older server, or
 one running from a source tree), an unresolvable local version, or

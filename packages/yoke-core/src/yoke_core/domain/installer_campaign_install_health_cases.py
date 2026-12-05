@@ -43,13 +43,6 @@ with TemporaryDirectory(prefix="install-health-") as directory:
             (guidance, "load_manifest", lambda checkout: {"project_id": 99}),
             (guidance.machine_config, "load_config", lambda: {"projects": [{"checkout": str(root), "project_id": 42}]}),
         ]),
-        "guidance-unknown": (guidance.hc_installed_guidance, "INSTALLED_GUIDANCE_UNVERIFIED", [
-            (guidance, "project_root", lambda args: root),
-            (guidance.project_installed_layer, "scan", lambda checkout: SimpleNamespace(present=False)),
-        ]),
-        "instruction-pointer-missing": (guidance.hc_instruction_discovery, "INSTRUCTION_DISCOVERY_UNVERIFIED", [
-            (guidance, "project_root", lambda args: root),
-        ]),
         "machine-unregistered": (machine.hc_machine_registry, "MACHINE_NOT_REGISTERED", [
             (machine, "_local_machine_id", lambda: ""),
         ]),
@@ -64,8 +57,6 @@ with TemporaryDirectory(prefix="install-health-") as directory:
         ("dashboard-stale", "yoke ui down"),
         ("session-hook-unobserved", "Start a new harness session"),
         ("foreign-install-binding", "yoke setup"),
-        ("guidance-unknown", "yoke project install"),
-        ("instruction-pointer-missing", "yoke project install"),
         ("machine-unregistered", "yoke setup"),
         ("resident-stale", "yoke hook resident restart"),
     ])
@@ -86,8 +77,6 @@ _FAILURE_KEYS = (
     "dashboard-stale",
     "session-hook-unobserved",
     "foreign-install-binding",
-    "guidance-unknown",
-    "instruction-pointer-missing",
     "machine-unregistered",
     "resident-stale",
 )

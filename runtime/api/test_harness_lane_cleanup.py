@@ -96,6 +96,14 @@ trusted_hash = "main"
     return root, lane, codex, claude, cursor
 
 
+def _assert_lane_folder_trust_only_removed(codex: Path, lane: Path) -> None:
+    """Lane folder trust goes; hook trust for the lane's own file is not Yoke's."""
+    text = codex.read_text(encoding="utf-8")
+    assert f"[projects.{json.dumps(str(lane))}" not in text
+    hook_key = json.dumps(str(lane) + "/.codex/hooks.json:SessionStart:0:0")
+    assert f"[hooks.state.{hook_key}]" in text
+
+
 def test_sweep_backups_preserves_live_and_outside_paths_and_is_idempotent(configs):
     root, lane, codex, claude, cursor = configs
     before = {path: path.read_bytes() for path in (codex, claude, cursor)}
@@ -118,7 +126,7 @@ def test_sweep_backups_preserves_live_and_outside_paths_and_is_idempotent(config
     assert not cursor.exists()
     assert json.dumps(str(lane))[1:-1] not in claude.read_text(encoding="utf-8")
     assert json.dumps(str(root))[1:-1] in claude.read_text(encoding="utf-8")
-    assert json.dumps(str(lane))[1:-1] not in codex.read_text(encoding="utf-8")
+    _assert_lane_folder_trust_only_removed(codex, lane)
     assert f'[projects.{json.dumps(str(root))}]' in codex.read_text(encoding="utf-8")
     assert "# preserve comments" in codex.read_text(encoding="utf-8")
     assert (
@@ -135,7 +143,7 @@ def test_live_lane_is_preserved_until_exact_retirement(configs):
     assert cleanup_lane_configs(managed_roots=(root / ".worktrees",))["files"] == []
     assert cleanup_lane_configs(checkout=lane)["ok"]
     assert not cursor.exists()
-    assert json.dumps(str(lane))[1:-1] not in codex.read_text(encoding="utf-8")
+    _assert_lane_folder_trust_only_removed(codex, lane)
     assert json.dumps(str(lane))[1:-1] not in claude.read_text(encoding="utf-8")
 
 
@@ -148,7 +156,7 @@ def test_retired_path_settings_are_owned_without_a_ledger(configs):
     )
     result = cleanup_lane_configs(managed_roots=(root / ".worktrees",))
     assert result["ok"]
-    assert json.dumps(str(lane))[1:-1] not in codex.read_text(encoding="utf-8")
+    _assert_lane_folder_trust_only_removed(codex, lane)
     assert json.dumps(str(lane))[1:-1] not in claude.read_text(encoding="utf-8")
     assert f'[projects.{json.dumps(str(root))}]\ntrust_level = "untrusted"' in codex.read_text(encoding="utf-8")
 
@@ -242,7 +250,7 @@ def test_registered_worktree_retirement_cleans_every_harness(configs):
     result = remove_worktree(root, lane)
     assert result.removed, result.reason
     assert not lane.exists()
-    assert json.dumps(str(lane))[1:-1] not in codex.read_text(encoding="utf-8")
+    _assert_lane_folder_trust_only_removed(codex, lane)
     assert json.dumps(str(lane))[1:-1] not in claude.read_text(encoding="utf-8")
     assert not cursor.exists()
 
@@ -300,11 +308,6 @@ def test_retirement_removes_both_codex_drive_spellings(configs):
     text = foreign
     for spelling in codex_path_spellings(lane):
         text += f'[projects.{json.dumps(spelling)}]\ntrust_level = "trusted"\n'
-    for spelling in codex_path_spellings(lane / ".codex/hooks.json"):
-        text += (
-            f'[hooks.state.{json.dumps(spelling + ":session_start:0:0")}]\n'
-            'trusted_hash = "owned"\n'
-        )
     codex.write_bytes(text.encode("utf-8"))
 
     assert cleanup_lane_configs(checkout=lane)["ok"]

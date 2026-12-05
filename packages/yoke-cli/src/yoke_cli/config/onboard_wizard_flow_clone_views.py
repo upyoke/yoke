@@ -20,13 +20,8 @@ class CloneOutcomeFlow:
     def _goto_checkout_destination(self: _Shell) -> None:
         remote = self.result.project_checkout_origin_url
         if remote and self.result.project_mode == onboard_project.PROJECT_MODE_LOCAL_CHECKOUT:
-            from pathlib import Path
-
-            remote_root = Path(self.result.project_checkout).expanduser()
             self.result.project_remote_url = remote
-            from yoke_contracts.project_contract import installed_layer_scan as project_installed_layer
-
-            self._show_checkout_inspection(project_installed_layer.scan(remote_root))
+            self._after_checkout_ready()
             return
         self._goto_project_details()
 

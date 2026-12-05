@@ -16,7 +16,6 @@ from typing import Optional
 
 from yoke_contracts.project_contract.file_line_policy import (
     default_exception_globs,
-    generated_path_globs,
     resolve_file_line_policy,
     tracked_generated_views,
 )
@@ -56,7 +55,6 @@ GENERATED_SENTINELS = frozenset({
     ".yoke/BOARD.md.ts",
     *tracked_generated_views(),
 })
-GENERATED_PATH_PATTERNS = generated_path_globs()
 DATA_ASSET_PATHS = frozenset({".yoke/board-art"})
 
 
@@ -158,8 +156,6 @@ def _classify_path_with_policy(
     if any(fnmatch.fnmatchcase(posix_path, p) for p in policy.grow_allowed_globs):
         return Classification.GROW_ALLOWED
     if posix_path in GENERATED_SENTINELS:
-        return Classification.GENERATED
-    if any(fnmatch.fnmatchcase(posix_path, p) for p in GENERATED_PATH_PATTERNS):
         return Classification.GENERATED
     for pattern in policy.exception_globs:
         if fnmatch.fnmatchcase(posix_path, pattern):

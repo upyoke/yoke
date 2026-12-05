@@ -52,10 +52,10 @@ def _commands(text: str) -> frozenset[str]:
 
 
 _PRODUCT = _commands(
-    "auth set|codex hook-trust sweep|harness lane-config sweep|config example|connect|connection remove|connection set|core build|core logs|core start|core status|core stop|core upgrade|env use|github connect|github disconnect|github status|init|local-postgres start|local-postgres status|local-postgres stop|setup|onboard checklist|onboard checklist init|onboard project|packs get|packs list|packs relink|packs remove|packs update|project create|project import|project install|project refresh|project register|project snapshot sync|project uninstall|self-host import|self-host init|self-host teardown|self-host upgrade|status|ui|universe export|universe import|universe validate"
+    "auth set|harness lane-config sweep|config example|connect|connection remove|connection set|core build|core logs|core start|core status|core stop|core upgrade|env use|github connect|github disconnect|github status|init|local-postgres start|local-postgres status|local-postgres stop|setup|onboard checklist|onboard checklist init|onboard project|packs get|packs list|packs relink|packs remove|packs update|project create|project import|project install|project register|project snapshot sync|project uninstall|self-host import|self-host init|self-host teardown|self-host upgrade|status|ui|universe export|universe import|universe validate"
 )
 _PROJECT_INSTALL = _commands(
-    "project install|project refresh|project snapshot sync|project uninstall"
+    "project install|project snapshot sync|project uninstall"
 )
 _SOURCE_DEV = _commands(
     "agents render|agents render check|aws exec|azure exec|board rebuild|dev setup|dev db-admin exec|dev db-admin setup|github-actions runners status|merge audit|packets budget get|packets check|packets render|packets startup-delivery get|resync|schema converge|scratch dispatch-inputs|usher reconcile-github"

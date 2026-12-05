@@ -5,15 +5,16 @@ from the install-bundle tree this engine ships
 (:func:`yoke_contracts.agent_rules_pointer.shipped_tree_root`), so a checkout
 needs no Yoke files for ``/yoke`` or a named agent to work.
 
-* The skill is copied byte for byte into ``~/.agents/skills/yoke`` when Codex
-  or Cursor is installed, and into a real folder ``~/.claude/skills/yoke``
-  when Claude Code is: the same placements as ``yoke-global``.
+* The skill is copied into ``~/.agents/skills/yoke`` when Codex or Cursor is
+  installed, and into a real folder ``~/.claude/skills/yoke`` when Claude
+  Code is.
 * Each harness gets its named agents in ``agents/`` under its home. Each
-  agent carries the rules pointer line, and its ``.yoke/docs/`` and
-  ``.claude/agents/references/`` paths point into the shipped tree, so it
-  reads them without project files. The paths change when a release
-  updates; setup, doctor's harness-setup fix and every session-start hook
-  rewrite them.
+  agent carries the rules pointer line.
+
+Both copies name docs and agent references as absolute paths in the shipped
+tree (:func:`yoke_contracts.shipped_tree_paths.rewrite_tree_paths`), so they
+read them without project files. The paths change when a release updates;
+setup, doctor's harness-setup fix and every session-start hook rewrite them.
 
 Yoke checks, writes and records each path under the harness settings ledger
 lock. Uninstall uses those records. A busy lock requires retrying, and a failed
@@ -40,20 +41,16 @@ from yoke_contracts.agent_rules_pointer import (
     rules_pointer_line,
     shipped_tree_root,
 )
-from yoke_contracts.harness_global_skill import (
-    SHARED_SKILLS_DIR,
-    global_skill_for_harness,
-)
 from yoke_contracts.harness_machine_hooks import machine_hooks_for_harness
 from yoke_contracts.harness_personal_agents import (
     AGENT_PREFIX,
     HARNESS_PERSONAL_AGENTS,
-    YOKE_SKILL_NAME,
     YOKE_SKILL_SOURCE,
     HarnessPersonalAgents,
     personal_agents_for_harness,
 )
 from yoke_contracts.platform_links import is_link
+from yoke_contracts.shipped_tree_paths import rewrite_tree_paths
 from yoke_contracts.skill_agents_ownership import replaced_by_user
 
 NOT_OWNED = "skill_agents_path_not_owned"
@@ -64,11 +61,6 @@ RECOVERY_NOT_OWNED = (
 )
 RECOVERY_NOT_SHIPPED = "reinstall Yoke, then run `yoke setup` again"
 
-#: Project-relative paths in agent bodies and the tree folder each names.
-TREE_REFERENCES = (
-    (".claude/agents/references/", "runtime/harness/claude/agents/references/"),
-    (".yoke/docs/", "docs/public/"),
-)
 _TOML_BODY = 'developer_instructions = """\n'
 _JUNK_NAMES = frozenset({"__pycache__", ".DS_Store"})
 
@@ -121,22 +113,29 @@ def _home(environ: Optional[Mapping[str, str]]) -> Path:
 
 def skill_folder(harness_id: str, environ: Optional[Mapping[str, str]] = None) -> Path:
     """The folder *harness_id* reads the ``yoke`` skill from."""
-    home = _home(environ)
-    fact = global_skill_for_harness(harness_id)
-    if fact.placement == "shared":
-        return home / SHARED_SKILLS_DIR / YOKE_SKILL_NAME
-    return home / fact.user_skills_dir.removeprefix("~/") / YOKE_SKILL_NAME
+    return personal_agents_for_harness(harness_id).skill_folder(_home(environ))
 
 
 def agents_dir(harness_id: str, environ: Optional[Mapping[str, str]] = None) -> Path:
     return machine_hooks_for_harness(harness_id).home_path(environ) / "agents"
 
 
+def _skill_bytes(path: Path, tree: Path) -> bytes:
+    data = path.read_bytes()
+    if path.suffix != ".md":
+        return data
+    return rewrite_tree_paths(data.decode("utf-8"), tree).encode("utf-8")
+
+
 def skill_files(tree: Path) -> Dict[str, bytes]:
-    """The shipped skill tree, keyed by POSIX-relative path."""
+    """The installed skill tree, keyed by POSIX-relative path.
+
+    Markdown pages carry their docs links rewritten into *tree*; every other
+    file is the shipped bytes.
+    """
     root = tree / YOKE_SKILL_SOURCE
     return {
-        path.relative_to(root).as_posix(): path.read_bytes()
+        path.relative_to(root).as_posix(): _skill_bytes(path, tree)
         for path in sorted(root.rglob("*"))
         if path.is_file() and not _JUNK_NAMES & set(path.relative_to(root).parts)
         and path.suffix not in (".pyc", ".pyo")
@@ -145,9 +144,8 @@ def skill_files(tree: Path) -> Dict[str, bytes]:
 
 def render_agent(text: str, fact: HarnessPersonalAgents, tree: Path) -> str:
     """One shipped agent with tree paths and the rules pointer line."""
+    text = rewrite_tree_paths(text, tree)
     root = tree.as_posix()
-    for project_path, tree_path in TREE_REFERENCES:
-        text = text.replace(project_path, f"{root}/{tree_path}")
     pointer = rules_pointer_line(PurePosixPath(f"{root}/{RULES_RELATIVE_PATH}"))
     if fact.format == "codex_toml":
         head, marker, body = text.partition(_TOML_BODY)
@@ -320,7 +318,6 @@ __all__ = [
     "NOT_OWNED",
     "NOT_SHIPPED",
     "SkillAgentsResult",
-    "TREE_REFERENCES",
     "agent_files",
     "agents_dir",
     "ensure_skill_and_agents",

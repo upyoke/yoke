@@ -10,7 +10,6 @@ from yoke_cli.config import onboard_apply_progress
 from yoke_cli.config import onboard_install_receipts
 from yoke_cli.config import project_onboard_progress as progress_steps
 from yoke_cli.config import project_git_prerequisite
-from yoke_cli.config import project_onboard_installed_layer
 from yoke_cli.config import writer as machine_writer
 from yoke_cli.config.project_onboard_support import (
     applied_report,
@@ -40,10 +39,8 @@ def finish_after_dispatch(
     config_path: str | Path | None,
     progress: onboard_apply_progress.ProgressCallback | None,
     github_auth_target: str,
-    scaffold_action: str,
     reuse_github_auth: bool,
     clone_outcome: Any | None = None,
-    remove_existing_layer: bool = False,
     persist_sync_mode: bool = False,
     service_api_url: str | None = None,
     local_connection_selected: bool = False,
@@ -53,8 +50,6 @@ def finish_after_dispatch(
     scaffold = resolve_bundle(project_id, explicit_env=None, config_path=config_path)
     # Refuse before claiming the mapping so a resumed install can own it.
     validate_cli_release(scaffold[0])
-    if remove_existing_layer:
-        project_onboard_installed_layer.remove_layer(root, progress=progress)
     wrote_mapping = project_mapping_needs_write(root, project_id, config_path)
     if wrote_mapping:
         owned_cleanup.intend_registration(root, config_path)
@@ -101,7 +96,6 @@ def finish_after_dispatch(
         root,
         project_id=project_id,
         config_path=config_path,
-        operation=install_operation(scaffold_action),
         resolved_bundle=scaffold,
         # The mapping onboarding just wrote is this install's to retire.
         owns_registration=wrote_mapping,
@@ -131,13 +125,11 @@ def install_existing_project(
     progress: onboard_apply_progress.ProgressCallback | None,
     github_auth_target: str,
     clone_outcome: Any | None = None,
-    remove_existing_layer: bool = False,
-    scaffold_action: str = "project-install-scaffold",
     reuse_github_auth: bool = False,
     service_api_url: str | None = None,
     local_connection_selected: bool = False,
 ) -> dict[str, Any]:
-    with onboard_apply_progress.step(progress, scaffold_action):
+    with onboard_apply_progress.step(progress, "project-install-scaffold"):
         result = dispatch("projects.get", {"project": project_key}, config_path)
         report = finish_after_dispatch(
             operation=operation,
@@ -147,10 +139,8 @@ def install_existing_project(
             config_path=config_path,
             progress=progress,
             github_auth_target=github_auth_target,
-            scaffold_action=scaffold_action,
             reuse_github_auth=reuse_github_auth,
             clone_outcome=clone_outcome,
-            remove_existing_layer=remove_existing_layer,
             persist_sync_mode=True,
             service_api_url=service_api_url,
             local_connection_selected=local_connection_selected,
@@ -199,10 +189,6 @@ def project_mapping_needs_write(
     config_path: str | Path | None,
 ) -> bool:
     return machine_config.project_id(root, config_path) != int(project_id)
-
-
-def install_operation(scaffold_action: str) -> str:
-    return "refresh" if scaffold_action == "project-refresh-scaffold" else "install"
 
 
 def existing_project_key(existing_project_id: int | None, slug: str) -> str:

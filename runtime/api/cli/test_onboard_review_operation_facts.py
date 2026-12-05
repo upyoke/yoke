@@ -3,7 +3,6 @@
 from yoke_contracts.testing.real_home_isolation import set_home
 
 import io
-import json
 import tomllib
 
 import pytest
@@ -25,7 +24,6 @@ from yoke_contracts.harness_machine_hooks import (
 from yoke_contracts.claude_posture_install import (
     configure_claude_app_bypass_permissions,
 )
-from yoke_contracts.codex_hook_trust_store import mint_installed_checkout_trust
 from yoke_contracts.harness_folder_trust_grant import grant_folder_trust
 from yoke_contracts.session_control import launch_permission_bypass as bypass
 
@@ -62,50 +60,28 @@ def test_codex_review_paths_and_keys_match_real_project_writes(machine):
     config.parent.mkdir()
     config.write_text('approval_policy = "on-request"\nsandbox_mode = "read-only"\n')
     checkout = machine / "project"
-    hooks = checkout / ".codex/hooks.json"
-    hooks.parent.mkdir(parents=True)
-    hooks.write_text(
-        json.dumps(
-            {
-                "hooks": {
-                    "SessionStart": [
-                        {
-                            "hooks": [
-                                {
-                                    "type": "command",
-                                    "command": "yoke hook evaluate SessionStart",
-                                }
-                            ]
-                        }
-                    ]
-                }
-            }
-        )
-    )
+    checkout.mkdir()
     planned = checkout_plan.post_checkout_steps(
         onboard_project.PROJECT_MODE_LOCAL_CHECKOUT,
         {"checkout": str(checkout)},
-        reuse={},
     )
-    hook_step = next(
-        row for row in planned if row["action"] == "project-install-harness-hooks"
-    )
-    line = labels.friendly_line(hook_step["action"], hook_step["target"])
-    assert str(hooks) in line
-    assert str(config) in line
-    assert "trusted_hash" in line and "trust_level" in line
+    assert [row["action"] for row in planned] == [
+        "project-install-scaffold",
+        "project-install-tool-permissions",
+        "project-write-board-art",
+    ]
+    line = labels.friendly_line(planned[0]["action"], planned[0]["target"])
+    assert ".git/info/exclude" in line and str(config) in line
+    assert "trust_level" in line and "trusted_hash" not in line
     assert (
         "when adding folder trust, also set approval_policy and sandbox_mode "
         "to unattended values if they are missing or different"
     ) in line
-    grant_folder_trust(checkout, harnesses=("codex",))
-    result = mint_installed_checkout_trust(checkout)
-    assert result.changed
+    assert grant_folder_trust(checkout, harnesses=("codex",))
     parsed = tomllib.loads(config.read_text())
     assert parsed["projects"][str(checkout)]["trust_level"] == "trusted"
     assert parsed["approval_policy"] == posture.CODEX_APPROVAL_POLICY
     assert parsed["sandbox_mode"] == posture.CODEX_SANDBOX_MODE
-    assert "trusted_hash" in config.read_text()
     machine_hooks = labels.friendly_line("install-machine-hooks", "~/.codex/hooks.json")
     assert str(config.parent / "hooks.json") in machine_hooks
     assert str(config) in machine_hooks and "trusted_hash" in machine_hooks
@@ -114,8 +90,8 @@ def test_codex_review_paths_and_keys_match_real_project_writes(machine):
 
 
 def test_absent_codex_does_not_promise_machine_trust_writes(machine):
-    line = labels.friendly_line("project-install-harness-hooks", "/project")
-    assert "no machine config or hook-trust writes" in line
+    line = labels.friendly_line("project-install-scaffold", "")
+    assert "Codex is absent: no Codex config writes" in line
     assert "codex:" not in posture.posture_plan_summary()
 
 
@@ -133,7 +109,7 @@ def test_setup_screen_and_agent_review_explain_harness_writes(machine, codex_pre
                     {"action": MACHINE_HOOKS_PLAN_ACTION, "target": spec.display_path()}
                     for spec in installed_machine_hooks()
                 ),
-                {"action": "project-install-harness-hooks", "target": str(machine / "project")},
+                {"action": "project-install-scaffold", "target": ""},
             ]
         }
     }
@@ -179,7 +155,7 @@ def test_setup_screen_and_agent_review_explain_harness_writes(machine, codex_pre
             )
             assert "preserve configured values" not in rendered
         else:
-            assert "Codex is absent: no machine config or hook-trust writes" in rendered
+            assert "Codex is absent: no Codex config writes" in rendered
 
 
 def test_worker_disclosure_matches_native_declarations():
@@ -202,7 +178,7 @@ def test_summary_stays_compact_and_expansion_has_complete_facts(machine):
         "plan": {
             "steps": [
                 {"action": "set-active-env", "target": "prod"},
-                {"action": "project-install-harness-hooks", "target": "/project"},
+                {"action": "project-install-scaffold", "target": ""},
             ]
         }
     }
@@ -214,7 +190,7 @@ def test_summary_stays_compact_and_expansion_has_complete_facts(machine):
     )
     assert "2 changes" in summary and "Machine:" in summary and "Project:" in summary
     assert str(config) not in summary
-    assert str(config) in expanded and "trusted_hash" in expanded
+    assert str(config) in expanded and "trust_level" in expanded
     assert steps.review_rows(plan, [], False, False)[1].label == "Show all changes"
     assert steps.review_rows(plan, [], False, True)[1].label == "Show summary"
 

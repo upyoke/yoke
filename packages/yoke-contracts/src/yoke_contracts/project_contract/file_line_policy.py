@@ -29,31 +29,6 @@ TRACKED_GENERATED_VIEWS: tuple[str, ...] = (
     "docs/atlas.md",
 )
 
-# Installer-rendered agent adapters, matched on tracked path shape alone.
-# `.yoke/install-manifest.json` also lists them, but it is gitignored: a
-# fresh clone or CI runner has no manifest, so classifying from it made the
-# same commit generated locally and authored in CI. A verdict that differs
-# by environment is not a gate, so path shape is the authority here.
-GENERATED_PATH_GLOBS: tuple[str, ...] = (
-    # Downstream layout: where an installed project carries the layer.
-    ".agents/skills/yoke/**",
-    ".claude/agents/yoke-*.md",
-    ".claude/skills/yoke/**",
-    ".codex/agents/yoke-*.toml",
-    ".codex/skills/yoke/**",
-    ".cursor/agents/yoke-*.md",
-    ".cursor/skills/yoke/**",
-    # Upstream layout: where Yoke's own repo authors the same content.
-    "runtime/harness/claude/agents/yoke-*.md",
-    "runtime/harness/codex/agents/yoke-*.toml",
-    "runtime/harness/cursor/agents/yoke-*.md",
-    # Shipped reference docs — authored in the Yoke repo, installer-rendered
-    # into managed projects at the same path. Long reference material (schema
-    # catalogs, command references), not authored code, so exempt from the
-    # authored-file line limit everywhere.
-    ".yoke/docs/**",
-)
-
 # Rendered strategy views are untracked local renders (gitignored via the
 # seeded contract), so they never enter authored-file enforcement and no
 # built-in exception glob is needed; project additions come from
@@ -74,10 +49,6 @@ def default_exception_globs() -> tuple[str, ...]:
 
 def tracked_generated_views() -> tuple[str, ...]:
     return TRACKED_GENERATED_VIEWS
-
-
-def generated_path_globs() -> tuple[str, ...]:
-    return GENERATED_PATH_GLOBS
 
 
 def item_base_config_key(branch: str) -> str:
@@ -165,12 +136,10 @@ __all__ = (
     "FILE_LINE_GROW_ALLOWED_KEY",
     "FILE_LINE_LIMIT_KEY",
     "FileLinePolicy",
-    "GENERATED_PATH_GLOBS",
     "ITEM_BASE_CONFIG_SUFFIX",
     "PROJECT_CONFIG_REL",
     "TRACKED_GENERATED_VIEWS",
     "default_exception_globs",
-    "generated_path_globs",
     "item_base_config_key",
     "project_exception_globs",
     "project_limit",

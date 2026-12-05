@@ -1,9 +1,9 @@
 {
  "id": "desired-02",
- "title": "Use yoke-global to choose or add a project; open a session in its actual folder for item work.",
+ "title": "Use /yoke outside to choose or add a project; open a session in its actual folder for item work.",
  "status": "candidate",
  "form": "Do",
- "verification": "Recipe shipped in the yoke-global skill and named by global orientation; live delivery outside a project still needs released receiving proof.",
+ "verification": "Recipe shipped in /yoke outside and named by global orientation; live delivery outside a project still needs released receiving proof.",
  "topics": ["projects/adoption", "agents/skills"],
  "position": 7
 }

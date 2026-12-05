@@ -194,7 +194,6 @@ def apply_registry(registration_server, monkeypatch):
         monkeypatch.setattr(runtime.onboard_machine_setup, step, no_op)
     for step in (
         runtime.onboard_session_relay,
-        runtime.onboard_global_skill,
         runtime.onboard_skill_agents,
         runtime.onboard_hook_resident,
     ):

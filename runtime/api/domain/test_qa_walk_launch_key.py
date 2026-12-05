@@ -72,7 +72,7 @@ def test_malformed_reserved_walk_keys_are_refused_with_the_recipe(key: str) -> N
     message = str(refused.value)
     assert repr(key) in message
     assert "yoke qa plan partitions" in message
-    assert "walking.md#launch-a-walker" in message
+    assert "verification/walking#launch-a-walker" in message
 
 
 def test_create_refuses_before_any_launch_is_stored() -> None:

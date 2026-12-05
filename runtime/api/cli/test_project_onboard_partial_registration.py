@@ -44,7 +44,6 @@ def test_failed_setup_keeps_project_discoverable(tmp_path, monkeypatch, failure)
             config_path=config,
             progress=None,
             github_auth_target="project",
-            scaffold_action="project-install-scaffold",
             reuse_github_auth=False,
         )
 

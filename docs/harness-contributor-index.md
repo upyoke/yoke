@@ -52,7 +52,7 @@ The resolver always returns the canonical `.agents/skills/yoke/.../SKILL.md` pat
 
 ## Codex hook pack and manifest
 
-Yoke keeps the canonical Codex hook pack at `runtime/harness/codex/hooks.json`; project install merges it into an installed project's `.codex/hooks.json`, and a Yoke source checkout runs the per-machine hooks instead. Current Codex builds inject the session-start bootstrap automatically. The Codex capability manifest is at `runtime/harness/codex/manifest.json` — it declares adapter identity, runtime affordances, telemetry posture, and explicit limitations, and does not copy the shared Yoke command/path list. Conduct renders the shared agent bodies into Codex custom agents at `runtime/harness/codex/agents/yoke-*.toml`, installed per machine in `$CODEX_HOME/agents` from the canonical bodies under `runtime/agents/`. Adapter directory convention: [Harness README ](../runtime/harness/README.md).
+Yoke keeps the canonical Codex hook pack at `runtime/harness/codex/hooks.json`; projects receive no copy, and every checkout runs the per-machine hooks. Current Codex builds inject the session-start bootstrap automatically. The Codex capability manifest is at `runtime/harness/codex/manifest.json` — it declares adapter identity, runtime affordances, telemetry posture, and explicit limitations, and does not copy the shared Yoke command/path list. Conduct renders the shared agent bodies into Codex custom agents at `runtime/harness/codex/agents/yoke-*.toml`, installed per machine in `$CODEX_HOME/agents` from the canonical bodies under `runtime/agents/`. Adapter directory convention: [Harness README ](../runtime/harness/README.md).
 
 ## Claude Code and Cursor source owners
 

@@ -229,14 +229,13 @@ def _installed_checkout(root: Path) -> Path:
     _git(root, "commit", "-q", "-m", "Create project")
     yoke_dir = root / ".yoke"
     yoke_dir.mkdir()
-    (yoke_dir / ".gitignore").write_text("BOARD.md\ninstall-manifest.json\n")
     (yoke_dir / "board-art").write_text("## Master Map\n", encoding="utf-8")
     seed = {".yoke/board-art": files_layer.sha256_text("## Master Map\n")}
     files_layer.write_manifest(root, {"manifest_schema": 1, "contract_files": seed})
     exclude = root / ".git" / "info" / "exclude"
     exclude.write_text(
         exclude.read_text(encoding="utf-8")
-        + "/.yoke/.gitignore\n/.yoke/board-art\n/.yoke/install-manifest.json\n",
+        + "/.yoke/\n",
         encoding="utf-8",
     )
     return root

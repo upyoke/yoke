@@ -5,7 +5,7 @@
 <!-- /yoke:breadcrumbs -->
 
 The complete preparation, saving, restoration and timeout-recovery procedure is
-Linux provisioning at `.yoke/docs/verification/test-machines/linux-host-provisioning.md`.
+[Linux provisioning](test-machines/linux-host-provisioning.md).
 Its audit distinguishes live evidence from unverified steps.
 
 Omitting `--destination` captures beside the current golden in

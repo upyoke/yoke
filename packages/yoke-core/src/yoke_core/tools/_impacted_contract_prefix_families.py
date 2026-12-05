@@ -10,10 +10,7 @@ the pack manifest. Each names the prefixes that owe it and its tests.
 from __future__ import annotations
 
 from yoke_core.tools._impacted_pack_contracts import PACK_PREFIX_CONTRACTS
-from yoke_core.domain.install_bundle import (
-    DOCS_DEST,
-    INSTALL_BUNDLE_SOURCE_DIRS,
-)
+from yoke_core.domain.install_bundle import INSTALL_BUNDLE_SOURCE_DIRS
 
 
 AGENT_SKILL_CONTRACT_TESTS = (
@@ -69,7 +66,7 @@ MIGRATION_HISTORY_CONTRACT_TESTS = (
 
 
 PRODUCT_CLI_BOUNDARY_TESTS = (
-    # Wheel subprocesses reach project install/refresh/uninstall by CLI words,
+    # Wheel subprocesses reach project install/uninstall by CLI words,
     # with no import edge to the client behavior they must exercise.
     "tests/import_graph/test_yoke_cli_wheel_smoke.py",
     # Command summaries are JSON data under commands/summaries/, read by path.
@@ -192,9 +189,6 @@ INSTALL_BUNDLE_SHIPPED_SURFACE_PREFIXES = tuple(
         f"{root}/"
         for root in (
             *INSTALL_BUNDLE_SOURCE_DIRS,
-            # The destination the neutrality check reads: docs ship from
-            # docs/public and are scanned where they land.
-            DOCS_DEST,
             CANONICAL_AGENT_BODIES_SOURCE,
         )
     )
@@ -218,7 +212,6 @@ SOURCE_RECIPE_CONTRACT_TESTS = ("runtime/api/test_external_project_recipe_contra
 #: full suite to catch, after the branch had already been armed to land.
 SOURCE_RECIPE_SOURCE_PREFIXES = (
     "AGENTS.md",
-    "runtime/harness/project-rules.md",
     "docs/source-dev-doctrine.md",
     "docs/testing-verification.md",
     "docs/testing-verification/source-development.md",

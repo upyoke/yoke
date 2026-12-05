@@ -223,48 +223,45 @@ def install_path(
     current: Callable[[], bool],
     *,
     update_folder: Callable[[], bool | None] | None = None,
-    record_matching: bool = False,
 ) -> bool:
     """Check, write and record one path under the nonwaiting ledger lock.
 
-    A folder updater returns true after an in-place update or false after
-    removing the old folder. Only yoke-global records matching paths.
+    Returns false when *current* already holds. A folder updater returns true
+    after an in-place update or false after removing the old folder.
     """
-    if not record_matching and current():
+    if current():
         return False
     entry = created_file_entry(path) if isinstance(content, bytes) else created_dir_entry(path)
     pending: list[dict] = []
     created: list[Path] = []
     try:
         with mutation() as entries:
-            ready = current()
-            if ready and not record_matching:
+            if current():
                 return False
-            parents = []
-            if not ready:
-                if os.path.lexists(path):
-                    if entry not in entries or replaced_by_user(path):
-                        raise UnownedPath(path)
-                    if isinstance(content, bytes):
-                        atomic_replace_bytes(path, content)
-                        return True
-                    if update_folder is not None and update_folder():
-                        return True
-                for parent in path.parents:
-                    if os.path.lexists(parent):
-                        break
-                    parents.append(parent)
-                for parent in reversed(parents):
-                    parent.mkdir()
+            if os.path.lexists(path):
+                if entry not in entries or replaced_by_user(path):
+                    raise UnownedPath(path)
                 if isinstance(content, bytes):
-                    _create_file(path, content, created)
-                else:
-                    path.mkdir()
-                    created.append(path)
-                    for name, data in content.items():
-                        child = path / name
-                        child.parent.mkdir(parents=True, exist_ok=True)
-                        _create_file(child, data, created)
+                    atomic_replace_bytes(path, content)
+                    return True
+                if update_folder is not None and update_folder():
+                    return True
+            parents = []
+            for parent in path.parents:
+                if os.path.lexists(parent):
+                    break
+                parents.append(parent)
+            for parent in reversed(parents):
+                parent.mkdir()
+            if isinstance(content, bytes):
+                _create_file(path, content, created)
+            else:
+                path.mkdir()
+                created.append(path)
+                for name, data in content.items():
+                    child = path / name
+                    child.parent.mkdir(parents=True, exist_ok=True)
+                    _create_file(child, data, created)
             pending = [item for item in (entry, *map(created_parent_dir_entry, parents))
                        if item not in entries]
             entries.extend(pending)
@@ -273,7 +270,7 @@ def install_path(
             pending = [entry]
         note = f"record lock busy: {exc}" if isinstance(exc, BlockingIOError) else str(exc)
         detail = f"could not install {path} or save its record in {ledger_path()} ({note})"
-        recovery = "run `yoke setup` again" if record_matching else RETRY_INSTALL
+        recovery = RETRY_INSTALL
         if entry in pending and created:
             recovery = f"move {path} aside, then {RETRY_INSTALL}"
         if pending:
@@ -281,7 +278,7 @@ def install_path(
             recovery = f"fix the reported error, then {recovery}"
         reason = SAVE_FAILED if pending else INSTALL_FAILED
         raise InstallPathError(reason, detail, recovery) from exc
-    return not ready
+    return True
 
 
 __all__ = [

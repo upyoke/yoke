@@ -126,6 +126,10 @@ files and strategy documents are preserved by the existing project uninstall.
 yoke project uninstall /path/to/checkout
 ```
 
+It removes the `.yoke/` contract files and strategy views install seeded and
+you left unedited, the Claude and Cursor settings regions it added, and its
+Git exclude lines. Hooks, the `yoke` skill and named agents are machine-wide;
+`yoke uninstall` removes those.
 For an installed layer, it removes only proven installer-owned, exclusive
 checkout registration and the exact folder trust Yoke recorded writing. Trust
 Yoke did not write, such as trust you granted in a harness or on a parent
@@ -133,11 +137,13 @@ folder, is neither changed nor reported. A trust entry you edited after Yoke
 wrote it stays and is reported; uninstall still completes. A checkout mapping
 that onboarding or install wrote is installer-owned; one made by
 `yoke project register` stays, and the warning names the machine config entry
-to delete before you rerun. Shared roots, Git worktrees outside the lanes
-directory and unproven registration are preserved with named reasons. A Yoke
+to delete before you rerun. Shared roots and unproven registration are
+preserved with named reasons. Run from a linked worktree, the command uninstalls
+the main checkout: every worktree shares its install record in the common Git
+directory, and that record survives `git clean -fdX`. A Yoke
 lane worktree of an open item refuses with `project_uninstall_open_lanes` before
 anything changes. `--remove-lanes` removes clean lanes first. `--check`
-validates the checkout, recorded paths, hook settings, Git excludes and lane
+validates the checkout, recorded paths, Git excludes and lane
 state without making changes.
 A checkout registered on one connection only is retired from that connection
 whichever connection is active, so projects from different universes that share
@@ -156,7 +162,7 @@ unrecorded strategy views under `project_uninstall_strategy_views_kept`,
 anything else under `project_uninstall_local_files_kept`. For a checkout
 whose local excludes would be removed, `--check` reports which generated
 strategy views would be removed or kept and warns about the ones it would keep.
-A partial cleanup exits nonzero and keeps its manifest and `.yoke/.gitignore`,
+A partial cleanup exits nonzero and keeps its install record and exclude lines,
 so the checkout stays clean: resolve the named ownership or sharing issue, then
 rerun the same command. Credentials, other
 projects, shared tools and server history stay intact; source checkouts refuse.

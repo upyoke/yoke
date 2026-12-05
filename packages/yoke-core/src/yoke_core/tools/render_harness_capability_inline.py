@@ -72,7 +72,6 @@ CITATION_SCAN_SURFACES: tuple[str, ...] = INVENTORY + (
     "docs/harness-cursor-assessment.md",
     "docs/harness-bootstrap.md",
     "AGENTS.md",
-    "runtime/harness/project-rules.md",
 )
 
 # A line naming both a harness family and a wake primitive is making a wake
@@ -155,7 +154,8 @@ def build_compact_block() -> str:
     """Return the short per-harness list used by working documents."""
     lines = [
         f"Source: `{MANIFEST_FIELD}` and `{SESSION_CONTROL_FIELD}` "
-        "(`message_stopped`) in `.yoke/harness/<harness-dir>/manifest.json`.",
+        "(`message_stopped`) in the engine's "
+        "`runtime/harness/<harness-dir>/manifest.json`.",
         "",
     ]
     for harness_id, cap in HARNESS_WAKE_CAPABILITIES.items():

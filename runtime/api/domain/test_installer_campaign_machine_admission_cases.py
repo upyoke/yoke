@@ -72,7 +72,7 @@ def test_eight_journeys_follow_the_original_cases_unchanged() -> None:
         for case in recovery_cases(os="macos")
     ]
     assert [case["case_key"] for case in cases] == [*original, *KEYS]
-    assert [case["position"] for case in cases[-8:]] == list(range(30, 38))
+    assert [case["position"] for case in cases[-8:]] == list(range(28, 36))
     assert all(case["method_config"]["os"] == "macos" for case in cases[-8:])
     assert not any("test_machine" in case["method_config"] for case in cases)
 

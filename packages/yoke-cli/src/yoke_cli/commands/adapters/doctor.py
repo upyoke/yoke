@@ -116,7 +116,7 @@ def doctor_run(args: List[str]) -> int:
         "--install",
         action="store_true",
         help=(
-            "Install readiness: machine, harness, dashboard and installed guidance. "
+            "Install readiness: machine, harness, dashboard and instruction discovery. "
             "Outside an agent session, session hook registration is N/A; "
             "use --session inside a harness to verify it."
         ),

@@ -1,4 +1,4 @@
-"""Project-install function handlers (``project.install/refresh/uninstall``).
+"""Project-install function handlers (``project.install/uninstall``).
 
 These run the client-side install layer on whatever host dispatches them —
 the project repo lives on THIS machine, so like the machine-config writers
@@ -48,17 +48,8 @@ class ProjectInstallResponse(BaseModel):
     manifest: str
     machine_config_newly_registered: bool
     warnings: List[str]
-    git_hooks_removed: Optional[List[str]] = None
     project_id: Optional[int] = None
     project_slug: Optional[str] = None
-    files_written: Optional[List[str]] = None
-    files_unchanged: Optional[int] = None
-    files_pruned: Optional[List[str]] = None
-    files_skipped_modified: Optional[List[str]] = None
-    hooks_added: Optional[Dict[str, Any]] = None
-    # The harness approval step each written or updated hook file re-requires.
-    harness_hook_trust: Optional[List[str]] = None
-    created_settings_files: Optional[List[str]] = None
     actions: Optional[List[str]] = None
 
 
@@ -71,12 +62,6 @@ class ProjectUninstallResponse(BaseModel):
     operation: str
     mode: str
     repo_root: str
-    files_removed: List[str]
-    files_skipped_modified: List[str]
-    files_already_absent: List[str]
-    hooks_removed: Dict[str, Any]
-    git_hooks_removed: List[str]
-    settings_files_deleted: List[str]
     manifest_removed: bool
     warnings: List[str]
 
@@ -94,10 +79,6 @@ def _install_args(request: FunctionCallRequest) -> Dict[str, Any]:
 
 def handle_project_install(request: FunctionCallRequest) -> HandlerOutcome:
     return _outcome(lambda: project_install.install(**_install_args(request)))
-
-
-def handle_project_refresh(request: FunctionCallRequest) -> HandlerOutcome:
-    return _outcome(lambda: project_install.refresh(**_install_args(request)))
 
 
 def handle_project_uninstall(request: FunctionCallRequest) -> HandlerOutcome:
@@ -128,6 +109,5 @@ __all__ = [
     "ProjectUninstallRequest",
     "ProjectUninstallResponse",
     "handle_project_install",
-    "handle_project_refresh",
     "handle_project_uninstall",
 ]

@@ -28,7 +28,7 @@ if "sqlite3" in command and "|" in command:
                             "Use the Python DB router instead. Examples:\n"
                             "  yoke items get PREFIX-N status\n"
                             "  yoke db read \"SELECT ...\"\n"
-                            "See `.yoke/docs/databases/index.md`."), audit_fields={"check_id": 'lint-sqlite-cmd'}, block=True, next=Next.STOP)
+                            "See https://upyoke.com/docs/databases."), audit_fields={"check_id": 'lint-sqlite-cmd'}, block=True, next=Next.STOP)
 
                 sys.exit(0)
 
@@ -87,7 +87,7 @@ if "sqlite3" in command_stripped:
                                 "Use the Python DB router instead. Examples:\n"
                                 "  yoke items get PREFIX-N status\n"
                                 "  yoke db read \"SELECT ...\"\n"
-                                "See `.yoke/docs/databases/index.md`."), audit_fields={"check_id": 'lint-sqlite-cmd'}, block=True, next=Next.STOP)
+                                "See https://upyoke.com/docs/databases."), audit_fields={"check_id": 'lint-sqlite-cmd'}, block=True, next=Next.STOP)
 
                     sys.exit(0)
 
@@ -142,7 +142,7 @@ if "sqlite3" in command_stripped:
                         "Use the Python DB router instead. Examples:\n"
                         "  yoke items get PREFIX-N status\n"
                         "  yoke db read \"SELECT ...\"\n"
-                        "See `.yoke/docs/databases/index.md`."), audit_fields={"check_id": 'lint-sqlite-cmd'}, block=True, next=Next.STOP)
+                        "See https://upyoke.com/docs/databases."), audit_fields={"check_id": 'lint-sqlite-cmd'}, block=True, next=Next.STOP)
 
             sys.exit(0)
 
@@ -234,7 +234,7 @@ for regex, display in patterns:
                         "BLOCKED: command contains escaped operator \"%s\". "
                         "Use unescaped operators (>=, <=, >, <) or <> for not-equal — "
                         "backslash is literal SQL text. "
-                        "See `.yoke/docs/databases/index.md`."
+                        "See https://upyoke.com/docs/databases."
                     ) % display), audit_fields={"check_id": 'lint-sqlite-cmd'}, block=True, next=Next.STOP)
 
             sys.exit(0)

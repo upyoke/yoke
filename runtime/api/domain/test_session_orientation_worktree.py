@@ -41,7 +41,7 @@ def owner(tmp_path: Path, monkeypatch) -> Path:
          str(root / ".worktrees" / "lane"))
     _commit(root / ".worktrees" / "lane", "lane worktree commit")
     (root / ".worktrees" / "lane" / "nested" / "dir").mkdir(parents=True)
-    monkeypatch.setattr(so, "_advisory_lines", lambda _root: [])
+    monkeypatch.setattr(so, "_advisory_lines", lambda: [])
     monkeypatch.setattr(so, "_startup_block_lines", lambda: [])
     monkeypatch.setattr(
         so, "get_setup_facts_summary",

@@ -1,10 +1,11 @@
 """Product-wheel smoke for ``yoke project install`` copy mode.
 
-The engine wheel (yoke-core) installs alongside the client; install,
-refresh, and uninstall stay pure product-client flows with the engine
+The engine wheel (yoke-core) installs alongside the client; install, its
+repair rerun and uninstall stay pure product-client flows with the engine
 present but inert.
 """
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from yoke_contracts.venv_layout import venv_console_script, venv_python as venv_interpreter
 from yoke_contracts.machine_config.directories import create_private_directory
 
@@ -47,9 +48,7 @@ def smoke(
             str(venv_python),
             "-c",
             "import importlib.util; "
-            "assert importlib.util.find_spec('yoke_core') is not None; "
-            "from yoke_cli.project_install.released_bundle_files import _catalogue; "
-            "assert _catalogue()",
+            "assert importlib.util.find_spec('yoke_core') is not None",
         ],
         cwd=checkout,
         env=env,
@@ -100,19 +99,11 @@ def smoke(
         (checkout / ".yoke/lint-config").write_text(
             "lint_main_commit=allow\n", encoding="utf-8"
         )
-        server.bundle = _bundle(
-            files=[
-                {
-                    "path": ".agents/skills/yoke/onboard/SKILL.md",
-                    "content": "# onboard\n",
-                }
-            ]
-        )
-        refresh = _run(
+        repair = _run(
             [
                 str(yoke),
                 "project",
-                "refresh",
+                "install",
                 str(checkout),
                 "--config",
                 str(config),
@@ -122,16 +113,12 @@ def smoke(
             env=env,
             timeout=90,
         )
-        assert sorted(json.loads(refresh.stdout)["files_pruned"]) == [
-            ".agents/skills/yoke/idea/SKILL.md",
-            ".claude/agents/yoke-engineer.md",
-        ]
-        assert not (checkout / ".claude/skills/yoke/idea/SKILL.md").exists()
+        assert json.loads(repair.stdout)["contract_files_written"] == []
         assert (checkout / ".yoke/lint-config").read_text(
             encoding="utf-8"
         ) == "lint_main_commit=allow\n"
 
-        # Install and refresh left Git alone: the checkout is clean and
+        # Install and its repair left Git alone: the checkout is clean and
         # nothing was committed.
         assert not _run(
             ["git", "status", "--porcelain", "--untracked-files=all"], cwd=checkout
@@ -163,13 +150,11 @@ def smoke(
         assert _run(
             ["git", "status", "--porcelain", "--untracked-files=all"], cwd=checkout
         ).stdout.splitlines() == ["?? .yoke/lint-config"]
-        assert payload["files_removed"] == [".agents/skills/yoke/onboard/SKILL.md"]
         assert payload["contract_files_preserved_modified"] == [".yoke/lint-config"]
         assert payload["strategy_files_removed"] == [".yoke/strategy/MISSION.md"]
         assert payload["strategy_files_preserved"] == []
-        assert payload["git_hooks_removed"] == []
         assert all(hook.name.endswith(".sample") for hook in (checkout / ".git/hooks").glob("*"))
-        assert not (checkout / ".yoke/install-manifest.json").exists()
+        assert not install_manifest_path(checkout).exists()
         assert not (checkout / ".codex/hooks.json").exists()
         assert not (checkout / ".claude/settings.json").exists()
         assert (checkout / ".yoke/lint-config").is_file()

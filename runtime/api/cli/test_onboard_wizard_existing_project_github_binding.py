@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from runtime.api.cli.install_record_test_support import write_install_record
 import asyncio
 import subprocess
 from pathlib import Path
@@ -60,8 +61,8 @@ def test_existing_backlog_project_can_bind_detected_checkout_origin(
 ) -> None:
     checkout = tmp_path / "legacy"
     (checkout / ".yoke").mkdir(parents=True)
-    (checkout / ".yoke" / "install-manifest.json").write_text(
-        '{"manifest_schema": 1, "project_id": 37}\n',
+    write_install_record(
+        checkout, '{"manifest_schema": 1, "project_id": 37}\n',
         encoding="utf-8",
     )
     _configure_origin(checkout, "example-org/legacy")

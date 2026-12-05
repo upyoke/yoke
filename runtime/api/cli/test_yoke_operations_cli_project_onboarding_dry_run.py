@@ -5,6 +5,7 @@ module under the per-file line limit. Asserts the dry-run reports the plan
 without mutating the checkout or machine config.
 """
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import json
 from pathlib import Path
 
@@ -72,4 +73,4 @@ def test_onboard_project_dry_run_reports_plan_without_repo_or_config_mutation(
     assert_github_preview(payload, enabled=True)
     assert tree_snapshot(checkout) == before_checkout
     assert config.read_text(encoding="utf-8") == before_config
-    assert not (checkout / ".yoke/install-manifest.json").exists()
+    assert not install_manifest_path(checkout).exists()

@@ -7,7 +7,6 @@ from yoke_cli.project_install.runner import (  # noqa: F401
     ProjectInstallError,
     apply_bundle,
     install,
-    refresh,
     uninstall,
 )
 
@@ -18,6 +17,5 @@ __all__ = [
     "ProjectInstallError",
     "apply_bundle",
     "install",
-    "refresh",
     "uninstall",
 ]

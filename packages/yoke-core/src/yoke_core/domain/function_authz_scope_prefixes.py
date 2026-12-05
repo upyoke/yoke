@@ -35,9 +35,8 @@ AUTHZ_BY_PREFIX: tuple[tuple[str, AuthzSpec], ...] = (
     # GitHub Actions config uses the project's stored GitHub App auth against its repo →
     # project admin on the target project (writes); reads still need the target.
     ("github_actions.", AuthzSpec(PROJECT, PERM_PROJECT_ADMIN)),
-    # Project-local install/refresh/uninstall write the caller's own checkout.
+    # Project-local install/uninstall write the caller's own checkout.
     ("project.install", AuthzSpec(CLIENT_LOCAL, None)),
-    ("project.refresh", AuthzSpec(CLIENT_LOCAL, None)),
     ("project.uninstall", AuthzSpec(CLIENT_LOCAL, None)),
     # A machine belongs to an actor in the universe, not to a project, and
     # the registry handlers enforce owner-or-administrator themselves.

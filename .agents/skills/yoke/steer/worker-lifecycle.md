@@ -9,7 +9,7 @@ yoke items dependency list PREFIX-N --json
 ```
 
 Shared files alone need `coordination_only`; use `fact:merged` when merge suffices.
-Failed delivery QA: `.yoke/docs/verification/failed-item-qa.md` owns closure
+Failed delivery QA: [failed item qa](../../../../docs/public/verification/failed-item-qa.md) owns closure
 milestones, retained-owner waits and supported manual resume.
 
 ## Quiet is not dead
@@ -27,7 +27,7 @@ yoke claims work holder-get --path SHARED_PATH
 git -C ABSOLUTE_REGISTERED_NEIGHBOUR diff -- SHARED_PATH
 ```
 
-Read only; then follow `.yoke/docs/agents/rules.md#coordination`.
+Read only; then follow [coordination](../../../../docs/public/agents/rules.md#coordination).
 
 ## Restaff on a different model
 

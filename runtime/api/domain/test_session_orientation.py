@@ -7,18 +7,12 @@ startup exactly once, never raises, and carries the shared message-trust block.
 
 from __future__ import annotations
 
-import shlex
 import json
 from pathlib import Path
 
 import pytest
 
 from runtime.hook_deadline_test_support import orient
-from yoke_contracts.project_contract.install_manifest import INSTALL_MANIFEST_REL
-from yoke_contracts.project_contract.installed_layer import (
-    INSTALLED_LAYER_RECEIPT_REL,
-    render_installed_layer_receipt,
-)
 from yoke_core.domain import session_orientation as so
 from yoke_core.domain import session_orientation_delivery as delivery
 from yoke_core.domain.project_scratch_roots import ENV_KEY as SCRATCH_ROOT_ENV_KEY
@@ -145,11 +139,6 @@ def test_cursor_session_start_carries_every_shared_machine_advisory(
     from yoke_core.domain import main_agent_packet
 
     monkeypatch.setattr(
-        so,
-        "_operating_layer_advisory",
-        lambda _root: "layer advisory",
-    )
-    monkeypatch.setattr(
         main_agent_packet,
         "render_interpreter_advisory_block",
         lambda: "interpreter advisory",
@@ -167,7 +156,6 @@ def test_cursor_session_start_carries_every_shared_machine_advisory(
     )
 
     assert out is not None
-    assert "layer advisory" in out
     assert "interpreter advisory" in out
     assert "install advisory" in out
 
@@ -217,7 +205,7 @@ def test_cwd_outside_a_managed_project_gets_global_orientation(tmp_path: Path) -
     # No .yoke dir: global orientation leads the session to a project folder.
     out = orient("UserPromptSubmit", _payload(tmp_path))
     assert out is not None and "outside every Yoke project" in out
-    assert "`yoke-global`" in out
+    assert "`/yoke outside`" in out
 
 
 @pytest.mark.parametrize(
@@ -253,79 +241,6 @@ def test_startup_block_is_delivered_with_installed_rules(
 
     assert out is not None
     assert "Main-session startup block (main_agent)" in out
-
-
-
-
-def test_orientation_warns_when_installed_teaching_is_behind(
-    project: Path,
-    monkeypatch,
-) -> None:
-    receipt = project / INSTALLED_LAYER_RECEIPT_REL
-    receipt.parent.mkdir(parents=True, exist_ok=True)
-    receipt.write_text(
-        render_installed_layer_receipt("0.1.1+launch.24"),
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(
-        "yoke_contracts.engine_version.installed_engine_version",
-        lambda: "0.1.1+launch.25",
-    )
-
-    out = orient("UserPromptSubmit", _payload(project))
-
-    assert out is not None
-    assert "operating layer 0.1.1+launch.24 is behind" in out
-    assert f"`yoke project install {shlex.quote(str(project))}`" in out
-
-
-def test_orientation_warns_for_install_predating_tracked_receipts(
-    project: Path,
-    monkeypatch,
-) -> None:
-    manifest = project / INSTALL_MANIFEST_REL
-    manifest.write_text(
-        json.dumps({"yoke_version": "0.1.1+launch.24"}),
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(
-        "yoke_contracts.engine_version.installed_engine_version",
-        lambda: "0.1.1+launch.25",
-    )
-
-    out = orient("UserPromptSubmit", _payload(project))
-
-    assert out is not None
-    assert "operating layer 0.1.1+launch.24 is behind" in out
-    assert f"`yoke project install {shlex.quote(str(project))}`" in out
-
-
-@pytest.mark.parametrize(
-    "receipt_text,running_version",
-    [
-        (render_installed_layer_receipt("0.1.1+launch.25"), "0.1.1+launch.25"),
-        (render_installed_layer_receipt("0.1.1+launch.26"), "0.1.1+launch.25"),
-        ("not json\n", "0.1.1+launch.25"),
-    ],
-)
-def test_orientation_stays_silent_without_older_comparable_teaching(
-    project: Path,
-    monkeypatch,
-    receipt_text: str,
-    running_version: str,
-) -> None:
-    receipt = project / INSTALLED_LAYER_RECEIPT_REL
-    receipt.parent.mkdir(parents=True, exist_ok=True)
-    receipt.write_text(receipt_text, encoding="utf-8")
-    monkeypatch.setattr(
-        "yoke_contracts.engine_version.installed_engine_version",
-        lambda: running_version,
-    )
-
-    out = orient("UserPromptSubmit", _payload(project))
-
-    assert out is not None
-    assert "operating layer" not in out
 
 
 def test_module_takes_no_source_repo_imports() -> None:

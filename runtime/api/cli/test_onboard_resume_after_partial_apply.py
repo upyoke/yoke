@@ -1,7 +1,7 @@
-"""Resuming an Apply that stopped at its agent-rules stage.
+"""Resuming an Apply that stopped at its tool-permissions stage.
 
-The install that motivated this stopped at ``project-install-agent-rules``
-with everything before it already written, and offered a resume. What a
+The install stopped at ``project-install-tool-permissions`` with everything
+before it already written, and offered a resume. What a
 resume owes that operator is the rest of the run without a second copy of
 what already landed: the steps that finished stay finished, the one that
 failed is attempted again, and the ones after it run for the first time.
@@ -31,12 +31,11 @@ APPLY_STEPS = [
     {"action": "project-create", "target": "buzz"},
     {"action": "project-checkout-register", "target": "/tmp/buzz"},
     {"action": "project-install-scaffold", "target": ""},
-    {"action": "project-install-agent-rules", "target": ""},
     {"action": "project-install-tool-permissions", "target": ""},
-    {"action": "project-install-harness-hooks", "target": ""},
+    {"action": "project-write-board-art", "target": ""},
 ]
 
-FAILED_AT = "project-install-agent-rules"
+FAILED_AT = "project-install-tool-permissions"
 BEFORE_FAILURE = [
     step["action"] for step in APPLY_STEPS
 ][: [s["action"] for s in APPLY_STEPS].index(FAILED_AT)]
@@ -63,7 +62,7 @@ def no_session(monkeypatch, tmp_path: Path):
 
 
 def _partial_run() -> dict:
-    """A run that wrote everything up to the agent-rules stage, then failed."""
+    """A run that wrote everything up to the tool-permissions stage, then failed."""
     writer = onboard_apply_report.ApplyReportWriter.start(_preview(), {})
     for step in APPLY_STEPS:
         if step["action"] not in BEFORE_FAILURE:
@@ -159,3 +158,32 @@ def test_one_run_id_means_one_report_file(no_session):
     ).parent
     reports = sorted(reports_dir.glob("*.json"))
     assert [path.stem for path in reports] == [previous["run_id"]]
+
+
+def test_a_completed_step_the_current_plan_no_longer_lists_stays_history(
+    no_session,
+):
+    """A resume rebuilds the plan; a step this release dropped is never rerun."""
+    retired = {"action": "project-install-dropped-step", "target": ""}
+    writer = onboard_apply_report.ApplyReportWriter.start(
+        {**_preview(), "plan": {"steps": [*APPLY_STEPS[:-1], retired]}}, {}
+    )
+    for step in [*APPLY_STEPS[:-1], retired]:
+        writer.step_started(step["action"], step["target"])
+        writer.step_done(step["action"], step["target"])
+    writer.fail(RuntimeError("board art write failed"))
+    previous = json.loads(Path(writer.summary()["path"]).read_text(encoding="utf-8"))
+    resumed = onboard_apply_report.ApplyReportWriter.start(
+        _preview(),
+        {"resume_run_id": previous["run_id"], "resume_payload": previous},
+    )
+    steps = json.loads(Path(resumed.summary()["path"]).read_text(encoding="utf-8"))[
+        "steps"
+    ]
+    current = [step for step in steps if not step["step_id"].startswith("prior-")]
+    history = [step for step in steps if step["step_id"].startswith("prior-")]
+    assert [step["action"] for step in current] == [s["action"] for s in APPLY_STEPS]
+    assert current[-1]["status"] == "pending"
+    assert [(step["action"], step["status"]) for step in history] == [
+        (retired["action"], "done")
+    ]

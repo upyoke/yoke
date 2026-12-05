@@ -1,6 +1,6 @@
 {
  "id": "desired-02",
- "title": "In a project, route product help to installed .yoke/docs/index.md; project docs retain their own route.",
+ "title": "In a project, route product help to the engine's installed docs index; project docs retain their own route.",
  "status": "observed",
  "form": "Do",
  "verification": "External target with no runtime source directory: HTTPS transport install and repeated refresh resolve the installed manual; runtime/api/domain/test_installed_project_context.py.",

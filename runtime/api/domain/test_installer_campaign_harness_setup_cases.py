@@ -16,4 +16,3 @@ def test_late_harness_scripted_probe(monkeypatch, capsys):
     run_probe()
     out = capsys.readouterr().out
     assert "three Git paths ready in one relay cycle" in out
-    assert "machine-only paths report no project hook trust" in out

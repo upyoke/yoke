@@ -4,7 +4,8 @@
 [Getting started](../index.md) > [Command and technical reference](../guide/reference/index.md) > [Agents](index.md) > Commands
 <!-- /yoke:breadcrumbs -->
 
-Skills live at `.agents/skills/yoke/{name}/SKILL.md`; native discovery or the
+Skills live in the machine `yoke` skill at `{name}/SKILL.md`
+([Machine skills and agents](machine-skills-and-agents.md)); native discovery or the
 harness adapter invokes the same procedure. `yoke_contracts.skill_registry`
 owns ids, arguments, modes, autonomy and dispatch classification. The registry
 below is generated; edit its owner and use its stated renderer, never the table.
@@ -60,6 +61,7 @@ yoke_core.tools.render_skill_registry_inline --target-root CHECKOUT`.
 | `/yoke implement {PREFIX-N} [--no-worktree] [--force] [--qa-bypass]` | stage | autonomous execution | implement and review an item |
 | `/yoke models lookup MODEL_ID \| get \| validate \| diff \| publish \| revisions \| restore \| follow-shipped \| level-proposal` | utility | follow skill decision gates | follow Yoke's model catalog or publish an override; propose level changes |
 | `/yoke onboard [--project P] [--run-id RUN]` | orchestrator | follow skill decision gates | plan dashes and hand off to steer |
+| `/yoke outside (no arguments)` | utility | follow skill decision gates | pick or add a project from a session outside every project |
 | `/yoke polish {PREFIX-N}` | stage | autonomous execution | review and finish implementation |
 | `/yoke refine {PREFIX-N}` | stage | follow skill decision gates | critique and improve item artifacts |
 | `/yoke resync [--fix]` | utility | follow skill decision gates | detect and repair GitHub drift |
@@ -81,7 +83,7 @@ These are operator CLI helpers, distinct from lifecycle slash commands:
 | `yoke board art variant create` | Create and preview board-art variants |
 | `yoke project snapshot sync [CHECKOUT]` | Sync committed path inventory |
 
-Yoke installs no Git hooks. Refresh an older installation to remove its shims.
+Yoke installs no Git hooks and leaves the hooks in a checkout as they are.
 For direct Git commits, run `yoke check file-line --staged` to check file length.
 Read each operation's `--help` for payload and authority before acting.
 
@@ -97,7 +99,7 @@ yoke workflows version get {workflow} {version}
 The half-open interval owns entry, forward edges and handoff. Never route from
 a remembered workflow name or stage sequence. A handoff starts the next skill
 with its fresh claim; it does not extend the preceding skill's authority.
-The canonical procedure is `.agents/skills/yoke/{skill}/SKILL.md`; its phase
+The canonical procedure is the `yoke` skill's `{skill}/SKILL.md`; its phase
 map selects depth before that action. [Lifecycle](../workflows/lifecycle.md) owns gates.
 
 ### idea

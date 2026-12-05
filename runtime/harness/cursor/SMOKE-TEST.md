@@ -2,9 +2,8 @@
 
 Validation runbook for the Cursor adapter, mirroring
 `runtime/harness/codex/SMOKE-TEST.md`. Run wrapper-only steps first; the
-hook-enhanced steps assume Yoke's hooks are installed: the machine hooks in
-`~/.cursor/hooks.json`, or an installed project's `.cursor/hooks.json` merged
-from `runtime/harness/cursor/hooks.json`. Expected values below were measured on
+hook-enhanced steps assume Yoke's machine hooks are installed in
+`~/.cursor/hooks.json`. Expected values below were measured on
 Cursor IDE 3.14.7 / cursor-agent 2026.07.23-e383d2b; newer builds may move.
 
 ## Wrapper-only

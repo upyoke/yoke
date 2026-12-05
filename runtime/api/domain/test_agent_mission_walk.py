@@ -328,7 +328,7 @@ def test_walker_dispatch_names_the_walk_commands_and_sequential_walks() -> None:
     assert "Clean up everything the walk creates" in walker["prompt"]
     assert "report anything left" in walker["prompt"]
     assert "main thread, one at a time" in contract["prompt"]
-    assert "walking.md" in contract["prompt"]
+    assert "verification/walking" in contract["prompt"]
     assert "yoke say --preview --steering" in contract["prompt"]
     assert "yoke say --session YOUR_SESSION_ID" in contract["prompt"]
     assert "yoke sessions touch --mode parked --reason qa-human-gate" in contract["prompt"]

@@ -5,10 +5,10 @@ cure it. Retry after the fix.
 
 - Claim conflict: coordinate with the holder.
 - Unmet dependency gate: hold only the step it names
-  ([coordination](../../../../.yoke/docs/agents/rules.md#coordination)).
+  ([coordination](../../../../docs/public/agents/rules.md#coordination)).
 - Blocked path claim or diverged ref: report it; the owner reconciles without
   losing commits. Record an independent overlap per
-  [coordination](../../../../.yoke/docs/agents/rules.md#coordination), source
+  [coordination](../../../../docs/public/agents/rules.md#coordination), source
   `implement`. Operator rerun: `yoke claims path activation-run --item PREFIX-N`.
 - `upstream-unverified`: restore remote access.
 - `upstream-stale`: the checkout's base branch diverged from origin; its owner

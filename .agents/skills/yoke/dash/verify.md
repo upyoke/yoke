@@ -14,9 +14,9 @@ yoke qa plan partitions --item ITEM --transition NEXT_STAGE
 ```
 
 Run command-only and lane cases and launch free walks using
-`.yoke/docs/verification/walking.md#launch-a-walker`.
+[launch a walker](../../../../docs/public/verification/walking.md#launch-a-walker).
 
-A requested screenshot selects `--verification-method browser-inspection` on the same amend. A capture is not a pass: submit the returned review bundle. Browser placement: `.yoke/docs/verification/browser-targets.md`.
+A requested screenshot selects `--verification-method browser-inspection` on the same amend. A capture is not a pass: submit the returned review bundle. Browser placement: [browser targets](../../../../docs/public/verification/browser-targets.md).
 
 If `yoke items get ITEM post_deploy_qa` says unanswered, answer before merge with one of the two commands it names: attach a plan at the release stage with `--qa-phase post_deploy`, or record that nothing is observable.
 

@@ -150,94 +150,29 @@ def test_doctor_selects_windows_command_and_names_missing_shell(monkeypatch):
 @pytest.mark.windows
 def test_codex_trust_remints_when_the_windows_command_changes(tmp_path):
     import json
-    from yoke_contracts.codex_hook_trust_store import (
-        inspect_hook_file_trust,
-        mint_installed_checkout_trust,
+    from yoke_contracts.codex_user_hook_trust import (
+        mint_user_hook_trust,
+        trusted_handler_suffixes,
     )
     from yoke_contracts.hook_shell_command import windows_hook_command
 
     hooks = tmp_path / ".codex" / "hooks.json"
     hooks.parent.mkdir()
     config = tmp_path / "codex-config.toml"
+    owned = lambda _command: True  # noqa: E731
     handler = {"type": "command", "command": "yoke hook evaluate Stop"}
     hooks.write_text(
         json.dumps({"hooks": {"Stop": [{"hooks": [handler]}]}}), encoding="utf-8"
     )
-    mint_installed_checkout_trust(tmp_path, config_path=config)
-    assert inspect_hook_file_trust(hooks, config_path=config).approved
+    mint_user_hook_trust(hooks, config, is_owned=owned)
+    assert trusted_handler_suffixes(hooks, config) == {"stop:0:0"}
 
     handler["commandWindows"] = windows_hook_command("codex", "Stop", None)
     hooks.write_text(
         json.dumps({"hooks": {"Stop": [{"hooks": [handler]}]}}), encoding="utf-8"
     )
-    mint_installed_checkout_trust(tmp_path, config_path=config)
-    assert inspect_hook_file_trust(hooks, config_path=config).approved
-
-
-@pytest.mark.windows
-def test_windows_install_renders_linux_server_bundle_without_changing_policy(
-    monkeypatch,
-):
-    import json
-    from copy import deepcopy
-    from yoke_cli.project_install import hook_platform
-    from yoke_core.domain.install_bundle import _hooks_block
-    from yoke_contracts.hook_shell_command import hook_command_owner
-
-    bundle = {"hooks": _hooks_block(), "files": [{"path": "unchanged"}]}
-    assert "commandWindows" not in json.dumps(bundle)  # The client composes it.
-    owners = {
-        "claude_settings_hooks": "claude",
-        "codex_hooks": None,
-        "cursor_hooks": "cursor-project",
-    }
-    original = deepcopy(bundle)
-    monkeypatch.setattr(hook_platform.os, "name", "nt")
-    native = hook_platform.native_bundle_hooks(bundle)
-    assert bundle == original
-    assert native["files"] == bundle["files"]
-    for key, events in native["hooks"].items():
-        assert events.keys() == bundle["hooks"][key].keys()
-        for event, entries in events.items():
-            for index, entry in enumerate(entries):
-                old = bundle["hooks"][key][event][index]
-                assert entry.get("matcher") == old.get("matcher")
-                for handler in entry.get("hooks", [entry]):
-                    command = (
-                        handler["commandWindows"]
-                        if key == "codex_hooks"
-                        else handler["command"]
-                    )
-                    verb = old.get("hooks", [old])[0]["command"].split()[-1]
-                    assert command.startswith(
-                        f"yoke hook evaluate {verb.strip(chr(39))} --harness "
-                    )
-                    assert "powershell" not in command
-                    assert hook_command_owner(command) == owners[key]
-
-
-@pytest.mark.windows
-def test_refresh_replaces_codex_entry_when_only_windows_command_changes(tmp_path):
-    import json
-    from copy import deepcopy
-    from yoke_cli.project_install import hooks
-    from yoke_contracts.project_contract.hook_entries import provided_records
-
-    old = {"Stop": [{"hooks": [{"type": "command", "command": "echo posix"}]}]}
-    target = tmp_path / ".codex" / "hooks.json"
-    target.parent.mkdir()
-    target.write_text(json.dumps({"hooks": old}), encoding="utf-8")
-    updated = deepcopy(old)
-    updated["Stop"][0]["hooks"][0]["commandWindows"] = "echo windows"
-    result = hooks.plan_hooks_file(
-        tmp_path,
-        ".codex/hooks.json",
-        updated,
-        provided_records(old),
-        created_by_install=True,
-    )
-    assert result["payload"]["hooks"] == updated
-    assert result["changed"]
+    mint_user_hook_trust(hooks, config, is_owned=owned)
+    assert trusted_handler_suffixes(hooks, config) == {"stop:0:0"}
 
 
 @pytest.mark.windows

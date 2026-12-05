@@ -6,25 +6,23 @@
 
 This file is the Cursor-facing entry point for Yoke. It references the shared bootstrap contract and lists the safe command surface for Cursor sessions.
 
-For the full project rules, read `AGENTS.md` — the harness-neutral shared doctrine file. Cursor loads `AGENTS.md` natively (including nested per-directory `AGENTS.md`), so everything there applies to Cursor sessions unless noted otherwise below. Yoke writes shared doctrine only to `AGENTS.md`. Project-specific harness content stays outside the managed block or in the harness’s native configuration. See [native discovery](harness-discovery.md) for version floors and loading checks.
+Cursor loads the project's own `AGENTS.md` natively; Yoke writes nothing there. Each session's orientation names the installed agent rules file, and setup puts that file on Cursor's sandbox Read Allowlist. See [native discovery](harness-discovery.md) for version floors and loading checks.
 
-Judgment no command can check lives in [`.yoke/docs/agents/rules.md`](rules.md), the same for every harness. Each command's `--help` ends with its recipe, and each refusal names its reason and fix.
-
-The `## Simplify — three-axis doctrine` section in `AGENTS.md` defines the shared **reuse / quality / efficiency** vocabulary; this file does not duplicate it. The doctrine is Yoke-owned and harness-neutral — do not treat any Claude-only built-in as a dependency.
+Judgment no command can check lives in [rules](rules.md), the same for every harness. Each command's `--help` ends with its recipe, and each refusal names its reason and fix.
 
 ## Bootstrap
 
-Cursor loads native `AGENTS.md`; its opening hook supplies orientation via
+Cursor's opening hook supplies orientation via
 `additional_context`. The generated `main_agent` packet teaches role-needed
 decisions and executable recipes, with explicit topic depth discoverable via
 `yoke packets render --help`. `harness_contract` separately owns substrate
 facts. See the [packet reference](../databases/reference.md#agent-context-packet).
 
-`.cursor/hooks.json` is the primary project-policy hook owner in Cursor. Cursor may also list compatible entries discovered in the regular `.claude/settings.json` file when third-party config import is enabled; with matched Cursor process/payload provenance they defer only to a valid matching native owner and otherwise remain the compatibility path. For stop/sessionEnd the order is native project hook, machine-local backstop, then Claude compatibility, so one owner dispatches even after a worktree is deleted or a project config is missing. Project refresh writes both Cursor-scanned files as regular files and migrates legacy in-repo symlinks. A Yoke source checkout has neither file; Yoke's machine hooks in `~/.cursor/hooks.json` run every event there.
+Setup installs Yoke's Cursor hooks once per machine in `~/.cursor/hooks.json`; project install writes no hook file. Cursor may also list compatible entries discovered in a Claude settings file when third-party config import is enabled; with matched Cursor process/payload provenance they defer to the native Cursor owner, so one owner dispatches each event, even after a worktree is deleted.
 
-### Repo-local skill discovery
+### Skill discovery
 
-Yoke skills live canonically in `.agents/skills/yoke/`. Cursor discovers that tree natively (measured on Cursor IDE 3.14+ and cursor-agent 2026.07+), so no `.cursor/skills` mirror is required for ordinary Yoke work. Skills surface in the `/` menu and via description-based invocation; `.claude/skills/yoke` is Claude’s required local discovery entry onto the same source.
+Setup installs the `yoke` skill once per machine in `~/.agents/skills/yoke`. Cursor discovers that tree natively (measured on Cursor IDE 3.14+ and cursor-agent 2026.07+), so no `.cursor/skills` mirror is needed. Skills surface in the `/` menu and via description-based invocation. See [machine skills and agents](machine-skills-and-agents.md).
 
 ## Surfaces
 
@@ -97,7 +95,7 @@ Both files are regular files, never symlinks (Cursor refuses project config path
 
 ## Lifecycle & Routing
 
-The canonical lifecycle guide is [.yoke/docs/workflows/lifecycle.md](../workflows/lifecycle.md). For a live item, read `yoke workflows item get PREFIX-N` then `yoke workflows version get WORKFLOW VERSION`; the pinned definition is the source of truth for which executor owns the current stage. Frontier computation lives in [.yoke/docs/strategy/charge-frontier.md](../strategy/charge-frontier.md). Yoke core derives Cursor's supported-path set server-side from the shared registry plus any limitations declared in the Cursor manifest; the adapter does not self-report capabilities.
+The canonical lifecycle guide is [lifecycle](../workflows/lifecycle.md). For a live item, read `yoke workflows item get PREFIX-N` then `yoke workflows version get WORKFLOW VERSION`; the pinned definition is the source of truth for which executor owns the current stage. Frontier computation lives in [charge frontier](../strategy/charge-frontier.md). Yoke core derives Cursor's supported-path set server-side from the shared registry plus any limitations declared in the Cursor manifest; the adapter does not self-report capabilities.
 
 ## Related
 

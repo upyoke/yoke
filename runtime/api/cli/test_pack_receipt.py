@@ -64,61 +64,25 @@ def test_receipt_rejects_missing_render_baseline(tmp_path: Path) -> None:
         write_receipt(tmp_path, receipt)
 
 
-def test_load_receipt_upgrades_original_paths_to_explicit_project_paths(
-    tmp_path: Path,
+@pytest.mark.parametrize("schema", [1, 2, 3])
+def test_load_receipt_refuses_an_earlier_schema_with_the_rewrite(
+    tmp_path: Path, schema: int
 ) -> None:
     receipt = _receipt()
-    receipt["schema"] = 1
-    del receipt["packs"]["sample"]["files"]["app.py"]["path"]
+    receipt["schema"] = schema
     del receipt["packs"]["sample"]["source"]
     authority = tmp_path / ".yoke" / "packs.json"
     authority.parent.mkdir()
     authority.write_text(json.dumps(receipt), encoding="utf-8")
 
-    loaded = load_receipt(tmp_path)
+    with pytest.raises(PackReceiptError) as refused:
+        load_receipt(tmp_path)
 
-    assert loaded is not None
-    assert loaded["schema"] == PACK_RECEIPT_SCHEMA
-    assert loaded["packs"]["sample"]["files"]["app.py"]["path"] == "app.py"
-    assert loaded["packs"]["sample"]["prerequisites"] == []
-
-
-def test_load_receipt_upgrades_previous_explicit_paths_with_prerequisites(
-    tmp_path: Path,
-) -> None:
-    receipt = _receipt()
-    receipt["schema"] = 2
-    del receipt["packs"]["sample"]["prerequisites"]
-    del receipt["packs"]["sample"]["source"]
-    authority = tmp_path / ".yoke" / "packs.json"
-    authority.parent.mkdir()
-    authority.write_text(json.dumps(receipt), encoding="utf-8")
-
-    loaded = load_receipt(tmp_path)
-
-    assert loaded is not None
-    assert loaded["schema"] == PACK_RECEIPT_SCHEMA
-    assert loaded["packs"]["sample"]["prerequisites"] == []
-    assert loaded["packs"]["sample"]["files"]["app.py"]["path"] == "app.py"
-
-
-def test_load_receipt_upgrades_schema_three_to_the_served_source(
-    tmp_path: Path,
-) -> None:
-    receipt = _receipt()
-    receipt["schema"] = 3
-    receipt["packs"]["sample"]["prerequisites"] = [_prerequisite()]
-    del receipt["packs"]["sample"]["source"]
-    authority = tmp_path / ".yoke" / "packs.json"
-    authority.parent.mkdir()
-    authority.write_text(json.dumps(receipt), encoding="utf-8")
-
-    loaded = load_receipt(tmp_path)
-
-    assert loaded is not None
-    assert loaded["schema"] == PACK_RECEIPT_SCHEMA
-    assert loaded["packs"]["sample"]["source"] == {"kind": "served"}
-    assert loaded["packs"]["sample"]["prerequisites"] == [_prerequisite()]
+    message = str(refused.value)
+    assert f"has schema {schema}" in message
+    assert f"reads only schema {PACK_RECEIPT_SCHEMA}" in message
+    assert "Recovery: rewrite .yoke/packs.json" in message
+    assert authority.read_text(encoding="utf-8") == json.dumps(receipt)
 
 
 def test_receipt_records_a_merged_commit_source(tmp_path: Path) -> None:

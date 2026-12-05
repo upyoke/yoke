@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import json
 
 import pytest
@@ -83,7 +84,7 @@ def test_project_recipe_without_config_or_github(
         report = json.loads(capsys.readouterr().out)
     assert report["applied"] is True
     assert report["checkout"]["registered"] is True
-    assert (checkout / ".yoke/install-manifest.json").is_file()
+    assert install_manifest_path(checkout).is_file()
     assert "github" not in json.loads(config.read_text())
     if operation != "import":
         assert git_output(checkout, "remote") == ""

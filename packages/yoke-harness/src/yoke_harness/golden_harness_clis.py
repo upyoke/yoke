@@ -29,7 +29,7 @@ from yoke_contracts.test_machine_types import HostActionResult
 GOLDEN_HARNESS_CLIS_SUFFIX = ".harness-clis"
 VERSION_PROBE_TIMEOUT_SECONDS = 120
 INSTALL_TIMEOUT_SECONDS = 600
-PROVISIONING_DOC = ".yoke/docs/verification/test-machines/host-provisioning.md"
+PROVISIONING_DOC = "https://upyoke.com/docs/verification/test-machines/host-provisioning"
 
 
 def _host_program(control: Any, action: str, payload: Any, timeout: int) -> Any:

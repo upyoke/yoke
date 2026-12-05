@@ -10,4 +10,4 @@ to preserve**. Check:
   when path claims are enabled.
 - QA requirements only for verification outside attached plans.
 - DB claim matches DB prose ([db-claim-classification.md](../idea/db-claim-classification.md)).
-- Browser QA: [Where a Browser case runs](../../../../.yoke/docs/verification/browser-targets.md#where-a-browser-case-runs).
+- Browser QA: [Where a Browser case runs](../../../../docs/public/verification/browser-targets.md#where-a-browser-case-runs).

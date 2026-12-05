@@ -232,11 +232,6 @@ def _project_report(
     reuse = dict(reuse or {})
     reuse_checkout = bool(reuse.get("project_checkout"))
     reuse_github_auth = bool(reuse.get("project_github_auth"))
-    scaffold_action = (
-        "project-refresh-scaffold"
-        if reuse.get("project_scaffold")
-        else "project-install-scaffold"
-    )
     if mode == PROJECT_MODE_CREATE_REPO:
         return project_onboard.create_project(
             publish=publish,
@@ -244,7 +239,6 @@ def _project_report(
             checkout_action=checkout_action,
             checkout_target=checkout_target,
             github_auth_target=github_auth_target,
-            scaffold_action=scaffold_action,
             reuse_github_auth=reuse_github_auth,
             **kwargs,
         )
@@ -262,7 +256,6 @@ def _project_report(
             github_auth_target=github_auth_target,
             reuse_checkout=reuse_checkout,
             existing_checkout=mode == PROJECT_MODE_LOCAL_CHECKOUT,
-            scaffold_action=scaffold_action,
             reuse_github_auth=reuse_github_auth,
             **kwargs,
         )
@@ -274,7 +267,6 @@ def _project_report(
         checkout_target=checkout_target,
         github_auth_target=github_auth_target,
         reuse_checkout=reuse_checkout,
-        scaffold_action=scaffold_action,
         reuse_github_auth=reuse_github_auth,
         **kwargs,
     )

@@ -1,7 +1,7 @@
 """Startup orientation for a session opened outside every Yoke project.
 
 The block says Yoke is installed, names this folder as outside every project
-and teaches one next action — the user-level ``yoke-global`` skill. Project
+and teaches one next action — ``/yoke outside``. Project
 folders on this machine are optional context that gives way first so the
 required lines always fit the smallest harness inline channel.
 """
@@ -38,7 +38,7 @@ def test_block_teaches_scope_and_one_next_action(tmp_path: Path) -> None:
     assert out.startswith(so.ORIENTATION_HEADING)
     assert "Your Session: sess-g" in out
     assert f"outside every Yoke project: {tmp_path}" in out
-    assert "use the `yoke-global` skill to pick or add its project" in out
+    assert "run `/yoke outside` to pick or add its project" in out
     assert "`yoke status`" in out and go.DOCS_URL in out
     assert "Project folders" not in out
     assert "Writing to the user: Keep each message to one or two" in out
@@ -68,7 +68,7 @@ def test_optional_folders_give_way_to_the_budget(tmp_path, monkeypatch) -> None:
     out = go.render_global_orientation("sess-g", tmp_path)
 
     assert len(out.encode("utf-8")) <= BUDGET
-    assert "`yoke-global`" in out
+    assert "`/yoke outside`" in out
 
 
 def test_unreadable_machine_config_omits_folders(monkeypatch) -> None:
@@ -112,6 +112,6 @@ def test_hook_entry_orients_outside_a_project_once(
 
     out = orient(event_name, stdin, cursor=cursor)
 
-    assert out is not None and "`yoke-global`" in out
+    assert out is not None and "`/yoke outside`" in out
     delivery.confirm_orientation_delivery(out)
     assert orient(event_name, stdin, cursor=cursor) is None

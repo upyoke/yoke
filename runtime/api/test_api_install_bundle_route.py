@@ -53,7 +53,7 @@ def _deployment_ci_token_headers(db_path: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token.raw_token}"}
 
 
-def test_install_bundle_serves_files_and_hooks(client) -> None:
+def test_install_bundle_serves_the_project_settings(client) -> None:
     response = client.get("/v1/projects/2/install-bundle")
 
     assert response.status_code == 200
@@ -61,28 +61,12 @@ def test_install_bundle_serves_files_and_hooks(client) -> None:
     assert bundle["bundle_schema"] == BUNDLE_SCHEMA
     assert bundle["project_id"] == 2
     assert bundle["project_slug"] == "externalwebapp"
-    paths = [entry["path"] for entry in bundle["files"]]
-    assert paths == sorted(paths)
-    assert any(p.startswith(".agents/skills/yoke/") for p in paths)
-    assert not any(p.startswith(".claude/skills/yoke/") for p in paths)
-    assert not any(p.startswith(".codex/skills/yoke/") for p in paths)
-    assert ".agents/skills/yoke/idea/SKILL.md" in paths
-    # The full operating layer ships: lifecycle skills + rendered subagents.
-    assert ".agents/skills/yoke/conduct/SKILL.md" in paths
-    assert ".agents/skills/yoke/shepherd/SKILL.md" in paths
-    assert ".claude/agents/yoke-engineer.md" in paths
-    assert ".codex/agents/yoke-tester.toml" in paths
-    assert ".cursor/agents/yoke-simulator.md" in paths
-    assert ".agents/skills/yoke/onboard/SKILL.md" in paths
-    assert bundle["skill_discovery_links"] == {
-        ".claude/skills/yoke": "../../.agents/skills/yoke"
-    }
-    assert bundle["hooks"]["claude_settings_hooks"]
-    assert bundle["hooks"]["codex_hooks"]
-    assert bundle["hooks"]["cursor_hooks"]
-    assert {target["path"] for target in bundle["managed_markdown"]["targets"]} == {
-        "AGENTS.md"
-    }
+    # Older CLIs require both keys; the bundle delivers no files or hooks.
+    assert bundle["files"] == []
+    assert bundle["hooks"] == {}
+    assert "managed_markdown" not in bundle
+    assert "skill_discovery_links" not in bundle
+    assert bundle["claude_settings_permissions"]["allow"]
     contract = bundle["project_contract_files"]
     assert contract, "bundle must carry the seed-if-missing project contract"
     contract_paths = [entry["path"] for entry in contract]
@@ -107,7 +91,7 @@ def test_install_bundle_renderer_error_is_typed_500(client, monkeypatch) -> None
     from yoke_core.domain.install_bundle import InstallBundleError
 
     def _raise_bundle_error(project_id, conn):
-        raise InstallBundleError("claude rules source dir is missing")
+        raise InstallBundleError("project contract source is missing")
 
     monkeypatch.setattr(route, "build_bundle", _raise_bundle_error)
 
@@ -116,7 +100,7 @@ def test_install_bundle_renderer_error_is_typed_500(client, monkeypatch) -> None
     assert response.status_code == 500
     detail = response.json()["error"]
     assert detail["code"] == "INSTALL_BUNDLE_ERROR"
-    assert "claude rules source dir is missing" in detail["message"]
+    assert "project contract source is missing" in detail["message"]
 
 
 def test_install_bundle_requires_auth(client) -> None:

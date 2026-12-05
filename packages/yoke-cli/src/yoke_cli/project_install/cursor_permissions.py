@@ -1,8 +1,8 @@
 """Yoke-managed regions inside ``.cursor/cli.json`` and ``.cursor/sandbox.json``.
 
-The bundle's Cursor hook subtree flows through :mod:`hooks`; this module
-owns the two sibling gates that decide whether a Cursor session can run
-Yoke commands at all — command approvals in ``cli.json`` and the network
+Cursor's hooks install once per machine; this module owns the two
+project gates that decide whether a Cursor session can run Yoke commands
+at all — command approvals in ``cli.json`` and the network
 allow list in ``sandbox.json``. Without them a Cursor session prompts on
 (or fails) every network-touching ``yoke`` call even when the hook chain
 loads perfectly.

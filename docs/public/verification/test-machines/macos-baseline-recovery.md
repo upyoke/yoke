@@ -89,8 +89,8 @@ profiles. Never print or read tokens.
 ## 9. Save a clean home
 
 Keep signed-in vendor state but remove Yoke/uv state through the registered
-baseline preparation path. Remove the installed `yoke` and `yoke-global`
-skills, their Claude discovery copies and the `yoke-*` named agents in each
+baseline preparation path. Remove the installed `yoke` skill,
+its Claude discovery copy and the `yoke-*` named agents in each
 harness's `agents` folder from the dedicated fixture before capture. Other
 skills and agents stay in place. If reset reports Yoke residue inside the golden, prepare and
 register a clean replacement before running another reset.

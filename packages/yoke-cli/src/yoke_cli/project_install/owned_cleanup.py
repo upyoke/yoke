@@ -307,23 +307,8 @@ def _shared_reason(root: Path, projects: list[dict], project_id) -> str:
             and cursor_trust_file(other).resolve() == cursor_trust_file(root).resolve()
         ):
             return "folder_trust_shared_with_other_checkout"
-    if (root / ".git").exists():
-        result = subprocess.run(
-            ["git", "-C", str(root), "worktree", "list", "--porcelain", "-z"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-        if result.returncode:
-            return "worktree_identity_unavailable"
-        members = [
-            line[9:]
-            for line in result.stdout.split("\0")
-            if line.startswith("worktree ")
-        ]
-        if not members or any(Path(member).resolve() != root for member in members):
-            return "registration_covers_git_worktrees"
+    # Linked worktrees share this checkout's install record and clone
+    # excludes, so they never make its scope shared.
     return ""
 
 

@@ -23,7 +23,7 @@ MALFORMED_WALK_KEY_RECOVERY = (
     "transition or stage, or RUN:STAGE:PLAN and - for a run-scoped plan or plan "
     "group; KEY is the 64-hex partition key from `yoke qa plan partitions "
     "<subject flags>` and ATTEMPT a positive integer. Follow "
-    ".yoke/docs/verification/walking.md#launch-a-walker"
+    "https://upyoke.com/docs/verification/walking#launch-a-walker"
 )
 
 

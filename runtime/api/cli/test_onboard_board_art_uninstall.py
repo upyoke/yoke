@@ -86,7 +86,7 @@ def test_wizard_refuses_art_the_manifest_does_not_record(installed: Path) -> Non
     with pytest.raises(ProjectInstallError, match="contract_file_unrecorded") as exc:
         art_apply.write_board_art(installed, "EXT", [])
 
-    assert "yoke project refresh" in str(exc.value)
+    assert "yoke project install" in str(exc.value)
     assert (installed / ART_REL).read_text(encoding="utf-8") == before
 
 

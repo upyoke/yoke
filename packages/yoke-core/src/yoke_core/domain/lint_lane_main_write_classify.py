@@ -15,7 +15,6 @@ from yoke_contracts.hook_runner.shell_parse import ShellParse, parse_for_shell, 
 
 from yoke_core.domain import lint_lane_main_write_derivation as derivation
 from yoke_contracts.project_contract.file_line_policy import (
-    generated_path_globs,
     tracked_generated_views,
 )
 from yoke_core.domain.file_line_check_helpers import (
@@ -115,7 +114,7 @@ def is_generated_view_write(target: str, repo_root: str) -> bool:
         or is_pack_manifest(rel)
         or any(
             fnmatch.fnmatchcase(rel, pattern)
-            for pattern in (*generated_path_globs(), *GENERATED_PATH_PATTERNS)
+            for pattern in GENERATED_PATH_PATTERNS
         )
     )
 

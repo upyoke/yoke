@@ -154,7 +154,7 @@ def write_bundle(
     dsn = f"host=db port=5432 dbname={_DB_NAME} user={_DB_USER} password={password}"
 
     try:
-        gitignore_changed = protection.reconcile_gitignore(target / GITIGNORE_FILE_NAME)
+        gitignore_changed = protection.reconcile_bundle_gitignore(target / GITIGNORE_FILE_NAME)
     except protection.SelfHostProtectionError as exc:
         raise SelfHostBundleError(str(exc)) from exc
 
@@ -214,7 +214,7 @@ def protect_existing_bundle(
 
     try:
         protection.assert_sensitive_paths_untracked(target)
-        gitignore_changed = protection.reconcile_gitignore(target / GITIGNORE_FILE_NAME)
+        gitignore_changed = protection.reconcile_bundle_gitignore(target / GITIGNORE_FILE_NAME)
         if (target / COMPOSE_FILE_NAME).read_text(encoding="utf-8") != _compose_text():
             _write_bundle_file(target / COMPOSE_FILE_NAME, _compose_text())
         key_path = None

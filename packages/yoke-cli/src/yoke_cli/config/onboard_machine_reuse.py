@@ -1,11 +1,12 @@
 """Machine-wide setup that is already current, so Review keeps it off the changes.
 
 Every setup run converges the machine-wide hooks, the machine relay and the
-``yoke-global`` skill. When a run finds them already current, Review names
-them under "Already on this machine" instead of listing them as changes. Each
-judgement belongs to the owner that installs it: the read-only machine-hooks
-inspection, the relay installer's ``status`` and the global-skill readiness
-check. Apply still converges all three; finding them current writes nothing.
+``yoke`` skill with Yoke's named agents. When a run finds them already
+current, Review names them under "Already on this machine" instead of listing
+them as changes. Each judgement belongs to the owner that installs it: the
+read-only machine-hooks inspection, the relay installer's ``status`` and the
+skill-and-agents readiness check. Apply still converges all three; finding
+them current writes nothing.
 """
 
 from __future__ import annotations
@@ -15,12 +16,9 @@ from typing import Any, Mapping
 
 from yoke_cli.config import onboard_session_relay, onboard_skill_agents
 from yoke_contracts import harness_machine_hooks
-from yoke_contracts.global_skill_install import global_skill_ready
-from yoke_contracts.harness_global_skill import HARNESS_GLOBAL_SKILLS
 
 MACHINE_HOOKS = "machine_hooks"
 SESSION_RELAY = "session_relay"
-GLOBAL_SKILL = "global_skill"
 SKILL_AGENTS = "skill_agents"
 
 
@@ -29,7 +27,6 @@ def detect(*, cfg_path: Path, env_name: str) -> dict[str, Any]:
     return {
         MACHINE_HOOKS: current_machine_hook_targets(),
         SESSION_RELAY: relay_satisfied(cfg_path=cfg_path, env_name=env_name),
-        GLOBAL_SKILL: global_skill_current(),
         SKILL_AGENTS: onboard_skill_agents.current(),
     }
 
@@ -62,20 +59,6 @@ def relay_satisfied(*, cfg_path: Path, env_name: str) -> bool:
     )
 
 
-def global_skill_current() -> bool:
-    """Whether every installed harness already discovers the current skill."""
-    installed = [
-        harness_id
-        for harness_id in HARNESS_GLOBAL_SKILLS
-        if harness_machine_hooks.machine_hooks_for_harness(harness_id)
-        .home_path()
-        .is_dir()
-    ]
-    return bool(installed) and all(
-        global_skill_ready(harness_id)[0] for harness_id in installed
-    )
-
-
 def machine_hook_steps(reuse: Mapping[str, Any]) -> list[dict[str, str]]:
     """Review steps for each harness config whose machine hooks need writing."""
     current = set(reuse.get(MACHINE_HOOKS) or ())
@@ -97,21 +80,17 @@ def reuse_lines(reuse: Mapping[str, Any]) -> list[str]:
     ]
     if reuse.get(SESSION_RELAY):
         lines.append("The machine relay is already installed and running.")
-    if reuse.get(GLOBAL_SKILL):
-        lines.append("The yoke-global skill is already installed.")
     if reuse.get(SKILL_AGENTS):
         lines.append("The yoke skill and named agents are already installed.")
     return lines
 
 
 __all__ = [
-    "GLOBAL_SKILL",
     "MACHINE_HOOKS",
     "SESSION_RELAY",
     "SKILL_AGENTS",
     "current_machine_hook_targets",
     "detect",
-    "global_skill_current",
     "machine_hook_steps",
     "relay_satisfied",
     "reuse_lines",

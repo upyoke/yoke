@@ -59,7 +59,6 @@ _SHARED_LONG_FORM_PATH: str = "runtime/agents/_shared/ouroboros-field-note.md"
 # Every session is pointed at the agent rules, so skills do not repeat the
 # directive.
 INVENTORY: tuple[str, ...] = (
-    "runtime/harness/project-rules.md",
     "docs/public/agents/rules.md",
     "docs/OVERVIEW.md",
     "docs/public/agents/commands.md",

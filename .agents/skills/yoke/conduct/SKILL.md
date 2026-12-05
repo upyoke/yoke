@@ -26,4 +26,4 @@ No parseable output: [retry-budgets.md](retry-budgets.md).
 - Before a retry or halt, read `yoke events tail --limit 20`.
 - Never auto-waive blocking QA.
 - Never merge, close issues, remove lanes or mark the item done. Hand off per
-  [Stage-level routing](../../../../.yoke/docs/agents/levels.md).
+  [Stage-level routing](../../../../docs/public/agents/levels.md).

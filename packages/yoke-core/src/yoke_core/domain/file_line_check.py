@@ -26,7 +26,6 @@ failure, ``2`` internal error (non-git tree, missing base ref, etc.).
 
 from __future__ import annotations
 
-import fnmatch
 import pathlib
 import sys
 
@@ -50,7 +49,6 @@ from yoke_core.domain.file_line_check_helpers import (
 from yoke_contracts.project_contract.file_line_policy import (
     default_exception_globs,
     resolve_file_line_policy,
-    generated_path_globs,
     tracked_generated_views,
 )
 from yoke_core.domain.file_line_check_pack_versions import (
@@ -121,11 +119,6 @@ def _classify_path_with_policy(
     if _is_rendered_strategy_doc(path, repo_root=repo_root):
         return Classification.GENERATED
     if posix_path in tracked_generated_views():
-        return Classification.GENERATED
-    # Tracked path shape, never the gitignored install manifest: a fresh
-    # clone or CI runner has no manifest, and a verdict that changes with
-    # the environment is not a gate.
-    if any(fnmatch.fnmatchcase(posix_path, p) for p in generated_path_globs()):
         return Classification.GENERATED
     # Immutable pack versions restate their whole file tree per release, so
     # carried-forward copies and the manifest are not authored here.

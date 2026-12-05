@@ -1,6 +1,6 @@
 # Conduct — several tasks
 
-If `parallel_subagents` in `.yoke/harness/<harness-dir>/manifest.json` is
+If `parallel_subagents` in the harness manifest ([installed capabilities](../../../../docs/public/agents/harness-discovery.md#read-installed-capabilities)) is
 `supported`, dispatch all eligible Engineers at once; else one at a time, noted once in
 the Progress Log.
 When path claims are on, give each Engineer and Tester:

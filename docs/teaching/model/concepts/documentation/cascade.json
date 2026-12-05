@@ -7,5 +7,5 @@
  "page": "documentation-structure",
  "position": 3,
  "sources": ["docs/public/documentation/index.md", "docs/public/documentation/navigation.md", "docs/public/nav.yaml"],
- "summary": "The recursive nav.yaml gives each public page one parent. Category contents list immediate children and summaries; derived breadcrumbs route back to ancestors. Installed .yoke/docs and web publication consume that same tree. Each child still needs its own teaching or explicit gap; navigation alone proves neither completeness nor delivery."
+ "summary": "The recursive nav.yaml gives each public page one parent. Category contents list immediate children and summaries; derived breadcrumbs route back to ancestors. The engine's packaged docs and web publication consume that same tree. Each child still needs its own teaching or explicit gap; navigation alone proves neither completeness nor delivery."
 }

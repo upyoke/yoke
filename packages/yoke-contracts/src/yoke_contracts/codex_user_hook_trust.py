@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
@@ -19,17 +20,29 @@ from yoke_contracts.codex_hook_trust import (
     CodexHookIdentityError,
     codex_hook_hashes_from_document,
 )
-from yoke_contracts.codex_hook_trust_store import TrustMutation
 from yoke_contracts.codex_hook_trust_toml import (
     CodexHookTrustStoreError,
     TRUSTED_HASH_KEY,
     all_hook_entries,
     append_hook_entries,
+    entries_for,
     filter_tables,
     mutate,
+    read_trust_state,
 )
 
 CODEX_NOT_INSTALLED = "codex_not_installed"
+
+
+@dataclass(frozen=True)
+class TrustMutation:
+    """Count-only receipt for one ``config.toml`` trust update."""
+
+    config_path: str
+    hook_entries_removed: int = 0
+    hook_entries_written: int = 0
+    changed: bool = False
+    skipped_reason: str = ""
 
 
 def _hooks_document(hooks_path: Path) -> Optional[dict[str, Any]]:
@@ -59,6 +72,22 @@ def owned_handler_suffixes(document: dict[str, Any], is_owned: Callable[[str], b
                 if isinstance(command, str) and is_owned(command):
                     owned.add(f"{label}:{group_index}:{handler_index}")
     return owned
+
+
+def trusted_handler_suffixes(hooks_path: Path, config_path: Path) -> set[str]:
+    """Handler suffixes whose persisted hash matches the file's current handler."""
+    document = _hooks_document(hooks_path)
+    if document is None:
+        return set()
+    try:
+        hashes = codex_hook_hashes_from_document(document)
+    except CodexHookIdentityError:
+        return set()
+    state, reason = read_trust_state(config_path)
+    if reason:
+        return set()
+    persisted = entries_for(state, hooks_path)
+    return {suffix for suffix, digest in hashes.items() if persisted.get(suffix) == digest}
 
 
 def _plan(
@@ -142,7 +171,9 @@ def prune_user_hook_trust(hooks_path: Path, config_path: Path) -> TrustMutation:
 
 __all__ = [
     "CODEX_NOT_INSTALLED",
+    "TrustMutation",
     "mint_user_hook_trust",
     "owned_handler_suffixes",
     "prune_user_hook_trust",
+    "trusted_handler_suffixes",
 ]

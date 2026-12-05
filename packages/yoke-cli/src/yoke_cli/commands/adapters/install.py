@@ -1,7 +1,7 @@
 """Project-install adapters for the ``yoke`` CLI.
 
-``yoke project install`` / ``refresh`` / ``uninstall`` write the
-project-local operating layer into an external project repo, leaving its
+``yoke project install`` installs and repairs, and ``yoke project uninstall``
+removes, the project-local operating layer into an external project repo, leaving its
 Git index, HEAD, refs, remotes and tracked files alone. Yoke
 source checkout setup lives under ``yoke dev setup``. Sibling of
 :mod:`yoke_cli.commands.adapters.config_write`: these run the domain functions
@@ -28,11 +28,6 @@ from yoke_contracts.machine_config.schema import MachineConfigContractError
 
 PROJECT_INSTALL_USAGE = (
     "yoke project install [REPO_ROOT] [--project-id N] [--config PATH] [--json]"
-)
-PROJECT_REFRESH_USAGE = (
-    "yoke project refresh [REPO_ROOT] [--project-id N] [--config PATH] "
-    "[--source-checkout PATH] [--project-slug SLUG] "
-    "[--manifest-from PATH] [--apply] [--json]"
 )
 INSTALL_DESCRIPTION = (
     "Write the project's operating layer into this checkout. Only paths Git "
@@ -85,129 +80,23 @@ def _add_root_and_config(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _refresh_parser() -> argparse.ArgumentParser:
-    parser = _install_parser("yoke project refresh", PROJECT_REFRESH_USAGE)
-    source_group = parser.add_argument_group(
-        "refresh from a local Yoke source checkout (source developers)"
-    )
-    source_group.add_argument(
-        "--source-checkout",
-        metavar="PATH",
-        help=(
-            "Yoke source checkout to build an unreleased local bundle from. "
-            "Only previews unless --apply is also passed."
-        ),
-    )
-    source_group.add_argument(
-        "--project-slug",
-        metavar="SLUG",
-        help=(
-            "The project's slug. Required when an older install manifest does "
-            "not record project_slug."
-        ),
-    )
-    source_group.add_argument(
-        "--manifest-from",
-        metavar="PATH",
-        help=(
-            "An existing install-manifest.json to start from when the target "
-            "is a linked worktree that lacks its own (gitignored) manifest."
-        ),
-    )
-    source_group.add_argument(
-        "--apply",
-        action="store_true",
-        help=(
-            "Write the local-source preview. This never writes machine "
-            "registration or server snapshot state."
-        ),
-    )
-    return parser
-
-
-def _run_install(args: List[str], usage: str, prog: str, operation: str) -> int:
-    parsed = parse_or_usage_error(_install_parser(prog, usage), args, usage)
-    if parsed is None:
-        return 2
-    domain = _project_install_domain()
-    fn = domain.install if operation == "install" else domain.refresh
-    return _run(
-        lambda: fn(
-            parsed.repo_root,
-            project_id=parsed.project_id,
-            config_path=parsed.config_path,
-            mode=None,
-        ),
-        json_mode=parsed.json_mode,
-        config_path=parsed.config_path,
-    )
-
-
 def project_install(args: List[str]) -> int:
-    return _run_install(args, PROJECT_INSTALL_USAGE, "yoke project install", "install")
-
-
-def project_refresh(args: List[str]) -> int:
-    parsed = parse_or_usage_error(_refresh_parser(), args, PROJECT_REFRESH_USAGE)
+    parsed = parse_or_usage_error(
+        _install_parser("yoke project install", PROJECT_INSTALL_USAGE),
+        args,
+        PROJECT_INSTALL_USAGE,
+    )
     if parsed is None:
         return 2
-    if parsed.apply and not parsed.source_checkout:
-        import sys
-
-        print(
-            "error: --apply is valid only with --source-checkout",
-            file=sys.stderr,
-        )
-        return 2
-    if parsed.manifest_from and not parsed.source_checkout:
-        import sys
-
-        print(
-            "error: --manifest-from is valid only with --source-checkout",
-            file=sys.stderr,
-        )
-        return 2
-    if parsed.source_checkout:
-        from yoke_cli.project_install.local_source import refresh_from_source
-
-        return _run(
-            lambda: refresh_from_source(
-                parsed.repo_root,
-                source_checkout=parsed.source_checkout,
-                project_id=parsed.project_id,
-                project_slug=parsed.project_slug,
-                manifest_from=parsed.manifest_from,
-                apply=parsed.apply,
-            ),
-            json_mode=parsed.json_mode,
-            config_path=parsed.config_path,
-        )
-    code = _run(
-        lambda: _project_install_domain().refresh(
+    return _run(
+        lambda: _project_install_domain().install(
             parsed.repo_root,
             project_id=parsed.project_id,
             config_path=parsed.config_path,
-            mode=None,
         ),
         json_mode=parsed.json_mode,
         config_path=parsed.config_path,
     )
-    return code or _converge_relay_services(parsed.config_path)
-
-
-def _converge_relay_services(config_path) -> int:
-    """Reinstall relay services this release's document no longer matches."""
-    import shutil
-    import sys
-
-    from yoke_cli.config import relay_service_upkeep
-
-    outcomes = relay_service_upkeep.converge_relays(
-        yoke_bin=shutil.which("yoke") or sys.argv[0], config_path=config_path
-    )
-    for line in relay_service_upkeep.summary_lines(outcomes):
-        print(line, file=sys.stderr)
-    return 1 if relay_service_upkeep.failed(outcomes) else 0
 
 
 def project_uninstall(args: List[str]) -> int:
@@ -256,11 +145,7 @@ def _run(operation, *, json_mode: bool = False, config_path=None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     setup = None
-    if (
-        not result.get("preview")
-        and result.get("project_id")
-        and result.get("operation") in ("install", "refresh")
-    ):
+    if result.get("project_id") and result.get("operation") == "install":
         from yoke_cli.config.setup_facts_summary import read_project
 
         setup = read_project(
@@ -295,9 +180,7 @@ def _install_errors():
 
 __all__ = [
     "PROJECT_INSTALL_USAGE",
-    "PROJECT_REFRESH_USAGE",
     "PROJECT_UNINSTALL_USAGE",
     "project_install",
-    "project_refresh",
     "project_uninstall",
 ]

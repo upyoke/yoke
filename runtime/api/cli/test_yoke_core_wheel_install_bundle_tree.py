@@ -84,11 +84,12 @@ def test_wheel_install_bundle_tree_is_byte_identical_to_sources(
     assert expected
 
 
-def test_wheel_tree_carries_no_root_doctrine_file(
+def test_wheel_tree_carries_no_managed_rules_file(
     product_wheelhouse: Path,
 ) -> None:
     shipped = _wheel_tree(product_wheelhouse)
 
     assert "AGENTS.md" not in shipped
-    rules = shipped["runtime/harness/project-rules.md"].decode("utf-8")
+    assert "runtime/harness/project-rules.md" not in shipped
+    rules = shipped["docs/public/agents/rules.md"].decode("utf-8")
     assert "## Yoke repository" not in rules

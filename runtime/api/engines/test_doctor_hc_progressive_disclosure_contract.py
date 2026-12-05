@@ -62,8 +62,8 @@ def test_bare_citation_resolution_ignores_strategy_render_cache(tmp_path):
 @pytest.mark.parametrize(
     "catalogue",
     (
-        ".yoke/docs/agents/commands.md",
-        ".yoke/docs/agents/maintenance-commands.md",
+        "docs/public/agents/commands.md",
+        "docs/public/agents/maintenance-commands.md",
     ),
 )
 def test_generated_catalogues_resolve_skill_citations_and_keep_their_tier(
@@ -112,10 +112,10 @@ def test_generated_catalogues_resolve_skill_citations_and_keep_their_tier(
 
 def test_help_inventory_lookup_does_not_allow_other_backward_directions(tmp_path):
     contents = {
-        ".yoke/docs/agents/commands.md": "# Commands\n",
-        ".yoke/docs/agents/maintenance-commands.md": "# Maintenance\n",
+        "docs/public/agents/commands.md": "# Commands\n",
+        "docs/public/agents/maintenance-commands.md": "# Maintenance\n",
         ".agents/skills/yoke/help/SKILL.md": (
-            "# Help\nFull inventory: `.yoke/docs/agents/commands.md`.\n"
+            "# Help\nFull inventory: `docs/public/agents/commands.md`.\n"
         ),
     }
     for relative, text in contents.items():
@@ -126,15 +126,14 @@ def test_help_inventory_lookup_does_not_allow_other_backward_directions(tmp_path
 
     unrelated = tmp_path / ".agents/skills/yoke/other/SKILL.md"
     unrelated.parent.mkdir(parents=True)
-    unrelated.write_text("Read `.yoke/docs/agents/commands.md`.\n", encoding="utf-8")
+    unrelated.write_text("Read `docs/public/agents/commands.md`.\n", encoding="utf-8")
     orientation = tmp_path / "docs/OVERVIEW.md"
-    orientation.parent.mkdir(parents=True)
     orientation.write_text(
         "Read `.agents/skills/yoke/other/SKILL.md`.\n", encoding="utf-8"
     )
     help_page = tmp_path / ".agents/skills/yoke/help/SKILL.md"
     help_page.write_text(
-        "Read `.yoke/docs/agents/maintenance-commands.md`.\n", encoding="utf-8"
+        "Read `docs/public/agents/maintenance-commands.md`.\n", encoding="utf-8"
     )
     findings = mod._scan_all(tmp_path)
     assert len(findings) == 3

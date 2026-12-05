@@ -2,8 +2,8 @@
  "id": "git-hooks",
  "title": "Git hooks",
  "status": "observed",
- "current": "Yoke installs no Git hooks. Refresh, dev setup and uninstall remove recognized shims from older releases and preserve other hooks. Harness edits and Yoke merge preflight still check file length. Yoke CI checks its own authored-file contracts. Project teams can run yoke check file-line --staged before a direct Git commit. The installed-file check and staged-file divergence warning are retired. Yoke reconciles the live lane HEAD when it needs the commit for QA, review, merge, done or deployment.",
- "sources": ["packages/yoke-cli/src/yoke_cli/project_install/retired_git_hooks.py", "packages/yoke-core/src/yoke_core/domain/authored_file_merge_preflight.py", "packages/yoke-core/src/yoke_core/domain/lane_head_record.py", "packages/yoke-harness/src/yoke_harness/hooks/local_policies.py"],
+ "current": "Yoke installs no Git hooks and leaves every hook in a checkout as it is. Harness edits and Yoke merge preflight still check file length. Yoke CI checks its own authored-file contracts. Project teams can run yoke check file-line --staged before a direct Git commit. The installed-file check and staged-file divergence warning are retired. Yoke reconciles the live lane HEAD when it needs the commit for QA, review, merge, done or deployment.",
+ "sources": ["packages/yoke-core/src/yoke_core/domain/authored_file_merge_preflight.py", "packages/yoke-core/src/yoke_core/domain/lane_head_record.py", "packages/yoke-harness/src/yoke_harness/hooks/local_policies.py"],
  "page": "repositories",
  "position": 5
 }

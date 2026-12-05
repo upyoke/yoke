@@ -141,7 +141,7 @@ def test_caller_family_rides_the_payload_over_the_relay(
     [
         "grep -rn x runtime/harness/claude/agents",
         "grep -rn x \\\n  runtime/harness/claude",
-        "rg -n engineer \\\n  .yoke/harness/claude \\\n  runtime/harness/claude",
+        "rg -n engineer \\\n  .claude/agents \\\n  runtime/harness/claude",
         "ls runtime/harness/claude; echo runtime/harness/claude",
         "cat > /tmp/note <<'EOF'\nclaude -p hi\nruntime/harness/claude\nEOF",
         'echo "x; claude -p hi"',

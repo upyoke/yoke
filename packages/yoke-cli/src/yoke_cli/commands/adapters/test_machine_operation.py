@@ -67,7 +67,7 @@ def run_host_operation(
         )
         parser.add_argument(
             "--probes-file",
-            help="Optional additional probe document; it must name every standard OS check. Omit to seal the standard checks. See .yoke/docs/verification/test-machines/host-provisioning.md.",
+            help="Optional additional probe document; it must name every standard OS check. Omit to seal the standard checks. See https://upyoke.com/docs/verification/test-machines/host-provisioning.",
         )
     from yoke_cli.commands._helpers import add_json_arg, add_session_arg
 

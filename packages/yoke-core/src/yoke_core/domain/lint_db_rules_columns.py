@@ -93,7 +93,7 @@ if "# lint:no-column-check" not in command_stripped:
                 result = HookDecision(outcome=Outcome.DENY, message=((
                             "BLOCKED: Wrong column name in SQL query.\n"
                             "  Table %s%s%s has no column %s%s%s — use %s%s%s instead.\n"
-                            "  See .yoke/docs/databases/reference.md § Common column mistakes to avoid in raw SQL."
+                            "  See https://upyoke.com/docs/databases/reference § Common column mistakes to avoid in raw SQL."
                         ) % (
                             chr(39), _tbl, chr(39),
                             chr(39), _wrong, chr(39),

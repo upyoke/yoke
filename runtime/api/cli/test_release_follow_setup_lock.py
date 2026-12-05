@@ -51,13 +51,9 @@ def test_relay_retries_a_deferred_follow_until_setup_releases_the_lock(
         actions.append("install")
         version = target
 
-    def refresh(*_args):
-        actions.append("refresh")
-        return []
 
     monkeypatch.setattr(self_update, "resolve_target", lambda *, version: version)
     monkeypatch.setattr(self_update, "install_release", install)
-    monkeypatch.setattr(operator_cli_release_follow, "_refresh_checkouts", refresh)
     attempts = Queue()
 
     def run_follow(release, state_dir):
@@ -89,7 +85,7 @@ def test_relay_retries_a_deferred_follow_until_setup_releases_the_lock(
     with ExitStack() as setup:
         setup.enter_context(onboard_apply_lock.acquire("setup"))
         session_control_relay_release.serve_release_daemon()
-    assert actions == ["probe", "install", "probe", "refresh"]
+    assert actions == ["probe", "install", "probe"]
 
 
 def test_dead_setup_pid_does_not_block_release_follow(monkeypatch, tmp_path) -> None:
@@ -99,7 +95,6 @@ def test_dead_setup_pid_does_not_block_release_follow(monkeypatch, tmp_path) -> 
     lock.write_text(json.dumps({"pid": -1}), encoding="utf-8")
     launcher = tmp_path / "yoke"
     launcher.touch()
-    monkeypatch.setattr(operator_cli_release_follow, "_refresh_checkouts", lambda *_: [])
 
     def probe(argv, **_kwargs):
         return subprocess.CompletedProcess(argv, 0, stdout=RELEASE)

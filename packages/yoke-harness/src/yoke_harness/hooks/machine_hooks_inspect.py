@@ -78,18 +78,22 @@ def _start_problem(spec: HarnessMachineHooks, document: dict) -> str:
 def _codex_trusted(
     spec: HarnessMachineHooks, environ: Optional[Mapping[str, str]]
 ) -> bool:
-    from yoke_contracts.codex_hook_trust_store import inspect_hook_file_trust
-    from yoke_contracts.codex_user_hook_trust import owned_handler_suffixes
+    from yoke_contracts.codex_hook_trust_toml import CodexHookTrustStoreError
+    from yoke_contracts.codex_user_hook_trust import (
+        owned_handler_suffixes,
+        trusted_handler_suffixes,
+    )
 
     hooks_path = spec.trust_config_path(environ)
-    standing = inspect_hook_file_trust(
-        hooks_path,
-        config_path=spec.home_path(environ) / "config.toml",
-        spellings=(str(hooks_path),),
-    )
+    try:
+        trusted = trusted_handler_suffixes(
+            hooks_path, spec.home_path(environ) / "config.toml"
+        )
+    except CodexHookTrustStoreError:
+        return False
     document, _ = load_user_config(hooks_path)
     owned = owned_handler_suffixes(document or {}, owned_command_check(spec))
-    return bool(owned) and owned <= set(standing.trusted)
+    return bool(owned) and owned <= trusted
 
 
 __all__ = [

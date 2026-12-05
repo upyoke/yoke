@@ -1,13 +1,16 @@
 """Uninstall pass for ``yoke project uninstall`` (copy strategy only).
 
-Removes manifest-tracked files, de-merges Yoke harness hook entries,
-and removes Yoke-marked git hook shims. Source-link checkouts (the
+Removes the seeded contract files and strategy views the install record
+names and strips the Claude and Cursor settings regions it seeded.
+Source-link checkouts (the
 Yoke source repo) refuse entirely: the dev layer there is the repo's
 own tracked content, not an installed copy. Split from
 :mod:`project_install`, which owns install/refresh and the apply core.
 It retires only exclusive installer-owned checkout registration and folder
-trust; a partial cleanup preserves unresolved ownership, the manifest and the
-``.yoke/.gitignore`` that keeps it ignored for a retry. It removes only
+trust; a partial cleanup preserves unresolved ownership, the install record
+in the common Git directory and the clone excludes that keep local views
+ignored for a retry. Run from a linked worktree, it uninstalls the main
+checkout that record describes. It removes only
 untracked files: a path Git tracks is the project's and stays as it is, and
 the run stages, commits and pushes nothing.
 """
@@ -20,12 +23,7 @@ from typing import Any, Dict, List
 from yoke_cli.project_install import clone_excludes, git_boundary
 from yoke_cli.project_install import files as files_layer
 from yoke_cli.project_install import uninstall_lanes, uninstall_local_views
-from yoke_cli.project_install.installed_output_paths import YOKE_GITIGNORE_REL
 from yoke_cli.project_install import owned_cleanup
-from yoke_cli.project_install import skill_discovery
-from yoke_cli.project_install import retired_git_hooks
-from yoke_cli.project_install import hooks as hooks_layer
-from yoke_cli.project_install import managed_markdown as managed_markdown_layer
 from yoke_cli.project_install import (
     cursor_permissions as cursor_permissions_layer,
 )
@@ -34,12 +32,12 @@ from yoke_cli.project_install import (
     settings_status_line as settings_status_line_layer,
 )
 from yoke_cli.project_install.files import (
-    DISCARDED_PRIOR_CONTRACT_RECORDS_KEY,
-    DISCARDED_PRIOR_STRATEGY_RECORDS_KEY,
     MODE_COPY,
     MODE_KEY,
     MODE_SOURCE_LINK,
 )
+from yoke_contracts.machine_config.checkout import main_checkout
+from yoke_contracts.project_contract.install_manifest import remove_install_manifest
 from yoke_cli.project_install.source_dev import (
     is_yoke_source_checkout,
     source_link_uninstall_refusal,
@@ -60,19 +58,19 @@ def uninstall(
     authorize de-installing the source checkout; manifests without the
     mode key are copy manifests (pre-mode installed state).
 
-    *check* validates the checkout, recorded paths, hook settings, Git
-    excludes and lane state, and reports which generated strategy views a
+    *check* validates the checkout, recorded paths, Git excludes and lane state, and reports which generated strategy views a
     complete cleanup would keep or remove. It makes no changes.
     """
     from yoke_cli.project_install.install_recovery import PENDING_REL
 
-    root = files_layer.resolve_repo_root(repo_root)
+    # The install record is one per repository, in its common Git directory,
+    # and describes the main checkout: a linked worktree uninstalls that.
+    root = main_checkout(files_layer.resolve_repo_root(repo_root))
     # The source checkout refuses before any manifest branch, so --check and
     # a manifestless real run name the same refusal.
     if is_yoke_source_checkout(root):
         raise source_link_uninstall_refusal(root)
     tracked = git_boundary.TrackedPaths.read(root)
-    git_boundary.refuse_tracked_manifest(tracked)
     recorded = files_layer.load_manifest(root)
     manifest = (
         None if recorded is None else git_boundary.writable_manifest(recorded, tracked)
@@ -91,33 +89,15 @@ def uninstall(
     files_layer.assert_resolved_targets_within(
         root,
         [
-            *dict(manifest.get("files", {})),
             *dict(manifest.get("contract_files", {})),
             *dict(manifest.get("strategy_files", {})),
-            *list(manifest.get("created_settings_files", [])),
-            *dict(manifest.get("hook_entries", {})),
-            *dict(manifest.get("managed_markdown", {})),
-            files_layer.MANIFEST_REL,
             PENDING_REL,
         ],
         context="project uninstall",
     )
-    skip = git_boundary.tracked_settings(tracked)
-    hooks_layer.preflight_hooks_settings(
-        root,
-        {key: {} for key in hooks_layer.SETTINGS_FILE_BY_HOOKS_KEY},
-        {
-            rel: list(records)
-            for rel, records in dict(manifest.get("hook_entries", {})).items()
-        },
-        set(manifest.get("created_settings_files", [])),
-        skip,
-    )
     shared_scope = owned_cleanup.scope_reason(root, manifest, config_path)
     owned_excludes = manifest.get(clone_excludes.KEY, [])
-    clears_excludes = not shared_scope or (
-        remove_lanes and shared_scope == "registration_covers_git_worktrees"
-    )
+    clears_excludes = not shared_scope
     if clears_excludes:
         clone_excludes.remove(root, owned_excludes, check=True)
     # Lanes settle before anything changes: an open lane refuses here.
@@ -139,35 +119,16 @@ def uninstall(
             "strategy_files_preserved": kept,
             "warnings": [uninstall_local_views.strategy_kept_warning(kept)] if kept else [],
         }
-    # Removing lanes can settle the worktree sharing reason; read it again.
-    shared_scope = owned_cleanup.scope_reason(root, manifest, config_path)
-    hook_warnings: List[str] = []
-    git_hooks_removed = retired_git_hooks.remove(root, manifest=manifest, warnings=hook_warnings)
-    file_records = dict(manifest.get("files") or {})
-    discovery_removed = skill_discovery.remove(
-        root, manifest.get("skill_discovery_links")
-    )
-    removed, skipped, absent, warnings = remove_manifest_files(root, file_records)
-    warnings.extend(hook_warnings)
+    warnings: List[str] = []
     warnings.extend(uninstall_lanes.kept_branches_warning(root, lanes["branches_kept"]))
     # Contract files: remove only installer-created files still byte-equal
     # to their seeded content; edited ones are preserved with a warning and
     # pre-existing files were never recorded, so they are never touched.
     contract_records = dict(manifest.get("contract_files") or {})
-    # The ignore policy stays until cleanup completes: a retry must still see
-    # the manifest and local views this run preserves as ignored, not dirty.
-    ignore_record = {
-        rel: contract_records.pop(rel)
-        for rel in [YOKE_GITIGNORE_REL]
-        if rel in contract_records
-    }
     contract_removed, contract_skipped, contract_absent, contract_warnings = (
         remove_manifest_files(root, contract_records)
     )
     warnings.extend(contract_warnings)
-    # Strip the managed permissions region and Markdown blocks first. Removing
-    # our permissions keys before the hook de-merge below lets the de-merge's
-    # "delete when only an empty hooks block remains" check fire correctly.
     # A tracked settings file lost these records in the manifest view above.
     settings_status_line_removed = (
         settings_status_line_layer.remove_settings_status_line(
@@ -181,38 +142,14 @@ def uninstall(
             manifest.get("settings_permissions"),
         )
     )
-    managed_markdown_removed = managed_markdown_layer.remove_managed_markdown(
-        root,
-        manifest.get("managed_markdown"),
-    )
     cursor_permissions_removed = cursor_permissions_layer.remove_cursor_permissions(
         root,
         manifest.get(cursor_permissions_layer.MANIFEST_KEY),
     )
-    created = set(manifest.get("created_settings_files") or [])
-    hooks_removed: Dict[str, List[Dict[str, Any]]] = {}
-    settings_deleted: List[str] = []
-    for settings_rel, records in sorted((manifest.get("hook_entries") or {}).items()):
-        result = hooks_layer.demerge_hooks_file(
-            root,
-            settings_rel,
-            list(records or []),
-            created_by_install=settings_rel in created,
-        )
-        if result["removed"]:
-            hooks_removed[settings_rel] = result["removed"]
-        if result["deleted_file"]:
-            settings_deleted.append(settings_rel)
     # Strategy views are planning content: only a view this install recorded
     # creating and that still matches its render leaves, with a complete cleanup.
     strategy_records = dict(manifest.get("strategy_files") or {})
     strategy_removed: List[str] = []
-    # Older installs added discovery lines to an untracked root .gitignore.
-    discovery_unignored = (
-        []
-        if shared_scope or tracked.covers(".gitignore")
-        else skill_discovery.unignore(root, manifest.get("skill_discovery_links"))
-    )
     local_cleanup = owned_cleanup.cleanup(root, manifest, config_path)
     if shared_scope:
         local_cleanup["complete"] = False
@@ -229,61 +166,35 @@ def uninstall(
     (root / PENDING_REL).unlink(missing_ok=True)
     board_views_removed: List[str] = []
     # Excludes go only with a complete cleanup: a partial one keeps the
-    # manifest and ignore policy for its retry, and they must stay excluded.
+    # record and the excludes for its retry, and the views stay excluded.
     excludes_removed: List[str] = []
     if local_cleanup["complete"]:
         excludes_removed = clone_excludes.remove(root, owned_excludes)
-        # Deleting the ignore policy would expose the generated board views.
+        # Dropping the excludes would expose the generated board views.
         board_views_removed = uninstall_local_views.remove_board_views(root)
         strategy_removed = remove_manifest_files(root, {
             rel: strategy_records[rel]
             for rel in uninstall_local_views.removable_strategy_views(root, manifest)
         })[0]
-        ignore_removed, ignore_skipped, ignore_absent, ignore_warnings = (
-            remove_manifest_files(root, ignore_record)
-        )
-        contract_removed += ignore_removed
-        contract_skipped += ignore_skipped
-        contract_absent += ignore_absent
-        warnings.extend(ignore_warnings)
-        files_layer.manifest_path(root).unlink()
-        files_layer.remove_empty_parents(root, files_layer.MANIFEST_REL)
+        remove_install_manifest(root)
         warnings.extend(uninstall_local_views.kept_warnings(root))
     report = {
         "operation": "uninstall",
         MODE_KEY: MODE_COPY,
         "repo_root": str(root),
-        "files_removed": removed,
-        "skill_discovery_removed": discovery_removed,
-        "skill_discovery_unignored": discovery_unignored,
-        "files_skipped_modified": skipped,
-        "files_already_absent": absent,
         "contract_files_removed": contract_removed,
         "contract_files_preserved_modified": contract_skipped,
         "contract_files_already_absent": contract_absent,
-        "prior_contract_records_discarded": list(
-            manifest.get(DISCARDED_PRIOR_CONTRACT_RECORDS_KEY) or []
-        ),
-        "prior_strategy_records_discarded": list(
-            manifest.get(DISCARDED_PRIOR_STRATEGY_RECORDS_KEY) or []
-        ),
         "strategy_files_removed": strategy_removed,
         "strategy_files_preserved": sorted(set(strategy_records) - set(strategy_removed)),
         "board_views_removed": board_views_removed,
-        "hooks_removed": hooks_removed,
-        "git_hooks_removed": git_hooks_removed,
         "settings_permissions_removed": settings_permissions_removed,
         "settings_status_line_removed": settings_status_line_removed,
         "cursor_permissions_removed": cursor_permissions_removed,
         git_boundary.REPORT_KEY: _tracked_records(recorded, manifest),
-        "managed_markdown_removed_files": managed_markdown_removed["removed_files"],
-        "managed_markdown_stripped_blocks": (
-            managed_markdown_removed["stripped_blocks"]
-        ),
         "clone_excludes_removed": excludes_removed,
         "lanes_removed": lanes["removed"],
         "lane_branches_kept": lanes["branches_kept"],
-        "settings_files_deleted": settings_deleted,
         "local_cleanup": local_cleanup,
         "outcome": "complete" if local_cleanup["complete"] else "partial",
         "manifest_removed": local_cleanup["complete"],

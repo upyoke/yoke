@@ -49,7 +49,7 @@ RELEASE_WAIT_RETENTION_TEACHING = (
     "AND your item, because a stage credits only requirements bound to its "
     "own name: `yoke qa plan partitions --item <ITEM> --stage STAGE "
     "--project P`. Run command-only partitions and launch free walks using "
-    ".yoke/docs/verification/walking.md#launch-a-walker. "
+    "https://upyoke.com/docs/verification/walking#launch-a-walker. "
     "Add `--plan PLAN` only when the wake says the stage names no cases: a "
     "stage that already names its own refuses --plan except for a "
     "correction-only plan whose every case names its failed admitted "

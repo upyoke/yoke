@@ -15,7 +15,7 @@ from yoke_harness.baseline_probe_failure_causes import (
 )
 from yoke_harness.ssh_mac_host_session_state import SCREEN_SAVER_DISABLE_COMMAND
 
-CHECKLIST = ".yoke/docs/verification/test-machines/host-provisioning.md"
+CHECKLIST = "https://upyoke.com/docs/verification/test-machines/host-provisioning"
 #: Saving a sign-in is a recapture: it proves the real requests, quits the apps
 #: holding sign-ins and seals a new baseline, so no later reset rolls it back.
 SAVE_BASELINE_COMMAND = (

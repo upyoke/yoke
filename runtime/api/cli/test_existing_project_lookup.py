@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from runtime.api.cli.install_record_test_support import write_install_record
 import pytest
 import json
 
@@ -184,8 +185,8 @@ def test_find_local_project_reference_prefers_install_manifest(
 ) -> None:
     checkout = tmp_path / "checkout"
     (checkout / ".yoke").mkdir(parents=True)
-    (checkout / ".yoke" / "install-manifest.json").write_text(
-        '{"manifest_schema": 1, "project_id": 37}\n',
+    write_install_record(
+        checkout, '{"manifest_schema": 1, "project_id": 37}\n',
         encoding="utf-8",
     )
 
@@ -196,7 +197,7 @@ def test_find_local_project_reference_prefers_install_manifest(
 
     assert ref == existing_project_lookup.LocalProjectReference(
         project_id=37,
-        source=".yoke/install-manifest.json",
+        source="install record",
     )
 
 
@@ -233,8 +234,8 @@ def test_source_link_manifest_without_project_id_uses_machine_config(
 ) -> None:
     checkout = tmp_path / "checkout"
     (checkout / ".yoke").mkdir(parents=True)
-    (checkout / ".yoke" / "install-manifest.json").write_text(
-        '{"manifest_schema": 1, "mode": "source-link"}\n',
+    write_install_record(
+        checkout, '{"manifest_schema": 1, "mode": "source-link"}\n',
         encoding="utf-8",
     )
     config = tmp_path / "config.json"
@@ -265,8 +266,8 @@ def test_source_link_manifest_without_project_id_uses_machine_config(
 def test_copy_manifest_without_project_id_remains_invalid(tmp_path) -> None:
     checkout = tmp_path / "checkout"
     (checkout / ".yoke").mkdir(parents=True)
-    (checkout / ".yoke" / "install-manifest.json").write_text(
-        '{"manifest_schema": 1, "mode": "copy"}\n',
+    write_install_record(
+        checkout, '{"manifest_schema": 1, "mode": "copy"}\n',
         encoding="utf-8",
     )
 
