@@ -114,7 +114,7 @@ def test_uninstall_drops_owned_folder_trust_and_keeps_hook_trust(installed):
     # Hook trust for a checkout's own hooks file is not Yoke's; it stays.
     assert set(parsed["hooks"]["state"]) == {
         f"{spelling}:session_start:0:0"
-        for path in (root, lane, other)
+        for path in (root, lane)
         for spelling in trust.codex_path_spellings(path / ".codex/hooks.json")
-    }
+    } | set(parse_config(foreign)["hooks"]["state"])
     assert foreign + "\n" in remaining
