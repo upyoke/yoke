@@ -87,15 +87,6 @@ def resolve_mode(root: Path, explicit: Optional[str]) -> Tuple[str, str]:
     return MODE_COPY, "external project repo"
 
 
-def _assert_no_symlinked_parent(target_root: Path, rel: str) -> None:
-    symlink = first_symlink_component(target_root, target_root / rel)
-    if symlink is not None:
-        raise ProjectInstallError(
-            f"source-link materialized file {rel!r} crosses symlinked parent "
-            f"{symlink}; replace that directory link with a real directory"
-        )
-
-
 def install_source_link(
     repo_root: Path,
     *,

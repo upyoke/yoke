@@ -5,8 +5,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pytest
-
 from yoke_core.engines.doctor_report import DoctorArgs, RecordCollector
 from yoke_project_checks import check_cursor_hooks as mod
 
