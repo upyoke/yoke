@@ -32,6 +32,7 @@ Registrations declare only the events their handler emits.
 
 from __future__ import annotations
 
+import importlib
 import sys
 import threading
 from dataclasses import dataclass
@@ -204,11 +205,16 @@ def register(
 def register_domain(registrar: Any) -> None:
     """Run *registrar*'s ``register`` against this registry once.
 
+    *registrar* is a registrar module or its dotted name; a client that
+    must not import engine modules itself passes the name.
+
     Concurrent first callers serialize here, so no caller sees a domain
     half-registered. A registrar that raises has the ids it already wrote
     removed and is not recorded, so a retry repeats its original failure
     instead of a duplicate-id error over a silently partial catalog.
     """
+    if isinstance(registrar, str):
+        registrar = importlib.import_module(registrar)
     key = registrar.__name__
     with _DOMAIN_LOCK:
         if key in _REGISTERED_DOMAINS:

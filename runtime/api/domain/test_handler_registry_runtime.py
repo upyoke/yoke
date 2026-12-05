@@ -42,8 +42,12 @@ def test_port_preserves_a_deliberately_supplied_catalog(monkeypatch):
     from yoke_core.api import handler_registry_runtime as runtime
     from yoke_core.domain.handlers import __init_register__ as registrar
 
-    # The registrar's populated-registry guard protects injected test catalogs.
+    # Entries no domain registrar wrote are an injected test catalog: the
+    # registrar leaves them alone instead of adding the production domains.
     monkeypatch.setattr(registry, "list_entries", lambda: [object()])
-    monkeypatch.setattr(registrar, "_REGISTRATION_COMPLETE", False)
+    monkeypatch.setattr(registry, "registered_domains", lambda: frozenset())
+    ran: list[object] = []
+    monkeypatch.setattr(registry, "register_domain", ran.append)
     runtime.ensure_handlers_registered()
-    assert not registrar._REGISTRATION_COMPLETE
+    assert ran == []
+    assert registrar._DOMAIN_REGISTRARS

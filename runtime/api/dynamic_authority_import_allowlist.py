@@ -55,6 +55,13 @@ ALLOWED_DYNAMIC_AUTHORITY_IMPORTS = {
         "handler registration for local-universe in-process dispatch",
     ),
     (
+        "packages/yoke-cli/src/yoke_cli/commands/local_dispatch_preload.py",
+        "yoke_core.domain.yoke_function_registry",
+    ): (
+        "local_universe_dispatch",
+        "one domain's handler registration for a hook-path local dispatch",
+    ),
+    (
         "packages/yoke-cli/src/yoke_cli/commands/_helpers.py",
         "yoke_core.engines.terminal_lane_cleanup",
     ): (

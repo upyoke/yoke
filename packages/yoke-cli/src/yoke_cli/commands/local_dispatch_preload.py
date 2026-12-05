@@ -56,13 +56,12 @@ def ensure_handlers_loaded(*, domain: str | None = None) -> None:
             registry = importlib.import_module(
                 "yoke_core.domain.yoke_function_registry"
             )
-            registrar = importlib.import_module(domain)
     except ImportError:
         return
     if domain is None:
         catalog.register_all_handlers()
     else:
-        registry.register_domain(registrar)
+        registry.register_domain(domain)
     _converge_local_universe()
 
 
