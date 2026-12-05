@@ -76,3 +76,48 @@ assert not any(name in sys.modules for name in (
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
+
+
+_WHEEL_BINDING_PROBE = """
+import json, sys
+from yoke_cli.config.install_binding import detect
+
+site = sys.argv[1]
+sys.path.insert(0, site)  # The probe's wheel is the first one installed.
+
+binding = detect(site + "/yoke_cli/__init__.py")
+heavy = [
+    name for name in ("importlib.metadata", "email", "packaging.version")
+    if name in sys.modules
+]
+print(json.dumps({"binding": binding, "heavy": heavy}))
+"""
+
+
+def test_wheel_binding_reads_its_dist_info_without_metadata_imports(
+    tmp_path,
+) -> None:
+    """The release entry reads this binding before every hook evaluation."""
+    site = tmp_path / "site-packages"
+    (site / "yoke_cli").mkdir(parents=True)
+    (site / "yoke_cli" / "__init__.py").write_text("")
+    dist_info = site / "yoke_cli-1.2.3.dist-info"
+    dist_info.mkdir()
+    (dist_info / "METADATA").write_text("Name: yoke-cli\nVersion: 1.2.3\n")
+    (dist_info / "RECORD").write_text("yoke_cli/__init__.py,,\n")
+    (dist_info / "scm_version.json").write_text(json.dumps({"node": "g" + "a" * 40}))
+
+    completed = subprocess.run(
+        [sys.executable, "-c", _WHEEL_BINDING_PROBE, str(site)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    report = json.loads(completed.stdout)
+    assert report["heavy"] == []
+    assert report["binding"]["kind"] == "packaged_wheel"
+    assert report["binding"]["version"] == "1.2.3"
+    assert report["binding"]["source_commit"] == "a" * 40

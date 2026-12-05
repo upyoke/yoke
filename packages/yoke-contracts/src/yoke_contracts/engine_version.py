@@ -26,18 +26,16 @@ from typing import Optional
 
 from packaging.version import InvalidVersion, Version
 
-from yoke_contracts.install_binding import distribution_version_for_module
+from yoke_contracts.install_binding import (
+    CLIENT_DISTRIBUTION_NAME,
+    distribution_version_for_module,
+)
 
 #: Response header carrying the server's engine version on API responses.
 ENGINE_VERSION_HEADER = "X-Yoke-Engine-Version"
 
 #: The engine distribution — the server runtime.
 ENGINE_DISTRIBUTION_NAME = "yoke-core"
-
-#: The client CLI distribution; released in lockstep with the engine from
-#: one repository version, so it is a valid skew-comparison base on
-#: installs that carry no engine.
-CLIENT_DISTRIBUTION_NAME = "yoke-cli"
 
 #: setuptools-scm fallback used when a build has neither SCM nor archive
 #: metadata. It is deliberately not advertised by image-built servers.
@@ -112,7 +110,6 @@ def local_handshake_version() -> str:
 
 __all__ = [
     "advertised_engine_version",
-    "CLIENT_DISTRIBUTION_NAME",
     "compare_engine_versions",
     "ENGINE_DISTRIBUTION_NAME",
     "ENGINE_VERSION_HEADER",

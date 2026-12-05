@@ -3,16 +3,23 @@
 The hook command takes a short path through `yoke_cli.main` to the local
 resident. Keep its imports separate from the command catalog, HTTP transport,
 fallback evaluator and Stop safety bookkeeping. The resident owns the existing
-HTTP connection pool; a normal warm hook reuses TLS connections. Configuration
-and credentials are resolved for the caller, so updates and different machine
-homes remain visible rather than being cached across requests.
+HTTP connection pool; a normal warm hook reuses TLS connections. The hosted
+edge closes a connection after between 65 and 90 seconds idle, so for ten
+minutes after a hook the resident sends a public health read on the pool every
+40 seconds when nothing else used it. That read runs on its own thread and
+never on a hook's path. Configuration and credentials are read for the caller
+on every hook, so updates and different machine homes stay visible. Work
+derived from an unchanged config is reused: relay validation per distinct
+config and environment, and the unknown-key scan per file stamp.
 
-Wheel ownership comes from the distribution's RECORD manifest. Match the
-module's path before resolving its physical location; do not resolve every
-other file in the manifest. The check still refuses an unrecorded module or
-an import outside the owning distribution. Source-bound hooks do not need
-`importlib.metadata`. Fallback client-wall reporting loads its machine config
-and transport only when it reports; only Stop loads its circuit breaker.
+Wheel ownership comes from the distribution's RECORD manifest, read straight
+from its `.dist-info` folder in `sys.path` order; neither wheel nor source
+hooks load `importlib.metadata`, `email` or `packaging`. Match the module's
+path before resolving its physical location; do not resolve every other file
+in the manifest. The check still refuses an unrecorded module or an import
+outside the owning distribution. Fallback client-wall reporting loads its
+machine config and transport only when it reports; only Stop loads its
+circuit breaker.
 
 ## Resident observations
 
@@ -41,7 +48,15 @@ watermark directory is swept at most hourly per process. A resumed session
 refreshes its descendant process tree at most every 5 seconds and stamps
 activity on every hook. Write-target facts reuse `git rev-parse` per checkout
 and `git worktree list` until Git's `worktrees` metadata changes, so a lane
-added or removed is seen on the next hook; ignore checks run every time.
+added or removed is seen on the next hook. Each path's `git check-ignore`
+answer is reused while every input Git reads keeps its stamp: the index,
+`info/exclude`, the configuration files, the global excludes file, each
+`.gitignore` from the checkout root down, the `GIT_` environment and whether
+the path is a directory. Rule and configuration files are stamped by content,
+because an in-place rewrite inside one coarse file-clock tick keeps their size
+and modification time; the index, which Git replaces by rename, is stamped by
+inode, size and modification time. An answer is cached only when those stamps
+are unchanged across the Git call.
 
 Claude keeps its per-session ambient anchor walk, including its shared-host
 boundary. Other surfaces without liveness process names skip that walk.
@@ -79,7 +94,8 @@ the output and exit code. Separate cold resident startup from warm calls, and
 include the immutable CLI launcher's version/ownership check when measuring
 installed clients. Do not treat a source checkout or a mocked socket as proof
 of installed client performance. The entry-import regression test lists the
-heavy dependencies that must stay out of the short-lived hook process.
+heavy dependencies that must stay out of the short-lived hook process, and
+probes a synthetic wheel layout so the packaged binding read is covered too.
 
 ## Production acceptance
 
