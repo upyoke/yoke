@@ -1,7 +1,7 @@
 # Idea / Dash — Delivery Evidence Intake
 
 Only for requested screenshots, environment QA or approval. Placement:
-[browser targets](../../../../.yoke/docs/verification/browser-targets.md#where-a-browser-case-runs).
+[browser targets](../../../../docs/public/verification/browser-targets.md#where-a-browser-case-runs).
 Never edit a shared flow; assign an item-only one instead. Intake only
 persists: never run QA or create deployment runs.
 

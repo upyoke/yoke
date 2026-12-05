@@ -1,6 +1,6 @@
 # Dash — survey and isolate
 
-Read effective policies first. Each survey replaces the whole touch set; list every concrete file. Resolve contacts per [coordination](../../../../.yoke/docs/agents/rules.md#coordination). When path claims are selected, register every file before prepare (`yoke claims path register --help`).
+Read effective policies first. Each survey replaces the whole touch set; list every concrete file. Resolve contacts per [coordination](../../../../docs/public/agents/rules.md#coordination). When path claims are selected, register every file before prepare (`yoke claims path register --help`).
 
 ```text
 yoke workflows item get ITEM --json
