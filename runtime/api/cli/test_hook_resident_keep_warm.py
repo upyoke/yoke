@@ -6,14 +6,18 @@ import os
 import threading
 import time
 
+import json
+
 import pytest
 
 from runtime.api.cli.hook_transport_test_support import resident_test_paths
 from yoke_cli import hook_resident_keepwarm as keepwarm
+from yoke_cli.commands.adapters import session_control_relay as relay
 from yoke_cli import hook_resident_start
 from yoke_contracts import hook_resident_health
 from yoke_contracts.hook_evaluator_protocol import RESIDENT_IDLE_TIMEOUT_SECONDS
 from yoke_contracts.machine_config import reader as machine_config
+from yoke_harness import session_relay_daemon
 from yoke_harness.hook_resident_probe import receive_request
 
 
@@ -163,3 +167,35 @@ def test_a_caller_gone_before_its_request_is_quiet(error, capsys) -> None:
     assert receive_request(_GonePeer(error), "rev") is None
     captured = capsys.readouterr()
     assert captured.err == "" and captured.out == ""
+
+
+def test_serve_command_routes_containment_and_keep_warm_to_each_daemon_cycle(
+    monkeypatch, capsys
+) -> None:
+    ran: list[str] = []
+
+    def contained() -> None:
+        ran.append("contain")
+
+    class KeepWarm:
+        def __call__(self) -> None:
+            ran.append("keep_warm")
+
+    received = []
+    monkeypatch.setattr(relay, "is_subagent_execution", lambda: False)
+    monkeypatch.setattr(relay, "_contain_stranded_natives", contained)
+    monkeypatch.setattr(keepwarm, "ResidentKeepWarm", KeepWarm)
+    monkeypatch.setattr(
+        relay,
+        "serve_release_daemon",
+        lambda *, cycle_maintenance: (
+            received.append(cycle_maintenance)
+            or session_relay_daemon.DaemonOutcome(reason="signal:SIGTERM")
+        ),
+    )
+
+    assert relay.relay_serve(["--json"]) == 0
+    assert len(received) == 1
+    received[0]()
+    assert ran == ["contain", "keep_warm"]
+    assert json.loads(capsys.readouterr().out)["reason"] == "signal:SIGTERM"
