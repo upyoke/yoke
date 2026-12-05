@@ -67,7 +67,6 @@ def test_friendly_line_covers_full_action_vocabulary(tmp_path, monkeypatch) -> N
             "",
         ): "Point origin at your fork and track the source as upstream",
         ("project-install-scaffold", ""): "Install the Yoke project scaffold (.yoke/)",
-        ("project-refresh-scaffold", ""): "Refresh the Yoke project scaffold (.yoke/)",
         (
             "project-install-agent-rules",
             "",

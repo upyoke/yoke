@@ -26,7 +26,7 @@ def test_setup_collapses_before_optional_git_context(budget):
 
 
 def test_project_delivery_contains_one_setup_summary(monkeypatch):
-    monkeypatch.setattr(orientation, "_advisory_lines", lambda _: [])
+    monkeypatch.setattr(orientation, "_advisory_lines", lambda: [])
     monkeypatch.setattr(orientation, "_git_line", lambda *_: "")
     monkeypatch.setattr(
         orientation, "_startup_block_lines", lambda: ["Required startup"]
@@ -85,7 +85,7 @@ def test_source_composers_use_same_summary(monkeypatch, harness):
             orientation=True,
         ),
     )
-    monkeypatch.setattr(orientation, "_advisory_lines", lambda _: [])
+    monkeypatch.setattr(orientation, "_advisory_lines", lambda: [])
     monkeypatch.setattr(orientation, "_git_line", lambda *_: "")
     if harness == "cursor":
         body = cursor._render_orientation(
@@ -117,7 +117,7 @@ def test_repeated_hook_does_not_reread_setup(monkeypatch):
     monkeypatch.setattr(
         orientation, "claim_orientation_attempt", lambda *_: None if delivered else False
     )
-    monkeypatch.setattr(orientation, "_advisory_lines", lambda _: [])
+    monkeypatch.setattr(orientation, "_advisory_lines", lambda: [])
     monkeypatch.setattr(orientation, "_git_line", lambda *_: "")
 
     def setup(root):
@@ -164,7 +164,7 @@ def test_hook_scope_distinguishes_machine_state_from_project(
 
     monkeypatch.setattr(setup_facts_summary, "orientation_lines", setup)
     monkeypatch.setattr(global_orientation, "_project_folders", lambda: [])
-    monkeypatch.setattr(orientation, "_advisory_lines", lambda _: [])
+    monkeypatch.setattr(orientation, "_advisory_lines", lambda: [])
     monkeypatch.setattr(orientation, "_git_line", lambda *_: "")
     if harness == "cursor":
         body = cursor._render_orientation(

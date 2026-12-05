@@ -11,8 +11,6 @@ would exceed harness inline budgets.
 
 from __future__ import annotations
 from yoke_contracts.runtime_ports.identity import get_identity
-from yoke_contracts.runtime_ports.operating_layer_drift import get_operating_layer_drift
-from yoke_contracts.runtime_ports.operator_cli_release_follow import get_operator_cli_release_follow
 from yoke_contracts.runtime_ports.setup_facts_summary import get_setup_facts_summary
 
 import os
@@ -82,32 +80,7 @@ def _git_line(root: Path, args: list[str]) -> str:
     return result.stdout.rstrip("\n").strip()
 
 
-def _operating_layer_advisory(root: Path) -> str:
-    """One refresh notice when tracked project teaching predates this engine."""
-    try:
-        import yoke_core
-        from yoke_contracts.engine_version import installed_engine_version
-        compare_installed_layer = get_operating_layer_drift().compare_installed_layer
-        refresh_command = get_operating_layer_drift().refresh_command
-
-        comparison = compare_installed_layer(
-            root,
-            running_version=installed_engine_version(),
-            running_module_file=str(yoke_core.__file__ or ""),
-        )
-    except Exception:  # noqa: BLE001 — startup orientation must fail open
-        return ""
-    if comparison is None or not comparison.layer_is_behind:
-        return ""
-    release = comparison.receipt.source_engine_release
-    command = refresh_command(comparison.receipt.project_root)
-    return (
-        f"Yoke operating layer {release} is behind the running engine; "
-        f"refresh it with `{command}`."
-    )
-
-
-def _advisory_lines(root: Path) -> list[str]:
+def _advisory_lines() -> list[str]:
     """Machine-local advisories, composed on the machine running this hook."""
     from yoke_core.domain.main_agent_packet import (
         render_install_advisory_block,
@@ -115,11 +88,7 @@ def _advisory_lines(root: Path) -> list[str]:
     )
 
     lines: list[str] = []
-    refresh_skip_lines = get_operator_cli_release_follow().refresh_skip_lines
-
     for block in (
-        _operating_layer_advisory(root),
-        "\n".join(refresh_skip_lines()),
         render_interpreter_advisory_block(),
         render_install_advisory_block(),
     ):
@@ -160,7 +129,7 @@ def render_orientation(
         return render_global_orientation(
             session_id, root, required_lines=payload.get(REQUIRED_LINES_KEY, [])
         )
-    lines: list[str] = _advisory_lines(root)
+    lines: list[str] = _advisory_lines()
     rules = shipped_rules_path()
     pointer = [rules_pointer_line(rules)] if rules else []
     # Advisories and the rules pointer ride on top of the 1200-byte budget.

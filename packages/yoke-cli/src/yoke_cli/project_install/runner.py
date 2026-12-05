@@ -1,4 +1,4 @@
-"""Install, refresh, and uninstall the product operating layer.
+"""Install (and repair) and uninstall the product operating layer.
 
 External checkouts receive untracked copy output beside the project's own
 tracked content, which no run edits. Source checkout wiring belongs to
@@ -25,8 +25,8 @@ from yoke_cli.project_install import git_boundary
 from yoke_cli.project_install import owned_cleanup
 from yoke_cli.project_install import repository_layer
 
-# Re-exported: ``project_install`` and the source-dev refresh path both reach
-# the bundle write through this module's name.
+# Re-exported: ``project_install`` reaches the bundle write through this
+# module's name.
 from yoke_cli.project_install.bundle_apply import apply_bundle
 from yoke_cli.project_install.preflight import preflight_apply
 from yoke_cli.project_install import source_dev
@@ -43,12 +43,11 @@ def install(
     explicit_env: Optional[str] = None,
     config_path: str | Path | None = None,
     *,
-    operation: str = "install",
     mode: Optional[str] = None,
     owns_registration: bool = False,
     resolved_bundle: Tuple[Dict[str, Any], str] | None = None,
 ) -> Dict[str, Any]:
-    """Install (or refresh — same code path) the project-local layer.
+    """Install or repair the project-local layer; a rerun converges it.
 
     The run writes only paths Git does not track and keeps the files it
     creates out of ``git status`` through the clone's exclude file. It never
@@ -69,7 +68,7 @@ def install(
         )
     resolved_mode, reason = source_dev.resolve_mode(root, mode)
     print(
-        f"yoke project {operation}: delivery strategy = {resolved_mode} ({reason})",
+        f"yoke project install: delivery strategy = {resolved_mode} ({reason})",
         file=sys.stderr,
     )
     resolved_id, explicit_given = _resolve_project_id(root, project_id, config_path)
@@ -103,7 +102,6 @@ def install(
     report = repository_layer.write_repository_layer(
         root,
         bundle,
-        operation=operation,
         source=source,
         mode=resolved_mode,
     )
@@ -136,24 +134,6 @@ def install(
     )
     (root / PENDING_REL).unlink(missing_ok=True)
     return report
-
-
-def refresh(
-    repo_root: str | Path | None = None,
-    project_id: Optional[int] = None,
-    explicit_env: Optional[str] = None,
-    config_path: str | Path | None = None,
-    *,
-    mode: Optional[str] = None,
-) -> Dict[str, Any]:
-    return install(
-        repo_root,
-        project_id,
-        explicit_env,
-        config_path,
-        operation="refresh",
-        mode=mode,
-    )
 
 
 def _resolve_project_id(
@@ -214,6 +194,5 @@ __all__ = [
     "ProjectInstallError",
     "apply_bundle",
     "install",
-    "refresh",
     "uninstall",
 ]

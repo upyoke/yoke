@@ -1,20 +1,16 @@
 """What must happen the first time an upgraded engine serves this machine.
 
 Upgrading Yoke replaces the code without touching anything the previous code
-left behind, and two of those leftovers are load-bearing. The machine-local
-universe keeps the schema the *old* engine created, so the new build reads
-columns and tables that were never added. The project checkout keeps the
-operating layer the old engine generated, so its skills and hooks teach the
-previous release. Both showed up as unrelated-looking failures — a schema-drift
-health check, a board rebuild that could not run, commands answering with a
-refusal naming a release the operator had already replaced.
+left behind. The machine-local universe keeps the schema the *old* engine
+created, so the new build reads columns and tables that were never added; that
+showed up as unrelated-looking failures — a schema-drift health check, a board
+rebuild that could not run.
 
-Neither is detected by asking what command is running. Both are answered by
-asking what build last converged this machine, which is what the receipt beside
-the machine config records. When the answer differs from the build running now,
+It is not detected by asking what command is running. It is answered by asking
+what build last converged this machine, which is what the receipt beside the
+machine config records. When the answer differs from the build running now,
 this module converges the universe's schema (the local counterpart of a
-container's boot converge) and names the project layer that is now behind,
-offering the exact refresh rather than letting later commands refuse.
+container's boot converge).
 
 The engine owns the database mechanics
 (:mod:`yoke_core.domain.local_universe_convergence`); this module owns the
@@ -102,21 +98,9 @@ def converge_for_serving(
         if identity:
             universes[key] = identity
             receipt["universes"] = universes
-    offer, notified_root = _pending_operating_layer_offer(receipt, identity)
-    if notified_root:
-        notices = receipt.get("operating_layer_notices")
-        notices = dict(notices) if isinstance(notices, dict) else {}
-        notices[notified_root] = identity
-        receipt["operating_layer_notices"] = notices
-    if status == STATUS_CONVERGED or notified_root:
+    if status == STATUS_CONVERGED:
         _write_receipt(receipt)
-    if offer:
-        emit(offer)
-    return {
-        "status": status,
-        "engine_identity": identity,
-        "operating_layer_offer": offer,
-    }
+    return {"status": status, "engine_identity": identity}
 
 
 def engine_identity() -> str:
@@ -205,38 +189,6 @@ def _write_receipt(receipt: Dict[str, Any]) -> None:
         )
     except OSError:
         return
-
-
-def _pending_operating_layer_offer(
-    receipt: Dict[str, Any],
-    identity: str,
-) -> tuple[str, str]:
-    """The layer refresh to offer here, and the checkout it was offered for.
-
-    Tracked per checkout rather than per machine because the operator's first
-    command after an upgrade is not reliably inside a project: keying the
-    notice to the checkout means each one is named the first time this build
-    serves a command from it, instead of the offer being spent on whichever
-    directory happened to be current. Both halves are empty when there is
-    nothing to say, and an unnamed build says nothing at all — it cannot tell
-    a second look from a first.
-    """
-    from yoke_cli.operating_layer_drift import (
-        layer_refresh_advice,
-        stale_installed_layer,
-    )
-
-    if not identity:
-        return "", ""
-    installed = stale_installed_layer(Path.cwd())
-    if installed is None:
-        return "", ""
-    root = str(installed.receipt.project_root)
-    notices = receipt.get("operating_layer_notices")
-    notices = notices if isinstance(notices, dict) else {}
-    if notices.get(root) == identity:
-        return "", ""
-    return layer_refresh_advice(installed), root
 
 
 __all__ = [

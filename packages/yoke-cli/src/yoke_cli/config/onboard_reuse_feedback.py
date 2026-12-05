@@ -139,7 +139,7 @@ def grouped_lines_for_plan(plan: Mapping[str, Any]) -> dict[str, list[str]]:
             core.append("Project GitHub settings are already available.")
     if reuse.get("project_scaffold"):
         repo_lines.append(
-            "Project scaffold is already installed; Apply will refresh it."
+            "Project scaffold is already installed; Apply will repair it."
         )
     return grouped
 

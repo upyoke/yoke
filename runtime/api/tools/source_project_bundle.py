@@ -1,14 +1,11 @@
-"""Build an install bundle from one explicit Yoke source checkout.
+"""Build the DB-free part of an install bundle from a Yoke source checkout.
 
-This source-tree subprocess boundary is used by the product CLI. It
-reads tracked bundle sources from the named checkout, emits JSON on stdout,
-and never reads or writes Yoke server state. Apply mode performs only the
-workspace-authority preflight; the product CLI remains the file writer.
+Tests use it to exercise bundle delivery against the tracked bundle sources
+without a server; it never reads or writes Yoke server state.
 """
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -24,34 +21,15 @@ from yoke_contracts.project_contract.install_bundle import (
     SKILL_DISCOVERY_LINKS,
 )
 from yoke_contracts.project_contract.installed_layer import (
-    INSTALLED_LAYER_RECEIPT_REL,
     installed_layer_receipt_entry,
 )
 from yoke_core.domain import install_bundle, install_bundle_managed
 from yoke_core.domain.install_bundle_sources import harness_manifest_files
 from yoke_core.domain.install_bundle_project import proven_source_build
-from yoke_core.domain.workspace_authority import (
-    assert_target_under_session_work_authority,
-)
 
 
 class SourceProjectBundleError(RuntimeError):
     """The explicit source checkout cannot produce a trustworthy bundle."""
-
-
-SOURCE_MANAGED_PREFIXES = (
-    INSTALLED_LAYER_RECEIPT_REL,
-    ".agents/skills/yoke/",
-    ".claude/skills/yoke/",
-    ".codex/skills/yoke/",
-    ".claude/agents/yoke-",
-    ".claude/agents/references/",
-    ".codex/agents/yoke-",
-    ".cursor/agents/yoke-",
-    ".claude/rules/",
-    f"{install_bundle.DOCS_DEST}/",
-    ".yoke/harness/",
-)
 
 
 def _assert_checkout_origin(source_checkout: Path) -> None:
@@ -124,45 +102,16 @@ def build_source_bundle(
         "project_slug": project_slug,
         "files": files,
         "skill_discovery_links": dict(SKILL_DISCOVERY_LINKS),
-        # These surfaces require project DB state. A source refresh preserves
-        # the receiving checkout's project-owned contract and strategy views.
+        # These surfaces require project DB state.
         "project_contract_files": [],
         "strategy_files": [],
         "project_policy_capabilities": {},
         "hooks": hooks,
         **managed,
-        "source_managed_prefixes": list(SOURCE_MANAGED_PREFIXES),
     }
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--source-checkout", required=True)
-    parser.add_argument("--target-root", required=True)
-    parser.add_argument("--project-id", required=True, type=int)
-    parser.add_argument("--project-slug", required=True)
-    parser.add_argument("--apply", action="store_true")
-    args = parser.parse_args(argv)
-    source_checkout = Path(args.source_checkout).expanduser().resolve()
-    target_root = Path(args.target_root).expanduser().resolve()
-    if args.apply:
-        assert_target_under_session_work_authority(target_root)
-    bundle = build_source_bundle(
-        source_checkout,
-        project_id=args.project_id,
-        project_slug=args.project_slug,
-    )
-    print(json.dumps(bundle, sort_keys=True, separators=(",", ":")))
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
 
 
 __all__ = [
     "SourceProjectBundleError",
-    "SOURCE_MANAGED_PREFIXES",
     "build_source_bundle",
-    "main",
 ]

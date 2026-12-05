@@ -222,7 +222,6 @@ def test_machine_only_late_discovery_accepts_permissions_without_project_hooks(
         "dashboard-stale",
         "session-hook-unobserved",
         "foreign-install-binding",
-        "guidance-unknown",
         "instruction-pointer-missing",
         "machine-unregistered",
         "resident-stale",

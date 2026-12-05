@@ -21,7 +21,6 @@ def write_repository_layer(
     repo_root: Path,
     bundle: Dict[str, Any],
     *,
-    operation: str,
     source: str,
     mode: str,
 ) -> Dict[str, Any]:
@@ -32,7 +31,7 @@ def write_repository_layer(
     rather than content merged onto it.
     """
     report = apply_bundle(
-        repo_root, bundle, operation=operation, source=source, retain_pending=True
+        repo_root, bundle, source=source, retain_pending=True
     )
     report["codex_hook_trust"] = mint_codex_hook_trust(repo_root)
     return report

@@ -73,8 +73,8 @@ def test_install_registers_checkout_mapping_for_explicit_id(
     assert machine_config.project_id(repo, cfg) == 7
 
     # Second run: mapping exists, no re-registration; id resolves from config.
-    report = project_install.refresh(repo, config_path=cfg)
-    assert report["operation"] == "refresh"
+    report = project_install.install(repo, config_path=cfg)
+    assert report["operation"] == "install"
     assert report["machine_config_newly_registered"] is False
 
 

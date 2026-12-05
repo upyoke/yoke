@@ -85,7 +85,6 @@ def test_codex_review_paths_and_keys_match_real_project_writes(machine):
     planned = checkout_plan.post_checkout_steps(
         onboard_project.PROJECT_MODE_LOCAL_CHECKOUT,
         {"checkout": str(checkout)},
-        reuse={},
     )
     hook_step = next(
         row for row in planned if row["action"] == "project-install-harness-hooks"

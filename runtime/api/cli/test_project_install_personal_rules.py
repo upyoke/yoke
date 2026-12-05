@@ -167,8 +167,7 @@ def test_lane_cleanup_keeps_a_lane_holding_a_persons_new_rule(tmp_path):
     assert "unignored changes present" in preserved[0]
 
 
-@pytest.mark.parametrize("rerun", [runner.install, runner.refresh])
-def test_a_recorded_folder_line_becomes_the_file_line(tmp_path, rerun):
+def test_a_recorded_folder_line_becomes_the_file_line(tmp_path):
     root = local_only_checkout(tmp_path)
     runner.install(root, project_id=7)
     _write_own_rule(root)
@@ -176,7 +175,7 @@ def test_a_recorded_folder_line_becomes_the_file_line(tmp_path, rerun):
         _record_folder_line(root)
     assert _status(root) == []
 
-    report = rerun(root, project_id=7)
+    report = runner.install(root, project_id=7)
 
     lines = _exclude_lines(root)
     owned = files.load_manifest(root)["clone_excludes"]
@@ -188,14 +187,14 @@ def test_a_recorded_folder_line_becomes_the_file_line(tmp_path, rerun):
 
 
 @pytest.mark.parametrize("line", ["/my-scratch/", FOLDER_LINE, FILE_LINE])
-def test_a_persons_exclude_line_survives_install_refresh_and_uninstall(tmp_path, line):
+def test_a_persons_exclude_line_survives_install_rerun_and_uninstall(tmp_path, line):
     root = local_only_checkout(tmp_path)
     exclude = _exclude(root)
     exclude.write_bytes(exclude.read_bytes() + line.encode() + b"\n")
     original = exclude.read_bytes()
 
-    for run in (runner.install, runner.refresh):
-        run(root, project_id=7)
+    for _ in range(2):
+        runner.install(root, project_id=7)
         assert _exclude_lines(root).count(line) == 1
         assert line not in files.load_manifest(root)["clone_excludes"]
         assert _ignored(root, YOKE_RULE)

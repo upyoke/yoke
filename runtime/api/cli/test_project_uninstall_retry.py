@@ -81,7 +81,6 @@ def onboard(root, config, monkeypatch):
         config_path=config,
         progress=None,
         github_auth_target="skip",
-        scaffold_action="project-install-scaffold",
         reuse_github_auth=True,
     )
     (root / ".yoke/BOARD.md").write_text("board view\n")

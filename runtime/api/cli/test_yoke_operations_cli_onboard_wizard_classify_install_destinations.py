@@ -144,7 +144,7 @@ def test_build_plan_reused_existing_project_lists_missing_art_write(
         "register-machine",
         "install-yoke-skill-and-agents",
         onboard_hook_resident.RESTART_ACTION,
-        "project-refresh-scaffold",
+        "project-install-scaffold",
         "project-install-agent-rules",
         "project-install-tool-permissions",
         "project-install-harness-hooks",

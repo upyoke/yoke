@@ -14,7 +14,9 @@ client stays the exact build that walk is testing; the walk's own walk-end, or
 the reset that clears an aborted walk's scratch, hands the machine back and the
 next upkeep follows. Explicit transitions (`yoke update`, `yoke setup`) are not
 held. The guard is checked again just before the installer activates a release,
-so an attempt that began before walk-start still stops. The outcome is recorded in
+so an attempt that began before walk-start still stops. Following moves only
+the CLI: nothing runs in the machine's registered project checkouts, which keep
+what their own `yoke project install` wrote. The outcome is recorded in
 ``operator-cli-follow.json`` in the relay state directory; a CLI left behind
 also warns when it sends a command to the active connection.
 """
@@ -27,19 +29,15 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-from yoke_contracts.project_contract.install_manifest import has_install_manifest
 from yoke_contracts.refusal_recovery import compose_refusal
 from yoke_contracts.timestamps import iso8601_now
-from yoke_contracts.machine_config import runtime as machine_config
-from yoke_contracts.machine_config.schema_projects import mapped_checkouts
 from yoke_contracts.qa_mission_scratch import (
     local_mission_scratch_root,
     local_mission_walks,
 )
 
-from yoke_cli.config import cli_release_runtime, project_update, self_update
+from yoke_cli.config import cli_release_runtime, self_update
 from yoke_cli.config import onboard_apply_lock
-from yoke_cli import operating_layer_drift
 from yoke_contracts.shell_path_state import tool_bin_dir
 from yoke_contracts.machine_config.relay_instance import strip_relay_owned_python_state
 from yoke_cli.transport.installed_cli_staleness import update_recovery
@@ -89,7 +87,6 @@ def _follow_locked(
     before = _version(run, yoke, env)
     record["before"] = before
     if before == target:
-        record["project_refresh"] = _refresh_checkouts(yoke, run, env)
         return _finish(record, state_dir, "current")
     if before == SOURCE_VERSION:
         # A source-checkout launcher is updated with git, never by an installer.
@@ -107,7 +104,6 @@ def _follow_locked(
         detail = f"{type(exc).__name__}: {exc}"
     record["after"] = _version(run, yoke, env)
     if detail is None and record["after"] == target:
-        record["project_refresh"] = _refresh_checkouts(yoke, run, env)
         return _finish(record, state_dir, "updated")
     record["error"] = detail or "the installer produced no output"
     record["recovery"] = update_recovery(target)
@@ -133,63 +129,6 @@ def _qa_walk_hold(record: dict[str, Any], state_dir: Path) -> dict[str, Any] | N
         f"{record['release']}"
     )
     return _finish(record, state_dir, DEFERRED_QA_WALK_ACTIVE)
-
-
-def _refresh_checkouts(yoke: Path, run: Runner, env: dict[str, str]) -> list[dict]:
-    results = []
-    for checkout, _ in mapped_checkouts(machine_config.load_config()):
-        root = Path(checkout).expanduser()
-        if not root.is_dir() or not has_install_manifest(root):
-            results.append({"path": str(root), "status": "skipped"})
-            continue
-        try:
-            result = project_update.refresh_checkout(str(yoke), root, run=run, env=env)
-            result = {**result, "path": str(root)}
-            if result["status"] == "source_dev":
-                result["status"] = "skipped"
-        except Exception as exc:  # noqa: BLE001 - one checkout cannot stop the relay
-            result = {
-                "path": str(root),
-                "status": "failed",
-                "reason": f"{type(exc).__name__}: {exc}",
-                "recovery": operating_layer_drift.refresh_command(root),
-            }
-            print(_refresh_line(result), file=sys.stderr)
-        results.append(result)
-    return results
-
-
-def _refresh_line(result: dict) -> str:
-    reason = " ".join(str(result["reason"]).split())
-    return compose_refusal(
-        f"Project refresh needed: {result['path']}: {reason}",
-        recovery=result["recovery"],
-    )
-
-
-def refresh_skip_lines() -> list[str]:
-    """Machine-local failed refreshes that still have a stale installed layer."""
-    try:
-        from yoke_contracts.machine_config.relay_instance import resolve_relay_instance
-
-        instance = resolve_relay_instance(
-            environment=machine_config.load_config()["active_env"]
-        )
-        record = json.loads((instance.state_dir / FOLLOW_RECORD_NAME).read_text(encoding="utf-8"))
-        failures = [
-            result
-            for result in record.get("project_refresh", [])
-            if result.get("status") == "failed"
-            and operating_layer_drift.stale_installed_layer(Path(result["path"]))
-        ]
-        lines = [_refresh_line(result) for result in failures[:5]]
-        if len(failures) > 5:
-            lines.append(
-                f"{len(failures) - 5} more failed checkouts in {instance.state_dir / FOLLOW_RECORD_NAME}"
-            )
-        return lines
-    except Exception:  # noqa: BLE001 - advisories never prevent session startup
-        return []
 
 
 def _version(run: Runner, yoke: Path, env: dict[str, str]) -> str:

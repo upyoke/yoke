@@ -1,11 +1,10 @@
-"""`yoke update` and `yoke project refresh` reinstall an outdated relay service."""
+"""`yoke update` reinstalls an outdated relay service."""
 
 import json
 import subprocess
 
 import pytest
 
-from yoke_cli.commands.adapters import install as install_adapter
 from yoke_cli.commands.adapters import self_update as self_update_adapter
 from yoke_cli.config import relay_service_upkeep as upkeep
 from yoke_contracts.machine_config.paths import CONFIG_FILE_ENV
@@ -75,16 +74,6 @@ def test_every_configured_environment_is_converged(tmp_path, monkeypatch):
     assert upkeep._environments(config) == ["prod", "stage"]
 
 
-def test_project_refresh_fails_loudly_when_a_relay_reinstall_fails(monkeypatch, capsys):
-    failure = {"environment": "prod", "status": "failed", "detail": "denied", "recovery": "run it"}
-    monkeypatch.setattr(upkeep, "converge_relays", lambda **kw: [failure])
-    assert install_adapter._converge_relay_services(None) == 1
-    assert "relay_service_refresh_failed" in capsys.readouterr().err
-    monkeypatch.setattr(upkeep, "converge_relays", lambda **kw: [{"environment": "prod", "status": "refreshed"}])
-    assert install_adapter._converge_relay_services(None) == 0
-    assert "Reinstalled the prod relay service" in capsys.readouterr().err
-
-
 def test_yoke_update_reports_relay_refresh_and_fails_on_its_failure(monkeypatch, capsys):
     result = {
         "old_version": "1", "new_version": "2", "already_current": False, "direction": "upgrade",
@@ -102,8 +91,7 @@ def test_yoke_update_reports_relay_refresh_and_fails_on_its_failure(monkeypatch,
 def test_self_update_converges_relays_with_the_updated_binary(monkeypatch):
     from yoke_cli.config import self_update
 
-    monkeypatch.setattr(self_update.project_update, "refresh_current", lambda yoke_bin: {"status": "not_installed"})
     calls = []
     monkeypatch.setattr(upkeep, "converge_relays", lambda **kw: calls.append(kw) or [])
-    result = self_update._with_project_refresh("/new/yoke", {})
+    result = self_update._with_relay_services("/new/yoke", {})
     assert calls == [{"yoke_bin": "/new/yoke"}] and result["relay_services"] == []

@@ -40,8 +40,6 @@ SCAFFOLD_PROJECT_MODES = frozenset(
 def post_checkout_steps(
     project_mode: str,
     project_inputs: dict[str, Any],
-    *,
-    reuse: dict[str, Any],
 ) -> list[dict[str, Any]]:
     """List destination configuration and operating-layer writes for Review."""
     steps: list[dict[str, Any]] = []
@@ -64,17 +62,8 @@ def post_checkout_steps(
             }
         )
     if project_mode in SCAFFOLD_PROJECT_MODES:
-        steps.append(
-            {
-                "action": (
-                    "project-refresh-scaffold"
-                    if reuse.get("project_scaffold")
-                    else "project-install-scaffold"
-                ),
-                "target": "",
-            }
-        )
-        # The scaffold install (and refresh) also writes the Yoke rules blocks,
+        steps.append({"action": "project-install-scaffold", "target": ""})
+        # The scaffold install also writes the Yoke rules blocks,
         # tool-permission regions, and harness hooks.
         # Name each so the review screen is explicit about every path it touches.
         steps.append({"action": "project-install-agent-rules", "target": ""})

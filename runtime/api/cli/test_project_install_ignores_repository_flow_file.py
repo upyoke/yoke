@@ -119,7 +119,7 @@ def test_refresh_succeeds_and_leaves_any_flow_file_untouched(
     git(install_repo, "commit", "-q", "-m", "existing declaration")
     before = declaration.read_bytes()
 
-    report = runner.refresh(
+    report = runner.install(
         install_repo,
         project_id=7,
         config_path=tmp_path / "machine-home" / "config.json",

@@ -9,7 +9,6 @@ refuse loudly rather than serve a database it could not converge.
 
 from __future__ import annotations
 
-import json
 
 import pytest
 
@@ -48,14 +47,13 @@ def machine_home(tmp_path, monkeypatch):
 
 @pytest.fixture()
 def wiring(monkeypatch):
-    """Replace the engine, the ambient address, and the layer comparison."""
+    """Replace the engine and the ambient address."""
 
     def install(
         engine: _Convergence,
         *,
         identity: str = "engine 1.2.3",
         dsn: str = "postgresql://yoke@/yoke",
-        stale_layer=None,
     ):
         original_import = convergence.importlib.import_module
         monkeypatch.setattr(
@@ -69,11 +67,6 @@ def wiring(monkeypatch):
         )
         monkeypatch.setattr(convergence, "engine_identity", lambda: identity)
         monkeypatch.setattr(convergence, "_ambient_dsn", lambda: dsn)
-        monkeypatch.setattr(
-            convergence,
-            "_pending_operating_layer_offer",
-            lambda receipt, ident: stale_layer or ("", ""),
-        )
         return engine
 
     return install
@@ -180,48 +173,6 @@ def test_an_unreadable_receipt_converges_rather_than_claiming_currency(
 
     assert report["status"] == convergence.STATUS_CONVERGED
     assert engine.converge_calls == 2
-
-
-def test_a_stale_project_layer_is_emitted_and_recorded(machine_home, wiring):
-    offer = ("refresh with `yoke project install /repo`", "/repo")
-    wiring(_Convergence(), stale_layer=offer)
-    emitted: list[str] = []
-
-    report = convergence.converge_for_serving(emit=emitted.append)
-
-    assert report["operating_layer_offer"] == offer[0]
-    assert emitted == [offer[0]]
-    recorded = json.loads(convergence.receipt_path().read_text(encoding="utf-8"))
-    assert recorded["operating_layer_notices"]["/repo"] == "engine 1.2.3"
-
-
-def test_the_offer_is_suppressed_only_for_the_build_that_made_it(
-    machine_home, monkeypatch, wiring
-):
-    receipt = {
-        "schema": convergence.RECEIPT_SCHEMA,
-        "operating_layer_notices": {"/repo": "engine 1.2.3"},
-    }
-
-    class _Stale:
-        class receipt:  # noqa: D106 - shape-only stand-in for the comparison
-            project_root = "/repo"
-            source_engine_release = "1.0.0"
-
-    monkeypatch.setattr(
-        "yoke_cli.operating_layer_drift.stale_installed_layer",
-        lambda _path: _Stale,
-    )
-    monkeypatch.setattr(
-        "yoke_cli.operating_layer_drift.layer_refresh_advice",
-        lambda _installed: "refresh it",
-    )
-
-    same_build = convergence._pending_operating_layer_offer(receipt, "engine 1.2.3")
-    newer_build = convergence._pending_operating_layer_offer(receipt, "engine 1.3.0")
-
-    assert same_build == ("", "")
-    assert newer_build == ("refresh it", "/repo")
 
 
 def test_engine_identity_names_an_installed_wheel(monkeypatch):

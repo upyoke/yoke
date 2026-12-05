@@ -194,34 +194,6 @@ def test_install_skips_only_absent_session_and_session_scope_still_requires_proo
         assert "yoke doctor run --session" in result.detail
 
 
-@pytest.mark.parametrize(
-    "relationship,verdict",
-    [("running_equal", "PASS"), ("running_unknown", "FAIL"), ("running_ahead", "FAIL")],
-)
-def test_guidance_receipt_is_not_certified_when_unknown_or_different(
-    monkeypatch, tmp_path, relationship, verdict
-):
-    monkeypatch.setattr(guidance, "project_root", lambda a: tmp_path)
-    monkeypatch.setattr(
-        guidance.project_installed_layer,
-        "scan",
-        lambda r: SimpleNamespace(present=True),
-    )
-    monkeypatch.setattr(
-        guidance.operating_layer_drift,
-        "running_identity",
-        lambda: ("release", "origin"),
-    )
-    monkeypatch.setattr(
-        guidance.operating_layer_drift,
-        "compare_installed_layer",
-        lambda *a, **k: SimpleNamespace(
-            running=SimpleNamespace(relationship=relationship)
-        ),
-    )
-    assert run(guidance.hc_installed_guidance)[0].result == verdict
-
-
 def test_missing_instruction_pointer_fails_even_with_configured_hooks(
     monkeypatch, tmp_path
 ):

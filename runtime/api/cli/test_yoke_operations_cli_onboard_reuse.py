@@ -155,7 +155,7 @@ def test_onboard_yes_reuses_existing_machine_and_project_state(
         "register-machine",
         "install-yoke-skill-and-agents",
         "restart-hook-evaluator",
-        "project-refresh-scaffold",
+        "project-install-scaffold",
         "project-install-agent-rules",
         "project-install-tool-permissions",
         "project-install-harness-hooks",
@@ -163,8 +163,8 @@ def test_onboard_yes_reuses_existing_machine_and_project_state(
         "project-github-auth-choice",
     ]
     assert project_events == [
-        ("project-refresh-scaffold", "", "running"),
-        ("project-refresh-scaffold", "", "done"),
+        ("project-install-scaffold", "", "running"),
+        ("project-install-scaffold", "", "done"),
         ("project-github-auth-choice", "existing-project", "skipped"),
     ]
     assert report["plan"]["reuse"]["project_checkout"] is True
@@ -173,7 +173,7 @@ def test_onboard_yes_reuses_existing_machine_and_project_state(
     assert report["machine_github"]["writes_machine_secret"] is False
     assert report["machine_github"]["requires_browser_flow"] is False
     assert report["machine_github"]["reused"] is True
-    assert report["project_onboarding"]["install"]["operation"] == "refresh"
+    assert report["project_onboarding"]["install"]["operation"] == "install"
     assert json.loads(config.read_text(encoding="utf-8")) == before_config
 
     get_call = api.function_call("projects.get")

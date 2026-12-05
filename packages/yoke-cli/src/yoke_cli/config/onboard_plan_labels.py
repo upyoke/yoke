@@ -146,8 +146,6 @@ def friendly_line(action: str, target: str, project_name: str = "") -> str:
         )
     if action == "project-install-scaffold":
         return "Install the Yoke project scaffold (.yoke/)"
-    if action == "project-refresh-scaffold":
-        return "Refresh the Yoke project scaffold (.yoke/)"
     if action == "project-install-agent-rules":
         return (
             "Add Yoke's shared rules to canonical AGENTS.md "

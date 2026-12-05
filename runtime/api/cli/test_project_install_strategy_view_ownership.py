@@ -76,7 +76,7 @@ def test_a_fresh_clone_round_trip_leaves_git_status_clean(tmp_path):
 def test_repeat_install_keeps_the_creation_record(tmp_path):
     root = local_only_checkout(tmp_path)
     runner.install(root, project_id=7)
-    runner.refresh(root, project_id=7)
+    runner.install(root, project_id=7)
     assert files.load_manifest(root)["created_strategy_files"] == [MISSION]
 
     _, report = round_trip(root)

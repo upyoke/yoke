@@ -158,7 +158,6 @@ def build_plan(
             onboard_post_checkout_plan.post_checkout_steps(
                 project_mode,
                 project_inputs,
-                reuse=reuse,
             )
         )
         if not reuse.get("project_github_auth"):

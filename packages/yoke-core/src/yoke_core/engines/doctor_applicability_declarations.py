@@ -231,7 +231,6 @@ _SHAPES = (
         _LOCAL,
         (
             "install-residue",
-            "installed-guidance",
             "instruction-discovery",
         ),
     ),

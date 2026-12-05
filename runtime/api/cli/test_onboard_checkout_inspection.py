@@ -166,7 +166,7 @@ def test_plan_lists_the_removal_before_the_scaffold_install(tmp_path: Path) -> N
     actions = [
         step["action"]
         for step in onboard_post_checkout_plan.post_checkout_steps(
-            "clone-remote", inputs, reuse={},
+            "clone-remote", inputs,
         )
     ]
 
@@ -185,7 +185,7 @@ def test_plan_omits_the_removal_when_the_layer_is_kept(tmp_path: Path) -> None:
     actions = [
         step["action"]
         for step in onboard_post_checkout_plan.post_checkout_steps(
-            "clone-remote", inputs, reuse={},
+            "clone-remote", inputs,
         )
     ]
 

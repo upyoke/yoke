@@ -1,13 +1,11 @@
-"""Install readiness from existing project-layer and instruction diagnostics."""
+"""Install readiness from install-residue and instruction diagnostics."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from yoke_contracts.machine_config.schema import mapped_checkouts
-from yoke_contracts.runtime_ports.operating_layer_drift import get_operating_layer_drift
 from yoke_contracts.machine_config import reader as machine_config
-from yoke_contracts.project_contract import installed_layer_scan as project_installed_layer
 from yoke_contracts.runtime_ports.instruction_discovery import get_instruction_discovery
 from yoke_contracts.runtime_ports.project_install_files import get_project_install_files
 from yoke_core.engines.doctor_hc_launcher_authority import (
@@ -21,7 +19,6 @@ from yoke_core.tools.install_yoke_launcher_sweep import (
 
 
 load_manifest = get_project_install_files().load_manifest
-operating_layer_drift = get_operating_layer_drift()
 
 
 def project_root(args) -> Path:
@@ -71,41 +68,6 @@ def hc_install_residue(conn, args, rec) -> None:
         "No configuration from another install",
         "PASS",
         "Launcher, hook commands and manifest project binding have no foreign install residue.",
-    )
-
-
-def hc_installed_guidance(conn, args, rec) -> None:
-    try:
-        root = project_root(args)
-        layer = project_installed_layer.scan(root)
-        if not layer.present:
-            raise ValueError("no installed operating layer")
-        version, origin = operating_layer_drift.running_identity()
-        comparison = operating_layer_drift.compare_installed_layer(
-            root,
-            running_version=version,
-            running_module_file=origin,
-        )
-        if (
-            comparison is None
-            or comparison.running.relationship != operating_layer_drift.RUNNING_EQUAL
-        ):
-            raise ValueError(
-                "installed guidance release is missing, unknown, or differs from running code"
-            )
-    except Exception as exc:
-        rec.record(
-            "installed-guidance",
-            "Installed guidance matches the running code",
-            "FAIL",
-            f"INSTALLED_GUIDANCE_UNVERIFIED: {exc}. Run `yoke project install` in the selected project checkout, then rerun Doctor.",
-        )
-        return
-    rec.record(
-        "installed-guidance",
-        "Installed guidance matches the running code",
-        "PASS",
-        "Installed-layer receipt matches the running code; this proves configuration, not session delivery.",
     )
 
 

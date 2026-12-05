@@ -32,7 +32,6 @@ from yoke_core.engines.doctor_report import DoctorArgs, RecordCollector, _run
 # Guidance checks are kept with their filesystem evidence owner.
 from yoke_core.engines.doctor_install_guidance import (
     hc_install_residue,
-    hc_installed_guidance,
     hc_instruction_discovery,
 )
 
@@ -58,7 +57,6 @@ INSTALL_SLUGS = (
     "dashboard-current-build",
     "session-hook-registration",
     "install-residue",
-    "installed-guidance",
     "instruction-discovery",
 )
 
@@ -333,10 +331,8 @@ INSTALL_HEALTH_CHECKS = [
         "install-residue", "No configuration from another install", hc_install_residue
     ),
     HealthCheck(
-        "installed-guidance",
-        "Installed guidance matches the running code",
-        hc_installed_guidance,
-    ),
+            "Installed guidance matches the running code",
+        ),
     HealthCheck(
         "instruction-discovery",
         "Canonical instructions are reachable",

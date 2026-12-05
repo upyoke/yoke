@@ -23,10 +23,6 @@ from yoke_contracts.cursor_permissions import (
 from yoke_core.domain import install_bundle, install_bundle_managed
 from yoke_core.domain.agents_render_hooks import render_cursor_hooks_block
 from yoke_core.domain.project_install_test_helpers import make_bundle
-from runtime.api.tools.source_project_bundle import (
-    SOURCE_MANAGED_PREFIXES,
-    build_source_bundle,
-)
 from runtime.api.domain.project_install_test_support import git_checkout
 
 
@@ -178,42 +174,3 @@ def test_hosted_bundle_install_and_refresh_preserve_cursor_content(
         "default": "allow",
     }
     assert first["cursor_permissions_actions"]
-
-
-def test_source_bundle_covers_cursor_managed_surfaces(
-    tmp_path: Path,
-    machine_home: Path,
-) -> None:
-    bundle = build_source_bundle(
-        REPO_ROOT,
-        project_id=71,
-        project_slug="cursor-source",
-    )
-
-    paths = {entry["path"] for entry in bundle["files"]}
-    assert ".cursor/agents/yoke-architect.md" in paths
-    assert ".cursor/agents/yoke-tester.md" in paths
-    assert ".cursor/agents/yoke-" in SOURCE_MANAGED_PREFIXES
-    assert bundle["hooks"]["cursor_hooks"] == render_cursor_hooks_block()["hooks"]
-    assert {target["path"] for target in bundle["managed_markdown"]["targets"]} == {
-        "AGENTS.md"
-    }
-
-    root = git_checkout(tmp_path / "source-refreshed-project")
-    apply_bundle(root, bundle, operation="refresh", source="source-test")
-    assert (root / ".cursor/agents/yoke-architect.md").is_file()
-    refreshed = [
-        hook_command_source(entry["command"])
-        for entries in _read_json(root, ".cursor/hooks.json")["hooks"].values()
-        for entry in entries
-        if "yoke hook evaluate" in hook_command_source(entry["command"])
-    ]
-    assert refreshed and all(
-        _hook_executor(command) == "cursor" for command in refreshed
-    )
-    assert "<!-- BEGIN YOKE MANAGED BLOCK -->" in (root / "AGENTS.md").read_text(
-        encoding="utf-8"
-    )
-    assert set(CURSOR_CLI_ALLOW) <= set(
-        _read_json(root, CURSOR_CLI_REL)["permissions"]["allow"]
-    )

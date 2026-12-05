@@ -45,7 +45,6 @@ ONBOARDING_APPLY: frozenset[str] = frozenset(
         "onboard.checklist.init",
         "project.git.bootstrap",
         "project.install.run",
-        "project.refresh.run",
         "project.snapshot.sync",
         "project.uninstall.run",
         "project_structure.patch.apply",

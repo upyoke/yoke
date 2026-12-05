@@ -7,7 +7,6 @@ import pytest
 
 from yoke_cli.project_install import instruction_discovery as instructions
 from yoke_cli.project_install.bundle_apply import apply_bundle
-from yoke_cli.project_install.local_source_preview import preview_report
 from yoke_core.domain.project_install_test_helpers import make_bundle
 from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from runtime.api.domain.project_install_test_support import git_checkout
@@ -116,28 +115,14 @@ def test_absent_clis_allow_guidance_for_a_later_harness(tmp_path, monkeypatch):
     assert all(row["detected_version"] is None for row in health)
 
 
-@pytest.mark.parametrize("preview", [False, True])
 @pytest.mark.parametrize("oversized", [False, True])
-def test_runtime_health_reaches_install_and_preview_report(
-    tmp_path, monkeypatch, preview, oversized, capsys
-):
+def test_runtime_health_reaches_install_report(tmp_path, monkeypatch, oversized, capsys):
     _runtimes(monkeypatch, {"codex": ("0.149.1", 0), "cursor-agent": ("2026.10.14", 0)})
     git_checkout(tmp_path)
     bundle = make_bundle()
     bundle["hooks"]["cursor_hooks"] = {}
-    if preview:
-        report = preview_report(
-            tmp_path,
-            bundle,
-            prior_manifest={},
-            manifest_source="test",
-            source_label="source:test",
-            preserved_files={},
-        )
-        assert not install_manifest_path(tmp_path).exists()
-    else:
-        report = apply_bundle(tmp_path, bundle, source="test")
-        assert install_manifest_path(tmp_path).is_file()
+    report = apply_bundle(tmp_path, bundle, source="test")
+    assert install_manifest_path(tmp_path).is_file()
     assert report["warnings"] == []
     codex = next(row for row in report["harness_health"] if row["cli"] == "codex")
     assert codex["status"] == "below_floor"

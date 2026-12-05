@@ -85,7 +85,6 @@ _REPO_ACTIONS = {
     "project-read-only-source",
     "project-writable-source",
     "project-install-scaffold",
-    "project-refresh-scaffold",
     "project-install-agent-rules",
     "project-install-tool-permissions",
     "project-install-harness-hooks",

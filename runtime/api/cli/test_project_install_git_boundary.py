@@ -161,7 +161,7 @@ def test_repeat_install_changes_no_exclude_line_and_stays_clean(tmp_path):
     exclude = exclude_file(root).read_bytes()
     before = git_state(root)
 
-    report = runner.refresh(root, project_id=7)
+    report = runner.install(root, project_id=7)
 
     assert exclude_file(root).read_bytes() == exclude
     assert report["clone_excludes"]["layer_added"] == []

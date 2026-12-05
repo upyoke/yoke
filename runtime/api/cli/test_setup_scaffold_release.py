@@ -47,7 +47,7 @@ def test_release_mismatch_leaves_registration_for_resumed_setup(monkeypatch, tmp
             operation="onboard", root=checkout,
             result={"project": {"id": 42}}, github_adoption={},
             config_path=config, progress=None,
-            github_auth_target="", scaffold_action="project-install-scaffold",
+            github_auth_target="",
             reuse_github_auth=False,
             remove_existing_layer=True,
         )

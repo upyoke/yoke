@@ -1,4 +1,4 @@
-"""Project-install function handlers (``project.install/refresh/uninstall``).
+"""Project-install function handlers (``project.install/uninstall``).
 
 These run the client-side install layer on whatever host dispatches them —
 the project repo lives on THIS machine, so like the machine-config writers
@@ -100,10 +100,6 @@ def handle_project_install(request: FunctionCallRequest) -> HandlerOutcome:
     return _outcome(lambda: project_install.install(**_install_args(request)))
 
 
-def handle_project_refresh(request: FunctionCallRequest) -> HandlerOutcome:
-    return _outcome(lambda: project_install.refresh(**_install_args(request)))
-
-
 def handle_project_uninstall(request: FunctionCallRequest) -> HandlerOutcome:
     payload = request.payload or {}
     return _outcome(lambda: project_install.uninstall(
@@ -132,6 +128,5 @@ __all__ = [
     "ProjectUninstallRequest",
     "ProjectUninstallResponse",
     "handle_project_install",
-    "handle_project_refresh",
     "handle_project_uninstall",
 ]

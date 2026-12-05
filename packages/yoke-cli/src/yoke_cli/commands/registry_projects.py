@@ -131,10 +131,6 @@ PROJECTS_SUBCOMMAND_REGISTRY: Dict[Tuple[str, ...], Tuple[str, AdapterFn]] = {
         "project.install.run",
         _adapters.project_install,
     ),
-    ("project", "refresh"): (
-        "project.refresh.run",
-        _adapters.project_refresh,
-    ),
     ("project", "uninstall"): (
         "project.uninstall.run",
         _adapters.project_uninstall,
