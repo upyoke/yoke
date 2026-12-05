@@ -243,6 +243,23 @@ def settlement_process_evidence(evidence: Mapping[str, Any] | None) -> dict[str,
     return payload
 
 
+def record_settled_wake_exit(
+    conn: Any,
+    session_id: str,
+    result_code: str,
+    evidence: Mapping[str, Any] | None,
+    now: datetime | str,
+) -> None:
+    """Record a wake's exit that arrives before its delivery is judged.
+
+    A short turn exits before the claim marks it delivered; the next message
+    still needs that death to wake on.
+    """
+    payload = settlement_process_evidence(evidence)
+    if session_id and result_code in RESUME_RELAY_SETTLEMENT_RESULTS and "native_pid" in payload:
+        record_native_process_gone(conn, session_id, payload, observed_at=parse_timestamp(now))
+
+
 def absorb_completed_wake_report(
     conn: Any,
     attempt_id: str,
@@ -328,5 +345,6 @@ __all__ = [
     "current_native_process_observation",
     "record_native_process_gone",
     "absorb_completed_wake_report",
+    "record_settled_wake_exit",
     "settlement_process_evidence",
 ]
