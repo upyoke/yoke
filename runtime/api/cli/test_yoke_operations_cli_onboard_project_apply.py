@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import json
 from pathlib import Path
 
@@ -105,6 +106,6 @@ def test_onboard_yes_writes_machine_config_and_project_handoff(
     assert written["connection_projects"]["prod"] == [
         {"checkout": str(checkout.resolve()), "project_id": 44}
     ]
-    assert (checkout / ".yoke/install-manifest.json").is_file()
+    assert install_manifest_path(checkout).is_file()
     assert "actor-token" not in out
     assert "actor-token" not in config.read_text(encoding="utf-8")

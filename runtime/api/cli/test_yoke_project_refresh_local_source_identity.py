@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import json
 import subprocess
 from pathlib import Path
@@ -84,7 +85,7 @@ def test_source_refresh_writes_checkout_head(tmp_path, capsys) -> None:
         capture_output=True,
         text=True,
     ).stdout.strip()
-    manifest = target / ".yoke/install-manifest.json"
+    manifest = install_manifest_path(target)
     manifest.parent.mkdir()
     manifest.write_text(
         json.dumps(

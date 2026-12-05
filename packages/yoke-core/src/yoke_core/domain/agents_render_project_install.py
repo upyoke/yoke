@@ -30,6 +30,10 @@ from yoke_core.domain.agents_render_subagent_hooks import (
     CANONICAL_DIR,
     render_claude_agent,
 )
+from yoke_contracts.project_contract.install_manifest import (
+    InstallRecordUnavailable,
+    install_manifest_path,
+)
 from yoke_core.domain.workspace_authority import (
     assert_target_under_session_work_authority,
 )
@@ -39,7 +43,6 @@ _CLAUDE_SKILL_LINK = Path(".claude") / "skills" / "yoke"
 _CODEX_SKILL_LINK = Path(".codex") / "skills" / "yoke"
 _CURSOR_SKILL_LINK = Path(".cursor") / "skills" / "yoke"
 _SKILL_LINK_TARGET = "../../.agents/skills/yoke"
-_INSTALL_MANIFEST = Path(".yoke") / "install-manifest.json"
 _SCANNED_CONFIGS = frozenset({
     Path(".claude/settings.json"),
     Path(".cursor/hooks.json"),
@@ -205,12 +208,12 @@ def _project_install_outputs(
 
 
 def _installed_delivery_mode(target_root: Path) -> str:
-    manifest = target_root / _INSTALL_MANIFEST
-    if not manifest.is_file():
-        return "link"
     try:
+        manifest = install_manifest_path(target_root)
+        if not manifest.is_file():
+            return "link"
         mode = json.loads(manifest.read_text(encoding="utf-8")).get("mode")
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError, InstallRecordUnavailable):
         return "link"
     return "copy" if mode == "copy" else "link"
 

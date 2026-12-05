@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Callable, Dict, List, Tuple, TypeVar
 
 from yoke_cli.project_install.files import (
-    MANIFEST_REL,
     assert_resolved_targets_within,
     load_manifest,
     sha256_text,
@@ -109,7 +108,7 @@ def write_recorded_contract_file(repo_root: Path, rel: str, content: str) -> Non
     records = (manifest or {}).get("contract_files") or {}
     if rel not in records:
         raise ProjectInstallError(
-            f"contract_file_unrecorded: {rel} has no record in {MANIFEST_REL}, "
+            f"contract_file_unrecorded: {rel} has no record in the install record, "
             "so Yoke did not install it and will not overwrite it. Run "
             "`yoke project refresh` to record the installed layer (delete "
             f"{rel} first to let Yoke reseed it), then resume setup."

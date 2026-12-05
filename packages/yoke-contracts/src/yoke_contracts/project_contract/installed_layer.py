@@ -14,7 +14,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Optional
 
-from yoke_contracts.project_contract.install_manifest import INSTALL_MANIFEST_REL
+from yoke_contracts.project_contract.install_manifest import (
+    has_install_manifest,
+    install_manifest_path,
+)
 
 
 INSTALLED_LAYER_RECEIPT_REL = ".yoke-operating-layer.json"
@@ -143,10 +146,11 @@ def _legacy_manifest_receipt(
     project_root: Path,
 ) -> Optional[InstalledLayerReceipt]:
     """Recover provenance written by installs predating tracked receipts."""
-    path = project_root / INSTALL_MANIFEST_REL
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, ValueError):
+        payload = json.loads(
+            install_manifest_path(project_root).read_text(encoding="utf-8")
+        )
+    except (OSError, UnicodeDecodeError, ValueError, RuntimeError):
         return None
     if not isinstance(payload, dict):
         return None
@@ -172,8 +176,7 @@ def read_installed_layer_receipt(start: Path) -> Optional[InstalledLayerReceipt]
             except (OSError, UnicodeDecodeError, ValueError):
                 return None
             return _validated_receipt(payload, project_root)
-        manifest = project_root / INSTALL_MANIFEST_REL
-        if manifest.exists():
+        if (project_root / ".git").exists() and has_install_manifest(project_root):
             return _legacy_manifest_receipt(project_root)
         if (project_root / ".yoke").is_dir() or (project_root / ".git").exists():
             return None

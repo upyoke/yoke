@@ -27,6 +27,7 @@ from runtime.api.tools.source_project_bundle import (
     SOURCE_MANAGED_PREFIXES,
     build_source_bundle,
 )
+from runtime.api.domain.project_install_test_support import git_checkout
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -118,8 +119,7 @@ def test_hosted_bundle_install_and_refresh_preserve_cursor_content(
     tmp_path: Path,
     machine_home: Path,
 ) -> None:
-    root = tmp_path / "project"
-    root.mkdir()
+    root = git_checkout(tmp_path / "project")
     _seed_operator_cursor_content(root)
     bundle = _hosted_bundle()
 
@@ -199,8 +199,7 @@ def test_source_bundle_covers_cursor_managed_surfaces(
         "AGENTS.md"
     }
 
-    root = tmp_path / "source-refreshed-project"
-    root.mkdir()
+    root = git_checkout(tmp_path / "source-refreshed-project")
     apply_bundle(root, bundle, operation="refresh", source="source-test")
     assert (root / ".cursor/agents/yoke-architect.md").is_file()
     refreshed = [

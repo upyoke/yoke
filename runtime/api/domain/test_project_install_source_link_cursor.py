@@ -17,6 +17,7 @@ from runtime.api.domain.native_view_test_support import seed_native_view_sources
 from yoke_core.domain import project_install_source_link as source_link
 from yoke_core.domain.agents_render_cursor import render_cursor_hooks_json
 from yoke_contracts.project_contract.install_error import ProjectInstallError
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 
 CONFIGURED_ORIGIN = "control.example.test"
 
@@ -115,7 +116,7 @@ def test_source_link_records_cursor_regions_in_the_manifest(checkout) -> None:
     source_link.install_source_link(checkout)
 
     manifest = json.loads(
-        (checkout / ".yoke" / "install-manifest.json").read_text(encoding="utf-8")
+        install_manifest_path(checkout).read_text(encoding="utf-8")
     )
     records = manifest["cursor_permissions"]
     assert records[CURSOR_CLI_REL]["added_entries"] == list(CURSOR_CLI_ALLOW)
@@ -185,4 +186,4 @@ def test_source_link_refuses_internal_symlinked_config_parent(
         source_link.install_source_link(checkout)
 
     assert list(real_parent.iterdir()) == []
-    assert not (checkout / ".yoke/install-manifest.json").exists()
+    assert not install_manifest_path(checkout).exists()

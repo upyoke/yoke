@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 
 import pytest
 
@@ -27,6 +28,7 @@ def _manifest(*, strategy_files: dict[str, str] | None = None) -> dict:
 def test_refresh_discards_noncanonical_prior_strategy_record(tmp_path) -> None:
     repo = tmp_path / "external-project"
     repo.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
     manifest_path = project_install_files.write_manifest(repo, _manifest())
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     inert_path = ".retired/planning/MISSION.md"
@@ -48,6 +50,7 @@ def test_refresh_discards_noncanonical_prior_strategy_record(tmp_path) -> None:
 def test_new_manifest_write_keeps_strategy_paths_strict(tmp_path) -> None:
     repo = tmp_path / "external-project"
     repo.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
     unsafe = _manifest(
         strategy_files={".legacy/planning/MISSION.md": "3" * 64}
     )

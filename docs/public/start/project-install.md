@@ -37,9 +37,11 @@ The report lists those paths under `tracked_paths_preserved`.
 
 Install writes everything else as untracked files and adds a line for each one
 it creates to the clone's own `.git/info/exclude`. That keeps `git status`
-clean without touching `.gitignore`. The install manifest records the lines
-it added. Refresh retires any it no longer needs, and uninstall removes
-exactly those lines. Lines you wrote yourself are never touched. Lanes start
+clean without touching `.gitignore`. The install record, kept in the
+repository's common Git directory (`.git/yoke/`), lists the files and lines
+install added. `git clean -fdX` never deletes it, and the main checkout and its
+linked worktrees share it. Refresh retires lines it no longer needs, and
+uninstall removes exactly those lines. Lines you wrote yourself are never touched. Lanes start
 from Git history, so they do not receive these local files.
 
 Install never writes a credential helper into the checkout's Git config and

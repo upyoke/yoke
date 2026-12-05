@@ -110,8 +110,8 @@ def _refresh_parser() -> argparse.ArgumentParser:
         "--manifest-from",
         metavar="PATH",
         help=(
-            "An existing install-manifest.json to start from when the target "
-            "is a linked worktree that lacks its own (gitignored) manifest."
+            "An install record file to start from instead of the target "
+            "checkout's own record in its common Git directory."
         ),
     )
     source_group.add_argument(

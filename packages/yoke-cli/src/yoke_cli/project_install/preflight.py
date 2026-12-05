@@ -71,7 +71,6 @@ def preflight_apply(
         *(rel for rel in hooks_layer.SETTINGS_FILE_BY_HOOKS_KEY.values() if rel not in skip),
         *(rel for rel in CURSOR_CONFIG_RELS if rel not in skip),
         *managed_markdown_targets,
-        files_layer.MANIFEST_REL,
     ]
     files_layer.assert_file_targets_plannable(
         repo_root,

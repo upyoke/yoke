@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from runtime.api.cli.install_record_test_support import write_install_record
 import json
 from pathlib import Path
 
@@ -40,8 +41,8 @@ def test_onboard_yes_reuses_existing_machine_and_project_state(
     checkout.mkdir()
     run_git(checkout, "init")
     (checkout / ".yoke").mkdir()
-    (checkout / ".yoke" / "install-manifest.json").write_text(
-        json.dumps({"manifest_schema": 1, "project_id": 44}) + "\n",
+    write_install_record(
+        checkout, json.dumps({"manifest_schema": 1, "project_id": 44}) + "\n",
         encoding="utf-8",
     )
     events: list[tuple[str, str, str]] = []

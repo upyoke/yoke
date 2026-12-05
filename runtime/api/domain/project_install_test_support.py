@@ -11,12 +11,30 @@ import pytest
 
 from yoke_cli.project_install.runner import ProjectInstallError, apply_bundle
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from yoke_core.domain.project_install_test_helpers import (
     DEFAULT_FILES,
     make_bundle,
 )
 
-MANIFEST_REL = ".yoke/install-manifest.json"
+
+
+def git_checkout(root: Path) -> Path:
+    """Make *root* a Git checkout: the install record lives in its Git directory."""
+    import subprocess
+
+    root.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["git", "init", "-q", "-b", "main", str(root)], check=True, capture_output=True
+    )
+    return root
+
+
+def record_path(root: Path) -> Path:
+    """The checkout's install record path, with its folder created for a write."""
+    path = install_manifest_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def _tree_bytes(root: Path) -> dict[str, bytes | str]:

@@ -17,6 +17,7 @@ from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_contracts.machine_config.checkout import main_checkout
 from yoke_contracts.machine_config.schema_projects import project_entry_for_checkout
 from yoke_core.domain.project_install_test_helpers import make_bundle
+from runtime.api.domain.project_install_test_support import git_checkout
 
 
 def _git(root, *args):
@@ -199,6 +200,7 @@ def test_install_refuses_displacing_an_unrelated_checkout(tmp_path, monkeypatch)
 
 def test_bundle_report_names_only_written_discovery_entry(tmp_path, monkeypatch):
     monkeypatch.setattr(instructions.shutil, "which", lambda _: None)
+    git_checkout(tmp_path)
     receipt = apply_bundle(tmp_path, make_bundle(), source="test")
     assert receipt["skill_discovery_paths"] == [".claude/skills/yoke"]
     assert receipt["skill_discovery_written"] == [".claude/skills/yoke"]

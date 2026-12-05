@@ -9,6 +9,8 @@ import pytest
 from yoke_contracts.project_contract.file_line_policy import DEFAULT_LIMIT
 from yoke_core.domain import file_line_check as core_gate
 from yoke_harness.git_hooks import file_line_check as harness_gate
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from runtime.api.domain.project_install_test_support import git_checkout
 
 
 def _write(path: pathlib.Path, text: str) -> None:
@@ -78,16 +80,16 @@ def test_limit_key_is_not_read_as_an_exception_glob(
 def test_installer_rendered_adapters_are_generated_without_a_manifest(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Classification must not depend on the gitignored install manifest.
+    """Classification must not depend on the machine-local install record.
 
-    A fresh clone or CI runner has no `.yoke/install-manifest.json`. When
+    A fresh clone or CI runner has no install record. When
     the verdict was derived from it, the same commit classified generated
     on an installed checkout and authored in CI — a gate that disagrees
     with itself by environment. Tracked path shape is the authority.
     """
     _write(tmp_path / ".claude" / "agents" / "yoke-engineer.md", _lines(800))
     _write(tmp_path / ".codex" / "agents" / "yoke-engineer.toml", _lines(800))
-    assert not (tmp_path / ".yoke" / "install-manifest.json").exists()
+    assert not install_manifest_path(git_checkout(tmp_path)).exists()
 
     for gate in (core_gate, harness_gate):
         for rendered in (

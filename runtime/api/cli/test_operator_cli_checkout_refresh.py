@@ -1,5 +1,6 @@
 """Relay release following refreshes checkouts and teaches local failures."""
 
+from runtime.api.cli.install_record_test_support import write_install_record
 import shlex
 import io
 import json
@@ -18,8 +19,8 @@ from yoke_core.domain import global_orientation, session_orientation
 def _checkout(tmp_path, name, mode="copy"):
     root = tmp_path / name
     (root / ".yoke").mkdir(parents=True)
-    (root / ".yoke/install-manifest.json").write_text(
-        json.dumps({"manifest_schema": 1, "mode": mode, "files": {}})
+    write_install_record(
+        root, json.dumps({"manifest_schema": 1, "mode": mode, "files": {}})
     )
     return root
 

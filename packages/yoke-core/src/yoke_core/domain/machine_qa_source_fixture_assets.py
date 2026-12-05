@@ -20,6 +20,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+
 root = Path(sys.argv[1])
 report_path = Path(sys.argv[2])
 expected_origin = sys.argv[3]
@@ -85,9 +87,7 @@ for relative, source in materialized_configs:
     require(config.is_file())
     require(not config.is_symlink())
     require(config.read_bytes() == (root / source).read_bytes())
-manifest = json.loads(
-    (root / ".yoke" / "install-manifest.json").read_text(encoding="utf-8")
-)
+manifest = json.loads(install_manifest_path(root).read_text(encoding="utf-8"))
 require(manifest.get("mode") == "source-link")
 manifest_links = manifest.get("symlinks") or {}
 for relative in links:
@@ -106,6 +106,8 @@ SOURCE_LINK_MODULE = r"""from __future__ import annotations
 import json
 import os
 from pathlib import Path
+
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 
 DEV_SYMLINKS = (
     (".claude/agents", "../runtime/harness/claude/agents"),
@@ -174,7 +176,7 @@ def install_source_link(repo_root, operation="install"):
         "materialized_files": dict(DEV_MATERIALIZED_FILES),
         "contract_files": {},
     }
-    manifest_path = root / ".yoke" / "install-manifest.json"
+    manifest_path = install_manifest_path(root)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n",

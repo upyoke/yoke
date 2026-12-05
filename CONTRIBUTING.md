@@ -81,9 +81,7 @@ yoke project refresh /absolute/path/to/project \
   --project-id PROJECT_ID --project-slug PROJECT_SLUG --json
 ```
 
-After reviewing it, repeat with `--apply`. For a linked worktree lacking its
-ignored manifest, also pass `--manifest-from /absolute/path/to/main/.yoke/install-manifest.json`.
-Apply requires a clean target, preserves edited project contracts and strategy,
+After reviewing it, repeat with `--apply`. Apply requires a clean target, preserves edited project contracts and strategy,
 and does not fetch bundles, register a checkout or sync environment snapshots.
 Managed source namespaces prune unchanged retired files; edited retired files
 are preserved and released from management. Other managed namespaces retain

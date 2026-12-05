@@ -21,19 +21,20 @@ from yoke_core.domain.project_install_test_helpers import (
     contract_entry,
     make_bundle,
 )
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from runtime.api.domain.project_install_test_support import record_path
+from runtime.api.domain.project_install_test_support import git_checkout
 
-MANIFEST_REL = ".yoke/install-manifest.json"
 
 
 @pytest.fixture()
 def repo(tmp_path):
-    root = tmp_path / "repo"
-    root.mkdir()
+    root = git_checkout(tmp_path / "repo")
     return root
 
 
 def _manifest(repo) -> dict:
-    return json.loads((repo / MANIFEST_REL).read_text(encoding="utf-8"))
+    return json.loads(install_manifest_path(repo).read_text(encoding="utf-8"))
 
 
 def test_fresh_install_seeds_contract_files(repo) -> None:
@@ -154,7 +155,7 @@ def test_refresh_readopts_after_manifest_lost_contract_key(repo) -> None:
     # Simulate an older CLI's whole-object manifest rewrite dropping the key.
     manifest = _manifest(repo)
     del manifest["contract_files"]
-    (repo / MANIFEST_REL).write_text(
+    record_path(repo).write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     edited = DEFAULT_CONTRACT_FILES[1]["path"]
@@ -178,7 +179,7 @@ def test_unknown_manifest_keys_survive_refresh(repo) -> None:
     apply_bundle(repo, make_bundle(), source="test")
     manifest = _manifest(repo)
     manifest["future_field"] = {"from": "a newer CLI"}
-    (repo / MANIFEST_REL).write_text(
+    record_path(repo).write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
 
@@ -199,14 +200,13 @@ def test_unknown_contract_install_policy_is_refused(repo) -> None:
         apply_bundle(repo, make_bundle(contract=[entry]), source="test")
     assert "update_if_unmodified" in str(exc_info.value)
     assert "seed_if_missing" in str(exc_info.value)
-    assert not (repo / MANIFEST_REL).exists()
+    assert not install_manifest_path(repo).exists()
 
 
 @pytest.mark.parametrize("bad_path", [
     "../escape",
     "/etc/absolute",
     ".claude/skills/yoke/x.md",
-    ".yoke/install-manifest.json",
     ".yoke/BOARD.md",
     ".yoke/BOARD.md.ts",
     ".yoke/board-art.example",
@@ -217,4 +217,4 @@ def test_unsafe_contract_paths_are_refused(repo, bad_path) -> None:
 
     with pytest.raises(ProjectInstallError):
         apply_bundle(repo, bundle, source="test")
-    assert not (repo / MANIFEST_REL).exists()
+    assert not install_manifest_path(repo).exists()

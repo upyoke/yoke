@@ -22,7 +22,8 @@ canonical runtime files. ``source-link`` owns that wiring:
    ``.yoke/harness/*/manifest.json`` copies and the native harness views
    (``.claude/agents``, ``.codex/hooks.json`` ...) through
    ``refresh_source_installed_views``, which lane preparation also runs.
-5. Manifest — ``.yoke/install-manifest.json`` with ``"mode": "source-link"``.
+5. Manifest — the install record in the common Git directory, with
+   ``"mode": "source-link"``.
    ``refresh`` re-runs the same repair; ``uninstall`` REFUSES entirely (the
    materialized configs are tracked files).
 

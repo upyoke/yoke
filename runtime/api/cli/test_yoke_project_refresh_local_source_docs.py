@@ -9,6 +9,7 @@ apply is inert.
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import hashlib
 import json
 import subprocess
@@ -58,7 +59,7 @@ def _write_file(root: Path, rel: str, body: str) -> None:
 
 
 def _manifest_path(root: Path) -> Path:
-    return root / ".yoke/install-manifest.json"
+    return install_manifest_path(root)
 
 
 def _read_manifest(root: Path) -> dict:

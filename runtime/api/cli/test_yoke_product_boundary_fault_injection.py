@@ -200,7 +200,8 @@ def test_ordinary_packaged_refresh_does_not_import_core(
         str(name).startswith("yoke_core.") for name in run.boundary["blocked_attempts"]
     )
     assert run.boundary["forbidden_loaded"] == []
-    assert not (target / ".yoke/install-manifest.json").exists()
+    # A folder outside Git has no install record; the run wrote nothing.
+    assert list(target.iterdir()) == []
 
 
 def test_status_fails_when_hook_runtime_package_is_missing(
@@ -248,4 +249,5 @@ def test_source_refresh_preview_diagnoses_without_hook_runtime(
     assert report["target_writes"] is False
     assert run.boundary["blocked_attempts"] == []
     assert run.boundary["forbidden_loaded"] == []
-    assert not (target / ".yoke/install-manifest.json").exists()
+    # A folder outside Git has no install record; the run wrote nothing.
+    assert list(target.iterdir()) == []

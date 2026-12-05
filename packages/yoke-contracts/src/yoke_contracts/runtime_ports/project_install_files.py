@@ -11,7 +11,6 @@ from yoke_contracts.runtime_ports.loader import load_port
 class ProjectInstallFiles(Protocol):
     """Operations and values supplied by the executing adapter."""
     HOOK_MERGE_TARGETS: Any
-    MANIFEST_REL: Any
     MANIFEST_SCHEMA: Any
     MODE_COPY: Any
     MODE_KEY: Any
@@ -24,7 +23,6 @@ class ProjectInstallFiles(Protocol):
     assert_safe_contract_paths: Callable[..., Any]
     load_manifest: Callable[..., Any]
     load_manifest_path: Callable[..., Any]
-    manifest_path: Callable[..., Any]
     prune_files: Callable[..., Any]
     remove_empty_parents: Callable[..., Any]
     remove_retired_git_hooks: Callable[..., list[str]]

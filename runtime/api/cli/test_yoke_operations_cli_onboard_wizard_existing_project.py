@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from runtime.api.cli.install_record_test_support import write_install_record
 from runtime.api.cli.onboard_wizard_github_navigation_safety_test_support import (_body_text as _body_text)
 from runtime.api.cli.yoke_operations_cli_onboard_wizard_existing_project_test_support import (_configure_origin as _configure_origin)
 
@@ -38,8 +39,8 @@ def test_local_checkout_manifest_project_id_skips_project_setup(
 ) -> None:
     checkout = tmp_path / "externalwebapp"
     (checkout / ".yoke").mkdir(parents=True)
-    (checkout / ".yoke" / "install-manifest.json").write_text(
-        '{"manifest_schema": 1, "project_id": 37}\n',
+    write_install_record(
+        checkout, '{"manifest_schema": 1, "project_id": 37}\n',
         encoding="utf-8",
     )
     _configure_origin(checkout, "example-org/externalwebapp")
@@ -76,7 +77,7 @@ def test_local_checkout_manifest_project_id_skips_project_setup(
                 "Local project metadata matched a Yoke core database project." in body
             )
             assert (
-                "Local machine: found project id 37 in .yoke/install-manifest.json."
+                "Local machine: found project id 37 in install record."
                 in body
             )
             assert "Yoke core database: verified project id 37." in body
@@ -193,8 +194,8 @@ def test_existing_project_with_board_art_skips_art_flow(
 ) -> None:
     checkout = tmp_path / "externalwebapp"
     (checkout / ".yoke").mkdir(parents=True)
-    (checkout / ".yoke" / "install-manifest.json").write_text(
-        '{"manifest_schema": 1, "project_id": 37}\n',
+    write_install_record(
+        checkout, '{"manifest_schema": 1, "project_id": 37}\n',
         encoding="utf-8",
     )
     (checkout / ".yoke" / "board-art").write_text("# art\n", encoding="utf-8")

@@ -106,14 +106,12 @@ def writable_inputs(
 ) -> tuple[TrackedPaths, dict[str, Any], dict[str, Any], list[str]]:
     """Read the tracked paths once and narrow bundle and manifest to the rest.
 
-    ``manifest=None`` reads the checkout's own, after the tracked-manifest
-    refusal, so a tracked record is refused rather than parsed.
+    ``manifest=None`` reads the checkout's own install record.
     """
     from yoke_cli.project_install.files import load_manifest
     from yoke_cli.project_install.hook_platform import native_bundle_hooks
 
     tracked = TrackedPaths.read(root)
-    refuse_tracked_manifest(tracked)
     if manifest is None:
         manifest = load_manifest(root) or {}
     view, preserved = writable_bundle(native_bundle_hooks(bundle), tracked)
@@ -169,10 +167,9 @@ def exclude_entries(root: Path, manifest: dict[str, Any], tracked: TrackedPaths)
     from yoke_contracts.project_contract import installed_layer as layer
 
     from yoke_cli.project_install import clone_excludes
-    from yoke_cli.project_install.files import MANIFEST_REL
     from yoke_cli.project_install.install_recovery import PENDING_REL
 
-    paths: list[str] = [MANIFEST_REL, PENDING_REL]
+    paths: list[str] = [PENDING_REL]
     for key in ("files", "contract_files", "strategy_files", "skill_discovery_links"):
         paths.extend(dict(manifest.get(key) or {}))
     paths.extend(manifest.get("created_settings_files") or [])
@@ -191,8 +188,7 @@ def exclude_entries(root: Path, manifest: dict[str, Any], tracked: TrackedPaths)
     ]
     entries: list[str] = []
     for rel in sorted(set(paths)):
-        # The manifest is written right after this, so it never exists yet.
-        on_disk = (root / rel).exists() or (root / rel).is_symlink() or rel == MANIFEST_REL
+        on_disk = (root / rel).exists() or (root / rel).is_symlink()
         if tracked.covers(rel) or not on_disk:
             continue
         home = next((d for d in owned_dirs if rel == d or rel.startswith(d + "/")), None)
@@ -226,23 +222,9 @@ def tracked_settings(tracked: TrackedPaths) -> frozenset[str]:
     return frozenset(rel for rel in settings_targets() if tracked.covers(rel))
 
 
-def refuse_tracked_manifest(tracked: TrackedPaths) -> None:
-    """The ownership record is machine-local; a tracked one cannot be written."""
-    from yoke_cli.project_install.files import MANIFEST_REL
-
-    if tracked.covers(MANIFEST_REL):
-        raise ProjectInstallError(
-            compose_refusal(
-                f"install_manifest_tracked: {MANIFEST_REL} is tracked in Git, and install never edits a tracked file.",
-                recovery=f"Run `git rm --cached {MANIFEST_REL}` and commit that, then rerun the same yoke project command.",
-            )
-        )
-
-
 __all__ = [
     "REPORT_KEY",
     "converge_excludes",
-    "refuse_tracked_manifest",
     "tracked_settings",
     "writable_inputs",
     "exclude_entries",

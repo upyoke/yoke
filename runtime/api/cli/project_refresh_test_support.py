@@ -1,5 +1,6 @@
 """Disposable checkout and manifest builders for source refresh tests."""
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import json
 import subprocess
 from pathlib import Path
@@ -30,7 +31,7 @@ def _seed_manifest(
     project_id: int,
     project_slug: str = "external-project",
 ) -> None:
-    path = root / ".yoke/install-manifest.json"
+    path = install_manifest_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(

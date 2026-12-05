@@ -30,7 +30,7 @@ TRACKED_GENERATED_VIEWS: tuple[str, ...] = (
 )
 
 # Installer-rendered agent adapters, matched on tracked path shape alone.
-# `.yoke/install-manifest.json` also lists them, but it is gitignored: a
+# The machine-local install record also lists them, but it is not in Git: a
 # fresh clone or CI runner has no manifest, so classifying from it made the
 # same commit generated locally and authored in CI. A verdict that differs
 # by environment is not a gate, so path shape is the authority here.

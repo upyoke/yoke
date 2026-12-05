@@ -14,20 +14,20 @@ from yoke_cli.project_install import runner as project_install
 from yoke_cli.project_install.runner import apply_bundle
 from yoke_core.domain.project_install_test_helpers import make_bundle
 from yoke_cli.project_install.managed_markdown import MANAGED_BLOCK_BEGIN
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from runtime.api.domain.project_install_test_support import git_checkout
 
-MANIFEST_REL = ".yoke/install-manifest.json"
 _LOCAL = ".claude/settings.local.json"
 
 
 @pytest.fixture()
 def repo(tmp_path):
-    root = tmp_path / "repo"
-    root.mkdir()
+    root = git_checkout(tmp_path / "repo")
     return root
 
 
 def _manifest(repo) -> dict:
-    return json.loads((repo / MANIFEST_REL).read_text(encoding="utf-8"))
+    return json.loads(install_manifest_path(repo).read_text(encoding="utf-8"))
 
 
 def _settings(repo) -> dict:

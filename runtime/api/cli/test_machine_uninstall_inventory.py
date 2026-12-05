@@ -12,7 +12,7 @@ import pytest
 
 from yoke_cli.config import machine_uninstall_inventory as inventory
 from yoke_cli.config import machine_uninstall_workers as workers
-from yoke_cli.project_install.files import MANIFEST_REL
+from runtime.api.cli.install_record_test_support import write_install_record
 from yoke_contracts import platform_process
 from yoke_contracts.process_ancestry import process_start_time
 
@@ -53,9 +53,7 @@ def test_source_checkout_refuses_before_machine_reads(monkeypatch):
 
 def test_only_registered_installed_checkouts_are_listed(machine, tmp_path):
     project, other = tmp_path / "project", tmp_path / "other"
-    manifest = project / MANIFEST_REL
-    manifest.parent.mkdir(parents=True)
-    manifest.write_text("{}")
+    write_install_record(project, "{}")
     (machine / "config.json").write_text(
         json.dumps(
             {

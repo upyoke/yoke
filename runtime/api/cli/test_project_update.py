@@ -1,10 +1,12 @@
 """Machine updates refresh the current installed project with the new CLI."""
 
 import json
+import subprocess
 from types import SimpleNamespace
 
 import pytest
 
+from runtime.api.cli.install_record_test_support import write_install_record
 from yoke_cli.config import project_update, self_update
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 
@@ -15,17 +17,18 @@ def test_update_outside_installed_project_does_not_refresh(tmp_path, monkeypatch
 
 
 def test_update_refreshes_current_checkout_and_surfaces_failure(tmp_path, monkeypatch):
-    folder = tmp_path / ".yoke"
-    folder.mkdir()
-    (folder / "install-manifest.json").write_text(
-        json.dumps({"manifest_schema": 1, "mode": "copy", "files": {}})
+    write_install_record(
+        tmp_path, json.dumps({"manifest_schema": 1, "mode": "copy", "files": {}})
     )
     nested = tmp_path / "src"
     nested.mkdir()
     monkeypatch.chdir(nested)
     calls = []
+    run_git = subprocess.run
 
     def completed(argv, **kwargs):
+        if argv[0] == "git":
+            return run_git(argv, **kwargs)  # Locating the install record.
         calls.append(argv)
         return SimpleNamespace(
             returncode=0,
@@ -41,7 +44,9 @@ def test_update_refreshes_current_checkout_and_surfaces_failure(tmp_path, monkey
     monkeypatch.setattr(
         project_update.subprocess,
         "run",
-        lambda *a, **k: SimpleNamespace(
+        lambda argv, **k: run_git(argv, **k)
+        if argv[0] == "git"
+        else SimpleNamespace(
             returncode=1, stdout="", stderr="install_drift_local_edits: save edits"
         ),
     )

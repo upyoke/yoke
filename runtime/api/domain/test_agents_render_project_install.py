@@ -14,6 +14,8 @@ from yoke_core.domain.agents_render_project_install import (
     detect_project_install_drift,
     write_project_install,
 )
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from runtime.api.domain.project_install_test_support import git_checkout
 
 
 def test_project_install_render_and_drift_check(tmp_path: Path) -> None:
@@ -115,9 +117,9 @@ def test_write_all_routes_project_install_targets(tmp_path: Path) -> None:
 
 
 def test_copy_install_manifest_keeps_skill_directories_as_copies(tmp_path: Path) -> None:
-    target = tmp_path / "project"
+    target = git_checkout(tmp_path / "project")
     (target / ".agents").mkdir(parents=True)
-    manifest = target / ".yoke" / "install-manifest.json"
+    manifest = install_manifest_path(target)
     manifest.parent.mkdir(parents=True)
     manifest.write_text(json.dumps({"mode": "copy"}), encoding="utf-8")
 

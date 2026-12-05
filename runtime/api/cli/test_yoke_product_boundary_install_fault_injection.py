@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from yoke_contracts.project_contract.install_bundle import (
     BUNDLE_SCHEMA,
     SKILL_DISCOVERY_LINKS,
@@ -273,9 +274,9 @@ def _assert_installed_project_layer(checkout: Path) -> None:
         ".agents/skills/yoke/onboard/SKILL.md",
         ".claude/settings.json",
         ".codex/hooks.json",
-        ".yoke/install-manifest.json",
         ".yoke/project.config",
     } <= installed
+    assert install_manifest_path(checkout).is_file()
     assert all(path.endswith(".sample") for path in installed if path.startswith(".git/hooks/"))
     # The engine reaches machines through the wheel channel, never as source
     # trees copied into a managed project checkout.

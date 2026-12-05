@@ -6,8 +6,10 @@ Yoke source repo) refuse entirely: the dev layer there is the repo's
 own tracked content, not an installed copy. Split from
 :mod:`project_install`, which owns install/refresh and the apply core.
 It retires only exclusive installer-owned checkout registration and folder
-trust; a partial cleanup preserves unresolved ownership, the manifest and the
-``.yoke/.gitignore`` that keeps it ignored for a retry. It removes only
+trust; a partial cleanup preserves unresolved ownership, the install record
+in the common Git directory and the ``.yoke/.gitignore`` that keeps local
+views ignored for a retry. Run from a linked worktree, it uninstalls the main
+checkout that record describes. It removes only
 untracked files: a path Git tracks is the project's and stays as it is, and
 the run stages, commits and pushes nothing.
 """
@@ -40,6 +42,8 @@ from yoke_cli.project_install.files import (
     MODE_KEY,
     MODE_SOURCE_LINK,
 )
+from yoke_contracts.machine_config.checkout import main_checkout
+from yoke_contracts.project_contract.install_manifest import remove_install_manifest
 from yoke_cli.project_install.source_dev import (
     is_yoke_source_checkout,
     source_link_uninstall_refusal,
@@ -66,13 +70,14 @@ def uninstall(
     """
     from yoke_cli.project_install.install_recovery import PENDING_REL
 
-    root = files_layer.resolve_repo_root(repo_root)
+    # The install record is one per repository, in its common Git directory,
+    # and describes the main checkout: a linked worktree uninstalls that.
+    root = main_checkout(files_layer.resolve_repo_root(repo_root))
     # The source checkout refuses before any manifest branch, so --check and
     # a manifestless real run name the same refusal.
     if is_yoke_source_checkout(root):
         raise source_link_uninstall_refusal(root)
     tracked = git_boundary.TrackedPaths.read(root)
-    git_boundary.refuse_tracked_manifest(tracked)
     recorded = files_layer.load_manifest(root)
     manifest = (
         None if recorded is None else git_boundary.writable_manifest(recorded, tracked)
@@ -97,7 +102,6 @@ def uninstall(
             *list(manifest.get("created_settings_files", [])),
             *dict(manifest.get("hook_entries", {})),
             *dict(manifest.get("managed_markdown", {})),
-            files_layer.MANIFEST_REL,
             PENDING_REL,
         ],
         context="project uninstall",
@@ -115,9 +119,7 @@ def uninstall(
     )
     shared_scope = owned_cleanup.scope_reason(root, manifest, config_path)
     owned_excludes = manifest.get(clone_excludes.KEY, [])
-    clears_excludes = not shared_scope or (
-        remove_lanes and shared_scope == "registration_covers_git_worktrees"
-    )
+    clears_excludes = not shared_scope
     if clears_excludes:
         clone_excludes.remove(root, owned_excludes, check=True)
     # Lanes settle before anything changes: an open lane refuses here.
@@ -139,8 +141,6 @@ def uninstall(
             "strategy_files_preserved": kept,
             "warnings": [uninstall_local_views.strategy_kept_warning(kept)] if kept else [],
         }
-    # Removing lanes can settle the worktree sharing reason; read it again.
-    shared_scope = owned_cleanup.scope_reason(root, manifest, config_path)
     hook_warnings: List[str] = []
     git_hooks_removed = retired_git_hooks.remove(root, manifest=manifest, warnings=hook_warnings)
     file_records = dict(manifest.get("files") or {})
@@ -155,7 +155,7 @@ def uninstall(
     # pre-existing files were never recorded, so they are never touched.
     contract_records = dict(manifest.get("contract_files") or {})
     # The ignore policy stays until cleanup completes: a retry must still see
-    # the manifest and local views this run preserves as ignored, not dirty.
+    # the local views this run preserves as ignored, not dirty.
     ignore_record = {
         rel: contract_records.pop(rel)
         for rel in [YOKE_GITIGNORE_REL]
@@ -229,7 +229,7 @@ def uninstall(
     (root / PENDING_REL).unlink(missing_ok=True)
     board_views_removed: List[str] = []
     # Excludes go only with a complete cleanup: a partial one keeps the
-    # manifest and ignore policy for its retry, and they must stay excluded.
+    # record and ignore policy for its retry, and the views stay excluded.
     excludes_removed: List[str] = []
     if local_cleanup["complete"]:
         excludes_removed = clone_excludes.remove(root, owned_excludes)
@@ -246,8 +246,7 @@ def uninstall(
         contract_skipped += ignore_skipped
         contract_absent += ignore_absent
         warnings.extend(ignore_warnings)
-        files_layer.manifest_path(root).unlink()
-        files_layer.remove_empty_parents(root, files_layer.MANIFEST_REL)
+        remove_install_manifest(root)
         warnings.extend(uninstall_local_views.kept_warnings(root))
     report = {
         "operation": "uninstall",

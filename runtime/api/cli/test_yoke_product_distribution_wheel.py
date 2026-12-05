@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from yoke_contracts.venv_layout import venv_console_script, venv_python as venv_interpreter
 
 from runtime.api.cli.yoke_product_distribution_wheel_test_support import (
@@ -185,7 +186,7 @@ def test_product_wheels_exercise_installer_plan_surfaces(
         install_payload = json.loads(install.stdout)
         assert install_payload["operation"] == "install"
         assert install_payload["project_id"] == 41
-        assert (install_project / ".yoke/install-manifest.json").is_file()
+        assert install_manifest_path(install_project).is_file()
 
     assert sorted(path.name for path in project.iterdir()) == []
 

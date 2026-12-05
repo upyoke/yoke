@@ -129,10 +129,7 @@ def plan(root: Path, bundle: dict[str, Any], prior: dict[str, Any]) -> dict[str,
             f"install_drift_local_edits: {rel} differs from the install record "
             "and has no bundle or released-file proof. Preserved all files. "
             "Save the local edits outside installer-owned paths, restore the "
-            "recorded release bytes, then rerun yoke project refresh. "
-            "If this linked worktree lacks .yoke/install-manifest.json, run "
-            "yoke project refresh --manifest-from "
-            "<main checkout>/.yoke/install-manifest.json."
+            "recorded release bytes, then rerun yoke project refresh."
         )
     return {
         "missing": sorted(missing),
@@ -169,18 +166,6 @@ def begin(root: Path, plan: dict[str, Any], manifest: dict[str, Any]) -> dict:
     else:
         record([])
     return {"added": added, "owned": value[clone_excludes.KEY]}
-
-
-def record_manifest(root: Path, content: str) -> None:
-    """Authorize the exact completed manifest before its atomic replacement."""
-    value = pending_record(root)
-    if not value:
-        return
-    rel = ".yoke/install-manifest.json"
-    states = set(value["checkout"].get(rel, []))
-    states.add(sha256_text(content))
-    value["checkout"][rel] = sorted(states)
-    atomic_text(root / PENDING_REL, json.dumps(value, sort_keys=True) + "\n")
 
 
 def finish(root: Path, hashes: dict[str, str], *, clear_pending: bool = True) -> None:

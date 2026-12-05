@@ -20,6 +20,8 @@ from yoke_core.domain.project_install_test_helpers import (
     entry,
     make_bundle,
 )
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from runtime.api.domain.project_install_test_support import git_checkout
 
 SETTINGS_REL = ".claude/settings.json"
 FOREIGN = {
@@ -30,8 +32,7 @@ FOREIGN = {
 
 @pytest.fixture()
 def repo(tmp_path):
-    root = tmp_path / "repo"
-    root.mkdir()
+    root = git_checkout(tmp_path / "repo")
     return root
 
 
@@ -191,7 +192,7 @@ def test_merge_refuses_internal_symlinked_settings_parent(repo) -> None:
         apply_bundle(repo, make_bundle(), source="test")
 
     assert list(real_parent.iterdir()) == []
-    assert not (repo / ".yoke/install-manifest.json").exists()
+    assert not install_manifest_path(repo).exists()
 
 
 def test_invalid_settings_fails_before_other_bundle_mutation(repo) -> None:
@@ -227,7 +228,7 @@ def test_refresh_replaces_stale_yoke_records_and_preserves_foreign(repo) -> None
         report["hooks_removed"][SETTINGS_REL]
     )} == {("PreToolUse", "Bash"), ("PreToolUse", "Edit"), ("Stop", None)}
     manifest = json.loads(
-        (repo / ".yoke/install-manifest.json").read_text(encoding="utf-8")
+        install_manifest_path(repo).read_text(encoding="utf-8")
     )
     assert manifest["hook_entries"][SETTINGS_REL] == [
         {"event": "PreToolUse", "matcher": "Bash", "commands": ["echo selected"]},

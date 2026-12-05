@@ -9,22 +9,16 @@ from typing import Any
 
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_cli.project_install.files import load_manifest
+from yoke_contracts.machine_config.checkout import main_checkout
+from yoke_contracts.project_contract.install_manifest import enclosing_install_manifest
 
 
 def refresh_current(yoke_bin: str) -> dict[str, Any]:
     """Use the updated executable, including when the machine is already current."""
-    current = Path.cwd().resolve()
-    root = next(
-        (
-            p
-            for p in (current, *current.parents)
-            if (p / ".yoke/install-manifest.json").is_file()
-        ),
-        None,
-    )
-    if root is None:
+    located = enclosing_install_manifest(Path.cwd())
+    if located is None:
         return {"status": "not_installed"}
-    return refresh_checkout(yoke_bin, root)
+    return refresh_checkout(yoke_bin, main_checkout(located[0]))
 
 
 def refresh_checkout(

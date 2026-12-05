@@ -7,6 +7,7 @@ view stays, and ``uninstall --check`` plans the same outcome as the real run.
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import json
 
 import pytest
@@ -115,7 +116,7 @@ def test_an_identical_pre_existing_view_is_never_claimed(tmp_path):
 def test_an_older_manifest_without_the_record_keeps_every_view(tmp_path):
     root = local_only_checkout(tmp_path)
     runner.install(root, project_id=7)
-    path = files.manifest_path(root)
+    path = install_manifest_path(root)
     manifest = json.loads(path.read_text())
     del manifest["created_strategy_files"]
     path.write_text(json.dumps(manifest))

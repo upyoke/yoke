@@ -5,8 +5,8 @@ agent adapters (e.g. ``.claude/agents/yoke-engineer.md``) — authored in Yoke,
 rendered into the repo, un-splittable locally. They appear in the install
 manifest's ``files`` map and must classify GENERATED, not AUTHORED, so an
 oversized adapter does not force ``--no-verify`` on the refresh commit
-. ``classify_path`` reads the manifest from ``repo_root``;
-no git repo is needed.
+. The record lives in the checkout's Git directory, so each fixture is a
+Git checkout.
 """
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ import json
 import pathlib
 
 from yoke_core.domain import file_line_check as flc
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from runtime.api.domain.project_install_test_support import git_checkout
 
 
 def _lines(n: int) -> str:
@@ -21,7 +23,7 @@ def _lines(n: int) -> str:
 
 
 def _write_manifest(repo_root: pathlib.Path, files: dict) -> None:
-    manifest = repo_root / ".yoke" / "install-manifest.json"
+    manifest = install_manifest_path(git_checkout(repo_root))
     manifest.parent.mkdir(parents=True, exist_ok=True)
     manifest.write_text(
         json.dumps({"manifest_schema": 1, "files": files}), encoding="utf-8",

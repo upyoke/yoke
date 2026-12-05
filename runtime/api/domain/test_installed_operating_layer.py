@@ -7,7 +7,6 @@ import subprocess
 
 import pytest
 
-from yoke_contracts.project_contract.install_manifest import INSTALL_MANIFEST_REL
 from yoke_contracts.project_contract.installed_layer import (
     INSTALLED_LAYER_RECEIPT_REL,
     installed_layer_receipt_entry,
@@ -18,6 +17,8 @@ from yoke_core.domain import install_bundle_managed
 from yoke_core.domain import install_bundle_project
 from yoke_core.domain import project_policy_capabilities
 from yoke_core.domain.install_bundle_sources import HARNESS_MANIFEST_SOURCES
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from runtime.api.domain.project_install_test_support import git_checkout
 
 
 class _Connection:
@@ -42,8 +43,7 @@ def test_receipt_reader_finds_the_checkout_from_a_nested_path(tmp_path) -> None:
 
 
 def test_receipt_reader_retains_source_build_identity(tmp_path) -> None:
-    project = tmp_path / "project"
-    project.mkdir()
+    project = git_checkout(tmp_path / "project")
     entry = installed_layer_receipt_entry(
         "source-content-digest",
         source_build="a" * 40,
@@ -58,10 +58,10 @@ def test_receipt_reader_retains_source_build_identity(tmp_path) -> None:
 
 
 def test_legacy_install_manifest_supplies_pre_receipt_provenance(tmp_path) -> None:
-    project = tmp_path / "legacy-project"
+    project = git_checkout(tmp_path / "legacy-project")
     nested = project / "src"
     nested.mkdir(parents=True)
-    manifest = project / INSTALL_MANIFEST_REL
+    manifest = install_manifest_path(project)
     manifest.parent.mkdir(parents=True)
     manifest.write_text(
         json.dumps({"yoke_version": "0.1.1+launch.43"}),

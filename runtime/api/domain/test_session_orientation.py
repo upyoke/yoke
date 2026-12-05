@@ -14,7 +14,6 @@ from pathlib import Path
 import pytest
 
 from runtime.hook_deadline_test_support import orient
-from yoke_contracts.project_contract.install_manifest import INSTALL_MANIFEST_REL
 from yoke_contracts.project_contract.installed_layer import (
     INSTALLED_LAYER_RECEIPT_REL,
     render_installed_layer_receipt,
@@ -22,6 +21,7 @@ from yoke_contracts.project_contract.installed_layer import (
 from yoke_core.domain import session_orientation as so
 from yoke_core.domain import session_orientation_delivery as delivery
 from yoke_core.domain.project_scratch_roots import ENV_KEY as SCRATCH_ROOT_ENV_KEY
+from runtime.api.domain.project_install_test_support import git_checkout, record_path
 
 pytestmark = pytest.mark.usefixtures("bound_project_context")
 
@@ -283,7 +283,7 @@ def test_orientation_warns_for_install_predating_tracked_receipts(
     project: Path,
     monkeypatch,
 ) -> None:
-    manifest = project / INSTALL_MANIFEST_REL
+    manifest = record_path(git_checkout(project))
     manifest.write_text(
         json.dumps({"yoke_version": "0.1.1+launch.24"}),
         encoding="utf-8",

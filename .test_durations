@@ -23113,7 +23113,6 @@
   "runtime/api/domain/test_project_install_contract.py::test_unsafe_contract_paths_are_refused[.yoke/BOARD.md]": 0.003071,
   "runtime/api/domain/test_project_install_contract.py::test_unsafe_contract_paths_are_refused[.yoke/backups/dump.sql]": 0.003071,
   "runtime/api/domain/test_project_install_contract.py::test_unsafe_contract_paths_are_refused[.yoke/board-art.example]": 0.003071,
-  "runtime/api/domain/test_project_install_contract.py::test_unsafe_contract_paths_are_refused[.yoke/install-manifest.json]": 0.003582,
   "runtime/api/domain/test_project_install_contract.py::test_unsafe_contract_paths_are_refused[/etc/absolute]": 0.003071,
   "runtime/api/domain/test_project_install_cursor_delivery.py::test_hosted_bundle_install_and_refresh_preserve_cursor_content": 0.056751,
   "runtime/api/domain/test_project_install_cursor_delivery.py::test_source_bundle_covers_cursor_managed_surfaces": 2.00612,

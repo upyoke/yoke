@@ -12,6 +12,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+
 import pytest
 
 from yoke_cli.config import repo_upstream_freshness as freshness
@@ -82,7 +84,7 @@ def _record_folder_line(root: Path) -> None:
     exclude = _exclude(root)
     lines = [FOLDER_LINE if line == FILE_LINE else line for line in _exclude_lines(root)]
     exclude.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    path = root / files.MANIFEST_REL
+    path = install_manifest_path(root)
     manifest = json.loads(path.read_text(encoding="utf-8"))
     owned = manifest["clone_excludes"]
     manifest["clone_excludes"] = [FOLDER_LINE if e == FILE_LINE else e for e in owned]

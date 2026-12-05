@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import hashlib
 import json
 from pathlib import Path
@@ -50,7 +51,7 @@ def test_preview_reports_changes_without_target_writes(
     assert report["files_would_write"]
     assert report["clone_excludes_would_add"] == ["/.worktrees/", "/.claude/settings.local.json"]
     assert _project_tree(target) == before
-    assert not (target / ".yoke/install-manifest.json").exists()
+    assert not install_manifest_path(target).exists()
 
 
 def test_preview_reports_discarded_inert_legacy_records(
@@ -60,7 +61,7 @@ def test_preview_reports_discarded_inert_legacy_records(
     target = tmp_path / "external-project"
     _git_init(target)
     _seed_manifest(target, 50)
-    manifest_path = target / ".yoke/install-manifest.json"
+    manifest_path = install_manifest_path(target)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     contract_path = ".legacy/project.config"
     strategy_path = ".legacy/planning/MISSION.md"
@@ -148,7 +149,7 @@ def test_apply_then_second_run_is_idempotent(
     assert first["files_written"]
     assert first["machine_config_newly_registered"] is False
     assert first["snapshot_sync"]["status"] == "skipped"
-    assert (target / ".yoke/install-manifest.json").is_file()
+    assert install_manifest_path(target).is_file()
     assert (target / ".claude/skills/yoke/SKILL.md").is_file()
     written_docs = [rel for rel in first["files_written"] if rel.startswith(".yoke/docs/")]
     assert written_docs
@@ -190,7 +191,7 @@ def test_preview_reports_non_file_convergence_when_source_files_unchanged(
     pre_commit = target / ".git/hooks/pre-commit"
     stale_shim = "#!/bin/sh\n# older Yoke release\nexec yoke git pre-commit \"$@\"\n"
     pre_commit.write_text(stale_shim, encoding="utf-8")
-    manifest_path = target / ".yoke/install-manifest.json"
+    manifest_path = install_manifest_path(target)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["git_hook_hashes"] = {
         ".git/hooks/pre-commit": hashlib.sha256(stale_shim.encode()).hexdigest(),

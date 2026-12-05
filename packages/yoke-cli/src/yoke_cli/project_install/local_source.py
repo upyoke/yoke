@@ -26,6 +26,7 @@ from yoke_cli.project_install.local_source_preview import (
 )
 from yoke_cli.project_install.validate import _validate_bundle
 from yoke_contracts.project_contract.install_error import ProjectInstallError
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from yoke_contracts import terminal_detached_process
 
 
@@ -125,7 +126,7 @@ def _resolve_prior_manifest(
     target_manifest = files_layer.load_manifest(target_root)
     if manifest_from is None:
         return target_manifest or {}, (
-            str(files_layer.manifest_path(target_root))
+            str(install_manifest_path(target_root))
             if target_manifest is not None
             else "none"
         )

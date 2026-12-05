@@ -67,11 +67,11 @@ def find_local_project_reference(
         if project_id is not None:
             return LocalProjectReference(
                 project_id=project_id,
-                source=install_files.MANIFEST_REL,
+                source="install record",
             )
         if manifest.get(install_files.MODE_KEY) != install_files.MODE_SOURCE_LINK:
             raise ExistingProjectReferenceError(
-                f"{install_files.MANIFEST_REL} does not contain a valid project_id"
+                "the install record does not contain a valid project_id"
             )
     try:
         project_id = machine_config.project_id(root, config_path)
@@ -84,7 +84,7 @@ def find_local_project_reference(
         )
     if manifest is not None:
         raise ExistingProjectReferenceError(
-            f"source-link {install_files.MANIFEST_REL} has no project_id and "
+            "the source-link install record has no project_id and "
             "machine config does not bind this checkout"
         )
     return None

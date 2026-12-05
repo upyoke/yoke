@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
+from yoke_contracts.project_contract.install_manifest import has_install_manifest
 from yoke_contracts.refusal_recovery import compose_refusal
 from yoke_contracts.timestamps import iso8601_now
 from yoke_contracts.machine_config import runtime as machine_config
@@ -138,7 +139,7 @@ def _refresh_checkouts(yoke: Path, run: Runner, env: dict[str, str]) -> list[dic
     results = []
     for checkout, _ in mapped_checkouts(machine_config.load_config()):
         root = Path(checkout).expanduser()
-        if not root.is_dir() or not (root / ".yoke/install-manifest.json").is_file():
+        if not root.is_dir() or not has_install_manifest(root):
             results.append({"path": str(root), "status": "skipped"})
             continue
         try:

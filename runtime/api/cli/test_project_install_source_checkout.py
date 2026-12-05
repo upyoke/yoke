@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import subprocess
 
 import pytest
@@ -39,7 +40,7 @@ def test_install_source_checkout_hands_off_to_dev_setup(
     assert "yoke dev setup" in captured.err
     assert "source-link" in captured.err
     assert not (source_checkout / ".claude" / "agents").exists()
-    assert not (source_checkout / ".yoke/install-manifest.json").exists()
+    assert not install_manifest_path(source_checkout).exists()
 
 
 def test_source_checkout_refusal_is_repeatable(cfg, source_checkout, capsys) -> None:

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Iterator, Mapping
 
 from yoke_contracts import terminal_detached_process
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 
 _ACTIVE: ContextVar[Any] = ContextVar("setup_report_writer", default=None)
 RECEIPTS_KEY = "installed_checkouts"
@@ -55,13 +56,13 @@ def checkout_binding(root: Path) -> dict[str, Any]:
     if git_dir.returncode:
         return {}
     try:
-        manifest = json.loads((root / ".yoke/install-manifest.json").read_text(encoding="utf-8"))
+        manifest = json.loads(install_manifest_path(root).read_text(encoding="utf-8"))
         project_id = manifest["project_id"]
         if type(project_id) is not int or project_id <= 0:
             return {}
         directory = Path(git_dir.stdout.strip()).stat()
         checkout = root.stat()
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError):
         return {}
     source = _git(root, "config", "--get", "remote.origin.url").stdout.strip()
     return {

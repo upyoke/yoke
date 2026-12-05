@@ -1,5 +1,6 @@
 """Manifest transfer preserves unrelated files and prunes dropped canonical output."""
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import hashlib
 import json
 from pathlib import Path
@@ -37,7 +38,7 @@ def test_manifest_transfer_prunes_dropped_file_in_linked_checkout(
 
     obsolete_content = "old generated content\n"
     obsolete_hash = hashlib.sha256(obsolete_content.encode("utf-8")).hexdigest()
-    manifest_path = main_checkout / ".yoke/install-manifest.json"
+    manifest_path = install_manifest_path(main_checkout)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     obsolete_rel = ".agents/skills/yoke/obsolete/SKILL.md"
     manifest["files"][obsolete_rel] = obsolete_hash
@@ -48,7 +49,7 @@ def test_manifest_transfer_prunes_dropped_file_in_linked_checkout(
     obsolete_path = linked_checkout / obsolete_rel
     obsolete_path.parent.mkdir(parents=True)
     obsolete_path.write_text(obsolete_content, encoding="utf-8")
-    assert not (linked_checkout / ".yoke/install-manifest.json").exists()
+    assert not install_manifest_path(linked_checkout).exists()
 
     rc = cli_main(
         [
@@ -69,7 +70,7 @@ def test_manifest_transfer_prunes_dropped_file_in_linked_checkout(
     assert report["manifest_source"] == str(manifest_path.resolve())
     assert report["files_pruned"] == [obsolete_rel]
     assert not obsolete_path.exists()
-    assert (linked_checkout / ".yoke/install-manifest.json").is_file()
+    assert install_manifest_path(linked_checkout).is_file()
 
 
 def test_full_manifest_preserves_unrendered_workflow_and_contract(
@@ -92,7 +93,7 @@ def test_full_manifest_preserves_unrendered_workflow_and_contract(
         path = target / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
-    manifest_path = target / ".yoke/install-manifest.json"
+    manifest_path = install_manifest_path(target)
     initial_manifest = {
         "manifest_schema": 1,
         "yoke_version": "packaged-baseline",
@@ -112,6 +113,7 @@ def test_full_manifest_preserves_unrendered_workflow_and_contract(
         "created_settings_files": [],
         "hook_entries": {},
     }
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(
         json.dumps(initial_manifest, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",

@@ -57,7 +57,7 @@ def _prior_contract_path_is_safe(raw: str) -> bool:
     forbidden_suffixes = {
         path.removeprefix(".yoke")
         for path in FORBIDDEN_CONTRACT_RELATIVE_PATHS
-    } | {"/install-manifest.json"}
+    }
     path = Path(raw)
     root = path.parts[0] if path.parts else ""
     return bool(

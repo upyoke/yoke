@@ -20,7 +20,6 @@ YOKE_TREE_IGNORED_NAMES = (
     "!/docs/strategy/",
     ".github-retry.log",
     ".merge-lock",
-    "install-manifest.json",
     "install-pending.json",
     "tmp/",
 )

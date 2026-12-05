@@ -17,12 +17,12 @@ from yoke_core.domain.project_install_test_helpers import (
     entry,
     make_bundle,
 )
+from runtime.api.domain.project_install_test_support import git_checkout
 
 
 @pytest.fixture()
 def repo(tmp_path):
-    root = tmp_path / "repo"
-    root.mkdir()
+    root = git_checkout(tmp_path / "repo")
     return root
 
 

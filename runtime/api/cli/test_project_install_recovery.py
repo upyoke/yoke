@@ -1,5 +1,6 @@
 """Positive install ownership and interrupted-apply recovery."""
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from runtime.api.cli.project_install_recovery_test_support import (
     _commit as _commit,
     _file as _file,
@@ -17,10 +18,15 @@ from yoke_cli.project_install.files import sha256_text
 from yoke_core.domain.project_install_test_helpers import make_bundle
 
 
+@pytest.fixture(autouse=True)
+def _checkout(tmp_path):
+    """Install records live in the common Git directory: work in a checkout."""
+    _git(tmp_path, "init", "-q", "-b", "main")
+
+
 def test_a_committed_install_file_is_left_as_the_project_tracks_it(tmp_path, monkeypatch):
     monkeypatch.setattr(instruction_discovery.shutil, "which", lambda _: None)
     bundle = make_bundle()
-    _git(tmp_path, "init")
     rel = bundle["files"][0]["path"]
     _file(tmp_path, rel, "older installer content\n")
     _commit(tmp_path, "Install Yoke operating layer 1.0.0")
@@ -73,7 +79,7 @@ def test_missing_and_half_applied_files_converge_then_refresh_is_clean(
     assert apply_bundle(tmp_path, newest)["install_drift"]["interrupted"]
     assert not recovery.pending(tmp_path)
     assert apply_bundle(tmp_path, newest)["files_written"] == []
-    manifest = json.loads((tmp_path / ".yoke/install-manifest.json").read_text())
+    manifest = json.loads(install_manifest_path(tmp_path).read_text())
     assert all(
         sha256_text((tmp_path / p).read_text()) == sha
         for p, sha in manifest["files"].items()
@@ -93,7 +99,7 @@ def test_local_canonical_edits_refuse_before_mutation(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("failure", ["replace", "mkstemp"])
 def test_failed_atomic_write_keeps_prior_manifest(tmp_path, monkeypatch, failure):
-    path = _file(tmp_path, ".yoke/install-manifest.json", '{"old": true}\n')
+    path = _file(tmp_path, ".yoke/state.json", '{"old": true}\n')
 
     def refuse(*args, **kwargs):
         raise OSError("disk unavailable")
@@ -117,7 +123,6 @@ def test_atomic_text_preserves_canonical_lf_bytes(tmp_path):
 
 def test_crlf_only_interrupted_output_is_accepted_as_installed(tmp_path, monkeypatch):
     monkeypatch.setattr(instruction_discovery.shutil, "which", lambda _: None)
-    _git(tmp_path, "init")
     _file(tmp_path, "README.md", "project\n")
     _commit(tmp_path, "Create project")
     bundle = make_bundle()
@@ -148,7 +153,6 @@ def test_apply_retains_recovery_until_finish_and_retry_converges(tmp_path, monke
     monkeypatch.setattr(instruction_discovery.shutil, "which", lambda _: None)
     from yoke_cli.project_install import checkout_gate, recovery_checkout
 
-    _git(tmp_path, "init")
     _file(tmp_path, "README.md", "project\n")
     _commit(tmp_path, "Create project")
     apply_bundle(tmp_path, make_bundle(), retain_pending=True)

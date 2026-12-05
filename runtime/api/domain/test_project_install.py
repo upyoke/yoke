@@ -9,7 +9,6 @@ uninstall in ``test_project_install_hooks.py``.
 from __future__ import annotations
 
 from runtime.api.domain.project_install_test_support import (
-    MANIFEST_REL as MANIFEST_REL,
     _tree_bytes as _tree_bytes,
 )
 
@@ -23,17 +22,19 @@ from yoke_core.domain.project_install_test_helpers import (
     DEFAULT_FILES,
     make_bundle,
 )
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from runtime.api.domain.project_install_test_support import record_path
+from runtime.api.domain.project_install_test_support import git_checkout
 
 
 @pytest.fixture()
 def repo(tmp_path):
-    root = tmp_path / "repo"
-    root.mkdir()
+    root = git_checkout(tmp_path / "repo")
     return root
 
 
 def _manifest(repo) -> dict:
-    return json.loads((repo / MANIFEST_REL).read_text(encoding="utf-8"))
+    return json.loads(install_manifest_path(repo).read_text(encoding="utf-8"))
 
 
 def test_fresh_install_writes_files_manifest_and_hooks(repo) -> None:
@@ -53,7 +54,6 @@ def test_fresh_install_writes_files_manifest_and_hooks(repo) -> None:
     ]
     assert (repo / ".claude/settings.json").is_file()
     assert (repo / ".codex/hooks.json").is_file()
-    assert MANIFEST_REL not in manifest["files"]
     assert report["machine_config_newly_registered"] is False
 
 
@@ -122,7 +122,7 @@ def test_unsafe_bundle_paths_are_refused(repo, bad_path) -> None:
 
     with pytest.raises(ProjectInstallError):
         apply_bundle(repo, bundle, source="test")
-    assert not (repo / MANIFEST_REL).exists()
+    assert not install_manifest_path(repo).exists()
 
 
 def test_unsupported_bundle_schema_is_refused(repo) -> None:
@@ -133,7 +133,7 @@ def test_unsupported_bundle_schema_is_refused(repo) -> None:
 
 def test_unsupported_manifest_schema_is_refused(repo) -> None:
     (repo / ".yoke").mkdir()
-    (repo / MANIFEST_REL).write_text(
+    record_path(repo).write_text(
         json.dumps({"manifest_schema": 99}), encoding="utf-8"
     )
 
@@ -160,7 +160,7 @@ def test_malformed_prior_manifest_shape_fails_before_mutation(
     apply_bundle(repo, make_bundle(), source="test")
     manifest = _manifest(repo)
     manifest[field] = value
-    (repo / MANIFEST_REL).write_text(json.dumps(manifest), encoding="utf-8")
+    record_path(repo).write_text(json.dumps(manifest), encoding="utf-8")
     before = _tree_bytes(repo)
 
     with pytest.raises(ProjectInstallError):
@@ -173,7 +173,7 @@ def test_prior_manifest_escape_cannot_prune_outside_repo(repo, tmp_path) -> None
     victim = tmp_path / "victim.txt"
     victim.write_text("outside\n", encoding="utf-8")
     (repo / ".yoke").mkdir()
-    (repo / MANIFEST_REL).write_text(
+    record_path(repo).write_text(
         json.dumps(
             {
                 "manifest_schema": 1,

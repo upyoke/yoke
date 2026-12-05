@@ -107,15 +107,13 @@ def test_unproven_registration_stays(installed, evidence):
     assert report["local_cleanup"]["registration"]["status"] == "preserved"
 
 
-@pytest.mark.parametrize("sharing", ["nested", "worktree", "broader", "trust_slug"])
+@pytest.mark.parametrize("sharing", ["nested", "broader", "trust_slug"])
 def test_shared_checkout_scope_is_preserved(installed, sharing):
     root, other, config = installed
     if sharing == "nested":
         nested = root / "nested"
         nested.mkdir()
         writer.register_project(nested, 9, path=config)
-    elif sharing == "worktree":
-        git(root, "worktree", "add", "-b", "feature", str(root.parent / "lane"))
     elif sharing == "broader":
         writer.register_project(root.parent, 9, path=config)
     else:

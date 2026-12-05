@@ -14,7 +14,7 @@ from yoke_cli.config import install_binding, local_universe_setup
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_cli.config.local_universe_connection import stored_dsn
 from yoke_cli.config import machine_uninstall_detached
-from yoke_cli.project_install.files import MANIFEST_REL
+from yoke_contracts.project_contract.install_manifest import has_install_manifest
 from yoke_cli.self_host import bundle, teardown
 from yoke_contracts import owner_private_path
 from yoke_contracts.machine_config import schema
@@ -61,7 +61,7 @@ def inspect(config_path: Path | None = None) -> Inventory:
     payload = machine_config.load_config(config)
     registered = machine_config.all_registered_checkouts(config)
     _assert_safe_home(home, registered)
-    projects = tuple(p for p in registered if (p / MANIFEST_REL).is_file())
+    projects = tuple(p for p in registered if has_install_manifest(p))
     connections = payload.get("connections") or {}
     if not isinstance(connections, dict):
         raise UninstallError(

@@ -133,8 +133,10 @@ folder, is neither changed nor reported. A trust entry you edited after Yoke
 wrote it stays and is reported; uninstall still completes. A checkout mapping
 that onboarding or install wrote is installer-owned; one made by
 `yoke project register` stays, and the warning names the machine config entry
-to delete before you rerun. Shared roots, Git worktrees outside the lanes
-directory and unproven registration are preserved with named reasons. A Yoke
+to delete before you rerun. Shared roots and unproven registration are
+preserved with named reasons. Run from a linked worktree, the command uninstalls
+the main checkout: every worktree shares its install record in the common Git
+directory, and that record survives `git clean -fdX`. A Yoke
 lane worktree of an open item refuses with `project_uninstall_open_lanes` before
 anything changes. `--remove-lanes` removes clean lanes first. `--check`
 validates the checkout, recorded paths, hook settings, Git excludes and lane
@@ -156,7 +158,7 @@ unrecorded strategy views under `project_uninstall_strategy_views_kept`,
 anything else under `project_uninstall_local_files_kept`. For a checkout
 whose local excludes would be removed, `--check` reports which generated
 strategy views would be removed or kept and warns about the ones it would keep.
-A partial cleanup exits nonzero and keeps its manifest and `.yoke/.gitignore`,
+A partial cleanup exits nonzero and keeps its install record and `.yoke/.gitignore`,
 so the checkout stays clean: resolve the named ownership or sharing issue, then
 rerun the same command. Credentials, other
 projects, shared tools and server history stay intact; source checkouts refuse.

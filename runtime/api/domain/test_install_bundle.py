@@ -12,6 +12,8 @@ from runtime.api.fixtures import pg_testdb
 from yoke_contracts.response_limits import BUNDLE_JSON_RESPONSE_LIMIT_BYTES
 from yoke_core.domain import install_bundle
 from yoke_core.domain.strategy_docs_schema import STRATEGY_DOCS_CREATE_TABLE_SQL
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from runtime.api.domain.project_install_test_support import git_checkout
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -216,8 +218,7 @@ def test_build_bundle_round_trips_through_apply_bundle(conn, tmp_path) -> None:
     from yoke_cli.project_install.runner import apply_bundle
 
     bundle = install_bundle.build_bundle(2, conn)
-    repo = tmp_path / "proj"
-    repo.mkdir()
+    repo = git_checkout(tmp_path / "proj")
 
     report = apply_bundle(repo, bundle, source="test")
 
@@ -226,7 +227,7 @@ def test_build_bundle_round_trips_through_apply_bundle(conn, tmp_path) -> None:
     assert set(report["files_written"]) == bundle_paths
     for path in bundle_paths:
         assert (repo / path).is_file()
-    manifest = json.loads((repo / ".yoke/install-manifest.json").read_text("utf-8"))
+    manifest = json.loads(install_manifest_path(repo).read_text("utf-8"))
     assert set(manifest["files"]) == bundle_paths
     # Hook subtrees merged into the harness settings files.
     assert (repo / ".claude/settings.json").is_file()

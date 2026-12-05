@@ -1,7 +1,7 @@
 """Project uninstall commits nothing, and owns its own edits.
 
-Removal deletes the ``.yoke/.gitignore`` that kept the manifest, strategy
-views and other local views ignored. Uninstall must still leave HEAD and the
+Removal deletes the ``.yoke/.gitignore`` that kept the strategy views and
+other local views ignored. Uninstall must still leave HEAD and the
 index alone and the strategy views out of Git. The install's own append to
 ``.yoke/project.config`` must not read as an operator edit at uninstall.
 """
@@ -20,8 +20,8 @@ from yoke_core.domain.project_install_test_helpers import (
     strategy_entry,
 )
 
-IGNORED = (".yoke/install-manifest.json", ".yoke/local-view.md")
-GITIGNORE = "install-manifest.json\nstrategy/\nlocal-view.md\n"
+IGNORED = (".yoke/local-view.md",)
+GITIGNORE = "strategy/\nlocal-view.md\n"
 
 
 def git(root, *args):

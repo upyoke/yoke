@@ -5,6 +5,7 @@ refresh, and uninstall stay pure product-client flows with the engine
 present but inert.
 """
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from yoke_contracts.venv_layout import venv_console_script, venv_python as venv_interpreter
 from yoke_contracts.machine_config.directories import create_private_directory
 
@@ -169,7 +170,7 @@ def smoke(
         assert payload["strategy_files_preserved"] == []
         assert payload["git_hooks_removed"] == []
         assert all(hook.name.endswith(".sample") for hook in (checkout / ".git/hooks").glob("*"))
-        assert not (checkout / ".yoke/install-manifest.json").exists()
+        assert not install_manifest_path(checkout).exists()
         assert not (checkout / ".codex/hooks.json").exists()
         assert not (checkout / ".claude/settings.json").exists()
         assert (checkout / ".yoke/lint-config").is_file()

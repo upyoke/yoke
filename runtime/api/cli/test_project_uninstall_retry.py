@@ -1,5 +1,6 @@
 """Onboarded projects uninstall completely, and a partial uninstall retries."""
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_contracts.testing.real_home_isolation import set_home
 
@@ -10,7 +11,7 @@ import pytest
 
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_cli.config import project_onboard_apply, writer
-from yoke_cli.project_install import files, validate
+from yoke_cli.project_install import validate
 from yoke_cli.project_install.uninstall import uninstall
 from yoke_core.domain.project_install_test_helpers import (
     DEFAULT_CONTRACT_FILES,
@@ -20,8 +21,7 @@ from yoke_core.domain.project_install_test_helpers import (
 from runtime.api.cli.project_uninstall_test_support import git, read_json
 
 IGNORE_POLICY = (
-    "BOARD.md\nBOARD.md.ts\nBOARD.md.lock/\nstrategy/\n"
-    "install-manifest.json\ninstall-pending.json\n"
+    "BOARD.md\nBOARD.md.ts\nBOARD.md.lock/\nstrategy/\ninstall-pending.json\n"
 )
 BUNDLE_RELEASE = "0.2.0.202611202031"
 
@@ -98,7 +98,7 @@ def test_onboarded_checkout_uninstalls_completely(machine, monkeypatch, release_
         with pytest.raises(ProjectInstallError, match="setup_bundle_version_mismatch"):
             onboard(root, config, monkeypatch)
         assert machine_config.project_id(root, config) is None
-        assert not files.manifest_path(root).exists()
+        assert not install_manifest_path(root).exists()
         assert git(root, "rev-parse", "HEAD") == head
         monkeypatch.setattr(validate, "local_handshake_version", lambda: BUNDLE_RELEASE)
     onboard(root, config, monkeypatch)
@@ -139,7 +139,7 @@ def test_onboarded_checkout_uninstalls_completely(machine, monkeypatch, release_
     assert machine_config.project_id(root, config) is None
     assert ".yoke/.gitignore" in report["contract_files_removed"]
     assert not (root / ".yoke/.gitignore").exists()
-    assert not files.manifest_path(root).exists()
+    assert not install_manifest_path(root).exists()
     assert (root / "app.txt").read_text() == "operator code\n"
 
 
@@ -155,7 +155,7 @@ def test_partial_uninstall_retries_to_completion(machine, monkeypatch):
     assert f"delete the {root} entry" in registration["recovery"]
     assert str(config) in registration["recovery"]
     # The manifest, ignore policy and local view survive without dirtying git.
-    assert files.manifest_path(root).is_file()
+    assert install_manifest_path(root).is_file()
     assert (root / ".yoke/.gitignore").read_text() == IGNORE_POLICY
     assert (root / ".yoke/BOARD.md").is_file()
     assert not git(root, "status", "--porcelain")
@@ -173,7 +173,7 @@ def test_partial_uninstall_retries_to_completion(machine, monkeypatch):
     assert retry["outcome"] == "complete", retry["warnings"]
     assert retry["local_cleanup"]["registration"]["reason"] == "no_exact_registration"
     assert ".yoke/.gitignore" in retry["contract_files_removed"]
-    assert not files.manifest_path(root).exists()
+    assert not install_manifest_path(root).exists()
     assert git(root, "rev-parse", "HEAD") == head
     assert "commit" not in retry
     assert not git(root, "status", "--porcelain", "--untracked-files=all")

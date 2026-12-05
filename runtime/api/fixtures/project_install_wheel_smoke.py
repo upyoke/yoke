@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from runtime.product_wheel_environment import product_env
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from yoke_contracts.project_contract.install_bundle import (
     BUNDLE_SCHEMA,
     SKILL_DISCOVERY_LINKS,
@@ -59,7 +60,7 @@ def _assert_installed(checkout: Path, config: Path) -> None:
         assert (checkout / rel).is_file()
 
     assert all(p.name.endswith(".sample") for p in (checkout / ".git/hooks").glob("*"))
-    manifest = json.loads((checkout / ".yoke/install-manifest.json").read_text("utf-8"))
+    manifest = json.loads(install_manifest_path(checkout).read_text("utf-8"))
     assert manifest["manifest_schema"] == 1
     assert manifest["mode"] == "copy"
     assert manifest["project_id"] == 7

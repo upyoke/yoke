@@ -57,14 +57,13 @@ def test_no_forbidden_or_generated_paths_in_bundle() -> None:
     assert ".yoke/BOARD.md" not in paths
     assert ".yoke/BOARD.md.ts" not in paths
     assert ".yoke/board-art.example" not in paths
-    assert ".yoke/install-manifest.json" not in paths
 
 
 def test_yoke_gitignore_covers_generated_and_machine_state_names() -> None:
     body = _entries()[".yoke/.gitignore"]["content"]
     lines = [line for line in body.splitlines() if line and not line.startswith("#")]
     assert lines == list(project_contract.YOKE_TREE_IGNORED_NAMES)
-    for required in ("BOARD.md", "backups/", "install-manifest.json"):
+    for required in ("BOARD.md", "backups/", "install-pending.json"):
         assert required in lines
     # The tracked Yoke-repo copy must stay byte-identical to the seed so
     # refresh adoption and uninstall byte-equality semantics hold.

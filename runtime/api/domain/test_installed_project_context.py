@@ -19,6 +19,8 @@ from yoke_core.domain.install_bundle_sources import (
     InstallBundleTreeError,
     harness_manifest_files,
 )
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from runtime.api.domain.project_install_test_support import git_checkout
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -35,8 +37,7 @@ def test_https_install_and_refresh_need_no_source_in_target(
     bundle,
 ):
     monkeypatch.setattr(https_handler, "install_bundle", lambda _: bundle)
-    target = tmp_path / "unrelated-project"
-    target.mkdir()
+    target = git_checkout(tmp_path / "unrelated-project")
     (target / "README.md").write_text("This project's own documentation.\n")
     with https_fixture.ProjectOnboardApi() as api:
         config = https_fixture.write_https_config(tmp_path, "test-token", api.url)
@@ -48,7 +49,7 @@ def test_https_install_and_refresh_need_no_source_in_target(
     help_text = (target / ".agents/skills/yoke/help/SKILL.md").read_text()
     assert ".yoke/docs/index.md" in help_text
     assert (target / ".yoke/docs/index.md").is_file()
-    manifest = json.loads((target / ".yoke/install-manifest.json").read_text())
+    manifest = json.loads(install_manifest_path(target).read_text())
     for entry, source_rel in zip(
         harness_manifest_files(ROOT), HARNESS_MANIFEST_SOURCES
     ):
@@ -64,6 +65,7 @@ def test_https_install_and_refresh_need_no_source_in_target(
 
 
 def test_manifest_local_edit_refuses_without_overwriting(tmp_path, bundle):
+    git_checkout(tmp_path)
     apply_bundle(tmp_path, bundle)
     path = tmp_path / ".yoke/harness/claude/manifest.json"
     path.write_text('{"local": "edit"}\n')
@@ -78,6 +80,7 @@ def test_interrupted_manifest_refresh_resumes_the_existing_record(
     monkeypatch,
     bundle,
 ):
+    git_checkout(tmp_path)
     apply_bundle(tmp_path, bundle)
     newer = dict(bundle, files=[dict(entry) for entry in bundle["files"]])
     for entry in newer["files"]:

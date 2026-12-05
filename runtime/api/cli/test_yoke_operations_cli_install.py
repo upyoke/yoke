@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import json
 
 import pytest
@@ -110,7 +111,7 @@ def test_install_then_refresh_then_uninstall_round_trip(
     assert "could not reach" in report["snapshot_sync"]["message"]
     assert report["snapshot_sync"]["repair_command"] == ""
     assert (repo / ".claude/skills/yoke/onboard/SKILL.md").is_file()
-    assert (repo / ".yoke/install-manifest.json").is_file()
+    assert install_manifest_path(repo).is_file()
     assert report["clone_excludes"]["added"] == [
         "/.worktrees/", "/.claude/settings.local.json", "/.yoke/install-pending.json"
     ]
@@ -162,7 +163,7 @@ def test_install_then_refresh_then_uninstall_round_trip(
     assert rc == 0
     report = json.loads(capsys.readouterr().out)
     assert report["operation"] == "uninstall"
-    assert not (repo / ".yoke/install-manifest.json").exists()
+    assert not install_manifest_path(repo).exists()
     assert not (repo / ".claude").exists()
     assert report["contract_files_preserved_modified"] == [".yoke/lint-config"]
     assert (repo / ".yoke/lint-config").is_file(), (
@@ -191,7 +192,7 @@ def test_refresh_discards_out_of_policy_prior_contract_record(
     )
     assert rc == 0
     capsys.readouterr()
-    manifest_path = repo / ".yoke/install-manifest.json"
+    manifest_path = install_manifest_path(repo)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     inert_path = "retired-tool/project.config"
     manifest["contract_files"][inert_path] = "1" * 64
@@ -277,7 +278,7 @@ def test_install_accepts_non_prod_local_postgres_bundle(
     report = json.loads(capsys.readouterr().out)
     assert report["operation"] == "install"
     assert report["source"] == "local-postgres:edit-yoke-source"
-    assert (repo / ".yoke/install-manifest.json").exists()
+    assert install_manifest_path(repo).exists()
     assert (repo / ".claude/skills/yoke/onboard/SKILL.md").is_file()
 
 
@@ -327,7 +328,7 @@ def test_install_refuses_prod_marked_local_postgres_before_repo_writes(
     assert rc == 1
     err = capsys.readouterr().err
     assert "prod-marked local-postgres connection" in err
-    assert not (repo / ".yoke/install-manifest.json").exists()
+    assert not install_manifest_path(repo).exists()
     assert not (repo / ".claude").exists()
 
 
