@@ -1,103 +1,47 @@
-# Native project instructions and skill discovery
+# Native discovery and installed capabilities
 
 <!-- yoke:breadcrumbs -->
 [Getting started](../index.md) > [Command and technical reference](../guide/reference/index.md) > [Agents](index.md) > Native discovery
 <!-- /yoke:breadcrumbs -->
 
-Shared project instructions live in one `AGENTS.md`. Skills live once in
-`.agents/skills/yoke/`. These are separate native loading mechanisms:
-an instruction file is always-loaded project guidance; a `SKILL.md` supplies
-metadata at discovery and its body when invoked.
+Yoke puts nothing in a project's instruction files. The `yoke` skill and the
+named agents install once per machine
+([Machine skills and agents](machine-skills-and-agents.md)), and the agent
+rules, docs and harness manifests ship inside the installed engine. Every
+session's orientation carries a `Yoke rules: read` line naming the installed
+[agent rules](rules.md) file, and each harness adds the channels its native
+trials proved.
 
-| Harness family and supported surfaces | Instructions | Skills |
+| Harness | Yoke skill | Agent rules |
 | --- | --- | --- |
-| Codex CLI, desktop, editor (engine >=0.161.0) | Root and nested `AGENTS.md` | Native `.agents/skills`; no `.codex/skills` copy |
-| Cursor Agent CLI (>=2026.10.01), IDE (>=3.14) | Root and nested `AGENTS.md` | Native `.agents/skills`; no `.cursor/skills` copy |
-| Claude Code CLI, desktop Code, editor | Native `AGENTS.md` on embedded engine >=2.1.281, with the built-in plugin enabled | Required local `.claude/skills/yoke` entry onto `.agents/skills/yoke` |
+| Codex CLI, desktop, editor | Native `~/.agents/skills/yoke` | Orientation pointer |
+| Cursor Agent CLI, IDE | Native `~/.agents/skills/yoke` | Orientation pointer; the rules file is on the sandbox Read Allowlist |
+| Claude Code CLI, desktop Code, editor | Real-folder copy in `~/.claude/skills/yoke` | Orientation pointer and `~/.claude/rules/yoke.md` |
 
-The supported surface versions remain declared in each product harness
-manifest's `session_control.surfaces`. The manifest's `cli.project_discovery`
-declares the additional embedded-engine floor and native layout. Claude's
-desktop app version is not its embedded Code engine version. Cowork is not a
-project-Code surface and is not an installed project skill consumer.
+The supported surface versions are declared in each harness manifest's
+`session_control.surfaces`; `cli.project_discovery` declares the embedded
+engine floor. Claude's desktop app version is not its embedded Code engine
+version. Cowork is not a project-Code surface.
 
 ## Claude configuration
 
-Claude's default `claude-md-or-agents-md` loads AGENTS only when no `CLAUDE.md`,
-`.claude/CLAUDE.md`, or `CLAUDE.local.md` exists in the working directory or
-any ancestor. Personal `~/.claude/CLAUDE.md` and managed organization
-instructions do not suppress it. Refresh preserves project-specific Claude
-content, including ancestor files; it refuses a configuration that would
-silently suppress the shared rules.
-
-When keeping such files, use `/config` to set **Project instructions** to
-`claude-md-and-agents-md`. This preserves their instructions and loads AGENTS
-once. Enable the built-in AGENTS plugin in `/plugin`, remove any
-`claudeMdExcludes` matching AGENTS, run `claude update` if the engine is below
-2.1.281, and start a new session. Verify the canonical path in `/memory`.
-The first session after upgrading an older engine may still need a restart.
-
-For file configuration, `instructionFiles` belongs in user settings, managed
-settings, or an explicit `--settings` file. Claude ignores that plugin option
-in project/local settings. Current engines use
-`pluginConfigs.cc-plugin-agents-md@builtin.options.instructionFiles`; the
-earlier plugin id `agents-md@builtin` is accepted by newer engines too.
-Refresh reads user and managed files; an explicit launch settings file must
-permit the same native loading. Bare/safe mode or strict plugin-only policy
-that disables project skills is outside this supported configuration.
-
-Yoke does not install a CLAUDE import or duplicate doctrine as a fallback.
-An existing user-owned link/import is accepted; Claude deduplicates an AGENTS
-file it has already loaded. Ordinary prose saying “See AGENTS.md” is not an
-import and does not guarantee loading. A parent CLAUDE.md link to the main
-checkout’s AGENTS.md is accepted from that checkout’s Git worktree, wherever
-the worktree lives. An explicit `@AGENTS.md` import resolves relative to its
-instruction file; code examples do not count as imports.
-
-## Refresh and ownership
-
-Bundle schema 3 requires a matching CLI. An older CLI refuses and names the
-public-installer upgrade. An older serving bundle refuses as
-`installed_manifest_bundle_unavailable`; ask the control-plane operator to
-serve a matching release, then retry refresh. Source previews, local/self-hosted
-servers and hosted servers render the same canonical tree and discovery
-contract; wheels carry the same authored inputs.
-
-Each checkout gets a local, gitignored `.claude/skills/yoke` entry onto
-`.agents/skills/yoke`: a symlink, or a copy where Windows refuses symlinks. It
-is never a junction, because native Windows SSH sessions do not follow one
-the user created; refresh replaces an older junction and rewrites the copy. A fresh clone needs
-`yoke project refresh` before Claude finds the skill. An unexpected entry there
-refuses as `skill_discovery_entry_conflict`; preserve its contents elsewhere
-and rerun refresh. Codex and Cursor discover the canonical tree directly.
-
-Install and refresh report `install_drift.missing`, `changed`, and `interrupted`.
-Missing recorded files are restored. Changed files require the recorded digest,
-resolved or archived release bytes, interrupted-apply digest, or installer-history proof;
-real edits refuse as `install_drift_local_edits` before mutation. The local
-`.yoke/install-pending.json` record identifies an unfinished apply. Rerun
-`yoke project refresh` to complete it; preserve that record until recovery.
-Git metadata locally excludes the recovery record even with an older bundle.
-The record also stores exact planned intermediate settings and instruction
-bytes, so a dirty interrupted checkout can resume without admitting new edits.
-Bundle files and the final manifest use atomic replacement. Completion verifies
-every recorded whole-file digest and retains the recovery record through the
-installer-owned local commit. Publication proves current installer-owned paths.
-
-Yoke source repo only: regenerate packaged release hashes from fetched annotated tags with `yoke dev run -- python3 -m runtime.api.tools.released_install_hashes --source-checkout /absolute/claimed/checkout` and commit the catalogue.
-
-If no link or copy can be created, refresh refuses as
-`skill_discovery_link_unavailable` with recovery; a missing canonical tree
-refuses as `skill_discovery_target_missing`. Hooks, subagent adapters, and intra-skill
-references retain their separate owners and canonical relative paths.
+A project's own `AGENTS.md`, `CLAUDE.md` and Claude instruction settings
+belong to the project; Yoke reads and writes none of them. Claude Code loads
+`~/.claude/rules/yoke.md` in every project, child agents included, so the
+agent rules reach Claude whatever the project's instruction files say. To
+check, open `/memory` in a fresh session and confirm `~/.claude/rules/yoke.md`
+is listed.
 
 ## Read installed capabilities
 
+The engine's tree is the folder that holds `docs/public/agents/rules.md`, the
+path in the session's `Yoke rules: read` line. Each harness manifest lives
+beside it at `runtime/harness/<harness-dir>/manifest.json`:
+
 ```text
-cat .yoke/harness/codex/manifest.json
+TREE/runtime/harness/codex/manifest.json
 ```
 
-Read `.yoke/harness/<harness-dir>/manifest.json` for the installed release.
 Directories are `claude`, `codex`, and `cursor`; `claude-code` uses `claude`.
 `agent_wake` names wake support and its evidence, `session_control` names
 message/launch routes, and `supports` names hook affordances. `unverified`
@@ -105,12 +49,18 @@ means the capability has no proof; it does not authorize guessing. Implement sha
 once behind its harness-neutral owner. Keep capability-specific branches thin, named and
 co-located; record an explicit designed deferral for a missing primitive, and teach each
 harness only the primitives it supports.
-The existing install bundle publishes renderer-owned release bytes and
-refresh manages their digests, restores missing files and resumes interrupted
-application. Do not edit managed manifests to change capabilities.
-If a manifest is missing, run `yoke project refresh` from this project.
-If its serving bundle predates schema 3, follow the operator recovery above.
-Local edits use the refresh refusal's recovery.
+The manifests change only with an engine release; never edit them. A Yoke
+source checkout reads its own `runtime/harness/<harness-dir>/manifest.json`.
+
+## Install record and recovery
+
+Project install keeps its record of what it seeded at
+`<git common dir>/yoke/install-manifest.json`, shared by the main checkout and
+every linked lane. The local `.yoke/install-pending.json` record marks an
+unfinished install. Rerun `yoke project install` to complete it; preserve
+that record until recovery. The record names the exact planned bytes of each
+settings and seeded file, so a rerun clears the temp files a killed write left
+behind. Seeded files and the install record use atomic replacement.
 
 ## Hook diagnostics
 
@@ -171,13 +121,12 @@ restore write access to the hook-markers directory or set `YOKE_SCRATCH_ROOT`
 to a writable path, then retry a context-bearing hook. HTTPS skips server
 lifecycle rendering; local lifecycle handlers share the client output path.
 
-After fresh install and repeated refresh, inspect the native skills menu:
-each native Yoke entry should appear once. Select the installed `yoke` skill,
-which routes to onboarding; there is no separate Yoke Onboard picker entry.
-Invoke `/yoke onboard` in a new session. Claude Code discovers the `/yoke` router
-through its native link. Inspect `/config` for Project instructions
-and `/memory` in a fresh supported session. Directory counts alone do not prove
-native discovery or instruction loading.
+After setup, inspect the native skills menu in a new session: each native
+Yoke entry should appear once. Select the installed `yoke` skill, which routes
+to onboarding; there is no separate Yoke Onboard picker entry. Invoke
+`/yoke onboard` in a new session. On Claude, `/memory` should list
+`~/.claude/rules/yoke.md`. Directory counts alone do not prove native
+discovery.
 
 Official sources checked 2026-10-08:
 
@@ -187,18 +136,6 @@ Official sources checked 2026-10-08:
 - [Cursor skill directories](https://cursor.com/docs/skills)
 - [Claude native AGENTS and configuration](https://code.claude.com/docs/en/memory)
 - [Claude skill directories](https://code.claude.com/docs/en/skills)
-
-Codex and Cursor Agent floors name the native releases verified for this layout;
-the installer probes detected CLIs before writing project guidance. An older
-engine or failed version probe appears in the install and preview report's
-`harness_health` section. Each supported CLI has its detected version, floor,
-status (`ok`, `below_floor`, `probe_failed` or `absent`), loading effect and next
-step. Operational `warnings` remain separate. Other supported harnesses can
-still use the installation. CLI versions never block installation; absent
-CLIs appear in health so installation can precede native harness setup.
-Install or upgrade a supported native CLI or embedded desktop engine, start
-a new session, and rerun project refresh. Desktop users verify
-their embedded engine separately; the outer app version proves no capability.
 
 ## Harness setup and later installs
 
@@ -270,9 +207,9 @@ repository nested inside it does not. A machine connection or a folder named
 Outside managed projects, hooks apply machine safety rules: privacy-database
 protection, literal search quoting and unmatched path globs. Setup installs
 Yoke's hooks once per machine, into each existing harness home's user config
-(the manifest's `machine_hooks` names the file and events). They wire the same
-events as a project's hooks, so lanes and checkouts without project hook files
-run every project chain. Where a project still holds its own Yoke hook entries,
+(the manifest's `machine_hooks` names the file and events). They wire every
+event a project chain needs, so every checkout and lane runs every project
+chain; project install writes no hooks. Where a project still holds its own Yoke hook entries,
 the machine hooks step aside so one Yoke hook runs per event. Each project
 session's orientation names the [agent rules](rules.md) file shipped with the
 installed engine. Project rules

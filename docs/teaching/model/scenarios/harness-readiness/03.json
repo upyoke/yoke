@@ -3,13 +3,13 @@
  "title": "Recover unsupported or suppressed native discovery",
  "status": "draft-copy",
  "audience": "both",
- "when": "Instructions or a skill are absent in a supposedly wired project",
- "need": "Use the exact discovery refusal/recovery and native verification. Claude instruction suppression, ambiguous old copies, unsupported engines, link failures and a missing skill tree have different fixes. The Claude skill entry is local and gitignored, so a fresh clone needs yoke project refresh before Claude finds the skill.",
+ "when": "The yoke skill or the agent rules are absent in a session",
+ "need": "Use the exact recovery and native verification. The skill and named agents install once per machine; repair them with yoke doctor run --only harness-setup --fix. The agent rules reach each session through the orientation pointer, and Claude also through ~/.claude/rules/yoke.md; start a new session after repair.",
  "disclosure": "current cue",
- "surface": "harness-discovery recovery sections -> native settings/new session and installed-layer refresh.",
+ "surface": "harness-discovery and machine skills sections -> doctor harness-setup repair and a new session.",
  "review": "Pending exact recipe proof.",
- "recipes": ["yoke project install --help"],
+ "recipes": ["yoke doctor run --help"],
  "plan_notes": ["FIRST-USER D/E", "FIRST-USER accepted installed context access repair"],
- "sources": ["docs/public/agents/harness-discovery.md", "packages/yoke-cli/src/yoke_cli/project_install/instruction_discovery.py", "packages/yoke-cli/src/yoke_cli/project_install/skill_discovery.py"],
+ "sources": ["docs/public/agents/harness-discovery.md", "docs/public/agents/machine-skills-and-agents.md", "packages/yoke-contracts/src/yoke_contracts/agent_rules_pointer.py"],
  "position": 2
 }

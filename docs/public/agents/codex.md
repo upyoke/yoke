@@ -27,9 +27,14 @@ topic depth stays available through `yoke packets render --help`.
 `harness_contract` separately owns manifest/bootstrap substrate facts.
 See the [packet reference](../databases/reference.md#agent-context-packet).
 
-### Repo-local skill discovery
+### Skill discovery
 
-Yoke skills live canonically in the hidden directory `.agents/skills/yoke/`. Codex treats that repo-local `.agents/skills` tree as a native skill source, so no `.codex/skills` mirror or plugin install is required for ordinary Yoke work. Codex progressive disclosure loads each skill's frontmatter first and reads the full `SKILL.md` only when the skill is invoked. Claude requires `.claude/skills/yoke`, a local discovery entry onto the canonical tree that install creates in each checkout and keeps out of Git. Codex and Cursor discover `.agents/skills` directly. See [native discovery](harness-discovery.md).
+Setup installs the `yoke` skill once per machine in `~/.agents/skills/yoke`,
+which Codex reads natively, so no `.codex/skills` mirror or plugin install is
+needed. Codex progressive disclosure loads each skill's frontmatter first and
+reads the full `SKILL.md` only when the skill is invoked. See
+[machine skills and agents](machine-skills-and-agents.md) and
+[native discovery](harness-discovery.md).
 
 ## Approval and sandbox posture
 
@@ -47,7 +52,7 @@ entry so Codex does not ask about the directory either. It only writes a key
 that is absent, reports rather than overwrites a value you set yourself, and
 leaves your model choices in place. It mints checkout hook trust and mirrors
 that trust to lanes whose hooks match after folding CRLF to LF. Run
-`yoke project refresh` in the main checkout to install current hooks and renew
+`yoke project install` in the main checkout to install current hooks and renew
 source trust. If the lane's hooks differ, restore them to match the trusted
 source, then run `yoke doctor run --only harness-setup --fix`. To keep an
 intentional lane-only change, open the lane in Codex and use **Hooks → Trust**.
