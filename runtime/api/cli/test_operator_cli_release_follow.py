@@ -71,7 +71,6 @@ def test_windows_follow_probes_and_installs_through_cmd_shim(tmp_path, monkeypat
     monkeypatch.setattr(follow.cli_release_runtime, "WINDOWS", True)
     monkeypatch.setattr(follow, "tool_bin_dir", lambda: str(tmp_path))
     monkeypatch.setattr(self_update, "resolve_target", lambda *, version: version)
-    monkeypatch.setattr(follow, "_refresh_checkouts", lambda *_args: [])
     version = "old"
     probes = []
 
@@ -339,9 +338,6 @@ def test_installer_failure_wins_over_matching_after_version(
     def probe(argv, **_kwargs):
         return subprocess.CompletedProcess(argv, 0, stdout=next(versions))
 
-    monkeypatch.setattr(
-        follow, "_refresh_checkouts", lambda *_: pytest.fail("refreshed after failure")
-    )
     record = follow.follow_release("target", tmp_path, run=probe, executable=yoke)
     assert record["after"] == "target"
     assert record["outcome"] == "update_failed"

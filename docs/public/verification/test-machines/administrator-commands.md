@@ -55,8 +55,8 @@ A missing, unreadable or invalid credential names
 that stored credential before retrying. If sudo rejects authentication,
 verify the registered user's administrator rights and the stored password.
 
-These procedures ship with Yoke. Run `yoke project refresh` after upgrading
-to receive the current documentation.
+These procedures ship with each Yoke release; `yoke update` brings the current
+documentation.
 
 ## Reset and verify a held host
 

@@ -195,7 +195,7 @@ def test_setup_apply_reports_ready_after_relay_ran_before_scaffold(
     ]
     assert (refusal["target_path"], refusal["facet"]) == (str(lane), "hook_trust")
     assert "source checkout exposes no Codex hooks file" in refusal["detail"]
-    assert f"yoke project refresh` in {root}" in refusal["recovery"]
+    assert f"yoke project install` in {root}" in refusal["recovery"]
 
     _write_hooks(root)
     applied = setup.reconcile_harness_setup()

@@ -110,7 +110,7 @@ def write_recorded_contract_file(repo_root: Path, rel: str, content: str) -> Non
         raise ProjectInstallError(
             f"contract_file_unrecorded: {rel} has no record in the install record, "
             "so Yoke did not install it and will not overwrite it. Run "
-            "`yoke project refresh` to record the installed layer (delete "
+            "`yoke project install` to record the installed layer (delete "
             f"{rel} first to let Yoke reseed it), then resume setup."
         )
     target = repo_root / rel

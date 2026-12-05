@@ -34,4 +34,3 @@ def test_already_current_update_runs_nothing_in_checkouts(monkeypatch):
     result = self_update.run_update()
     assert result["already_current"]
     assert result["relay_services"] == []
-    assert "project_refresh" not in result

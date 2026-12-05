@@ -3,7 +3,8 @@
 The install record lives in the common Git directory, so cleaning ignored
 files keeps it. A reinstall and an uninstall, from the main checkout or a
 linked worktree, then restore ``.git/info/exclude`` byte for byte and leave
-the project's tracked and untracked files alone.
+the project's tracked and untracked files alone, whether or not the prior
+exclude file ended in a newline.
 """
 
 from __future__ import annotations
@@ -25,6 +26,8 @@ NEWLINE = os.linesep.encode()
 PRIOR_EXCLUDE = NEWLINE.join(
     [b"# team excludes", b"/build/", b"*.log", b"/scratch/notes.txt", b""]
 )
+# The same team file without its final newline.
+OPEN_ENDED_EXCLUDE = PRIOR_EXCLUDE[: -len(NEWLINE)]
 TEAM_FILE = "team/handbook.md"
 TRACKED = ("README.md", "src/app.py")
 
@@ -44,8 +47,16 @@ def _common_dir(root: Path) -> Path:
     return (common if common.is_absolute() else root / common).resolve()
 
 
+@pytest.fixture(
+    params=[PRIOR_EXCLUDE, OPEN_ENDED_EXCLUDE],
+    ids=["ends with newline", "no trailing newline"],
+)
+def prior_exclude(request) -> bytes:
+    return request.param
+
+
 @pytest.fixture
-def project(tmp_path, monkeypatch):
+def project(tmp_path, monkeypatch, prior_exclude):
     home = tmp_path / "home"
     home.mkdir()
     set_home(monkeypatch, str(home))
@@ -69,7 +80,7 @@ def project(tmp_path, monkeypatch):
     team.write_bytes(b"# Team handbook" + NEWLINE)
     exclude = _common_dir(root) / "info" / "exclude"
     exclude.parent.mkdir(exist_ok=True)
-    exclude.write_bytes(PRIOR_EXCLUDE)
+    exclude.write_bytes(prior_exclude)
     return root
 
 
@@ -77,9 +88,9 @@ def _project_bytes(root: Path) -> dict[str, bytes]:
     return {rel: (root / rel).read_bytes() for rel in (*TRACKED, TEAM_FILE)}
 
 
-def _install_clean_reinstall(root: Path) -> None:
+def _install_clean_reinstall(root: Path, prior_exclude: bytes) -> None:
     apply_bundle(root, make_bundle(), source="test")
-    assert (_common_dir(root) / "info" / "exclude").read_bytes() != PRIOR_EXCLUDE
+    assert (_common_dir(root) / "info" / "exclude").read_bytes() != prior_exclude
     git(root, "clean", "-fdX")
     record = install_manifest_path(root)
     assert record.is_file()
@@ -88,10 +99,12 @@ def _install_clean_reinstall(root: Path) -> None:
 
 
 @pytest.mark.parametrize("run_from", ["main checkout", "linked worktree"])
-def test_uninstall_after_clean_restores_excludes(project, tmp_path, run_from):
+def test_uninstall_after_clean_restores_excludes(
+    project, tmp_path, run_from, prior_exclude
+):
     before = _project_bytes(project)
     head = git(project, "rev-parse", "HEAD")
-    _install_clean_reinstall(project)
+    _install_clean_reinstall(project, prior_exclude)
     target = project
     if run_from == "linked worktree":
         target = tmp_path / "lane"
@@ -104,7 +117,7 @@ def test_uninstall_after_clean_restores_excludes(project, tmp_path, run_from):
     assert report["outcome"] == "complete", report
     assert report["manifest_removed"]
     exclude = _common_dir(project) / "info" / "exclude"
-    assert exclude.read_bytes() == PRIOR_EXCLUDE
+    assert exclude.read_bytes() == prior_exclude
     assert not install_manifest_path(project).exists()
     assert _project_bytes(project) == before
     assert git(project, "rev-parse", "HEAD") == head

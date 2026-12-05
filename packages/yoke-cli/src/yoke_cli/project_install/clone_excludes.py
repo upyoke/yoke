@@ -2,8 +2,9 @@
 
 Every file the install creates in the checkout stays untracked, and an entry
 here keeps it out of ``git status``. The manifest records the entries the
-install added, so refresh retires the ones it no longer needs and uninstall
-removes exactly those; a line the operator wrote is never recorded.
+install added, so a rerun retires the ones it no longer needs and uninstall
+removes exactly those, restoring the file's prior bytes; a line the operator
+wrote is never recorded.
 """
 
 from __future__ import annotations
@@ -128,8 +129,11 @@ def append(
         before_write(added)
     if added:
         newline = b"\r\n" if b"\r\n" in data else b"\n"
-        separator = newline if data and not data.endswith(b"\n") else b""
-        _write(path, data + separator + b"".join(entry.encode() + newline for entry in added))
+        lines = b"".join(entry.encode() + newline for entry in added)
+        # A file whose last line has no newline gets the entries in front of
+        # it, so its own bytes stay an exact suffix that removal restores.
+        ends_open = data and not data.endswith(b"\n")
+        _write(path, lines + data if ends_open else data + lines)
     return added
 
 

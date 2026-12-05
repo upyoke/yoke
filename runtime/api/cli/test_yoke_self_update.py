@@ -97,7 +97,6 @@ def test_already_current_skips_reinstall(monkeypatch):
         "channel": "stable",
         "channel_version": "0.2.0.202610140434",
         "base_url": "https://distribution.example",
-        "project_refresh": {"status": "not_installed"},
         "relay_services": [],
     }
 

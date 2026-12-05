@@ -191,4 +191,4 @@ def test_doctor_requires_both_main_checkout_hook_spellings(monkeypatch, tmp_path
     result = _run(monkeypatch, source, worktree, config)
     assert result.result == "FAIL"
     assert lower in result.detail
-    assert "yoke project refresh" in result.detail
+    assert "yoke project install" in result.detail

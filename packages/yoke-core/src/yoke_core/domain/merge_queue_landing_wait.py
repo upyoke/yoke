@@ -93,7 +93,7 @@ def _stale_refusal(
     last_error = str(refresh.get("last_error") or "none")
     return WaitRefusal(
         "landing_record_stale: the server-side record for pull request "
-        f"{pr_num} was last refreshed at {observed_at}; the project refresh "
+        f"{pr_num} was last refreshed at {observed_at}; the project's landing refresh "
         f"last completed at {completed_at} (error={last_error}). Verify the "
         "control plane can reach GitHub and re-run `yoke merge item`; the "
         "waiting lane must not substitute local gh/git polling.",

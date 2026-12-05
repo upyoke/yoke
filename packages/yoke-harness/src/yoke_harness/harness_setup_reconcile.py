@@ -298,7 +298,7 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
                         lambda: _hooks(target, source, apply=True) and None,
                         apply,
                         lambda: (
-                            f"Run `yoke project refresh` in {source}."
+                            f"Run `yoke project install` in {source}."
                             if target != source
                             and not inspect_hook_file_trust(
                                 source / ".codex/hooks.json"

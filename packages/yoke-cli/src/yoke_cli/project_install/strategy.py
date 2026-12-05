@@ -71,7 +71,7 @@ def apply_strategy_files(
                 warnings.append(
                     f"{rel} has local edits that never flowed back through "
                     "`yoke strategy ingest`; preserved -- ingest (or "
-                    "discard) the edit, then rerun `yoke project refresh`"
+                    "discard) the edit, then rerun `yoke project install`"
                 )
                 continue
             if _bodies_match(current, content):
@@ -119,7 +119,7 @@ def _prune_relocated_sibling(
         warnings.append(
             f"{sibling_rel} is a stale copy of a relocated strategy doc but "
             "has un-ingested local edits; left in place — ingest (or discard) "
-            "it, then rerun `yoke project refresh`"
+            "it, then rerun `yoke project install`"
         )
         return
     sibling.unlink()

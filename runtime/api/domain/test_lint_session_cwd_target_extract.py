@@ -275,9 +275,9 @@ class TestYokePayloadPathSegments:
             "yoke watch pytest --raw-capture /tmp/capture.raw.log -- -q"
         )
 
-    def test_project_refresh_is_not_exempt(self):
+    def test_project_install_is_not_exempt(self):
         assert extract_command_targets(
-            "yoke project refresh /Users/dev/platform --project-id 3"
+            "yoke project install /Users/dev/platform --project-id 3"
         ) == ["/Users/dev/platform"]
 
     def test_exemption_survives_command_chaining(self):

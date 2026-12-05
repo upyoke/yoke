@@ -1,11 +1,10 @@
 """Regression: installer-rendered files are line-limit exempt (GENERATED).
 
-A receiving project's ``yoke project refresh`` commit carries upstream-rendered
+A receiving project's installed layer carries upstream-rendered
 agent adapters (e.g. ``.claude/agents/yoke-engineer.md``) — authored in Yoke,
 rendered into the repo, un-splittable locally. They appear in the install
 manifest's ``files`` map and must classify GENERATED, not AUTHORED, so an
-oversized adapter does not force ``--no-verify`` on the refresh commit
-. The record lives in the checkout's Git directory, so each fixture is a
+oversized adapter does not force ``--no-verify`` on a commit that carries it. The record lives in the checkout's Git directory, so each fixture is a
 Git checkout.
 """
 from __future__ import annotations

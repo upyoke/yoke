@@ -84,12 +84,3 @@ schema, location, identity rules and exact repairs for
 that HEAD is the declared commit, the checkout is clean, any receipt names that
 commit and the commit carries a public corpus. Missing proof never falls back to an older
 corpus or ambient package metadata.
-
-## Refresh an installed project
-
-Run `yoke project refresh` after the release carrying these sources is installed.
-The installer removes retired files whose bytes still have release/manifest
-ownership proof. A locally modified file produces `install_drift_local_edits`
-and preserves all files; save the edits outside installer-owned paths, restore
-the recorded release bytes and rerun refresh. Interrupted applies retain their
-staged candidate record; rerunning refresh recovers exact planned states.

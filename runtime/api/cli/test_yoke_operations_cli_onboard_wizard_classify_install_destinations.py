@@ -167,7 +167,7 @@ def test_build_plan_reused_existing_project_lists_missing_art_write(
     ]
     assert grouped["core"] == ["Register this machine in the machine registry"]
     assert grouped["repo"] == [
-        "Refresh the Yoke project scaffold (.yoke/)",
+        "Install the Yoke project scaffold (.yoke/)",
         AGENT_RULES_LINE,
         TOOL_PERMISSIONS_LINE,
         next(line for line in grouped["repo"] if line.startswith(HARNESS_HOOKS_LINE)),
@@ -193,5 +193,5 @@ def test_build_plan_reused_existing_project_lists_missing_art_write(
         "/home/code/externalwebapp." in reuse_lines
     )
     assert (
-        "Project scaffold is already installed; Apply will refresh it." in reuse_lines
+        "Project scaffold is already installed; Apply will repair it." in reuse_lines
     )

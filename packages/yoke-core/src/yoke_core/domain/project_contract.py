@@ -247,8 +247,8 @@ and it is never an installed contract file. Board scope and appearance are
 DB-owned under `project-policy.settings.board`.
 
 These files are seeded once by `yoke project install` and never
-overwritten on refresh; project edits are preserved. Delete a file and
-`yoke project refresh` recreates it at current defaults.
+overwritten when it runs again; project edits are preserved. Delete a file and
+rerun `yoke project install` to recreate it at current defaults.
 
 Do not add credentials, active environment bindings, local databases, backup
 directories, scratch/session directories, QA capture folders, or generated
