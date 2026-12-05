@@ -21,6 +21,7 @@ from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from yoke_contracts import platform_fs
 from yoke_core.tools import package_index
 from yoke_core.tools.build_release import build_product_wheels
 from yoke_core.tools.commit_release_identity import identity
@@ -92,12 +93,43 @@ def assert_patch_python_homes(tools: Path):
     assert not linked, f"tool environments use uv's minor-version link: {linked}"
 
 
+class _QuietHandler(SimpleHTTPRequestHandler):
+    """Serve the publication without a log line per request, so the proof's own output stays readable."""
+
+    def log_message(self, format, *args):
+        pass
+
+
+def deepest_path_length(root: Path) -> int:
+    """Return the longest file path under root, as Windows counts it against MAX_PATH."""
+    top = platform_fs.extended_length_path(root)
+    hidden = len(top) - len(os.path.abspath(root))
+    return max(
+        (len(os.path.join(folder, name)) - hidden for folder, _dirs, files in os.walk(top) for name in files),
+        default=0,
+    )
+
+
+def remove_proof_tree(root: Path) -> None:
+    """Remove the proof's folder through the extended-length path; report, never raise, what is left."""
+
+    def clear_read_only(function, failed, _error):
+        os.chmod(failed, 0o700)
+        function(failed)
+
+    hook = "onexc" if sys.version_info >= (3, 12) else "onerror"
+    try:
+        shutil.rmtree(platform_fs.extended_length_path(root), **{hook: clear_read_only})
+    except OSError as exc:
+        print(f"installer_proof_cleanup_incomplete: {root}: {exc}; delete that folder by hand.", file=sys.stderr)
+
+
 @contextmanager
 def loopback_publication(root: Path):
     """Serve a release publication folder on loopback and yield (folder, origin)."""
     publication = root / "public"
     publication.mkdir()
-    handler = functools.partial(SimpleHTTPRequestHandler, directory=str(publication))
+    handler = functools.partial(_QuietHandler, directory=str(publication))
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -243,10 +275,14 @@ def prove(root: Path):
                     install_with_native_installer(publication, env, home)
                 else:
                     run([str(yoke), "update", "--json"], env=env, cwd=home)
-                assert run([str(yoke), "--version"], env=env, cwd=home) == build.version
+                installed = run([str(yoke), "--version"], env=env, cwd=home)
+                if installed != build.version:
+                    raise RuntimeError(f"installer_ci_version_mismatch: yoke --version gave {installed}, "
+                                       f"not {build.version}; fix the installer and rerun.")
                 assert_patch_python_homes(home / "tools")
                 if sys.platform == "win32":
                     assert_release_access(home / "tools/yoke-cli-releases", build.version)
+                    print(f"Deepest installed path: {deepest_path_length(home / 'tools')} characters", flush=True)
                 if sys.platform == "win32":
                     status(
                         ["powershell.exe", "-NoProfile", "-Command", "yoke status --json"],
@@ -267,6 +303,20 @@ def prove(root: Path):
                 run([str(yoke), "hook", "resident", "stop"], env=env, cwd=home)
 
 
+def main() -> int:
+    # A short prefix keeps the test home near a real install's depth under MAX_PATH.
+    root = Path(tempfile.mkdtemp(prefix="yip-", dir=os.environ.get("RUNNER_TEMP")))
+    print(f"Installer proof root: {root}", flush=True)
+    try:
+        prove(root)
+    except (AssertionError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f"installer_proof_failed: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+        return 1
+    finally:
+        remove_proof_tree(root)
+    print("Installer proof passed: install and two updates.", flush=True)
+    return 0
+
+
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="yoke-installer-proof-", dir=os.environ.get("RUNNER_TEMP")) as directory:
-        prove(Path(directory))
+    raise SystemExit(main())
