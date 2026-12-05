@@ -29,7 +29,7 @@ KEYS = (
 def test_campaign_exports_the_session_scope_cases_in_order():
     cases = installer_campaign_cases_for_target(_target("prod"), os="macos")
     keyed = {case["case_key"]: case for case in cases}
-    assert [keyed[key]["position"] for key in KEYS] == [26, 27, 28]
+    assert [keyed[key]["position"] for key in KEYS] == [24, 25, 26]
     assert [case["position"] for case in cases] == list(range(1, len(cases) + 1))
     reinstall = keyed["outside-project-reinstall"]["entry_surface"]
     before = reinstall.index("{yoke_bin} reinstall-before")

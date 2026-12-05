@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
 from dataclasses import MISSING, fields
 from pathlib import Path
 
@@ -23,7 +22,6 @@ from yoke_contracts.project_contract.board_art import (
 )
 
 EXPECTED_CONTRACT_PATHS = {
-    ".yoke/.gitignore",
     ".yoke/README.md",
     ".yoke/project.config",
     ".yoke/lint-config",
@@ -57,19 +55,6 @@ def test_no_forbidden_or_generated_paths_in_bundle() -> None:
     assert ".yoke/BOARD.md" not in paths
     assert ".yoke/BOARD.md.ts" not in paths
     assert ".yoke/board-art.example" not in paths
-    assert ".yoke/install-manifest.json" not in paths
-
-
-def test_yoke_gitignore_covers_generated_and_machine_state_names() -> None:
-    body = _entries()[".yoke/.gitignore"]["content"]
-    lines = [line for line in body.splitlines() if line and not line.startswith("#")]
-    assert lines == list(project_contract.YOKE_TREE_IGNORED_NAMES)
-    for required in ("BOARD.md", "backups/", "install-manifest.json"):
-        assert required in lines
-    # The tracked Yoke-repo copy must stay byte-identical to the seed so
-    # refresh adoption and uninstall byte-equality semantics hold.
-    repo_copy = Path(__file__).resolve().parents[3] / ".yoke/.gitignore"
-    assert repo_copy.read_text(encoding="utf-8") == body
 
 
 def test_lint_config_is_canonical_render_covering_guard_catalog() -> None:
@@ -79,26 +64,6 @@ def test_lint_config_is_canonical_render_covering_guard_catalog() -> None:
     )
     for spec in lint_config.GUARD_CATALOG:
         assert f"{spec.guard}={lint_config.DENY}" in body
-
-
-def test_seeded_gitignore_ignores_project_scratch(tmp_path: Path) -> None:
-    subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
-    contract_dir = tmp_path / ".yoke"
-    contract_dir.mkdir()
-    (contract_dir / ".gitignore").write_text(
-        _entries()[".yoke/.gitignore"]["content"], encoding="utf-8"
-    )
-    result = subprocess.run(
-        ["git", "-C", str(tmp_path), "check-ignore", ".yoke/tmp/x.png"],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    assert result.stdout.strip() == ".yoke/tmp/x.png"
-    assert subprocess.run(
-        ["git", "-C", str(tmp_path), "check-ignore", ".yoke/project.config"],
-        capture_output=True,
-    ).returncode == 1
 
 
 def test_render_label_policy_uses_key_value_format() -> None:

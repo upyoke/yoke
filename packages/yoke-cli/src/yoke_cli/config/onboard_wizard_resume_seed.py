@@ -51,7 +51,6 @@ _FIELDS = {
     "project_publish_repository_id": "project_publish_repository_id",
     "project_publish_installation_id": "project_publish_installation_id",
     "project_clone_outcome": "project_clone_outcome",
-    "project_clone_existing_layer_decision": "project_existing_yoke_layer",
     "project_clone_keep_upstream": "project_clone_keep_upstream",
 }
 

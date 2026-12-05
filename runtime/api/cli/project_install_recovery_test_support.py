@@ -9,8 +9,6 @@ import pytest
 
 from yoke_cli.project_install import install_recovery as recovery
 
-from yoke_cli.project_install import instruction_discovery
-
 from yoke_cli.project_install.bundle_apply import apply_bundle
 
 from yoke_contracts.project_contract.install_error import ProjectInstallError

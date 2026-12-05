@@ -1,8 +1,8 @@
 """Canonical rules for how an agent writes to the user it works with.
 
 Every surface that teaches them reads this module: the ``Writing to users``
-section of the project rules file (``AGENTS.md``), the user-level
-``yoke-global`` skill and the startup orientation of a session outside every
+section of the project rules file (``AGENTS.md``), the ``yoke`` skill's
+``outside`` subcommand and the startup orientation of a session outside every
 project. The markdown copies are generated blocks rendered by
 :mod:`yoke_core.tools.render_user_writing_inline`; the orientation imports
 :data:`RULES` directly.

@@ -8,16 +8,13 @@ from typing import Any, Iterable
 
 from yoke_cli.project_install.clone_excludes import KEY as CLONE_EXCLUDES_KEY, validate_entries
 from yoke_cli.project_install.files import (
-    DISCARDED_PRIOR_CONTRACT_RECORDS_KEY,
-    DISCARDED_PRIOR_STRATEGY_RECORDS_KEY,
-    HOOK_MERGE_TARGETS,
     MANIFEST_SCHEMA,
     MODE_COPY,
     MODE_KEY,
     MODE_SOURCE_LINK,
-    assert_safe_bundle_paths,
 )
 from yoke_contracts.project_contract.install_error import ProjectInstallError
+from yoke_contracts.refusal_recovery import compose_refusal
 from yoke_contracts.cursor_permissions import CURSOR_PERMISSIONS_MANIFEST_KEY
 from yoke_cli.project_install.settings_status_line import (
     STATUS_LINE_MANIFEST_KEY,
@@ -53,11 +50,11 @@ def _path_map(manifest: dict[str, Any], key: str, *, source: str) -> dict[str, s
     return value
 
 
-def _prior_contract_path_is_safe(raw: str) -> bool:
+def _contract_path_is_safe(raw: str) -> bool:
     forbidden_suffixes = {
         path.removeprefix(".yoke")
         for path in FORBIDDEN_CONTRACT_RELATIVE_PATHS
-    } | {"/install-manifest.json"}
+    }
     path = Path(raw)
     root = path.parts[0] if path.parts else ""
     return bool(
@@ -72,53 +69,37 @@ def _prior_contract_path_is_safe(raw: str) -> bool:
     )
 
 
-def _assert_safe_prior_contract_paths(paths: Iterable[str]) -> None:
+def _assert_safe_contract_paths(paths: Iterable[str], source: str) -> None:
     for raw in paths:
-        if not _prior_contract_path_is_safe(raw):
+        if not _contract_path_is_safe(raw):
             raise ProjectInstallError(
-                f"install manifest names an unsafe contract path {raw!r}: "
-                "prior contract paths must stay under .yoke/ and must not "
-                "name runtime/state files"
+                compose_refusal(
+                    f"{source} names an unsafe contract path {raw!r}: contract "
+                    "paths stay under .yoke/ and never name runtime or state files",
+                    recovery=(
+                        f"remove the {raw!r} entry from contract_files in {source}, "
+                        "then rerun the command"
+                    ),
+                )
             )
 
 
-def sanitize_prior_contract_records(
-    manifest: Any, *, source: str = "install manifest"
-) -> Any:
-    """Discard inert out-of-policy contract records from a prior manifest.
-
-    The discarded records are returned as internal report metadata. They are
-    never considered mutation targets and are omitted from the next manifest
-    rewrite. All remaining manifest fields and record digests stay strict.
-    """
-
-    if not isinstance(manifest, dict):
-        return manifest
-    contracts = _path_map(manifest, "contract_files", source=source)
-    discarded = sorted(
-        raw for raw in contracts if not _prior_contract_path_is_safe(raw)
-    )
-    sanitized = dict(manifest)
-    sanitized.pop(DISCARDED_PRIOR_CONTRACT_RECORDS_KEY, None)
-    if not discarded:
-        return sanitized
-    sanitized["contract_files"] = {
-        raw: digest for raw, digest in contracts.items() if raw not in discarded
-    }
-    sanitized[DISCARDED_PRIOR_CONTRACT_RECORDS_KEY] = discarded
-    return sanitized
-
-
-def _assert_safe_prior_strategy_paths(paths: Iterable[str]) -> None:
+def _assert_safe_strategy_paths(paths: Iterable[str], source: str) -> None:
     for raw in paths:
-        if not _prior_strategy_path_is_safe(raw):
+        if not _strategy_path_is_safe(raw):
             raise ProjectInstallError(
-                f"install manifest names an unsafe strategy path {raw!r}: "
-                "prior strategy paths must be canonical .yoke rendered views"
+                compose_refusal(
+                    f"{source} names an unsafe strategy path {raw!r}: strategy "
+                    "paths are canonical .yoke rendered views",
+                    recovery=(
+                        f"remove the {raw!r} entry from strategy_files in {source}, "
+                        "then rerun the command"
+                    ),
+                )
             )
 
 
-def _prior_strategy_path_is_safe(raw: str) -> bool:
+def _strategy_path_is_safe(raw: str) -> bool:
     path = Path(raw)
     return bool(
         raw
@@ -126,71 +107,6 @@ def _prior_strategy_path_is_safe(raw: str) -> bool:
         and ".." not in path.parts
         and slug_from_view_path(raw) is not None
     )
-
-
-def sanitize_prior_strategy_records(
-    manifest: Any, *, source: str = "install manifest"
-) -> Any:
-    """Discard inert noncanonical strategy records from a prior manifest."""
-
-    if not isinstance(manifest, dict):
-        return manifest
-    strategies = _path_map(manifest, "strategy_files", source=source)
-    discarded = sorted(
-        raw for raw in strategies if not _prior_strategy_path_is_safe(raw)
-    )
-    sanitized = dict(manifest)
-    sanitized.pop(DISCARDED_PRIOR_STRATEGY_RECORDS_KEY, None)
-    if not discarded:
-        return sanitized
-    sanitized["strategy_files"] = {
-        raw: digest for raw, digest in strategies.items() if raw not in discarded
-    }
-    sanitized[DISCARDED_PRIOR_STRATEGY_RECORDS_KEY] = discarded
-    return sanitized
-
-
-def sanitize_prior_manifest_records(
-    manifest: Any, *, source: str = "install manifest"
-) -> Any:
-    """Sanitize inert legacy records without weakening new-manifest writes."""
-
-    contracts_sanitized = sanitize_prior_contract_records(manifest, source=source)
-    sanitized = sanitize_prior_strategy_records(contracts_sanitized, source=source)
-    if isinstance(sanitized, dict):
-        return {
-            key: value for key, value in sanitized.items()
-            if key not in {"worktrees_ignore_added", "worktrees_ignore_created_file"}
-        }
-    return sanitized
-
-
-def _validate_hook_records(records: Any, *, source: str, settings_rel: str) -> None:
-    if not isinstance(records, list):
-        raise ProjectInstallError(
-            f"{source} hook_entries[{settings_rel!r}] must be an array"
-        )
-    for record in records:
-        if not isinstance(record, dict):
-            raise ProjectInstallError(
-                f"{source} hook_entries[{settings_rel!r}] contains a "
-                "non-object record"
-            )
-        event = record.get("event")
-        matcher = record.get("matcher")
-        commands = record.get("commands")
-        if (
-            not isinstance(event, str)
-            or not event
-            or (matcher is not None and not isinstance(matcher, str))
-            or not isinstance(commands, list)
-            or not commands
-            or not all(isinstance(command, str) and command for command in commands)
-        ):
-            raise ProjectInstallError(
-                f"{source} hook_entries[{settings_rel!r}] contains an invalid "
-                "event/matcher/commands record"
-            )
 
 
 def validate_manifest(manifest: Any, *, source: str = "install manifest") -> None:
@@ -204,12 +120,10 @@ def validate_manifest(manifest: Any, *, source: str = "install manifest") -> Non
             f"{MANIFEST_SCHEMA} — upgrade the CLI (rerun the public installer) "
             "or delete the manifest and reinstall"
         )
-    files = _path_map(manifest, "files", source=source)
     contracts = _path_map(manifest, "contract_files", source=source)
     strategies = _path_map(manifest, "strategy_files", source=source)
-    assert_safe_bundle_paths(files)
-    _assert_safe_prior_contract_paths(contracts)
-    _assert_safe_prior_strategy_paths(strategies)
+    _assert_safe_contract_paths(contracts, source)
+    _assert_safe_strategy_paths(strategies, source)
     created_views = manifest.get("created_strategy_files", [])
     if not isinstance(created_views, list) or any(
         not isinstance(path, str) or path not in strategies for path in created_views
@@ -217,33 +131,6 @@ def validate_manifest(manifest: Any, *, source: str = "install manifest") -> Non
         raise ProjectInstallError(
             f"{source} created_strategy_files must name only recorded strategy_files"
         )
-    created = manifest.get("created_settings_files", [])
-    if (
-        not isinstance(created, list)
-        or not all(isinstance(path, str) for path in created)
-        or any(path not in HOOK_MERGE_TARGETS for path in created)
-    ):
-        raise ProjectInstallError(
-            f"{source} created_settings_files must contain only known hook "
-            "settings paths"
-        )
-    hook_entries = manifest.get("hook_entries", {})
-    if not isinstance(hook_entries, dict):
-        raise ProjectInstallError(f"{source} hook_entries must be an object")
-    for settings_rel, records in hook_entries.items():
-        if settings_rel not in HOOK_MERGE_TARGETS:
-            raise ProjectInstallError(
-                f"{source} hook_entries names unknown settings path {settings_rel!r}"
-            )
-        _validate_hook_records(records, source=source, settings_rel=settings_rel)
-    managed_markdown = manifest.get("managed_markdown", {})
-    if not isinstance(managed_markdown, dict):
-        raise ProjectInstallError(f"{source} managed_markdown must be an object")
-    for rel, record in managed_markdown.items():
-        if not isinstance(rel, str) or not rel or not isinstance(record, dict):
-            raise ProjectInstallError(
-                f"{source} managed_markdown contains an invalid entry"
-            )
     settings_permissions = manifest.get("settings_permissions", {})
     if not isinstance(settings_permissions, dict):
         raise ProjectInstallError(
@@ -284,8 +171,5 @@ def validate_manifest(manifest: Any, *, source: str = "install manifest") -> Non
 
 
 __all__ = [
-    "sanitize_prior_contract_records",
-    "sanitize_prior_manifest_records",
-    "sanitize_prior_strategy_records",
     "validate_manifest",
 ]

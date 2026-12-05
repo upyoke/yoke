@@ -1,6 +1,6 @@
 {
  "id": "05",
- "title": "Reach product docs without assuming this folder contains .yoke/docs; reload applicable guidance after context loss.",
+ "title": "Reach product docs from the engine or the website; reload applicable guidance after context loss.",
  "status": "superseded",
  "form": "Link",
  "verification": "Not an approved publisher; use global orientation.",

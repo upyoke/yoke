@@ -29,7 +29,7 @@ _WALK_LAUNCH_COMMAND = partition_launch_command(
 WALK_LAUNCH_GUIDANCE = (
     "Run command-only partitions yourself and run lane cases from their lane. "
     "Launch each free walk in an itemless CLI session with an explicit --level. The walker uses delegated QA access and never acquires the holder’s item claim. See "
-    ".yoke/docs/verification/walking.md#launch-a-walker. "
+    "https://upyoke.com/docs/verification/walking#launch-a-walker. "
     f"{PINNED_WALK_SELECTION}"
 )
 
@@ -42,7 +42,7 @@ _WALK_LAUNCH_RECOVERY = (
     "The item claim stays with the holder. Instruct the walker to skip claim acquisition and use delegated QA access for the subject flags, "
     "--partition KEY, frozen source when required, and the report route. "
     "If no relay has capacity, staff a relay machine serving claude-cli, "
-    "codex-cli or cursor-cli. Follow .yoke/docs/verification/walking.md#launch-a-walker"
+    "codex-cli or cursor-cli. Follow https://upyoke.com/docs/verification/walking#launch-a-walker"
 )
 
 

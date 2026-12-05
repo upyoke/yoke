@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from yoke_cli.config import harness_posture_install, onboard_global_skill
+from yoke_cli.config import harness_posture_install, onboard_skill_agents
 from yoke_cli.config import onboard_machine_reuse, onboard_project, onboard_report
 from yoke_cli.config import onboard_reuse_feedback, onboard_reuse_state
 from yoke_cli.config import onboard_session_relay
-from yoke_contracts.global_skill_install import ensure_global_skill
 from yoke_contracts.harness_machine_hooks import MACHINE_HOOKS_PLAN_ACTION
+from yoke_contracts.machine_skill_agents_install import ensure_skill_and_agents
 
 _REAL_RELAY_SATISFIED = onboard_machine_reuse.relay_satisfied
 _CONFIG = Path("/home/.yoke/config.json")
@@ -65,7 +65,7 @@ def test_first_setup_lists_hooks_relay_and_skill_as_changes(tmp_path, monkeypatc
     actions, kept = _review(monkeypatch, relay_current=False)
     assert MACHINE_HOOKS_PLAN_ACTION in actions
     assert _RELAY_ACTIONS <= actions
-    assert onboard_global_skill.INSTALL_ACTION in actions
+    assert onboard_skill_agents.INSTALL_ACTION in actions
     assert not [line for line in kept if "hooks" in line or "relay" in line]
 
 
@@ -73,13 +73,13 @@ def test_rerun_on_a_set_up_machine_keeps_them_as_reuse(tmp_path, monkeypatch):
     (_home(tmp_path) / ".claude").mkdir(parents=True)
     (_home(tmp_path) / ".cursor").mkdir(parents=True)
     harness_posture_install.apply_reported()
-    assert not ensure_global_skill().refused
+    assert not ensure_skill_and_agents().refused
 
     actions, kept = _review(monkeypatch, relay_current=True)
 
     assert MACHINE_HOOKS_PLAN_ACTION not in actions
     assert not _RELAY_ACTIONS & actions
-    assert onboard_global_skill.INSTALL_ACTION not in actions
+    assert onboard_skill_agents.INSTALL_ACTION not in actions
     assert (
         "Yoke's machine-wide hooks are already current in ~/.claude/settings.json."
         in kept
@@ -89,19 +89,19 @@ def test_rerun_on_a_set_up_machine_keeps_them_as_reuse(tmp_path, monkeypatch):
         in kept
     )
     assert "The machine relay is already installed and running." in kept
-    assert "The yoke-global skill is already installed." in kept
+    assert "The yoke skill and named agents are already installed." in kept
 
 
 def test_a_stale_skill_is_still_a_change(tmp_path, monkeypatch):
     (_home(tmp_path) / ".claude").mkdir(parents=True)
-    assert not ensure_global_skill().refused
-    skill = _home(tmp_path) / ".agents" / "skills" / "yoke-global" / "SKILL.md"
+    assert not ensure_skill_and_agents().refused
+    skill = _home(tmp_path) / ".claude" / "skills" / "yoke" / "SKILL.md"
     skill.write_text("an older skill body\n")
 
     actions, kept = _review(monkeypatch, relay_current=True)
 
-    assert onboard_global_skill.INSTALL_ACTION in actions
-    assert "The yoke-global skill is already installed." not in kept
+    assert onboard_skill_agents.INSTALL_ACTION in actions
+    assert "The yoke skill and named agents are already installed." not in kept
 
 
 def test_relay_reuse_is_the_relay_installers_status(monkeypatch):

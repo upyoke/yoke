@@ -55,7 +55,6 @@ def create_project(
     checkout_action: str = "project-create-checkout",
     checkout_target: str | None = None,
     github_auth_target: str = "skip",
-    scaffold_action: str = "project-install-scaffold",
     reuse_github_auth: bool = False,
     existing_project_id: int | None = None,
     service_api_url: str | None = None,
@@ -120,7 +119,7 @@ def create_project(
                 service_api_url=service_api_url,
                 local_connection_selected=local_connection_selected,
             )
-    with onboard_apply_progress.step(progress, scaffold_action):
+    with onboard_apply_progress.step(progress, "project-install-scaffold"):
         result = operations.dispatch("projects.create", payload, config_path)
         report = project_onboard_apply.finish_after_dispatch(
             operation="project.create",
@@ -130,7 +129,6 @@ def create_project(
             config_path=config_path,
             progress=progress,
             github_auth_target=github_auth_target,
-            scaffold_action=scaffold_action,
             reuse_github_auth=reuse_github_auth,
             service_api_url=service_api_url,
             local_connection_selected=local_connection_selected,

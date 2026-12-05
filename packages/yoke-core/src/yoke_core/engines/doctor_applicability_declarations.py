@@ -229,11 +229,7 @@ _SHAPES = (
     ),
     (
         _LOCAL,
-        (
-            "install-residue",
-            "installed-guidance",
-            "instruction-discovery",
-        ),
+        ("install-residue",),
     ),
     (
         _LOCAL_CONTROL_PLANE,

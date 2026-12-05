@@ -20,21 +20,22 @@ from yoke_core.domain.project_install_test_helpers import (
     strategy_entry,
 )
 from yoke_core.domain.strategy_docs_paths import strategy_view_rel_path
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from runtime.api.domain.project_install_test_support import record_path
+from runtime.api.domain.project_install_test_support import git_checkout
 
-MANIFEST_REL = ".yoke/install-manifest.json"
 
 MISSION_REL = strategy_view_rel_path("MISSION")
 
 
 @pytest.fixture()
 def repo(tmp_path):
-    root = tmp_path / "repo"
-    root.mkdir()
+    root = git_checkout(tmp_path / "repo")
     return root
 
 
 def _manifest(repo) -> dict:
-    return json.loads((repo / MANIFEST_REL).read_text(encoding="utf-8"))
+    return json.loads(install_manifest_path(repo).read_text(encoding="utf-8"))
 
 
 def _edit_without_ingest(repo, rel: str) -> str:
@@ -147,7 +148,7 @@ class TestTolerance:
         apply_bundle(repo, make_bundle(strategy=OMIT_STRATEGY))
         manifest = _manifest(repo)
         manifest.pop("strategy_files", None)
-        (repo / MANIFEST_REL).write_text(
+        record_path(repo).write_text(
             json.dumps(manifest), encoding="utf-8",
         )
         report = apply_bundle(

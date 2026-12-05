@@ -15,7 +15,7 @@ RECOVERY = (
     "Finish or abort the owning mission, then run `yoke test-machine reset "
     "--project PROJECT --test-machine TEST_MACHINE`; if reset cannot restore the "
     "declared minimum free space, grow the disk online as "
-    ".yoke/docs/verification/test-machines/host-provisioning.md#disk-sizing-and-online-resize "
+    "https://upyoke.com/docs/verification/test-machines/host-provisioning#disk-sizing-and-online-resize "
     "describes, then retry QA."
 )
 

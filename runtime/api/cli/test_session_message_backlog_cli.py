@@ -35,7 +35,7 @@ def test_message_help_points_to_the_inbox_doc(capsys) -> None:
 
     assert exit_info.value.code == 0
     rendered = capsys.readouterr().out
-    assert ".yoke/docs/sessions/inbox.md" in rendered
+    assert "https://upyoke.com/docs/sessions/inbox" in rendered
 
 
 @pytest.mark.parametrize("full", [False, True])

@@ -1,8 +1,8 @@
 """Local ``.yoke`` views a complete project uninstall removes or names.
 
-The seeded ``.yoke/.gitignore`` hides generated views. A complete uninstall
-deletes that policy, so it first removes the regenerable board views, then
-names every ``.yoke`` path still left untracked so nothing appears silently.
+The clone excludes hide generated views. A complete uninstall drops those
+excludes, so it first removes the regenerable board views, then names every
+``.yoke`` path still left untracked so nothing appears silently.
 """
 
 from __future__ import annotations

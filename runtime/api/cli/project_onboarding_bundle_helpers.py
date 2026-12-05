@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-from yoke_contracts.project_contract.install_bundle import (
-    BUNDLE_SCHEMA,
-    SKILL_DISCOVERY_LINKS,
-)
+from yoke_contracts.project_contract.install_bundle import BUNDLE_SCHEMA
 
 import hashlib
 from typing import Any
@@ -24,17 +21,10 @@ def install_bundle(project: dict[str, Any]) -> dict[str, Any]:
     )
     return {
         "bundle_schema": BUNDLE_SCHEMA,
-        "skill_discovery_links": dict(SKILL_DISCOVERY_LINKS),
         "yoke_version": "9.9.9",
         "project_id": project["id"],
         "project_slug": project["slug"],
         "default_branch": str(project.get("default_branch") or "main"),
-        "files": [
-            {
-                "path": ".agents/skills/yoke/onboard/SKILL.md",
-                "content": "# onboard\n",
-            }
-        ],
         "project_contract_files": [
             {
                 "path": ".yoke/lint-config",

@@ -20,6 +20,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+
 root = Path(sys.argv[1])
 report_path = Path(sys.argv[2])
 expected_origin = sys.argv[3]
@@ -79,9 +81,7 @@ for relative in (
     ".yoke/harness",
 ):
     require(not os.path.lexists(root / relative))
-manifest = json.loads(
-    (root / ".yoke" / "install-manifest.json").read_text(encoding="utf-8")
-)
+manifest = json.loads(install_manifest_path(root).read_text(encoding="utf-8"))
 require(manifest.get("mode") == "source-link")
 require(all(hook.name.endswith(".sample") for hook in (root / ".git" / "hooks").glob("*")))
 """
@@ -92,6 +92,8 @@ SOURCE_LINK_MODULE = r"""from __future__ import annotations
 import json
 from pathlib import Path
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+
 
 def install_source_link(repo_root, operation="install"):
     root = Path(repo_root)
@@ -101,7 +103,7 @@ def install_source_link(repo_root, operation="install"):
         "mode": "source-link",
         "contract_files": {},
     }
-    manifest_path = root / ".yoke" / "install-manifest.json"
+    manifest_path = install_manifest_path(root)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n",

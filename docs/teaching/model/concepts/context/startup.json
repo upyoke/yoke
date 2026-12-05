@@ -5,6 +5,7 @@
  "surface_refs": ["global-orientation", "resume-context"],
  "commands": ["yoke packets startup-delivery get"],
  "functions": ["packets.startup_delivery.get"],
+ "skills": ["outside"],
  "page": "context",
  "position": 0
 }

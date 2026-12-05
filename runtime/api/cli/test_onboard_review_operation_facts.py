@@ -85,13 +85,14 @@ def test_codex_review_paths_and_keys_match_real_project_writes(machine):
     planned = checkout_plan.post_checkout_steps(
         onboard_project.PROJECT_MODE_LOCAL_CHECKOUT,
         {"checkout": str(checkout)},
-        reuse={},
     )
-    hook_step = next(
-        row for row in planned if row["action"] == "project-install-harness-hooks"
-    )
-    line = labels.friendly_line(hook_step["action"], hook_step["target"])
-    assert str(hooks) in line
+    assert [row["action"] for row in planned] == [
+        "project-install-scaffold",
+        "project-install-tool-permissions",
+        "project-write-board-art",
+    ]
+    line = labels.friendly_line(planned[0]["action"], planned[0]["target"])
+    assert ".codex/hooks.json" in line and ".git/info/exclude" in line
     assert str(config) in line
     assert "trusted_hash" in line and "trust_level" in line
     assert (
@@ -114,8 +115,8 @@ def test_codex_review_paths_and_keys_match_real_project_writes(machine):
 
 
 def test_absent_codex_does_not_promise_machine_trust_writes(machine):
-    line = labels.friendly_line("project-install-harness-hooks", "/project")
-    assert "no machine config or hook-trust writes" in line
+    line = labels.friendly_line("project-install-scaffold", "")
+    assert "Codex is absent: no Codex config or hook-trust writes" in line
     assert "codex:" not in posture.posture_plan_summary()
 
 
@@ -133,7 +134,7 @@ def test_setup_screen_and_agent_review_explain_harness_writes(machine, codex_pre
                     {"action": MACHINE_HOOKS_PLAN_ACTION, "target": spec.display_path()}
                     for spec in installed_machine_hooks()
                 ),
-                {"action": "project-install-harness-hooks", "target": str(machine / "project")},
+                {"action": "project-install-scaffold", "target": ""},
             ]
         }
     }
@@ -179,7 +180,7 @@ def test_setup_screen_and_agent_review_explain_harness_writes(machine, codex_pre
             )
             assert "preserve configured values" not in rendered
         else:
-            assert "Codex is absent: no machine config or hook-trust writes" in rendered
+            assert "Codex is absent: no Codex config or hook-trust writes" in rendered
 
 
 def test_worker_disclosure_matches_native_declarations():
@@ -202,7 +203,7 @@ def test_summary_stays_compact_and_expansion_has_complete_facts(machine):
         "plan": {
             "steps": [
                 {"action": "set-active-env", "target": "prod"},
-                {"action": "project-install-harness-hooks", "target": "/project"},
+                {"action": "project-install-scaffold", "target": ""},
             ]
         }
     }

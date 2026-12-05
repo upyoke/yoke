@@ -107,15 +107,13 @@ def test_unproven_registration_stays(installed, evidence):
     assert report["local_cleanup"]["registration"]["status"] == "preserved"
 
 
-@pytest.mark.parametrize("sharing", ["nested", "worktree", "broader", "trust_slug"])
+@pytest.mark.parametrize("sharing", ["nested", "broader", "trust_slug"])
 def test_shared_checkout_scope_is_preserved(installed, sharing):
     root, other, config = installed
     if sharing == "nested":
         nested = root / "nested"
         nested.mkdir()
         writer.register_project(nested, 9, path=config)
-    elif sharing == "worktree":
-        git(root, "worktree", "add", "-b", "feature", str(root.parent / "lane"))
     elif sharing == "broader":
         writer.register_project(root.parent, 9, path=config)
     else:
@@ -123,9 +121,6 @@ def test_shared_checkout_scope_is_preserved(installed, sharing):
         collision.mkdir()
         writer.register_project(collision, 9, path=config)
         assert trust.cursor_trust_file(collision) == trust.cursor_trust_file(root)
-    hook = root / ".git/hooks/pre-commit"
-    hook.write_bytes(b'#!/bin/sh\n# yoke-pre-commit hook installed by `yoke project install`\n'
-                     b'exec yoke git pre-commit "$@"\n')
     # Install's ignore lines now live in the clone's exclude, which may serve
     # the sharing checkout too.
     kept = (config, trust.claude_state_path(), root / ".git/info/exclude")
@@ -134,7 +129,6 @@ def test_shared_checkout_scope_is_preserved(installed, sharing):
     assert report["outcome"] == "partial"
     assert [path.read_bytes() for path in kept] == before
     assert machine_config.project_id(other, config) == 8
-    assert report["git_hooks_removed"] == ["pre-commit"] and not hook.exists()
 
 
 def test_unrecorded_and_legacy_trust_is_preserved(installed):

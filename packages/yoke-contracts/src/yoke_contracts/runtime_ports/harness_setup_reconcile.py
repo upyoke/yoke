@@ -25,10 +25,8 @@ class HarnessSetupReconcile(Protocol):
     configure_harness_unattended_posture: Any
     cursor_trust_file: Any
     dataclass: Any
-    ensure_global_skill: Any
     ensure_machine_hooks: Any
     ensure_skill_and_agents: Any
-    global_skill_ready: Any
     grant_folder_trust: Any
     inspect_harness_setup: Callable[..., Any]
     inspect_hook_file_trust: Any

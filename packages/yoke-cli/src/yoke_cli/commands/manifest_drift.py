@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import shlex
-from pathlib import Path
 from typing import List, Optional
 
 
@@ -26,7 +25,7 @@ def render_manifest_drift(*, explicit_env: str | None = None) -> str:
         if extra:
             lines.append(
                 "Active-env-only subcommands (availability alone does not "
-                "identify which operating layer differs):"
+                "identify which side is out of date):"
             )
             for row in extra:
                 lines.append(
@@ -46,15 +45,11 @@ def manifest_unknown_hint(
     explicit_env: str | None = None,
 ) -> Optional[str]:
     try:
-        from yoke_cli.operating_layer_drift import (
-            installed_layer_recovery,
-            running_identity,
-        )
+        from yoke_cli.running_release_skew import running_identity
 
         running_version, running_module_file = running_identity()
-        layer_recovery = installed_layer_recovery(Path.cwd())
     except Exception:
-        running_version, running_module_file, layer_recovery = "", "", ""
+        running_version, running_module_file = "", ""
     try:
         from yoke_cli.manifest import (
             active_env_manifest,
@@ -66,10 +61,10 @@ def manifest_unknown_hint(
             force_refresh=True,
         )
         if not manifest:
-            return layer_recovery or None
+            return None
         row = manifest_knows(manifest, argv)
         if row is None:
-            return layer_recovery or None
+            return None
         usage = str(row.get("usage") or "")
         label = str(row.get("help_label") or "")
         label_text = f" [{label}]" if label else ""
@@ -78,7 +73,7 @@ def manifest_unknown_hint(
             f"subcommand{label_text} ({row.get('function_id')}); "
             "it is not available in the running local command registry."
         )
-        recovery = layer_recovery or _server_recovery(
+        recovery = _server_recovery(
             manifest,
             running_version=running_version,
             running_module_file=running_module_file,
@@ -87,7 +82,7 @@ def manifest_unknown_hint(
             hint = f"{hint}\n{recovery}"
         return hint + (f"\nServer usage: {usage}" if usage else "")
     except Exception:
-        return layer_recovery or None
+        return None
 
 
 def _server_recovery(
@@ -98,12 +93,9 @@ def _server_recovery(
 ) -> str:
     """Diagnose client/server skew only from fresh release evidence.
 
-    Project teaching is checked before client/server release skew because an
-    older installed layer can hide a command even while the running CLI and
-    active server are both current.  Only a directional comparison recommends
-    changing one side.
+    Only a directional comparison recommends changing one side.
     """
-    from yoke_cli.operating_layer_drift import (
+    from yoke_cli.running_release_skew import (
         RUNNING_AHEAD,
         RUNNING_BEHIND,
         RUNNING_DIVERGED,
@@ -155,11 +147,11 @@ def _server_recovery(
     else:
         diagnosis = (
             "The available version/source evidence does not establish which "
-            "operating layer is out of date."
+            "side is out of date."
         )
     return (
-        f"{diagnosis} Verify the active env deployment and project "
-        "operating-layer receipt before changing either side. Do not "
+        f"{diagnosis} Verify the active env deployment before changing "
+        "either side. Do not "
         "reinstall the CLI based on this unknown subcommand alone."
     )
 

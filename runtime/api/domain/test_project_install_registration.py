@@ -5,10 +5,11 @@ from __future__ import annotations
 import pytest
 
 from runtime.api.cli.project_install_git_test_support import local_only_checkout
-from runtime.api.domain.project_install_test_support import MANIFEST_REL, _tree_bytes
+from runtime.api.domain.project_install_test_support import _tree_bytes
 from yoke_cli.project_install import runner as project_install
 from yoke_cli.project_install.runner import ProjectInstallError
 from yoke_core.domain.project_install_test_helpers import make_bundle
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 
 
 @pytest.fixture()
@@ -72,8 +73,8 @@ def test_install_registers_checkout_mapping_for_explicit_id(
     assert machine_config.project_id(repo, cfg) == 7
 
     # Second run: mapping exists, no re-registration; id resolves from config.
-    report = project_install.refresh(repo, config_path=cfg)
-    assert report["operation"] == "refresh"
+    report = project_install.install(repo, config_path=cfg)
+    assert report["operation"] == "install"
     assert report["machine_config_newly_registered"] is False
 
 
@@ -94,7 +95,7 @@ def test_registration_failure_leaves_repo_untouched(
     with pytest.raises(MachineConfigWriteError):
         project_install.install(repo, project_id=7, config_path=cfg)
 
-    assert not (repo / MANIFEST_REL).exists(), (
+    assert not install_manifest_path(repo).exists(), (
         "an unwritable machine config fails fast before any repo write"
     )
     assert not (repo / ".claude").exists()

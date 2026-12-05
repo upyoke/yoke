@@ -29,7 +29,7 @@ def test_local_help_allow_is_a_native_permission_reply(
         json.dumps(
             {
                 "hook_event_name": "beforeShellExecution",
-                "command": "yoke project refresh --help",
+                "command": "yoke project install --help",
                 "cwd": str(tmp_path),
                 "workspace_roots": [str(tmp_path)],
             }

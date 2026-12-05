@@ -9,6 +9,7 @@ conflict; the re-home and fork remote steps are idempotent on a second run.
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from runtime.api.cli.yoke_operations_cli_project_onboard_resume_test_support import (
     _allow_local_clone as _allow_local_clone,
 )
@@ -315,7 +316,7 @@ def test_import_resumes_over_an_existing_matching_clone(
     assert payload["project"]["id"] == 77
     # The pre-existing clone was kept (skipped, not re-cloned over).
     assert sentinel.is_file()
-    assert (checkout / ".yoke/install-manifest.json").is_file()
+    assert install_manifest_path(checkout).is_file()
     # The resume signal flows all the way to the report: the report carries a
     # clone_resume block flagging the reused clone, so the rendered onboarding
     # summary can read differently from a fresh run.

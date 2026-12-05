@@ -109,16 +109,9 @@ class HarnessCliManifest:
                 "signed_in_key": self.auth_signed_in_key,
                 "login_args": list(self.login_args),
             },
-            "project_discovery": {
-                "instruction_file": "AGENTS.md",
-                "skill_source": ".agents/skills/yoke",
-                "native_skill_entry": (
-                    ".claude/skills/yoke"
-                    if self.harness_id == "claude-code"
-                    else ".agents/skills/yoke"
-                ),
+            "discovery": {
                 "minimum_engine_version": self.minimum_engine_version,
-                "recovery_doc": ".yoke/docs/agents/harness-discovery.md",
+                "recovery_doc": "https://upyoke.com/docs/agents/harness-discovery",
             },
         }
 

@@ -149,6 +149,13 @@ SKILLS: tuple[Skill, ...] = (
         "[--project P] [--run-id RUN]",
     ),
     Skill(
+        "outside",
+        "utility",
+        False,
+        "pick or add a project from a session outside every project",
+        "(no arguments)",
+    ),
+    Skill(
         "polish",
         "stage",
         True,

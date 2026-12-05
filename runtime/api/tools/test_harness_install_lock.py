@@ -7,7 +7,6 @@ from typing import Callable
 import pytest
 
 from yoke_contracts import filesystem_safety
-from yoke_contracts import global_skill_install as global_skill
 from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts import machine_skill_agents_install as agents
 from yoke_contracts.agent_rules_pointer import CLAUDE_PERSONAL_RULES_FILE
@@ -51,7 +50,7 @@ class Installation:
     run: Callable[[], str]
 
 
-@pytest.fixture(params=["agent", "skill", "global", "rules"])
+@pytest.fixture(params=["agent", "skill", "rules"])
 def install(request, home, monkeypatch):
     name = request.param
     if name == "rules":
@@ -62,12 +61,6 @@ def install(request, home, monkeypatch):
         )
     codex = HARNESS_MACHINE_HOOKS["codex"]
     codex.home_path().mkdir(parents=True)
-    if name == "global":
-        path = global_skill.shared_skill_dir(home)
-        return Installation(
-            path, path / "SKILL.md", ledger.created_dir_entry(path),
-            lambda: global_skill.ensure_global_skill().warning,
-        )
     path = agents.skill_folder("codex")
 
     def run() -> str:
@@ -237,9 +230,7 @@ def test_simulated_persistent_windows_save_failure_reports_agents_not_tried(home
 
 
 def _later_release(install, home, monkeypatch):
-    if install.path.name == "yoke-global":
-        monkeypatch.setattr(global_skill, "skill_text", lambda: "# Updated global skill\n")
-    elif install.path.name == "yoke":
+    if install.path.name == "yoke":
         render = agents.skill_files
         monkeypatch.setattr(agents, "skill_files", lambda tree: {
             name: data + b"\n<!-- Updated skill -->\n" for name, data in render(tree).items()

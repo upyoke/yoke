@@ -91,7 +91,6 @@ def build_report(
     )
     report["applied"] = True
     report["source_link"] = provisioned["source_link"]
-    report["git_hooks_removed"] = provisioned["source_link"].get("git_hooks_removed", [])
     if with_test_postgres:
         postgres_report = _start_disposable_postgres()
         secret = postgres_report["dsn"]
@@ -149,8 +148,6 @@ def render_human(report: Mapping[str, Any]) -> str:
     for step in report["plan"]["steps"]:
         lines.append(f"  - {step['action']}: {step['target']}")
     source_link = report.get("source_link", {})
-    for hook in source_link.get("git_hooks_removed", []):
-        lines.append(f"  Removed retired Git hook: {hook}")
     lines.extend(f"  Warning: {warning}" for warning in source_link.get("warnings", []))
     editable = report.get("editable_install")
     if editable is not None:

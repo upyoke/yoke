@@ -37,17 +37,16 @@ TIER_GLOBS: dict[int, tuple[str, ...]] = {
     # Tier 0 — substrate disciplines, auto-loaded into every session prompt.
     0: (
         "AGENTS.md",
-        "runtime/harness/project-rules.md",
         "docs/public/agents/rules.md",
         "docs/prompt-philosophy.md",
     ),
     # Tier 2 — orientation docs, read on demand.
     2: (
         "docs/OVERVIEW.md",
-        ".yoke/docs/workflows/lifecycle.md",
-        ".yoke/docs/workflows/transitions.md",
-        ".yoke/docs/agents/commands.md",
-        ".yoke/docs/agents/maintenance-commands.md",
+        "docs/public/workflows/lifecycle.md",
+        "docs/public/workflows/transitions.md",
+        "docs/public/agents/commands.md",
+        "docs/public/agents/maintenance-commands.md",
         "docs/harness-substrate.md",
         "docs/harness-bootstrap.md",
     ),
@@ -86,23 +85,23 @@ TIER_3_GLOBS: tuple[str, ...] = (
     "CONTRIBUTING.md",
     "docs/atlas.md",
     "docs/event-catalog.md",
-    ".yoke/docs/databases/*.md",
-    ".yoke/docs/databases/model/*.md",
-    ".yoke/docs/deployments/model/*.md",
-    ".yoke/docs/functions/*.md",
-    ".yoke/docs/operations/model/*.md",
+    "docs/public/databases/*.md",
+    "docs/public/databases/model/*.md",
+    "docs/public/deployments/model/*.md",
+    "docs/public/functions/*.md",
+    "docs/public/operations/model/*.md",
     "docs/state-management.md",
-    ".yoke/docs/strategy/charge-frontier.md",
-    ".yoke/docs/strategy/charge-dispatch.md",
-    ".yoke/docs/items/model/*.md",
-    ".yoke/docs/sessions/model/*.md",
-    ".yoke/docs/workflows/model/*.md",
-    ".yoke/docs/sessions/steering-report*.md",
-    ".yoke/docs/sessions/fleet-policy.md",
+    "docs/public/strategy/charge-frontier.md",
+    "docs/public/strategy/charge-dispatch.md",
+    "docs/public/items/model/*.md",
+    "docs/public/sessions/model/*.md",
+    "docs/public/workflows/model/*.md",
+    "docs/public/sessions/steering-report*.md",
+    "docs/public/sessions/fleet-policy.md",
     # The agent rules file the startup rules point at. It is read on demand
     # rather than at startup, which makes it a tier-3 reference rather than
     # tier-0 rules text.
-    ".yoke/docs/agents/rules.md",
+    "docs/public/agents/rules.md",
     "docs/source-dev-doctrine.md",
 )
 

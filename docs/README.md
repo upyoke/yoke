@@ -1,6 +1,6 @@
 # Yoke source documentation
 
-Operator and agent documentation lives in [public/](public/index.md); it ships on the docs site and in `.yoke/docs/`. This index covers contributor documentation kept outside that public tree.
+Operator and agent documentation lives in [public/](public/index.md); it ships on the docs site and inside the installed engine. This index covers contributor documentation kept outside that public tree.
 
 Run source commands from a claimed lane through `yoke dev run --`. Read [source-dev doctrine](source-dev-doctrine.md) before verification, release or control-plane work.
 

@@ -126,12 +126,12 @@ def hook_command_start_problem(handler: dict, *, harness_id: str) -> str:
             return ""  # Git Bash maps the POSIX launcher to its own tools.
         return (
             f"hook_command_unstartable: {launcher} on {os.name} for {harness_id}; "
-            "run yoke project refresh and yoke setup; install the named shell if still missing"
+            "run yoke project install and yoke setup; install the named shell if still missing"
         )
     if not launcher or not shutil.which(launcher):
         return (
             f"hook_command_unstartable: {launcher or 'empty command'} on {os.name}; "
-            "run yoke project refresh and yoke setup; install the named shell if still missing"
+            "run yoke project install and yoke setup; install the named shell if still missing"
         )
     return ""
 

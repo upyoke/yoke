@@ -17,13 +17,11 @@ from yoke_cli.config import onboard_path_plan
 from yoke_cli.config.onboard_machine_setup import BROWSER_SETUP_ACTION
 from yoke_contracts import harness_machine_hooks, harness_unattended_posture
 from yoke_contracts import hosting_posture
-from yoke_cli.config import onboard_global_skill
 from yoke_cli.config import onboard_hook_resident
 from yoke_cli.config import onboard_machine_registry
 from yoke_cli.config import onboard_project
 from yoke_cli.config import onboard_reuse_feedback
 from yoke_cli.config import onboard_skill_agents
-from yoke_cli.config.project_onboard_installed_layer import REMOVE_LAYER_ACTION
 from yoke_cli.config.onboard_plan_labels import friendly_line as _friendly_line
 from yoke_contracts.machine_config.schema import POSTGRES_TRANSPORTS
 
@@ -64,7 +62,6 @@ _MACHINE_ACTIONS = {
     "create-runtime-dir",
     "project-checkout-register",
     harness_machine_hooks.MACHINE_HOOKS_PLAN_ACTION,
-    onboard_global_skill.INSTALL_ACTION,
     onboard_skill_agents.INSTALL_ACTION,
     onboard_hook_resident.RESTART_ACTION,
     onboard_relay_supervisor.UNIT_INSTALL_ACTION,
@@ -77,7 +74,6 @@ _MACHINE_ACTIONS = {
     hosting_posture.HOSTING_POSTURE_ACTION,
 }
 _REPO_ACTIONS = {
-    REMOVE_LAYER_ACTION,
     "project-create-checkout",
     "project-clone-remote",
     "project-import-remote",
@@ -87,10 +83,7 @@ _REPO_ACTIONS = {
     "project-read-only-source",
     "project-writable-source",
     "project-install-scaffold",
-    "project-refresh-scaffold",
-    "project-install-agent-rules",
     "project-install-tool-permissions",
-    "project-install-harness-hooks",
     "project-write-board-art",
 }
 _CORE_ACTIONS = {

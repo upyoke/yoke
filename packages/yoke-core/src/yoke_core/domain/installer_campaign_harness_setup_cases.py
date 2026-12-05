@@ -9,7 +9,7 @@ import shlex
 def harness_setup_cases(command_case):
     return (
         command_case(
-            29,
+            27,
             "harness-installed-after-yoke",
             '"$(uv tool dir)/yoke-cli-releases/python" -c '
             + shlex.quote(

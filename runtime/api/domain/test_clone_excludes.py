@@ -20,11 +20,14 @@ def test_appends_only_missing_entries_and_removes_only_owned_lines(checkout):
     root, exclude = checkout
     foreign = b"# project comment\r\n/.worktrees/\r\n/other/\r\n"
     exclude.write_bytes(foreign)
-    assert clone_excludes.preview(root) == ["/.claude/settings.local.json"]
+    missing = ["/.yoke/", "/.claude/settings.local.json"]
+    assert clone_excludes.preview(root) == missing
     added = clone_excludes.append(root, clone_excludes.ENTRIES)
-    assert added == ["/.claude/settings.local.json"]
+    assert added == missing
     assert clone_excludes.append(root, clone_excludes.ENTRIES) == []
-    assert exclude.read_bytes() == foreign + b"/.claude/settings.local.json\r\n"
+    assert exclude.read_bytes() == (
+        foreign + b"/.yoke/\r\n/.claude/settings.local.json\r\n"
+    )
     assert clone_excludes.remove(root, added, check=True) == added
     assert clone_excludes.remove(root, added) == added
     assert clone_excludes.remove(root, added) == []
@@ -33,10 +36,10 @@ def test_appends_only_missing_entries_and_removes_only_owned_lines(checkout):
 
 def test_install_retry_keeps_pre_manifest_ownership(checkout):
     root, _ = checkout
-    plan = {"candidate": {}, "checkout": {}}
+    plan: dict[str, list[str]] = {}
     first = install_recovery.begin(root, plan, {})
-    # The pending record stays out of Git status until the manifest owns it.
-    wanted = [*clone_excludes.ENTRIES, "/" + install_recovery.PENDING_REL]
+    # The /.yoke/ entry keeps the pending record out of Git status.
+    wanted = list(clone_excludes.ENTRIES)
     assert first == {"added": wanted, "owned": wanted}
     retry = install_recovery.begin(root, plan, {})
     assert retry == {"added": [], "owned": first["owned"]}

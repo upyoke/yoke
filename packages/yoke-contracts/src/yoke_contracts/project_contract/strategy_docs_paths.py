@@ -21,8 +21,8 @@ STRATEGY_DIR_REL = ".yoke/strategy"
 
 # Archived docs render one level down, under ``.yoke/strategy/archive/``,
 # so the live corpus directory only ever holds active docs. The whole
-# subtree inherits the seeded ``.yoke/.gitignore`` ``strategy/`` rule, so
-# archived views are gitignored local caches exactly like active ones.
+# subtree sits under the clone-local ``/.yoke/`` exclude, so archived views
+# are untracked local caches exactly like active ones.
 STRATEGY_ARCHIVE_SUBDIR = "archive"
 STRATEGY_ARCHIVE_DIR_REL = f"{STRATEGY_DIR_REL}/{STRATEGY_ARCHIVE_SUBDIR}"
 

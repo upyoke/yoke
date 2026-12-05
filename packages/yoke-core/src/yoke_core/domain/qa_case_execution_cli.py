@@ -62,7 +62,7 @@ full run.
 
 For agent-judged or Test Machine walks, the owing session reads its plan
 partitions and launches an itemless walker. Follow the recipe in
-.yoke/docs/verification/walking.md#launch-a-walker. The walker's ordered
+https://upyoke.com/docs/verification/walking#launch-a-walker. The walker's ordered
 partition keeps an inherited mission with its predecessor.
 
 For other runners, this is not the form that credits a deployment stage. A deployment QA stage

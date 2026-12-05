@@ -17,7 +17,7 @@ from yoke_core.domain import session_orientation as orientation
 def test_long_git_metadata_preserves_the_startup_block(monkeypatch, branch):
     root = Path("/checkout")
     startup = ("Required authority and trust instructions. " * 15).rstrip()
-    monkeypatch.setattr(orientation, "_advisory_lines", lambda _: [])
+    monkeypatch.setattr(orientation, "_advisory_lines", lambda: [])
     monkeypatch.setattr(orientation, "_startup_block_lines", lambda: ["", startup])
     monkeypatch.setattr(
         orientation,
@@ -38,14 +38,14 @@ def test_long_git_metadata_preserves_the_startup_block(monkeypatch, branch):
 def test_bound_project_orientation_is_under_twelve_hundred_bytes(monkeypatch):
     for name in ("YOKE_SESSION_LAUNCH_CONTEXT", "YOKE_HEADLESS_RESUME_ATTEMPT_ID"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(orientation, "_advisory_lines", lambda _: [])
+    monkeypatch.setattr(orientation, "_advisory_lines", lambda: [])
     monkeypatch.setattr(orientation, "_git_line", lambda *_: "main")
     body = orientation.render_orientation({"session_id": "a" * 36}, Path("/checkout"))
     assert len(body.encode()) < 1200
 
 
 def test_long_metadata_uses_the_project_orientation_budget(monkeypatch):
-    monkeypatch.setattr(orientation, "_advisory_lines", lambda _: [])
+    monkeypatch.setattr(orientation, "_advisory_lines", lambda: [])
     monkeypatch.setattr(orientation, "_git_line", lambda _, args:
                         "topic-" + "x" * 900 if args[0] == "branch"
                         else "a" * 1000)
@@ -56,7 +56,7 @@ def test_long_metadata_uses_the_project_orientation_budget(monkeypatch):
 def _hand_started(monkeypatch, advisories: list[str]) -> None:
     for name in ("YOKE_SESSION_LAUNCH_CONTEXT", "YOKE_HEADLESS_RESUME_ATTEMPT_ID"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(orientation, "_advisory_lines", lambda _: advisories)
+    monkeypatch.setattr(orientation, "_advisory_lines", lambda: advisories)
     monkeypatch.setattr(orientation, "_git_line", lambda _, args: (
         "feature-branch" if args[0] == "branch" else "abc1234 a recent commit"))
 

@@ -11,4 +11,4 @@ in this session. Prove every AC; never stop at "code passes" or a menu.
 
 Phase map: read [entry.md](entry.md), then [implementing/SKILL.md](implementing/SKILL.md),
 then [review.md](review.md). A level-change handoff beats a release wait:
-[levels](../../../../.yoke/docs/agents/levels.md).
+[levels](../../../../docs/public/agents/levels.md).

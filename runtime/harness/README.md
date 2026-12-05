@@ -16,7 +16,6 @@ Each harness adapter lives in its own subdirectory:
 runtime/harness/
   bootstrap-spec.json      # Shared startup-read spec (single source of truth)
   bootstrap.py             # Shared startup-read renderer
-  project-rules.md         # Shipped doctrine body of every installed project's AGENTS.md managed block
   claude/                 # Claude Code adapter
     manifest.json         # Adapter manifest (identity, affordances, limitations)
     settings.json         # Hook source merged into an installed project's .claude/settings.json
@@ -38,7 +37,7 @@ runtime/harness/
     python entrypoint(s)
 ```
 
-`project-rules.md` is the one authored source of the Yoke managed block: the yoke-core wheel ships it and the install bundle serves it as `managed_markdown` doctrine. This repository's root `AGENTS.md` has no managed block.
+The yoke-core wheel ships the agent adapters and each `manifest.json` in its packaged tree; projects receive no copy. Agents install once per machine, and sessions read the manifests from the installed engine.
 
 A Yoke source checkout has no project hook, agent, skill or rule views. Hooks, the `yoke` skill and named agents come from the per-machine install ([machine skills and agents](../../docs/public/agents/machine-skills-and-agents.md)).
 

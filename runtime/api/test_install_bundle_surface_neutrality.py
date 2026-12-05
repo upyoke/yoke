@@ -197,14 +197,12 @@ FENCED_BLOCK = re.compile(r"^(```|~~~).*?^\1", re.MULTILINE | re.DOTALL)
 
 
 def _bundle_files(root: Path) -> list[dict[str, str]]:
-    """Every tree file the install bundle writes, keyed by installed path."""
-    from yoke_core.domain import install_bundle
-    from yoke_core.domain.install_bundle_managed import docs_bundle_files
+    """Every file the packaged yoke-core tree ships, keyed by tree path."""
+    from yoke_core.domain.install_bundle_tree_build import bundle_files
 
     return [
-        *install_bundle._skill_files(root),
-        *install_bundle._agent_files(root),
-        *docs_bundle_files(root),
+        {"path": rel, "content": data.decode("utf-8", errors="replace")}
+        for rel, data in bundle_files(target_root=root).items()
     ]
 
 
@@ -234,17 +232,17 @@ def _dead_bundle_links(files: list[dict[str, str]]) -> list[str]:
 
 
 def test_installed_links_resolve_inside_the_install_bundle():
-    """A shipped link must land on a file every installed project receives.
+    """A shipped link must land on a file the packaged yoke-core tree carries.
 
     Paths that exist only in this repository — `docs/archive/`, source
-    modules — resolve here and dangle in every installed project, so the
-    check resolves links against the bundle's installed paths, not this tree.
+    modules — resolve here and dangle in every installed engine, so the
+    check resolves links against the packaged tree, not this checkout.
     """
     dead = _dead_bundle_links(_bundle_files(REPO))
     assert dead == [], (
         f"install-bundle links that dangle in an installed project: {dead}. "
         "Inline the needed sentence, point at a command's --help, or link a "
-        "file the bundle ships (docs/public installs at .yoke/docs)."
+        "file the packaged tree ships."
     )
 
 

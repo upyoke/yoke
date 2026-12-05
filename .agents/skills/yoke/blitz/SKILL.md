@@ -10,4 +10,4 @@ Execute one Blitz from its linked strategy document; create no child items.
 
 Phase map: [read-and-survey](read-and-survey.md), [integrate](integrate.md),
 [review-and-complete](review-and-complete.md). A `level_change` handoff beats
-a release wait: `.yoke/docs/agents/levels.md`.
+a release wait: [levels](../../../../docs/public/agents/levels.md).

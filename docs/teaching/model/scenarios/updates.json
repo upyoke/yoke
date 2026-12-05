@@ -1,11 +1,11 @@
 {
  "id": "updates",
- "title": "Updates, distribution and stale installed layers",
+ "title": "Updates and distribution",
  "status": "draft-copy",
- "situations": ["A newer Yoke version is available.", "CLI, relay, dashboard and project teaching disagree.", "Update cannot find the machine distribution or would replace a source checkout."],
+ "situations": ["A newer Yoke version is available.", "CLI, relay and dashboard disagree.", "Update cannot find the machine distribution or would replace a source checkout."],
  "coverage": "partial",
  "current": "Research trace; requirements and source paths need live proof.",
- "questions": ["How are users first notified of version availability across each mode?", "Are component refresh receipts and the source-versus-installed layer version discoverable from one support entry?"],
+ "questions": ["How are users first notified of version availability across each mode?", "Are component update receipts discoverable from one support entry?"],
  "related_scenarios": ["harness-readiness", "project-lifecycle", "private-forks"],
  "sources": ["docs/public/start/install.md", "docs/public/projects/private-forks.md"]
 }

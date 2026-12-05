@@ -15,7 +15,7 @@ yoke sessions touch --mode parked --reason "awaiting ITEM delivery: deployment r
 yoke qa plan partitions --item PREFIX-N --stage STAGE --deployment-run-id RUN --project P
 ```
 
-Run command-only cases and launch free walks using `.yoke/docs/verification/walking.md#launch-a-walker`.
+Run command-only cases and launch free walks using [launch a walker](../../../../docs/public/verification/walking.md#launch-a-walker).
 Read partitions again on walker reports and close out when the release and
 its QA settle.
 

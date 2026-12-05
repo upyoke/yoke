@@ -1,4 +1,4 @@
-"""Register the project-install handlers (``project.install/refresh/uninstall``)."""
+"""Register the project-install handlers (``project.install/uninstall``)."""
 
 from __future__ import annotations
 
@@ -8,9 +8,6 @@ from yoke_core.domain.handlers import project_install_handlers as h
 def register(registry) -> None:
     rows = (
         ("project.install.run", h.handle_project_install,
-         h.ProjectInstallRequest, h.ProjectInstallResponse,
-         ["project_repo_file_write", "machine_config_file_write"]),
-        ("project.refresh.run", h.handle_project_refresh,
          h.ProjectInstallRequest, h.ProjectInstallResponse,
          ["project_repo_file_write", "machine_config_file_write"]),
         ("project.uninstall.run", h.handle_project_uninstall,

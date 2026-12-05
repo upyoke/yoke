@@ -20,8 +20,10 @@ import pytest
 from yoke_cli.project_install import runner as project_install
 from yoke_core.domain import project_install_source_link as source_link
 from yoke_core.domain.agents_render_claude import CLAUDE_PERMISSIONS, CLAUDE_STATUS_LINE
-from yoke_cli.project_install.files import MANIFEST_REL, MODE_COPY, MODE_KEY, MODE_SOURCE_LINK
+from yoke_cli.project_install.files import MODE_COPY, MODE_KEY, MODE_SOURCE_LINK
 from yoke_contracts.project_contract.install_error import ProjectInstallError
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
+from runtime.api.domain.project_install_test_support import git_checkout, record_path
 
 MANIFEST_SCHEMA = 1
 
@@ -46,7 +48,7 @@ def _git_init(root: Path) -> None:
 
 
 def _manifest(root: Path) -> dict:
-    return json.loads((root / MANIFEST_REL).read_text(encoding="utf-8"))
+    return json.loads(install_manifest_path(root).read_text(encoding="utf-8"))
 
 
 @pytest.fixture
@@ -58,8 +60,7 @@ def checkout(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def plain_repo(tmp_path: Path) -> Path:
-    root = tmp_path / "plain"
-    root.mkdir()
+    root = git_checkout(tmp_path / "plain")
     return root
 
 
@@ -70,8 +71,7 @@ class TestModeResolution:
         assert reason == "external project repo"
 
     def test_wrong_project_name_resolves_copy(self, tmp_path):
-        root = tmp_path / "other"
-        root.mkdir()
+        root = git_checkout(tmp_path / "other")
         (root / "pyproject.toml").write_text(
             '[project]\nname = "externalwebapp"\n', encoding="utf-8"
         )
@@ -79,8 +79,7 @@ class TestModeResolution:
         assert source_link.resolve_mode(root, None)[0] == MODE_COPY
 
     def test_missing_runtime_harness_resolves_copy(self, tmp_path):
-        root = tmp_path / "no-harness"
-        root.mkdir()
+        root = git_checkout(tmp_path / "no-harness")
         (root / "pyproject.toml").write_text(
             '[project]\nname = "yoke"\n', encoding="utf-8"
         )
@@ -173,28 +172,13 @@ class TestSourceLinkContractAndManifest:
         assert manifest[MODE_KEY] == MODE_SOURCE_LINK
         for retired in ("symlinks", "materialized_files", "cursor_permissions"):
             assert retired not in manifest
-        assert "git_hooks" not in manifest
         assert manifest["manifest_schema"] == MANIFEST_SCHEMA
         assert report[MODE_KEY] == MODE_SOURCE_LINK
         assert report["source"] == "in-checkout"
 
-    def test_source_setup_retires_old_git_hooks(self, checkout):
-        hooks = checkout / ".git/hooks"
-        source_link.install_source_link(checkout, operation="dev.setup")
-        assert all(hook.name.endswith(".sample") for hook in hooks.iterdir())
-        old_hook = hooks / "pre-commit"
-        old_hook.write_text(
-            '#!/bin/sh\n# yoke-pre-commit hook installed by `yoke project install`\n'
-            'exec yoke git pre-commit "$@"\n',
-            encoding="utf-8",
-        )
-        report = source_link.install_source_link(checkout, operation="dev.setup")
-        assert report["git_hooks_removed"] == ["pre-commit"]
-        assert not old_hook.exists()
-
     def test_manifest_carries_unknown_keys_forward(self, checkout):
         (checkout / ".yoke").mkdir()
-        (checkout / MANIFEST_REL).write_text(
+        record_path(checkout).write_text(
             json.dumps({"manifest_schema": MANIFEST_SCHEMA, "future_key": "kept"}),
             encoding="utf-8",
         )
@@ -236,7 +220,7 @@ class TestInstallDispatch:
     def test_explicit_copy_refusal_via_install(self, checkout):
         with pytest.raises(ProjectInstallError):
             project_install.install(checkout, mode=MODE_COPY)
-        assert not (checkout / MANIFEST_REL).exists()
+        assert not install_manifest_path(checkout).exists()
 
 
 class TestUninstallRefusal:
@@ -247,7 +231,7 @@ class TestUninstallRefusal:
         message = str(exc_info.value)
         assert "refusing to uninstall" in message
         assert "Yoke source checkout" in message
-        assert (checkout / MANIFEST_REL).exists(), "manifest untouched"
+        assert install_manifest_path(checkout).exists(), "manifest untouched"
 
     def test_uninstall_refuses_in_source_checkout_with_modeless_manifest(
         self, checkout
@@ -255,7 +239,7 @@ class TestUninstallRefusal:
         # Detection backstop: a hand-edited or legacy manifest can never
         # authorize de-installing the source checkout.
         (checkout / ".yoke").mkdir()
-        (checkout / MANIFEST_REL).write_text(
+        record_path(checkout).write_text(
             json.dumps({"manifest_schema": MANIFEST_SCHEMA, "files": {}}),
             encoding="utf-8",
         )
@@ -275,18 +259,18 @@ class TestUninstallRefusal:
         with pytest.raises(ProjectInstallError, match="refusing to uninstall"):
             project_install.uninstall(checkout, config_path=config, check=check)
         assert (config.read_bytes(), sorted(p for p in checkout.rglob("*"))) == before
-        assert not (checkout / MANIFEST_REL).exists()
+        assert not install_manifest_path(checkout).exists()
 
     def test_modeless_manifest_in_plain_repo_uninstalls_as_copy(
         self, plain_repo
     ) -> None:
         # Reading existing pre-mode state: tolerated as a copy manifest.
         (plain_repo / ".yoke").mkdir()
-        (plain_repo / MANIFEST_REL).write_text(
+        record_path(plain_repo).write_text(
             json.dumps({"manifest_schema": MANIFEST_SCHEMA, "files": {}}),
             encoding="utf-8",
         )
         report = project_install.uninstall(plain_repo)
         assert report["operation"] == "uninstall"
         assert report[MODE_KEY] == MODE_COPY
-        assert not (plain_repo / MANIFEST_REL).exists()
+        assert not install_manifest_path(plain_repo).exists()

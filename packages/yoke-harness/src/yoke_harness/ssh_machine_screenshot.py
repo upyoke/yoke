@@ -127,7 +127,7 @@ def capture_desktop(control, *, focused_window: bool = False) -> HostActionResul
                 {
                     "exit_code": captured.returncode,
                     "diagnostic": captured.stderr[-1000:],
-                    "recovery": "Unlock the dedicated test desktop and verify its capture tool and permissions; provision Linux XFCE using .yoke/docs/verification/test-machines/linux-host-provisioning.md.",
+                    "recovery": "Unlock the dedicated test desktop and verify its capture tool and permissions; provision Linux XFCE using https://upyoke.com/docs/verification/test-machines/linux-host-provisioning.",
                 },
                 "desktop_screenshot_failed",
             )

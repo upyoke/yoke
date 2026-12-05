@@ -5,7 +5,7 @@
  "scope": "Public + authorized private projections",
  "audience": "Human + agent",
  "encounter": "Browse or locate an unfamiliar subject",
- "location": "docs/public/nav.yaml; derived category contents and page breadcrumbs under docs/public and installed .yoke/docs",
+ "location": "docs/public/nav.yaml; derived category contents and page breadcrumbs under docs/public and the engine's packaged copy",
  "basis": "Inspected recursive navigation and derived source pages",
  "note": "This is a generated navigation surface, not evidence that each linked topic has an adequate article. The public projection must omit private material.",
  "current": "The source tree lists every public page once in recursive nav.yaml. Category pages carry immediate-child contents and non-root pages carry breadcrumbs. Navigation, link and render checks have explicit refusal/recovery contracts. Exact candidate installed/web and private receiving proof remains pending.",

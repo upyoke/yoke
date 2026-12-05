@@ -66,20 +66,21 @@ def test_friendly_line_covers_full_action_vocabulary(tmp_path, monkeypatch) -> N
             "project-fork-remotes",
             "",
         ): "Point origin at your fork and track the source as upstream",
-        ("project-install-scaffold", ""): "Install the Yoke project scaffold (.yoke/)",
-        ("project-refresh-scaffold", ""): "Refresh the Yoke project scaffold (.yoke/)",
         (
-            "project-install-agent-rules",
+            "project-install-scaffold",
             "",
-        ): "Add Yoke's shared rules to canonical AGENTS.md (keeps any existing content)",
+        ): (
+            "Install the Yoke project scaffold (.yoke/), kept out of Git status "
+            "through the clone's .git/info/exclude, and trust the project folder "
+            "in each installed harness"
+        ),
         (
             "project-install-tool-permissions",
             "",
-        ): "Allow Yoke's tools in .claude/settings.json and .cursor/cli.json / .cursor/sandbox.json (keeps your other settings)",
-        (
-            "project-install-harness-hooks",
-            "",
-        ): "Install harness hooks in .claude/settings.json, .codex/hooks.json, and .cursor/hooks.json",
+        ): (
+            "Allow Yoke's tools in .claude/settings.local.json, .cursor/cli.json "
+            "and .cursor/sandbox.json (keeps your other settings; skips a file Git tracks)"
+        ),
         (
             "install-machine-hooks",
             "~/.claude/settings.json",
@@ -89,7 +90,7 @@ def test_friendly_line_covers_full_action_vocabulary(tmp_path, monkeypatch) -> N
             "Machine guards run locally. Unless the folder is disabled, YOKE_ENV or "
             "YOKE_SESSION_LAUNCH_CONTEXT enables the registration route. If Yoke catches "
             "an error checking the folder, it also uses that route. Inside a project, "
-            "its own hooks run when available. Your other hooks stay in place."
+            "they run Yoke's full hook chain. Your other hooks stay in place."
         ),
         (
             "project-write-board-art",
@@ -136,7 +137,7 @@ def test_friendly_line_covers_full_action_vocabulary(tmp_path, monkeypatch) -> N
     }
     for (action, target), expected in cases.items():
         rendered = steps._friendly_line(action, target)
-        if action == "project-install-harness-hooks":
+        if action == "project-install-scaffold":
             assert rendered.startswith(expected), (action, target, rendered)
             assert "trust" in rendered
         else:

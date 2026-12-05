@@ -12,7 +12,7 @@ yoke session-control launch reconcile {LAUNCH_ID}
 yoke session-control launch retry {LAUNCH_ID}
 ```
 
-Exceptions: [level](model-selection.md), [placement](../../../../.yoke/docs/agents/level-launches.md#overrides).
+Exceptions: [level](model-selection.md), [placement](../../../../docs/public/agents/level-launches.md#overrides).
 Raw itemless launches swap `--item` for `--level LEVEL --raw-instructions
 --stdin < MANDATE_FILE`, key `steer:{_project}:raw:{_purpose}`.
 
@@ -24,7 +24,7 @@ deployment runs and require `DONE` through `yoke say --steering --stdin`.
 ## Rework
 
 Failed delivery QA: diagnose, own the correction and set retest scope per
-[failed item recovery](../../../../.yoke/docs/verification/failed-item-qa.md).
+[failed item recovery](../../../../docs/public/verification/failed-item-qa.md).
 
 ```text
 yoke lifecycle transition PREFIX-N --to implementing --reason "steering rework: correction"

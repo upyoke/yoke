@@ -52,7 +52,7 @@ OPERATIONAL_COMMANDS: list[dict] = [
         ),
         "notes": (
             "Same shape for any non-terminal transition. Status "
-            "vocabulary in .yoke/docs/workflows/lifecycle.md. The function id "
+            "vocabulary in https://upyoke.com/docs/workflows/lifecycle. The function id "
             "`lifecycle.transition.execute` fires status gates, "
             "cascades, and GitHub sync."
         ),
@@ -89,15 +89,15 @@ OPERATIONAL_COMMANDS: list[dict] = [
         "topic": "core",
         "purpose": "Read the agent rules and the teaching standard",
         "recipe": (
-            "cat .yoke/docs/agents/rules.md\n"
-            "cat .yoke/docs/documentation/index.md\n"
             "yoke <family> --help"
         ),
         "notes": (
-            "`.yoke/docs/functions/index.md` links the registered "
-            "function catalogs per family. Judgment no command checks lives in "
-            "`.yoke/docs/agents/rules.md`; the teaching standard "
-            "lives in `.yoke/docs/documentation/index.md`. The matching `yoke <subcommand> "
+            "Judgment no command checks lives in the agent rules file your "
+            "`Yoke rules: read` line names; the teaching standard is "
+            "`documentation/index.md` beside that file's `agents/` folder "
+            "(https://upyoke.com/docs/documentation), and "
+            "https://upyoke.com/docs/functions links the registered function "
+            "catalogs per family. The matching `yoke <subcommand> "
             "--help` carries that adapter's variants and flag matrix. The "
             "CLI grammar is reversible — dots become spaces, underscores "
             "become hyphens, a terminal `.run`/`.execute` drops — so a "

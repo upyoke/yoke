@@ -24,7 +24,6 @@ from yoke_contracts.project_contract.board_art import render_board_art
 from yoke_contracts.project_contract.install_policy import (
     FORBIDDEN_CONTRACT_RELATIVE_PATHS,
     SEED_IF_MISSING,
-    YOKE_TREE_IGNORED_NAMES,
 )
 from yoke_contracts.project_contract.scaffolds import (
     render_deploy_checklist,
@@ -53,7 +52,6 @@ def bundle_contract_files(display_name: str) -> List[Dict[str, str]]:
     """Render the ``project_contract_files`` bundle entries for a project."""
 
     contents = {
-        f"{CONTRACT_DIR}/.gitignore": render_yoke_gitignore(),
         f"{CONTRACT_DIR}/README.md": render_readme(display_name),
         f"{CONTRACT_DIR}/project.config": render_project_config(display_name),
         f"{CONTRACT_DIR}/lint-config": lint_config.render_lint_config(),
@@ -75,23 +73,6 @@ def bundle_contract_files(display_name: str) -> List[Dict[str, str]]:
         }
         for path, content in sorted(contents.items())
     ]
-
-
-def render_yoke_gitignore() -> str:
-    """Render `.yoke/.gitignore` — the contract tree owns its ignores.
-
-    Everything under `.yoke/` tracks by default; only the generated
-    views and machine-local install/run state listed here stay out.
-    """
-
-    lines = [
-        "# Yoke-managed ignore policy for the .yoke/ tree (seeded by",
-        "# `yoke project install`). Generated views and machine-local",
-        "# state never track; every other contract file rides the repo.",
-        "# Projects need no root-gitignore `.yoke/*` rules.",
-    ]
-    lines.extend(YOKE_TREE_IGNORED_NAMES)
-    return "\n".join(lines) + "\n"
 
 
 def render_label_policy() -> str:
@@ -247,8 +228,8 @@ and it is never an installed contract file. Board scope and appearance are
 DB-owned under `project-policy.settings.board`.
 
 These files are seeded once by `yoke project install` and never
-overwritten on refresh; project edits are preserved. Delete a file and
-`yoke project refresh` recreates it at current defaults.
+overwritten when it runs again; project edits are preserved. Delete a file and
+rerun `yoke project install` to recreate it at current defaults.
 
 Do not add credentials, active environment bindings, local databases, backup
 directories, scratch/session directories, QA capture folders, or generated

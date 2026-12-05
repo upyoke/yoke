@@ -61,7 +61,7 @@ item QA, read partitions for the exact member and stage named in the notice:
   yoke qa plan partitions --item PREFIX-N --stage STAGE --deployment-run-id RUN --project P
 
 Run command-only partitions and launch free walks using
-.yoke/docs/verification/walking.md#launch-a-walker.
+https://upyoke.com/docs/verification/walking#launch-a-walker.
 
 Add `--plan PLAN` only when the wake says the stage names no cases; a stage
 already naming its own accepts only a correction-only plan whose every case

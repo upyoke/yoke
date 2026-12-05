@@ -32,9 +32,9 @@ The [agent command guide](../agents/commands.md) lists user-facing skill entry p
 
 ### Harness-specific discovery
 
-Yoke installs shared project instructions in `AGENTS.md` and a canonical skill tree under `.agents/skills/yoke/`. Each supported harness has a discovery mechanism, with additional configuration where required.
+Yoke writes nothing to a project's instruction files. Setup installs the `yoke` skill and the named agents once per machine, and every session's orientation names the agent rules that ship with the engine.
 
-Project install and refresh check that the harness can find the intended instructions without silently replacing unrelated user content. Start the new session named by a setup check when the current harness cannot load newly installed hooks in place.
+Start the new session named by a setup check when the current harness cannot load newly installed hooks in place.
 
 See [Native instruction and skill discovery](../agents/harness-discovery.md) for supported surfaces and troubleshooting.
 

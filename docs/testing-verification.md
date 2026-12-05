@@ -179,8 +179,7 @@ ordered account, sign-in, permissions, desktop and save/restore procedures:
 - [Windows/WSL2](public/verification/test-machines/windows-host-provisioning.md)
 
 The [provisioning index](public/verification/test-machines/host-provisioning.md) ships
-as `.yoke/docs/verification/test-machines/host-provisioning.md`. Use that installed copy for a
-project. [Operation contracts](testing-verification/test-machine-operations.md)
+with the engine and on the docs site; follow it for a project's hosts. [Operation contracts](testing-verification/test-machine-operations.md)
 explain leases and receipts; [baseline semantics](testing-verification/test-machine-golden-baseline.md)
 explain what the evidence establishes. For a case that needs a real
 self-hosted server, use the [temporary self-hosted server fixture](testing-verification/self-host-fixture.md).

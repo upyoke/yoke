@@ -1,12 +1,9 @@
 """Setup selection follows required facts and the live activation fact."""
 
-from pathlib import Path
-
 import pytest
+
+from runtime.api.public_docs_test_support import unresolved_doc_url
 from yoke_contracts.onboard_checklist import ROW_SPECS, REQUIRED_SETUP_ROW_IDS
-from yoke_contracts.project_contract.source_installed_views import (
-    view_or_source_present,
-)
 from yoke_core.domain.project_onboarding_next_action import select_next_action
 
 
@@ -54,11 +51,10 @@ def test_optional_rows_never_force_setup_and_first_work_uses_its_fact():
     assert select_next_action(facts, {"ready": True}) is None
 
 
-def test_each_result_has_an_installed_home():
-    root = Path(__file__).resolve().parents[3]
+def test_each_result_has_a_published_home():
     for row in rows():
         if row["row_id"] not in REQUIRED_SETUP_ROW_IDS:
             continue
         row.update(status="unknown", recovery="/yoke onboard")
         action = select_next_action([row], {"ready": False})
-        assert view_or_source_present(root, action["home"])
+        assert unresolved_doc_url(action["home"]) is None

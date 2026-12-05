@@ -46,6 +46,7 @@ GENERATED_SENTINELS = frozenset(
 GENERATED_PATH_PATTERNS = (
     "runtime/harness/claude/agents/yoke-*.md",
     "runtime/harness/codex/agents/yoke-*.toml",
+    "runtime/harness/cursor/agents/yoke-*.md",
 )
 
 DATA_ASSET_PATHS = frozenset(

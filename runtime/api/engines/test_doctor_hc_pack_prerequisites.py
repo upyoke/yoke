@@ -15,7 +15,7 @@ def _write_receipt(checkout: Path) -> None:
     path.write_text(
         json.dumps(
             {
-                "schema": 3,
+                "schema": 4,
                 "project_id": 7,
                 "project_slug": "sample",
                 "packs": {
@@ -38,6 +38,7 @@ def _write_receipt(checkout: Path) -> None:
                                 },
                             }
                         ],
+                        "source": {"kind": "served"},
                         "files": {},
                     }
                 },

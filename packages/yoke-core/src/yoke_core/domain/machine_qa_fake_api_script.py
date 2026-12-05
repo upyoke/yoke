@@ -52,16 +52,9 @@ def install_bundle(project):
     )
     bundle = {
         "bundle_schema": 3,
-        "skill_discovery_links": {".claude/skills/yoke": "../../.agents/skills/yoke"},
         "yoke_version": "9.9.9",
         "project_id": int(project.get("id") or 91),
         "project_slug": project.get("slug") or "recipe-meta",
-        "files": [
-            {
-                "path": ".agents/skills/yoke/onboard/SKILL.md",
-                "content": "# onboard\n",
-            }
-        ],
         "project_contract_files": [
             {
                 "path": ".yoke/lint-config",

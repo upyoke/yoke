@@ -74,7 +74,7 @@ ALREADY_SERVED_FUNCTION_IDS: frozenset[str] = frozenset((
     'packets.startup_delivery.get', 'packs.bundle.get', 'packs.get.run', 'packs.list',
     'packs.project.report', 'packs.relink.run', 'packs.update.run', 'path_claims.conflicts.list',
     'profile.get', 'profile.onboarding.reset', 'profile.preference.set', 'profile.token.create',
-    'profile.token.revoke', 'project.git.bootstrap', 'project.install.run', 'project.refresh.run',
+    'profile.token.revoke', 'project.git.bootstrap', 'project.install.run',
     'project.register.run', 'project.snapshot.ensure_at', 'project.snapshot.sync', 'project.uninstall.run',
     'project_structure.architecture_draft.get', 'project_structure.architecture_health.get', 'project_structure.deploy_defaults.get', 'project_structure.get',
     'project_structure.patch.apply', 'projects.capabilities.list', 'projects.capability.has', 'projects.capability_secret.set',

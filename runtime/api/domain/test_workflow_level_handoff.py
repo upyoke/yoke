@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
-from yoke_contracts.project_contract.source_installed_views import view_source
 from yoke_core.domain import workflow_level_handoff as handoffs
 from yoke_core.domain.session_launch_assignment import refuse_held_assigned_item
 from yoke_core.domain.session_launch_types import SessionLaunchError
 from yoke_core.domain.work_claim_targets import make_item_target
+from runtime.api.public_docs_test_support import unresolved_doc_url
 from runtime.api.domain.session_launch_level_test_support import (
     CODEX_SOL,
     level_connection,
@@ -58,11 +56,7 @@ def test_different_effective_level_names_exact_successor_command(monkeypatch):
     assert handoff["level"] == "JUNIOR"
     assert f"--item {ref}" in handoff["next_command"]
     assert "--level" not in handoff["next_command"]
-    assert (
-        "\n## Stage-level handoff\n"
-        in (Path(__file__).resolve().parents[3]
-            / view_source(handoff["read"].split("#")[0])).read_text(encoding="utf-8")
-    )
+    assert unresolved_doc_url(handoff["read"]) is None
 
 
 @pytest.mark.parametrize("target_level", ["SENIOR", None])

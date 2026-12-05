@@ -7,14 +7,12 @@ from yoke_cli.config.onboard_path_plan import shell_change_lines
 from typing import Any, Dict
 
 from yoke_cli.config import (
-    onboard_global_skill,
     onboard_hook_resident,
     onboard_machine_registry,
     onboard_project,
     onboard_reuse_feedback,
     onboard_skill_agents,
 )
-from yoke_cli.project_install import hook_trust_report
 from yoke_contracts.machine_config.schema import POSTGRES_TRANSPORTS
 
 _REUSE_GROUP_LABELS = (
@@ -58,8 +56,7 @@ def render_human(report: Dict[str, Any]) -> str:
         lines.extend(["", f"Machine GitHub: {machine_github.get('choice')}"])
     registry_lines = onboard_machine_registry.summary_lines(
         report.get("machine_registry")
-    ) + onboard_global_skill.summary_lines(report.get("global_skill"))
-    registry_lines += onboard_skill_agents.summary_lines(report.get("skill_agents"))
+    ) + onboard_skill_agents.summary_lines(report.get("skill_agents"))
     registry_lines += onboard_hook_resident.summary_lines(
         report.get("hook_evaluator")
     )
@@ -122,7 +119,6 @@ def _append_project_handoff(lines: list[str], project_report: dict[str, Any]) ->
         lines.append(f"  run id: {handoff.get('run_id')}")
         lines.append(f"  next: {handoff.get('agent_command')}")
     _append_clone_resume(lines, project_report)
-    _append_hook_trust(lines, project_report)
     if isinstance(project_report.get("install"), dict):
         _append_harness_setup(lines, project_report["install"])
 
@@ -136,12 +132,6 @@ def _append_harness_setup(lines: list[str], report: dict[str, Any]) -> None:
     rows = [HarnessSetupRow(**row).line() for row in setup.get("rows", [])]
     if rows:
         lines.extend(["", "Harness setup:", *(f"  {row}" for row in rows)])
-
-
-def _append_hook_trust(lines: list[str], project_report: dict[str, Any]) -> None:
-    """Name the approval each harness re-requires for the glue just written."""
-    for line in hook_trust_report.report_lines(project_report.get("install")):
-        lines.extend(["", f"  {line}"])
 
 
 def _append_clone_resume(lines: list[str], project_report: dict[str, Any]) -> None:

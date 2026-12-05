@@ -7,19 +7,19 @@ view stays, and ``uninstall --check`` plans the same outcome as the real run.
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import json
 
 import pytest
 
 from yoke_cli.project_install import files, runner
 from yoke_cli.project_install.uninstall import uninstall
-from yoke_core.domain.project_install_test_helpers import strategy_entry
+from yoke_core.domain.project_install_test_helpers import make_bundle, strategy_entry
 
 from runtime.api.cli.project_install_git_test_support import (
     bind_bundle,
     git,
     local_only_checkout,
-    managed_bundle,
     remote_world,
 )
 
@@ -32,12 +32,12 @@ def _offline_install(monkeypatch, tmp_path):
     monkeypatch.setenv("YOKE_MACHINE_HOME", str(tmp_path / "machine-home"))
     monkeypatch.delenv("YOKE_MACHINE_CONFIG_FILE", raising=False)
     monkeypatch.delenv("YOKE_ENV", raising=False)
-    bundle = managed_bundle()
+    bundle = make_bundle()
     bundle["strategy_files"] = [ENTRY]
     bind_bundle(monkeypatch, bundle)
     from yoke_cli.project_install import harness_machine_persist
 
-    monkeypatch.setattr(harness_machine_persist, "persist_install_glue", lambda *a: None)
+    monkeypatch.setattr(harness_machine_persist, "persist_harness_report", lambda *a: None)
     monkeypatch.setattr(runner, "sync_local_snapshot_for_write", lambda **_k: {})
 
 
@@ -75,7 +75,7 @@ def test_a_fresh_clone_round_trip_leaves_git_status_clean(tmp_path):
 def test_repeat_install_keeps_the_creation_record(tmp_path):
     root = local_only_checkout(tmp_path)
     runner.install(root, project_id=7)
-    runner.refresh(root, project_id=7)
+    runner.install(root, project_id=7)
     assert files.load_manifest(root)["created_strategy_files"] == [MISSION]
 
     _, report = round_trip(root)
@@ -115,7 +115,7 @@ def test_an_identical_pre_existing_view_is_never_claimed(tmp_path):
 def test_an_older_manifest_without_the_record_keeps_every_view(tmp_path):
     root = local_only_checkout(tmp_path)
     runner.install(root, project_id=7)
-    path = files.manifest_path(root)
+    path = install_manifest_path(root)
     manifest = json.loads(path.read_text())
     del manifest["created_strategy_files"]
     path.write_text(json.dumps(manifest))

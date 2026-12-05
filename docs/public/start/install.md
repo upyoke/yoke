@@ -89,8 +89,8 @@ The wizard has these steps:
 2. **Account or Universe** — choose a destination and connect or create the local universe
 3. **GitHub** — optional App connect for product GitHub commands
 4. **Project** — create, clone, import, or bind a checkout. A clone is
-   fetched here, not at Apply, so you see what the repository holds — and
-   decide what happens to any Yoke files it already carries — first
+   fetched here, not at Apply, so a fetch failure lets you retry or choose
+   another folder before Review
 5. **Hosting** — configure or defer the project’s deployment credentials
 6. **Review** — check compact change counts, then Apply. **Show all changes**
    lists applicable configuration and hook-trust writes; **Show summary** returns
@@ -220,8 +220,9 @@ on this machine with `yoke folder disable PATH`; restore with
 Only the relay for your active connection (`active_env`, set by
 `yoke env use`) moves the installed CLI. When it sees its server serve a new
 release, it restarts on it and installs exactly that version as this
-machine's CLI. It then refreshes each registered checkout, recording outcomes
-in `operator-cli-follow.json` in its state directory. It records
+machine's CLI, recording the outcome in `operator-cli-follow.json` in its
+state directory. It moves only the CLI and runs nothing in registered project
+checkouts. It records
 `deferred_setup_active` while setup applies, and `deferred_qa_walk_active`
 while a QA walk's mission scratch keeps the build under test, retrying each
 upkeep cycle. A local universe serves from the installed CLI itself.
@@ -253,12 +254,10 @@ fails installation before the ready message and names the recovery; after
 repairing it, rerun the installer. Hosted and team-server dashboards follow
 their server deployment lifecycle.
 
-When run inside an installed project, `yoke update` also runs
-`yoke project refresh` with the updated executable, even when the CLI version
-is already current. A refused or incomplete project refresh fails the update
-with `project_update_incomplete`; the CLI remains installed, and the refusal
-names how to finish the project refresh. Outside an installed project there
-is no project refresh. Source checkouts retain their `yoke dev setup` owner.
+`yoke update` replaces only the CLI; it changes nothing in any project
+checkout. To repair a checkout's installed files, run `yoke project install`
+in it ([Project installation](project-install.md)); a Yoke source checkout is
+set up with `yoke dev setup`.
 
 `yoke update` and `yoke self-host upgrade` refuse to replace an active Yoke
 source-checkout install with packaged releases. Update that checkout with git;
@@ -269,12 +268,7 @@ The first command you run after an upgrade brings the rest of the install up
 to the new engine. A machine-local universe has its schema converged before
 the command is served — the same step a hosted container runs on boot.
 Additive foreign keys match the live `environments.id` type so a universe
-still on text keys reaches the ordered history that converts them. Every control-plane connection declares a bounded `idle_in_transaction_session_timeout` and TCP keepalives as libpq startup options, so an abandoned transaction releases its locks without an operator and a half-dead forward is noticed rather than waited on. That is a property of the connection, which is what makes it hold whatever role the client authenticates as — a role default is scoped to one `(role, database)` pair, so a client connecting as an admin role inherits that role's value rather than the serving role's. The convergence additionally records the same bound as the role's database default, for sessions Yoke did not open; that write is best-effort, so a role that cannot alter its own defaults — or a second boot racing on the same catalog row — degrades with an `application_role_default_not_persisted` diagnostic on stderr instead of refusing every read. A project
-checkout whose operating layer predates the new engine is named once by commands.
-Every session on this machine and the steering report also list each registered
-checkout whose automatic refresh failed and still needs the refresh, with its
-reason and `yoke project install <checkout>` recovery. Resolve that reason and
-run the recovery so the checkout teaches the current release.
+still on text keys reaches the ordered history that converts them. Every control-plane connection declares a bounded `idle_in_transaction_session_timeout` and TCP keepalives as libpq startup options, so an abandoned transaction releases its locks without an operator and a half-dead forward is noticed rather than waited on. That is a property of the connection, which is what makes it hold whatever role the client authenticates as — a role default is scoped to one `(role, database)` pair, so a client connecting as an admin role inherits that role's value rather than the serving role's. The convergence additionally records the same bound as the role's database default, for sessions Yoke did not open; that write is best-effort, so a role that cannot alter its own defaults — or a second boot racing on the same catalog row — degrades with an `application_role_default_not_persisted` diagnostic on stderr instead of refusing every read.
 
 ## Related
 

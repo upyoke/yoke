@@ -22,7 +22,7 @@ SOURCES = (
 BRANCHES = (
     ('doc-content', 'The docs', 'source:docs', 'The shared overview, categories and documents.'),
     ('web-docs', 'Website docs page', 'source:docs', 'Public guides read at upyoke.com/docs.'),
-    ('installed-docs', 'Installed docs (.yoke/docs)', 'source:docs', 'The same public guides, available in an installed project.'),
+    ('installed-docs', 'Installed docs (in the engine)', 'source:docs', 'The same public guides, shipped inside the installed engine.'),
     ('agent-setup', 'Agent-mode replies', 'source:setup', 'Setup returns questions, choices and the next action to the agent.'),
     ('terminal-setup', 'Interactive terminal screens', 'source:setup', 'A person works through setup directly in their terminal.'),
     ('shared-setup', 'Setup reply format', 'source:setup', 'JSON states returned by agent-mode setup.'),
@@ -94,8 +94,8 @@ CONNECTIONS = (
     ('branch:terminal-setup', 'branch:shared-setup', 'Returns the shared setup reply format'),
     ('branch:agent-setup', 'source:global-hooks', 'After machine setup → global context'),
     ('branch:terminal-setup', 'source:global-hooks', 'After machine setup → global context'),
-    ('source:global-hooks', 'skill:yoke-global', 'Choose or add the project'),
-    ('skill:yoke-global', 'source:project-hooks', 'Open a session in the project folder'),
+    ('source:global-hooks', 'skill:outside', 'Choose or add the project'),
+    ('skill:outside', 'source:project-hooks', 'Open a session in the project folder'),
     ('source:project-hooks', 'source:rules', 'Project session also loads standing rules'),
     ('source:rules', 'branch:installed-docs', 'Read the agent rules'),
     ('source:rules', 'source:project', 'Load the project’s own guidance'),
@@ -125,7 +125,7 @@ def order_nodes(nodes):
         None: ['source:' + key for key in source_order],
         'source:help': ['command:yoke', 'branch:command-groups'],
         'source:setup': ['installer:script', 'branch:agent-setup', 'branch:terminal-setup', 'branch:shared-setup'],
-        'source:skills': ['skill:yoke-global', 'branch:project-skills'],
+        'source:skills': ['skill:outside', 'branch:project-skills'],
         'source:docs': ['branch:web-docs', 'branch:installed-docs', 'branch:doc-content'],
     }
     for scope in ('global', 'project'):

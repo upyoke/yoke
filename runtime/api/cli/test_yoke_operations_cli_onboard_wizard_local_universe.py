@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from runtime.api.cli.install_record_test_support import write_install_record
 import asyncio
 
 import pytest
@@ -46,8 +47,8 @@ def test_local_destination_manifest_project_id_uses_local_universe(
 ) -> None:
     checkout = tmp_path / "externalwebapp"
     (checkout / ".yoke").mkdir(parents=True)
-    (checkout / ".yoke" / "install-manifest.json").write_text(
-        '{"manifest_schema": 1, "project_id": 37}\n',
+    write_install_record(
+        checkout, '{"manifest_schema": 1, "project_id": 37}\n',
         encoding="utf-8",
     )
     local_calls = []

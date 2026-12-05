@@ -210,7 +210,6 @@ FLAG_ADAPTER_EXPORT_NAMES = [
     "project_import",
     "project_register",
     "project_install",
-    "project_refresh",
     "project_uninstall",
     "project_snapshot_sync",
     "packs_list",

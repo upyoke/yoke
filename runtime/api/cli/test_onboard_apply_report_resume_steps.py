@@ -52,7 +52,7 @@ def _rows(writer) -> list[tuple[str, str, str, str]]:
 
 def test_a_shifted_step_keeps_its_own_receipt() -> None:
     previous = _first_pass(
-        ("install-yoke-global-skill", "~/.agents/skills/yoke-global"),
+        ("install-yoke-skill-and-agents", "~/.agents/skills/yoke"),
         ("project-create", "demo"),
         ("project-checkout-register", "/code/demo"),
         ("project-install-scaffold", ""),
@@ -113,7 +113,7 @@ def test_a_different_target_at_the_same_ordinal_inherits_nothing() -> None:
 
 def test_a_removed_earlier_row_stays_as_history_after_the_current_rows() -> None:
     previous = _first_pass(
-        ("install-yoke-global-skill", "~/.agents/skills/yoke-global"),
+        ("install-yoke-skill-and-agents", "~/.agents/skills/yoke"),
         ("project-install-scaffold", ""),
         done=1,
     )
@@ -124,7 +124,7 @@ def test_a_removed_earlier_row_stays_as_history_after_the_current_rows() -> None
     rows = resumed.payload["steps"]
     assert [row["step_id"] for row in rows] == [
         "00-project-install-scaffold",
-        "prior-00-install-yoke-global-skill",
+        "prior-00-install-yoke-skill-and-agents",
     ]
     assert {k: v for k, v in rows[1].items() if k != "step_id"} == {
         k: v for k, v in receipt.items() if k != "step_id"
@@ -133,15 +133,15 @@ def test_a_removed_earlier_row_stays_as_history_after_the_current_rows() -> None
 
 def test_history_is_never_updated_as_current_progress() -> None:
     previous = _first_pass(
-        ("install-yoke-global-skill", "~/.agents/skills/yoke-global"),
+        ("install-yoke-skill-and-agents", "~/.agents/skills/yoke"),
         ("project-write-board-art", ""),
         done=2,
     )
     resumed = _resume(previous, ("project-install-scaffold", ""))
     history = [dict(row) for row in resumed.payload["steps"][1:]]
 
-    resumed.step_started("install-yoke-global-skill")
-    resumed.step_result("install-yoke-global-skill", "done", detail={"again": True})
+    resumed.step_started("install-yoke-skill-and-agents")
+    resumed.step_result("install-yoke-skill-and-agents", "done", detail={"again": True})
     resumed.fail(RuntimeError("stopped"))
     onboard_apply_late_steps.complete_report_path(
         resumed.path, action="project-write-board-art", detail={"commit": "abc"}

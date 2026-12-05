@@ -90,10 +90,11 @@ def test_render_claude_emits_model_override_when_in_extras() -> None:
 
 
 @pytest.mark.parametrize("role", ROLES)
-def test_render_codex_names_adapter_path(role: str) -> None:
+def test_render_codex_names_the_machine_agent(role: str) -> None:
     descriptor = DispatchDescriptor(role=role)
     rendered = render_for_harness(descriptor, "codex")
-    assert f".codex/agents/yoke-{role}.toml" in rendered
+    assert f'codex agent: "yoke-{role}"' in rendered
+    assert ".codex/agents" not in rendered
     assert "prompt: |" in rendered
 
 
@@ -103,7 +104,7 @@ def test_render_codex_includes_model_override() -> None:
         extras=(("model", "opus"),),
     )
     rendered = render_for_harness(descriptor, "codex")
-    assert ".codex/agents/yoke-tester.toml" in rendered
+    assert 'codex agent: "yoke-tester"' in rendered
     assert ' model: "opus"' in rendered
 
 

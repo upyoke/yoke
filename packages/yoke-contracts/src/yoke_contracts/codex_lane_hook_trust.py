@@ -191,7 +191,7 @@ def inspect_hook_trust(
     if source_stale:
         return _blocked(
             result,
-            f"source_hook_trust_stale: Run `yoke project refresh` in {source_checkout}.",
+            f"source_hook_trust_stale: Run `yoke project install` in {source_checkout}.",
         )
     if not source_trusted:
         return _blocked(result, REASON_SOURCE_UNTRUSTED)

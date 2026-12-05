@@ -98,7 +98,7 @@ test("successful creation clears the draft", async () => {
   assert.equal(entries.size, 0);
 });
 
-test("failed project refresh offers retry with the draft intact", async () => {
+test("failed project lookup offers retry with the draft intact", async () => {
   const { mount, main, state } = fixture();
   await mount(); fill(main);
   state.unavailable = true;

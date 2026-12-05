@@ -11,11 +11,6 @@ import hashlib
 import re
 from typing import Any, Callable, Mapping
 
-from yoke_contracts.project_contract.managed_block import (
-    MANAGED_BLOCK_BEGIN,
-    MANAGED_BLOCK_END,
-    block_span,
-)
 
 _TARGETS = {"AGENTS.md": ("<!-- ", " -->"), ".gitignore": ("# ", "")}
 _SLUG = r"[a-z][a-z0-9-]*"
@@ -40,8 +35,6 @@ def contribution_markers(entry: Mapping[str, Any]) -> tuple[str, str] | None:
     span = _span(content, begin, end)
     if span is None or content[: span[0]] or content[span[1] :] not in {"", "\n"}:
         raise ValueError("malformed_pack_contribution")
-    if MANAGED_BLOCK_BEGIN in content or MANAGED_BLOCK_END in content:
-        raise ValueError("pack_contribution_inside_project_block")
     return begin, end
 
 
@@ -50,10 +43,12 @@ def _span(text: str, begin: str, end: str) -> tuple[int, int] | None:
         return None
     if text.count(begin) != 1 or text.count(end) != 1:
         raise ValueError("malformed_pack_contribution")
-    span = block_span(text, begin, end)
-    if span is None:
+    start = text.find(begin)
+    finish = text.find(end, start) if start != -1 else -1
+    if finish == -1:
         raise ValueError("malformed_pack_contribution")
-    start, finish = span
+    finish += len(end)
+    span = (start, finish)
     if (
         (start and text[start - 1] != "\n")
         or (finish < len(text) and text[finish] not in "\r\n")
@@ -93,15 +88,6 @@ def compose_contribution(
                 raise ValueError("binary_contribution_target")
             text = current["content"]
         span = _span(text, begin, end)
-        yoke_span = block_span(text)
-        if (MANAGED_BLOCK_BEGIN in text or MANAGED_BLOCK_END in text) and (
-            yoke_span is None
-            or text.count(MANAGED_BLOCK_BEGIN) != 1
-            or text.count(MANAGED_BLOCK_END) != 1
-        ):
-            raise ValueError("malformed_project_managed_block")
-        if span and yoke_span and span[0] < yoke_span[1] and span[1] > yoke_span[0]:
-            raise ValueError("pack_contribution_inside_project_block")
         if span:
             owned = text[span[0] : span[1]]
             if prior is None:
@@ -157,5 +143,5 @@ def compose_contribution(
         return {
             "kind": "conflict",
             "reason": str(exc),
-            "recovery": "Repair the named Pack boundaries outside the Yoke managed block; preserve project content, then preview again. For an old whole-file baseline, reconcile scaffold guidance into application docs and install the exact incoming marked contribution outside the Yoke block, keeping project notes, then retry update.",
+            "recovery": "Repair the named Pack boundaries; preserve project content, then preview again. For an old whole-file baseline, reconcile scaffold guidance into application docs and install the exact incoming marked contribution, keeping project notes, then retry update.",
         }

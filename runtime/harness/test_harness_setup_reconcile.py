@@ -238,14 +238,11 @@ def test_machine_inventory_reconciles_every_registered_checkout(
 
 def test_skills_and_agents_converge_for_each_installed_harness(machine, monkeypatch):
     home, _root, _lanes = machine
-    from yoke_contracts import global_skill_install
-
-    monkeypatch.setattr(global_skill_install, "user_home", lambda environ=None: home)
     (home / ".claude").mkdir()
 
     first = setup.reconcile_harness_setup(paths=[])
     outcomes = {
-        r.harness_id: r.outcome for r in first.rows if r.facet == "global_skill"
+        r.harness_id: r.outcome for r in first.rows if r.facet == "skill_agents"
     }
 
     assert outcomes == {
@@ -253,17 +250,14 @@ def test_skills_and_agents_converge_for_each_installed_harness(machine, monkeypa
         "codex": "skipped_no_home",
         "cursor": "skipped_no_home",
     }
-    assert (home / ".claude/skills/yoke-global/SKILL.md").is_file()
-    skill_agents = {r.harness_id: r.outcome for r in first.rows if r.facet == "skill_agents"}
-    assert skill_agents == outcomes
     assert (home / ".claude/skills/yoke/SKILL.md").is_file()
     assert (home / ".claude/agents/yoke-engineer.md").is_file()
     again = setup.inspect_harness_setup(paths=[])
     assert [
         r.outcome
         for r in again.rows
-        if r.facet in ("global_skill", "skill_agents") and r.harness_id == "claude-code"
-    ] == ["already_set", "already_set"]
+        if r.facet == "skill_agents" and r.harness_id == "claude-code"
+    ] == ["already_set"]
     agent = home / ".claude/agents/yoke-engineer.md"
     agent.write_text("mine", encoding="utf-8")
     fixed = setup.reconcile_harness_setup(paths=[])

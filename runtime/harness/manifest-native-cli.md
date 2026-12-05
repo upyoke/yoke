@@ -18,14 +18,13 @@ again.
 | `authentication` | object | Bounded status arguments, the optional JSON boolean sign-in key, and the native login arguments. Doctor records only the verdict, never the private native auth document. |
 | `launch_environment` | object[string, string] | Environment values applied by the shared relay environment builder after stripping inherited harness state, before starting the native CLI. Subagents inherit these process values. |
 | `background_time_limit` | string | Documented unattended command lifetime, launch-setting rationale and evidence, or an explicit designed deferral where no equivalent is documented. |
-| `project_discovery` | object | Canonical instruction file, skill source, required native skill entry, minimum embedded engine version (nullable), and installed recovery document. Instruction-file discovery is independent of skill discovery. |
+| `discovery` | object | Minimum embedded engine version that discovers the machine `yoke` skill and named agents (nullable), and the recovery document URL. |
 
-`project_discovery` applies to every surface in the family: Codex and Cursor
-load `AGENTS.md` and `.agents/skills/yoke` natively. Claude requires an embedded
-Code engine >=2.1.281 with its built-in AGENTS plugin enabled and instruction
-configuration allowing AGENTS. Its `.claude/skills/yoke` discovery entry links
-to the canonical tree. Install preflight refuses suppressed instructions and
-ambiguous legacy ownership; see `.yoke/docs/agents/harness-discovery.md`.
+`discovery` applies to every surface in the family. Codex and Cursor read the
+machine `~/.agents/skills/yoke` natively; Claude reads its real-folder copy in
+`~/.claude/skills/yoke` and requires an embedded Code engine >=2.1.281. Yoke
+writes no project instruction file or project skill copy; see
+[native discovery](../../docs/public/agents/harness-discovery.md).
 
 Installer PATH repair reads this manifest registry, resolves each installed
 command from the ambient installer PATH or a declared bundle candidate, and

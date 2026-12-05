@@ -36,5 +36,5 @@ Apply before writing the technical plan, task specs or worktree plan.
     near the authored-file limit is split.
 11. **Documentation.** Cover every doc that teaches the changed behavior —
     README, `AGENTS.md`, the command catalog, skills and other linked docs —
-    following `.yoke/docs/documentation/index.md`, and name each one in the task
+    following `docs/public/documentation/index.md`, and name each one in the task
     so the Tester has a target.

@@ -4,8 +4,8 @@
 [Getting started](../index.md) > [Command and technical reference](../guide/reference/index.md) > [Documentation](index.md) > Navigation contract
 <!-- /yoke:breadcrumbs -->
 
-Public source pages and their visual assets live under `docs/public`; installed
-projects receive the same bytes under `.yoke/docs`. Getting started is the root
+Public source pages and their visual assets live under `docs/public`; the
+installed engine carries the same bytes and the docs site publishes them. Getting started is the root
 `index.md`; human-facing pages live under `guide/`, with technical references
 linked beneath Command and technical reference. Yokepedia reads this corpus,
 but publication and installation never import `docs/teaching`. The packaged corpus and web publication consume

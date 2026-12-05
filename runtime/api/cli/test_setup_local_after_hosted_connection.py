@@ -9,6 +9,7 @@ the only stand-in: its DSN names a disposable test database.
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -149,7 +150,7 @@ def test_hosted_to_local_setup_creates_and_installs_the_project(
         "SELECT id FROM projects WHERE slug=%s", ("switched",)
     ).fetchone()
     assert report["project_onboarding"]["project"]["id"] == project[0]
-    assert (checkout / ".yoke/install-manifest.json").is_file()
+    assert install_manifest_path(checkout).is_file()
     saved = json.loads(universe.config.read_text())
     assert saved["active_env"] == LOCAL
     assert saved["connections"][HOSTED] == hosted_before

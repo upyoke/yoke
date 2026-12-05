@@ -223,7 +223,6 @@ def test_saved_read_only_setup_reopens_destination_without_remote_mutation(check
     shell._after_existing_project_ready()
     assert shell.offered
     assert shell.result.project_remote_url == str(source)
-    assert shell.result.project_clone_existing_layer_decision == 'keep'
     assert destination.read_only(root)
     assert git(root, 'remote', 'get-url', 'origin') == str(source)
 

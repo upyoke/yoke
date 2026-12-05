@@ -14,7 +14,7 @@ Two failure modes are flagged:
    is a missing attestation.
 
 ``mode='exception'`` claims are SKIPPED — the operator-override path
-is a sanctioned exception per ``.yoke/docs/agents/rules.md`` (Coordination)
+is a sanctioned exception per https://upyoke.com/docs/agents/rules#coordination
 and must not trigger an HC failure.
 
 PASS when no rows match either failure mode; otherwise WARN with a

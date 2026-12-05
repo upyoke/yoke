@@ -28,7 +28,7 @@ path the contract excludes:
 * the timestamp must parse in the stored format and must not be in the
   future.
 
-Rationale and the terminal-immutability contract: ``.yoke/docs/workflows/transitions.md#terminal-items-are-immutable``.
+Rationale and the terminal-immutability contract: https://upyoke.com/docs/workflows/transitions#terminal-items-are-immutable.
 """
 
 from __future__ import annotations

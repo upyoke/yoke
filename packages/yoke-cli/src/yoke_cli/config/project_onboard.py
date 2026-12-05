@@ -12,7 +12,6 @@ from yoke_cli.config import project_clone_resume
 from yoke_cli.config import project_onboard_apply
 from yoke_cli.config import project_onboard_create
 from yoke_cli.config import project_onboard_existing
-from yoke_cli.config import project_onboard_installed_layer
 from yoke_cli.config import project_onboard_progress as progress_steps
 from yoke_cli.config.project_github_adoption import (
     github_adoption_report,
@@ -68,7 +67,6 @@ def create_project(
     checkout_action: str = "project-create-checkout",
     checkout_target: str | None = None,
     github_auth_target: str = "skip",
-    scaffold_action: str = "project-install-scaffold",
     reuse_github_auth: bool = False,
     existing_project_id: int | None = None,
     service_api_url: str | None = None,
@@ -110,7 +108,6 @@ def import_project(
     github_auth_target: str = "skip",
     reuse_checkout: bool = False,
     existing_checkout: bool = False,
-    scaffold_action: str = "project-install-scaffold",
     reuse_github_auth: bool = False,
     existing_project_id: int | None = None,
     service_api_url: str | None = None,
@@ -232,9 +229,6 @@ def import_project(
 
     if outcome is not None and outcome.github_repo:
         record_destination(root, outcome.github_repo)
-    remove_existing_layer = project_onboard_installed_layer.removal_requested(
-        root, plan.existing_layer_decision,
-    )
     if outcome is not None and outcome.github_repo is not None:
         github_repo = outcome.github_repo
         payload["github_repo"] = outcome.github_repo
@@ -258,13 +252,11 @@ def import_project(
             progress=progress,
             github_auth_target=github_auth_target,
             clone_outcome=outcome,
-            remove_existing_layer=remove_existing_layer,
-            scaffold_action=scaffold_action,
             reuse_github_auth=reuse_github_auth,
             service_api_url=service_api_url,
             local_connection_selected=local_connection_selected,
         )
-    with onboard_apply_progress.step(progress, scaffold_action):
+    with onboard_apply_progress.step(progress, "project-install-scaffold"):
         result = dispatch("projects.create", payload, config_path)
         report = project_onboard_apply.finish_after_dispatch(
             operation="project.import",
@@ -274,10 +266,8 @@ def import_project(
             config_path=config_path,
             progress=progress,
             github_auth_target=github_auth_target,
-            scaffold_action=scaffold_action,
             reuse_github_auth=reuse_github_auth,
             clone_outcome=outcome,
-            remove_existing_layer=remove_existing_layer,
             service_api_url=service_api_url,
             local_connection_selected=local_connection_selected,
         )
@@ -308,7 +298,6 @@ def onboard_existing(
     checkout_target: str | None = None,
     github_auth_target: str = "skip",
     reuse_checkout: bool = False,
-    scaffold_action: str = "project-install-scaffold",
     reuse_github_auth: bool = False,
     existing_project_id: int | None = None,
     clone_remote_url: str | None = None,

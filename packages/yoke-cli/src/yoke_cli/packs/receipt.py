@@ -9,9 +9,8 @@ import re
 import tempfile
 from typing import Any, Mapping
 
+from yoke_contracts.refusal_recovery import compose_refusal
 from yoke_contracts.packs import (
-    PACK_CATALOG_SERVED,
-    PACK_RECEIPT_PREVIOUS_SCHEMAS,
     PACK_RECEIPT_REL,
     PACK_RECEIPT_SCHEMA,
     validate_pack_prerequisites,
@@ -48,52 +47,31 @@ def load_receipt(repo_root: Path) -> dict[str, Any] | None:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise PackReceiptError(f"Pack receipt is unreadable: {exc}") from exc
-    upgraded = _upgrade_receipt(payload)
-    validate_receipt(upgraded)
-    return upgraded
+    _refuse_earlier_schema(payload)
+    validate_receipt(payload)
+    return payload
 
 
-def _upgrade_receipt(payload: Any) -> dict[str, Any]:
-    """Upgrade prior receipt schemas to explicit paths, prerequisites, and source.
-
-    Version-one receipts already identify every Pack file by its original
-    rendered target.  The current shape preserves that key as the stable Pack
-    identity and records the project's current location separately. Receipts
-    written before prerequisite declarations receive an empty list because no
-    machine-tool contract was recorded when those versions were installed.
-    Receipts written before source recording only ever installed from the
-    served catalog, so every record gains the served source.
-    """
+def _refuse_earlier_schema(payload: Any) -> None:
+    """Name the rewrite an earlier-schema receipt needs before Packs run."""
     if not isinstance(payload, dict):
-        raise PackReceiptError("Pack receipt has an unsupported shape")
-    previous_schema = payload.get("schema")
-    if previous_schema not in PACK_RECEIPT_PREVIOUS_SCHEMAS:
-        return dict(payload)
-    upgraded = dict(payload)
-    upgraded["schema"] = PACK_RECEIPT_SCHEMA
-    packs = upgraded.get("packs")
-    if not isinstance(packs, dict):
-        return upgraded
-    upgraded_packs: dict[str, Any] = {}
-    for slug, raw_record in packs.items():
-        if not isinstance(raw_record, dict):
-            upgraded_packs[slug] = raw_record
-            continue
-        record = dict(raw_record)
-        files = record.get("files")
-        if previous_schema == 1 and isinstance(files, dict):
-            record["files"] = {
-                pack_path: {**file_record, "path": pack_path}
-                if isinstance(file_record, dict)
-                else file_record
-                for pack_path, file_record in files.items()
-            }
-        if previous_schema in (1, 2):
-            record["prerequisites"] = []
-        record["source"] = {"kind": PACK_CATALOG_SERVED}
-        upgraded_packs[slug] = record
-    upgraded["packs"] = upgraded_packs
-    return upgraded
+        return
+    schema = payload.get("schema")
+    if isinstance(schema, int) and not isinstance(schema, bool) and schema < PACK_RECEIPT_SCHEMA:
+        raise PackReceiptError(
+            compose_refusal(
+                f"Pack receipt {PACK_RECEIPT_REL} has schema {schema}; this Yoke "
+                f"reads only schema {PACK_RECEIPT_SCHEMA}",
+                recovery=(
+                    f"rewrite {PACK_RECEIPT_REL} in the schema {PACK_RECEIPT_SCHEMA} "
+                    "shape: set \"schema\" to "
+                    f"{PACK_RECEIPT_SCHEMA}, give each Pack record \"prerequisites\" "
+                    "(an empty list when it declares none) and \"source\" "
+                    "{\"kind\": \"served\"}, and give every file record a \"path\" "
+                    "naming its project path, then rerun the command"
+                ),
+            )
+        )
 
 
 def validate_receipt(payload: Any) -> None:

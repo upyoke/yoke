@@ -170,7 +170,7 @@ def test_fail_for_lineage_overlap_after_released_upstream(conn):
     _seed_target(
         conn,
         target_id=child,
-        path=".yoke/docs/workflows/lifecycle.md",
+        path="docs/public/workflows/lifecycle.md",
         parent_target_id=parent,
     )
     _seed_claim(conn, claim_id=upstream, state="released", target_id=child)

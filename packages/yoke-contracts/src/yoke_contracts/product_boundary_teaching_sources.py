@@ -5,9 +5,7 @@ from __future__ import annotations
 from typing import Sequence, Tuple
 
 
-# Every place a reader is taught a command. Generated copies such as
-# ``.yoke/docs`` are absent: they repeat these sources byte-for-byte, so
-# scanning them would only duplicate each finding.
+# Every place a reader is taught a command, read where it is authored.
 TEACHING_GLOBS: Tuple[str, ...] = (
     ".agents/skills/yoke/**/*.md",
     "runtime/agents/*.md",
@@ -18,7 +16,6 @@ TEACHING_GLOBS: Tuple[str, ...] = (
     "packages/yoke-core/src/yoke_core/engines/doctor_hc*.py",
     "runtime/api/domain/lint_*.py",
     "AGENTS.md",
-    "runtime/harness/project-rules.md",
     "docs/public/agents/codex.md",
     "docs/public/agents/cursor.md",
     "docs/**/*.md",

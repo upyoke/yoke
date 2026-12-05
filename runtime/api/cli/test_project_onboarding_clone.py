@@ -1,5 +1,6 @@
 """Project clone and import onboarding preserves bound registry identity."""
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import pytest
 import json
 import subprocess
@@ -14,7 +15,6 @@ from runtime.api.cli.project_onboarding_test_helpers import (
     write_https_config,
 )
 from yoke_cli.config import onboard
-from yoke_cli.project_install.released_bundle_files import ReleasedBundleFiles
 from yoke_contracts import onboard_destinations as onboard_destinations
 from yoke_cli.config import onboard_project
 from yoke_cli.config import project_clone_support
@@ -36,9 +36,6 @@ def test_project_import_clones_existing_remote_binds_identity_and_installs(
         ".codex/agents/yoke-qa-walker.toml": "released Codex agent",
         ".cursor/agents/yoke-qa-walker.md": "released Cursor agent",
     }
-    monkeypatch.setattr(
-        ReleasedBundleFiles, "proves", lambda self, rel, text: agents.get(rel) == text
-    )
     for rel, content in agents.items():
         target = source / rel
         target.parent.mkdir(parents=True)
@@ -79,8 +76,6 @@ def test_project_import_clones_existing_remote_binds_identity_and_installs(
                 "trunk",
                 "--public-item-prefix",
                 "IMP",
-                "--existing-yoke-layer",
-                "keep",
                 "--github-adoption",
                 "disabled",
                 "--config",
@@ -118,7 +113,7 @@ def test_project_import_clones_existing_remote_binds_identity_and_installs(
     assert config_payload["connection_projects"]["prod"] == [
         {"checkout": str(checkout.resolve()), "project_id": 42, "publication_read_only": True}
     ]
-    assert (checkout / ".yoke/install-manifest.json").is_file()
+    assert install_manifest_path(checkout).is_file()
     assert git_output(checkout, "status", "--porcelain", "--", *agents) == ""
     for rel, content in agents.items():
         assert (checkout / rel).read_bytes() == content.encode()
@@ -183,7 +178,7 @@ def test_onboard_existing_project_clone_uses_project_id_without_create(
     assert config_payload["connection_projects"]["prod"] == [
         {"checkout": str(checkout.resolve()), "project_id": 37, "publication_read_only": True}
     ]
-    assert (checkout / ".yoke/install-manifest.json").is_file()
+    assert install_manifest_path(checkout).is_file()
 
 
 def test_project_import_adopts_empty_private_remote_through_install(
@@ -245,7 +240,7 @@ def test_project_import_adopts_empty_private_remote_through_install(
     payload = json.loads(capsys.readouterr().out)
     assert payload["checkout"]["registered"] is True
     assert payload["install"]["project_id"] == 43
-    assert (checkout / ".yoke/install-manifest.json").is_file()
+    assert install_manifest_path(checkout).is_file()
     assert git_output(checkout, "symbolic-ref", "--short", "HEAD") == "main"
     assert git_output(checkout, "status", "--porcelain") == ""
     # Install never commits, so an empty remote's clone stays unborn.

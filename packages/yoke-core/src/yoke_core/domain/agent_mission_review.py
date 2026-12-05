@@ -87,7 +87,7 @@ def agent_mission_dispatch_contract(
             f"agent for immutable environment {authority['environment']} at "
             f"target digest {target_digest}. Walk each mission in this session's "
             "main thread, one at a time, following walker_dispatches[].prompt and "
-            ".yoke/docs/verification/walking.md. Save evidence with "
+            "https://upyoke.com/docs/verification/walking. Save evidence with "
             "`yoke qa artifact add` as you go. Record each case's verdict from "
             "what you saw, naming the evidence it rests on, then submit. "
             "For a password, 2FA or payment gate, verify this run's host, "

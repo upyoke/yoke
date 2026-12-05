@@ -3,7 +3,7 @@
 The item's stage sets the level. Pass `--level` with `--level-reason` only
 when the work needs a level other than the item's effective stage level
 (`yoke settings get levels`); recipe in
-[Overrides](../../../../.yoke/docs/agents/level-launches.md#overrides).
+[Overrides](../../../../docs/public/agents/level-launches.md#overrides).
 PRINCIPAL launches and restaff require explicit operator approval: they consume far more tokens.
 
 ## Restaff

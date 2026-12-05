@@ -30,6 +30,7 @@ from yoke_cli.config.project_publish_support import PublishRequest  # noqa: E402
 
 from runtime.api.cli.onboard_wizard_classify_test_support import (  # noqa: E402
     build_plan,
+    has_scaffold_line,
     repo_lines,
     step_target,
 )
@@ -119,7 +120,7 @@ def test_build_plan_clone_fork_lists_fork_remote_step() -> None:
     repo = repo_lines(plan, onboard_project.PROJECT_MODE_CLONE_REMOTE)
     assert "Point origin at your fork and track the source as upstream" in repo
     assert "Re-home onto the new repo and push" not in repo
-    assert "Install the Yoke project scaffold (.yoke/)" in repo
+    assert has_scaffold_line(repo)
 
 
 def test_build_plan_existing_project_missing_board_art_lists_art_step() -> None:
@@ -141,7 +142,7 @@ def test_build_plan_existing_project_missing_board_art_lists_art_step() -> None:
     )
 
     assert "project-write-board-art" in actions
-    assert "Install the Yoke project scaffold (.yoke/)" in repo
+    assert has_scaffold_line(repo)
     assert (
         "Add a progress map and three art headers and rebuild BOARD.md (kept out of Git status; nothing committed)"
         in repo
@@ -169,7 +170,7 @@ def test_build_plan_existing_project_with_board_art_skips_art_step(
     repo = repo_lines(plan, onboard_project.PROJECT_MODE_CLONE_REMOTE)
 
     assert "project-write-board-art" not in actions
-    assert "Install the Yoke project scaffold (.yoke/)" in repo
+    assert has_scaffold_line(repo)
     assert (
         "Add a progress map and three art headers and rebuild BOARD.md (kept out of Git status; nothing committed)"
         not in repo

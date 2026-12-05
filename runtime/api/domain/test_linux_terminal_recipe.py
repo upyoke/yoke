@@ -186,7 +186,7 @@ def test_operator_gate_without_a_desktop_refuses_with_a_named_reason(monkeypatch
     assert not result.ok
     assert result.error_code == "headless_linux_browser_approval_unavailable"
     assert "linux_desktop_session_required" in result.evidence["recovery"]
-    assert "linux-host-provisioning.md" in result.evidence["recovery"]
+    assert "test-machines/linux-host-provisioning" in result.evidence["recovery"]
     assert not any(event[0] == "open" for event in events if isinstance(event, tuple))
 
 

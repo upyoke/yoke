@@ -143,7 +143,7 @@ def session_scope_cases(command_case, local_setup, install_only):
     """Use the campaign's command recipe, isolated local setup and reinstall."""
     specs = (
         (
-            26,
+            24,
             "outside-project-sessions",
             f"{local_setup}; {_probe('harnesses')}",
             "Register one session per declared harness (Claude Code, Codex, Cursor) "
@@ -155,7 +155,7 @@ def session_scope_cases(command_case, local_setup, install_only):
             "and appears in sessions list and ended history.",
         ),
         (
-            27,
+            25,
             "outside-project-reinstall",
             f"{local_setup}; {_probe('reinstall-before')}; {install_only}; "
             f"{_probe('reinstall-after')}",
@@ -165,7 +165,7 @@ def session_scope_cases(command_case, local_setup, install_only):
             "Reinstallation and re-registration keep the session's organization scope.",
         ),
         (
-            28,
+            26,
             "outside-project-first-work",
             f"{local_setup}; {_probe('first-work')}",
             "Create an isolated local project and task item, claim it from a session "

@@ -45,13 +45,9 @@ def machine(monkeypatch, tmp_path):
         state.actions.append("install")
         state.version = target
 
-    def refresh(*_args):
-        state.actions.append("refresh")
-        return []
 
     monkeypatch.setattr(self_update, "resolve_target", lambda *, version: version)
     monkeypatch.setattr(self_update, "install_release", install)
-    monkeypatch.setattr(operator_cli_release_follow, "_refresh_checkouts", refresh)
     return SimpleNamespace(
         state=state,
         probe=probe,
@@ -118,7 +114,7 @@ def test_relay_keeps_the_candidate_through_the_walk_and_follows_after_handback(
     monkeypatch.setattr(session_relay_daemon, "serve_forever", serve_forever)
     machine.scratch.mkdir(parents=True)  # walk-start
     session_control_relay_release.serve_release_daemon()
-    assert machine.state.actions == ["probe", "install", "probe", "refresh"]
+    assert machine.state.actions == ["probe", "install", "probe"]
 
 
 def test_a_follow_already_in_progress_stops_before_activation(machine) -> None:
@@ -162,7 +158,7 @@ def test_ordinary_machine_follows_unattended(machine) -> None:
 
     assert record["outcome"] == "updated"
     assert "qa_walks" not in record
-    assert machine.state.actions == ["probe", "install", "probe", "refresh"]
+    assert machine.state.actions == ["probe", "install", "probe"]
 
 
 def test_an_unlistable_scratch_root_holds_and_names_it(machine, monkeypatch) -> None:

@@ -97,7 +97,7 @@ def test_agreed_sources_and_shared_documentation(explorer):
     assert 'topics' not in nodes
     assert nodes['role:engineer']['parent'] == 'source:roles:build'
     assert nodes['skill:dash']['parent'] == 'branch:project-skills:implement-and-deliver'
-    assert nodes['skill:yoke-global']['parent'] == 'source:skills'
+    assert nodes['skill:outside']['parent'] == 'source:skills'
     assert 'branch:skill-guidance' not in nodes
 
 
@@ -262,7 +262,7 @@ def test_encounter_order_and_hook_lifecycle(explorer):
         children = [n for n in nodes if n['parent'] == 'source:' + scope + '-hooks']
         assert [n['id'].rsplit(':', 1)[-1] for n in children] == expected
     assert next(n for n in nodes if n['parent'] == 'source:setup')['id'] == 'installer:script'
-    assert next(n for n in nodes if n['parent'] == 'source:skills')['id'] == 'skill:yoke-global'
+    assert next(n for n in nodes if n['parent'] == 'source:skills')['id'] == 'skill:outside'
     assert next(n for n in nodes if n['parent'] == 'source:roles:plan-and-design')['id'] == 'role:product-manager'
     docs = [n['id'] for n in nodes if n['parent'] == 'branch:doc-content']
     assert docs[:2] == ['doc:docs/public/index.md', 'docs-category:start']

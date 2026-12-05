@@ -11,13 +11,6 @@ from yoke_contracts.machine_config import reader as machine_config
 
 from yoke_cli.config import onboard_existing_project
 
-from yoke_contracts.project_contract import installed_layer_scan as layer
-
-from yoke_cli.config.onboard_wizard_checkout_inspection_screen import (
-    LAYER_ROWS,
-    inspection_prompt,
-)
-
 from yoke_cli.config.onboard_wizard_existing_project_detected import (
     CHOICE_CONNECT,
     CHOICE_DETAILS,
@@ -31,10 +24,6 @@ from yoke_cli.config.onboard_wizard_stored_project import StoredProjectFlow
 from yoke_cli.config.onboard_wizard_widgets import SelectionList
 
 from yoke_cli.config.setup_prompt import TONE_ERROR
-
-from runtime.api.cli.onboard_checkout_inspection_fixtures import (
-    repo_with_layer as _repo_with_layer,
-)
 
 
 class _DetectionShell(ExistingProjectDetectedFlow):

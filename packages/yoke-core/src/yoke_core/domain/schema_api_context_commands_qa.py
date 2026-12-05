@@ -178,7 +178,7 @@ QA_COMMANDS: list[dict] = [
         "notes": (
             "Use the run's active pinned QA stage. Run command-only partitions "
             "from the owing session and launch each free walk in an itemless "
-            "CLI session. See .yoke/docs/verification/walking.md#launch-a-walker. "
+            "CLI session. See https://upyoke.com/docs/verification/walking#launch-a-walker. "
             "For a shared plan group, read with --deployment-run-id RUN "
             "--stage STAGE --plan PLAN. Its passing verdicts credit the "
             "covered members. Stage evidence stays bound to its target and lineage."
@@ -204,7 +204,7 @@ QA_COMMANDS: list[dict] = [
             "deployment_run_id; never assume a case has an item. "
             "For a deployment QA stage, read `yoke qa plan partitions "
             "--item PREFIX-N --stage STAGE --deployment-run-id RUN`. Launch "
-            "free walk partitions using .yoke/docs/verification/walking.md#launch-a-walker. "
+            "free walk partitions using https://upyoke.com/docs/verification/walking#launch-a-walker. "
             "browser-check decides automatically; "
             "browser-inspection attaches evidence before an undetermined verdict, "
             "which halts the item and creates an owner/operator review request. "

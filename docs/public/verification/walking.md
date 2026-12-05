@@ -165,7 +165,7 @@ dispatch's owner-only scratch directory, never loose under `/tmp` or home.
 Never read a secret's content or put one in a report.
 
 For session-start proof, read and record the delivered orientation marker as
-`.yoke/docs/verification/exploration-evidence.md` teaches.
+[exploration evidence](exploration-evidence.md) teaches.
 
 ### Occupied hosts and continuation
 
@@ -244,7 +244,7 @@ registers its session on stage; confirm with `yoke sessions identity` before
 claiming. `--env` from the production session does not register it there.
 Never reuse the production session, pass another session id or register a
 session by hand; a refused route is a finding. Match controller and candidate
-versions as `.yoke/docs/verification/candidate-controller.md` teaches.
+versions as [candidate controller](candidate-controller.md) teaches.
 
 ## Cleanup
 

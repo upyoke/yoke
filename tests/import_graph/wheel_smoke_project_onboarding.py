@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from tests.import_graph.onboard_wheel_smoke_support import _product_env as base_product_env
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from yoke_contracts.venv_layout import venv_console_script, venv_python as venv_interpreter
 
 import json
@@ -126,7 +127,7 @@ def smoke(
     ]
     assert _tree_snapshot(checkout) == before_checkout
     assert config.read_text(encoding="utf-8") == before_config
-    assert not (checkout / ".yoke/install-manifest.json").exists()
+    assert not install_manifest_path(checkout).exists()
 
 
 def _product_env(machine_home: Path, venv_dir: Path) -> dict[str, str]:

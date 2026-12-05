@@ -90,7 +90,7 @@ def test_recorded_target_reads_the_windows_record_without_traversing(monkeypatch
         raise OSError(22, "untrusted mount point (WinError 448)")
     monkeypatch.setattr(Path, "resolve", untraversable)
     monkeypatch.setattr(links, "os", SimpleNamespace(name="nt", path=ntpath, readlink=lambda path: recorded))
-    assert links._recorded_target(Path("yoke-global")) == expected
+    assert links._recorded_target(Path("yoke")) == expected
 
 
 def test_missing_target_refuses(tmp_path):

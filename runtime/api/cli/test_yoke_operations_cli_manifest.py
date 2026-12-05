@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 
-import shlex
 import pytest
 
 from yoke_cli import main as yoke_operations_cli
 from yoke_cli.manifest import build_manifest
-from yoke_cli.operating_layer_drift import (
+from yoke_cli.running_release_skew import (
     RUNNING_AHEAD,
     RUNNING_BEHIND,
     RUNNING_DIVERGED,
@@ -35,11 +33,7 @@ def _manifest_with_extra() -> dict:
 
 def _set_running_relationship(monkeypatch, relationship: str) -> None:
     monkeypatch.setattr(
-        "yoke_cli.operating_layer_drift.compare_installed_layer",
-        lambda *args, **kwargs: None,
-    )
-    monkeypatch.setattr(
-        "yoke_cli.operating_layer_drift.compare_running_to_release",
+        "yoke_cli.running_release_skew.compare_running_to_release",
         lambda *args, **kwargs: SimpleNamespace(
             relationship=relationship,
             source_checkout="",
@@ -75,40 +69,6 @@ def test_unknown_subcommand_names_cli_update_when_env_serves_it(
     assert "yoke zz top --afterburner" in err
 
 
-def test_unknown_subcommand_refreshes_stale_project_layer_before_cli(
-    monkeypatch,
-    capsys,
-) -> None:
-    _set_manifest(monkeypatch)
-    installed = SimpleNamespace(
-        layer_is_behind=True,
-        receipt=SimpleNamespace(
-            source_engine_release="0.1.1+launch.244",
-            project_root=Path("/work/demo"),
-        ),
-    )
-    monkeypatch.setattr(
-        "yoke_cli.operating_layer_drift.compare_installed_layer",
-        lambda *args, **kwargs: installed,
-    )
-
-    def _comparison_must_not_run(*args, **kwargs):
-        raise AssertionError("server comparison must follow installed-layer check")
-
-    monkeypatch.setattr(
-        "yoke_cli.operating_layer_drift.compare_running_to_release",
-        _comparison_must_not_run,
-    )
-
-    rc = yoke_operations_cli.main(["zz", "top"])
-
-    assert rc == 2
-    err = capsys.readouterr().err
-    assert f"yoke project install {shlex.quote(str(Path('/work/demo')))}" in err
-    assert "Do not reinstall the newer CLI/source checkout" in err
-    assert "rerun the public installer" not in err.lower()
-
-
 def test_unknown_subcommand_when_running_cli_is_ahead_waits_for_server(
     monkeypatch,
     capsys,
@@ -131,7 +91,7 @@ def test_unknown_subcommand_when_running_cli_is_ahead_waits_for_server(
     [
         (RUNNING_EQUAL, "compare equal"),
         (RUNNING_DIVERGED, "have diverged"),
-        (RUNNING_UNKNOWN, "does not establish which operating layer"),
+        (RUNNING_UNKNOWN, "does not establish which side"),
     ],
 )
 def test_unknown_subcommand_without_direction_does_not_choose_reinstall(
@@ -171,37 +131,10 @@ def test_unknown_subcommand_without_manifest_keeps_plain_error(
     assert "rerun the public installer" not in err.lower()
 
 
-def test_stale_project_layer_is_named_even_when_server_lacks_command(
-    monkeypatch, capsys,
-) -> None:
-    _set_manifest(monkeypatch, build_manifest())
-    monkeypatch.setattr(
-        "yoke_cli.operating_layer_drift.compare_installed_layer",
-        lambda *args, **kwargs: SimpleNamespace(
-            layer_is_behind=True,
-            receipt=SimpleNamespace(
-                source_engine_release="0.1.1+launch.244",
-                project_root=Path("/work/demo"),
-            ),
-        ),
-    )
-
-    rc = yoke_operations_cli.main(["sessions", "init"])
-
-    assert rc == 2
-    err = capsys.readouterr().err
-    assert f"yoke project install {shlex.quote(str(Path('/work/demo')))}" in err
-    assert "public installer" not in err.lower()
-
-
 def test_source_checkout_behind_server_uses_git_pull(monkeypatch, capsys) -> None:
     _set_manifest(monkeypatch)
     monkeypatch.setattr(
-        "yoke_cli.operating_layer_drift.compare_installed_layer",
-        lambda *args, **kwargs: None,
-    )
-    monkeypatch.setattr(
-        "yoke_cli.operating_layer_drift.compare_running_to_release",
+        "yoke_cli.running_release_skew.compare_running_to_release",
         lambda *args, **kwargs: SimpleNamespace(
             relationship=RUNNING_BEHIND,
             source_checkout="/work/yoke source",
@@ -220,10 +153,6 @@ def test_source_checkout_behind_server_uses_git_pull(monkeypatch, capsys) -> Non
 def test_unknown_subcommand_threads_explicit_env(monkeypatch, capsys) -> None:
     seen = {}
     _set_manifest(monkeypatch, build_manifest(), seen=seen)
-    monkeypatch.setattr(
-        "yoke_cli.operating_layer_drift.compare_installed_layer",
-        lambda *args, **kwargs: None,
-    )
 
     rc = yoke_operations_cli.main(["--env", "stage", "zz", "top"])
 

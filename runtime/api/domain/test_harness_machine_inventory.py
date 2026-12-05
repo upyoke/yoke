@@ -1,4 +1,4 @@
-"""Codex machine inventory requires exact normalized handler trust."""
+"""Codex machine inventory requires exact normalized trust of its machine hooks."""
 
 from __future__ import annotations
 
@@ -36,8 +36,9 @@ def _payload(command: str = "echo hello") -> dict:
     }
 
 
-def _write_hooks(checkout: Path, payload: object) -> Path:
-    hooks = checkout / ".codex" / "hooks.json"
+def _write_hooks(home: Path, payload: object) -> Path:
+    """Write the machine hooks file in the Codex home."""
+    hooks = home / "hooks.json"
     hooks.parent.mkdir(parents=True, exist_ok=True)
     hooks.write_text(json.dumps(payload), encoding="utf-8")
     return hooks
@@ -76,7 +77,7 @@ def test_every_matching_handler_is_approved(
 ) -> None:
     checkout = tmp_path / "project"
     payload = _payload()
-    hooks = _write_hooks(checkout, payload)
+    hooks = _write_hooks(tmp_path / "codex-home", payload)
     home = tmp_path / "codex-home"
     _write_config(home, hooks, normalized_codex_hook_hashes(payload) or {})
     monkeypatch.setenv("CODEX_HOME", str(home))
@@ -94,10 +95,10 @@ def test_modified_handler_is_unapproved(
 ) -> None:
     checkout = tmp_path / "project"
     payload = _payload()
-    hooks = _write_hooks(checkout, payload)
+    hooks = _write_hooks(tmp_path / "codex-home", payload)
     home = tmp_path / "codex-home"
     _write_config(home, hooks, normalized_codex_hook_hashes(payload) or {})
-    _write_hooks(checkout, _payload("echo modified"))
+    _write_hooks(tmp_path / "codex-home", _payload("echo modified"))
     monkeypatch.setenv("CODEX_HOME", str(home))
 
     assert _report(collector, checkout)["approval_state"] == "unapproved"
@@ -109,7 +110,7 @@ def test_missing_trust_entry_is_unapproved(
     tmp_path: Path,
 ) -> None:
     checkout = tmp_path / "project"
-    hooks = _write_hooks(checkout, _payload())
+    hooks = _write_hooks(tmp_path / "codex-home", _payload())
     home = tmp_path / "codex-home"
     _write_config(home, hooks, {})
     monkeypatch.setenv("CODEX_HOME", str(home))
@@ -124,14 +125,14 @@ def test_added_handler_is_unapproved(
 ) -> None:
     checkout = tmp_path / "project"
     payload = _payload()
-    hooks = _write_hooks(checkout, payload)
+    hooks = _write_hooks(tmp_path / "codex-home", payload)
     home = tmp_path / "codex-home"
     _write_config(home, hooks, normalized_codex_hook_hashes(payload) or {})
     expanded = deepcopy(payload)
     expanded["hooks"]["PreToolUse"][0]["hooks"].append(
         {"type": "command", "command": "echo second"}
     )
-    _write_hooks(checkout, expanded)
+    _write_hooks(tmp_path / "codex-home", expanded)
     monkeypatch.setenv("CODEX_HOME", str(home))
 
     assert _report(collector, checkout)["approval_state"] == "unapproved"
@@ -145,7 +146,7 @@ def test_malformed_handler_is_unapproved(
     checkout = tmp_path / "project"
     payload = _payload()
     payload["hooks"]["PreToolUse"][0]["hooks"][0].pop("command")
-    hooks = _write_hooks(checkout, payload)
+    hooks = _write_hooks(tmp_path / "codex-home", payload)
     home = tmp_path / "codex-home"
     _write_config(home, hooks, {"pre_tool_use:0:0": "sha256:old"})
     monkeypatch.setenv("CODEX_HOME", str(home))
@@ -163,7 +164,7 @@ def test_stale_trust_entry_is_unapproved(
 ) -> None:
     checkout = tmp_path / "project"
     payload = _payload()
-    hooks = _write_hooks(checkout, payload)
+    hooks = _write_hooks(tmp_path / "codex-home", payload)
     trusted = normalized_codex_hook_hashes(payload) or {}
     trusted["stop:9:9"] = "sha256:stale"
     home = tmp_path / "codex-home"
@@ -180,7 +181,7 @@ def test_trust_for_another_literal_path_is_unapproved(
 ) -> None:
     checkout = tmp_path / "project"
     payload = _payload()
-    _write_hooks(checkout, payload)
+    _write_hooks(tmp_path / "codex-home", payload)
     other_hooks = tmp_path / "other" / ".codex" / "hooks.json"
     home = tmp_path / "codex-home"
     _write_config(home, other_hooks, normalized_codex_hook_hashes(payload) or {})
@@ -203,7 +204,7 @@ def test_machine_inventory_reports_an_installed_pack_missing_its_tool(
     receipt.write_text(
         json.dumps(
             {
-                "schema": 3,
+                "schema": 4,
                 "project_id": 7,
                 "project_slug": "sample",
                 "packs": {
@@ -226,6 +227,7 @@ def test_machine_inventory_reports_an_installed_pack_missing_its_tool(
                                 },
                             }
                         ],
+                        "source": {"kind": "served"},
                         "files": {},
                     }
                 },
@@ -248,9 +250,8 @@ def test_machine_inventory_reports_an_installed_pack_missing_its_tool(
 def test_inventory_needs_both_drive_spellings(monkeypatch, tmp_path):
     payload = _payload()
     checkout = tmp_path / "project"
-    hooks = _write_hooks(checkout, payload)
     home = tmp_path / "codex-home"
-    home.mkdir()
+    hooks = _write_hooks(home, payload)
     monkeypatch.setenv("CODEX_HOME", str(home))
     hashes = normalized_codex_hook_hashes(payload)
     upper, _ = codex_path_spellings(hooks)

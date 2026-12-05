@@ -7,18 +7,20 @@ from pathlib import Path
 from yoke_cli.config import onboard_report
 from yoke_cli.config import onboard_wizard_steps as steps
 
-AGENT_RULES_LINE = (
-    "Add Yoke's shared rules to canonical AGENTS.md (keeps any existing content)"
+# The scaffold line goes on to name Codex's writes only when Codex is here.
+SCAFFOLD_LINE = (
+    "Install the Yoke project scaffold (.yoke/), kept out of Git status "
+    "through the clone's .git/info/exclude, and trust the project folder "
+    "in each installed harness"
 )
 TOOL_PERMISSIONS_LINE = (
-    "Allow Yoke's tools in .claude/settings.json and "
-    ".cursor/cli.json / .cursor/sandbox.json "
-    "(keeps your other settings)"
+    "Allow Yoke's tools in .claude/settings.local.json, .cursor/cli.json "
+    "and .cursor/sandbox.json (keeps your other settings; skips a file Git tracks)"
 )
-HARNESS_HOOKS_LINE = (
-    "Install harness hooks in .claude/settings.json, "
-    ".codex/hooks.json, and .cursor/hooks.json"
-)
+
+
+def has_scaffold_line(repo: list[str]) -> bool:
+    return any(line.startswith(SCAFFOLD_LINE) for line in repo)
 
 
 def step_target(plan: dict, action: str) -> str:
@@ -58,16 +60,8 @@ def build_plan(project_inputs: dict, project_mode: str) -> dict:
     )
 
 
-def assert_post_checkout_install_destinations(
-    plan: dict,
-    project_mode: str,
-    *,
-    scaffold_line: str = "Install the Yoke project scaffold (.yoke/)",
-) -> None:
-    """Assert Finish review names each project harness install destination."""
+def assert_post_checkout_install_destinations(plan: dict, project_mode: str) -> None:
+    """Assert Finish review names each file and setting project install writes."""
     repo = repo_lines(plan, project_mode)
-    if scaffold_line:
-        assert scaffold_line in repo
-    assert AGENT_RULES_LINE in repo
+    assert has_scaffold_line(repo)
     assert TOOL_PERMISSIONS_LINE in repo
-    assert any(line.startswith(HARNESS_HOOKS_LINE) for line in repo)

@@ -21,7 +21,7 @@ SOURCE_TYPES = {
 BRANCH_TYPES = {
     'doc-content': ('group', 'Document collection', 'One shared set of public documents'),
     'web-docs': ('page', 'Web page', 'upyoke.com/docs'),
-    'installed-docs': ('file', 'Installed directory', '.yoke/docs · local documentation'),
+    'installed-docs': ('file', 'Installed directory', "the engine's docs/public · local documentation"),
     'ask-agent': ('prompt', 'Human request', 'Words you give your agent'),
     'install-command': ('command', 'Shell command', 'Run in a terminal or agent harness'),
     'install-human': ('screen', 'Interactive path', 'A person follows terminal screens'),

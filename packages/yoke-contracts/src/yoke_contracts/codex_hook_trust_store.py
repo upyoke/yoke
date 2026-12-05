@@ -88,7 +88,7 @@ def retrust_recovery(checkout: str | Path, *, lane: bool = False) -> str:
             "If you intend to keep different hooks, "
         )
     else:
-        repair = f"Run `yoke project refresh` in {Path(checkout)}. If needed, "
+        repair = f"Run `yoke project install` in {Path(checkout)}. If needed, "
     return f"{repair}re-trust in Codex: open Codex in {Path(checkout)}, Hooks, Trust"
 
 

@@ -2,16 +2,16 @@
 
 Split from :mod:`project_install` (which owns install/refresh/uninstall
 orchestration) to respect the authored-file line cap. Validates the
-frozen bundle contract: schema pin, files/hooks shapes, the optional
-``project_contract_files`` (seed-if-missing) and ``strategy_files``
-(db-render) sections with their single understood install policies.
+frozen bundle contract: schema pin, identity, the ``project_contract_files``
+(seed-if-missing) and ``strategy_files`` (db-render) sections with their
+single understood install policies. Keys older servers sent (``files``,
+``hooks``, ``managed_markdown``, ``skill_discovery_links``) are ignored.
 """
 
 from __future__ import annotations
 
 from typing import Any, Dict
 
-from yoke_cli.project_install import hooks as hooks_layer
 from yoke_cli.project_install import strategy as strategy_layer
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 from yoke_cli.transport.installed_cli_staleness import update_recovery
@@ -31,8 +31,8 @@ def _validate_bundle(bundle: Dict[str, Any]) -> None:
             raise ProjectInstallError(
                 f"installed_manifest_bundle_unavailable: serving bundle_schema "
                 f"{schema} predates required {BUNDLE_SCHEMA}; ask the control-plane "
-                "operator to serve a release with managed harness manifests, "
-                "then rerun yoke project refresh. No project files were changed."
+                "operator to serve a current release, then rerun yoke project "
+                "install. No project files were changed."
             )
         raise ProjectInstallError(
             f"bundle_schema {schema!r} is not the supported {BUNDLE_SCHEMA}; "
@@ -49,51 +49,6 @@ def _validate_bundle(bundle: Dict[str, Any]) -> None:
         raise ProjectInstallError("bundle project_id must be a positive integer")
     if not isinstance(bundle.get("project_slug"), str) or not bundle["project_slug"]:
         raise ProjectInstallError("bundle project_slug must be a non-empty string")
-    files = bundle.get("files")
-    from yoke_cli.project_install.skill_discovery import validate_links
-
-    validate_links(bundle.get("skill_discovery_links"))
-    if not isinstance(files, list) or not all(
-        isinstance(e, dict)
-        and isinstance(e.get("path"), str)
-        and isinstance(e.get("content"), str)
-        for e in files
-    ):
-        raise ProjectInstallError(
-            "bundle 'files' must be a list of {path, content} objects"
-        )
-    markdown = bundle.get("managed_markdown")
-    targets = (markdown.get("targets") or []) if isinstance(markdown, dict) else []
-    if isinstance(targets, list) and any(
-        isinstance(e, dict) and e.get("path") in {"CLAUDE.md", "CODEX.md", "CURSOR.md"}
-        for e in targets
-    ):
-        raise ProjectInstallError(
-            "instruction_discovery_contract_unsupported: shared doctrine must "
-            "target AGENTS.md only; rebuild the serving bundle"
-        )
-    hooks = bundle.get("hooks")
-    if not isinstance(hooks, dict):
-        raise ProjectInstallError(
-            "bundle 'hooks' must carry claude_settings_hooks, codex_hooks, "
-            "and cursor_hooks objects"
-        )
-    for key, settings_rel in hooks_layer.SETTINGS_FILE_BY_HOOKS_KEY.items():
-        value = hooks.get(key)
-        if value is None:
-            hooks[key] = {}
-        elif not isinstance(value, dict):
-            raise ProjectInstallError(
-                "bundle 'hooks' must carry claude_settings_hooks, "
-                "codex_hooks, and cursor_hooks objects"
-            )
-        hooks_layer.validate_hooks_subtree(
-            hooks[key],
-            label=f"bundle hooks.{key}",
-            entry_format=hooks_layer.hook_entry_format(settings_rel),
-        )
-    # Optional with default []: servers predating the project contract emit
-    # no 'project_contract_files'; the install still applies files + hooks.
     contract = bundle.get("project_contract_files") or []
     if not isinstance(contract, list) or not all(
         isinstance(e, dict)
@@ -119,8 +74,6 @@ def _validate_bundle(bundle: Dict[str, Any]) -> None:
             f"'{SEED_IF_MISSING}' — upgrade this CLI (rerun the public installer) "
             "to match the env"
         )
-    # Optional with default []: servers predating per-project strategy
-    # delivery emit no 'strategy_files'; the install still applies the rest.
     strategy = bundle.get("strategy_files") or []
     if not isinstance(strategy, list) or not all(
         isinstance(e, dict)

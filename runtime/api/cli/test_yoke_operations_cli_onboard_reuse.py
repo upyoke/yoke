@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from runtime.api.cli.install_record_test_support import write_install_record
 import json
 from pathlib import Path
 
@@ -40,8 +41,8 @@ def test_onboard_yes_reuses_existing_machine_and_project_state(
     checkout.mkdir()
     run_git(checkout, "init")
     (checkout / ".yoke").mkdir()
-    (checkout / ".yoke" / "install-manifest.json").write_text(
-        json.dumps({"manifest_schema": 1, "project_id": 44}) + "\n",
+    write_install_record(
+        checkout, json.dumps({"manifest_schema": 1, "project_id": 44}) + "\n",
         encoding="utf-8",
     )
     events: list[tuple[str, str, str]] = []
@@ -152,19 +153,16 @@ def test_onboard_yes_reuses_existing_machine_and_project_state(
         "hosting-posture",
         "harness-unattended-posture",
         "register-machine",
-        "install-yoke-global-skill",
         "install-yoke-skill-and-agents",
         "restart-hook-evaluator",
-        "project-refresh-scaffold",
-        "project-install-agent-rules",
+        "project-install-scaffold",
         "project-install-tool-permissions",
-        "project-install-harness-hooks",
         "project-write-board-art",
         "project-github-auth-choice",
     ]
     assert project_events == [
-        ("project-refresh-scaffold", "", "running"),
-        ("project-refresh-scaffold", "", "done"),
+        ("project-install-scaffold", "", "running"),
+        ("project-install-scaffold", "", "done"),
         ("project-github-auth-choice", "existing-project", "skipped"),
     ]
     assert report["plan"]["reuse"]["project_checkout"] is True
@@ -173,7 +171,7 @@ def test_onboard_yes_reuses_existing_machine_and_project_state(
     assert report["machine_github"]["writes_machine_secret"] is False
     assert report["machine_github"]["requires_browser_flow"] is False
     assert report["machine_github"]["reused"] is True
-    assert report["project_onboarding"]["install"]["operation"] == "refresh"
+    assert report["project_onboarding"]["install"]["operation"] == "install"
     assert json.loads(config.read_text(encoding="utf-8")) == before_config
 
     get_call = api.function_call("projects.get")

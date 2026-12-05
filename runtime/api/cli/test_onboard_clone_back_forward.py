@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from runtime.api.cli.setup_agent_test_support import fake_clone
-from yoke_cli.config import onboard_wizard_flow_checkout_inspection as inspection
+from yoke_cli.config import onboard_wizard_flow_checkout_fetch as checkout_fetch
 from yoke_cli.config import project_onboard_clone
 from yoke_cli.config.onboard_wizard import WizardResult
 from yoke_cli.config.onboard_wizard_flow_clone import CloneFlow
@@ -48,21 +48,21 @@ def shell(tmp_path: Path, monkeypatch) -> _Shell:
     monkeypatch.setattr(
         project_onboard_clone, "clone_with_connected_access", fake_clone
     )
-    monkeypatch.setattr(inspection, "github_connected", lambda _result: False)
+    monkeypatch.setattr(checkout_fetch, "github_connected", lambda _result: False)
     return _Shell(tmp_path / "config.json")
 
 
-def test_returning_to_the_folder_this_run_cloned_shows_its_layer_again(
+def test_returning_to_the_folder_this_run_cloned_fetches_it_again(
     shell, tmp_path: Path
 ):
     folder = str(tmp_path / "code" / "demo")
     shell._after_clone_folder(folder)
-    assert shell.keys == ["project.checkout_layer"]
+    assert shell.keys == ["project.clone_outcome"]
 
     # Back to the folder screen, then the same folder again.
     shell._after_clone_folder(folder)
 
-    assert shell.keys == ["project.checkout_layer", "project.checkout_layer"]
+    assert shell.keys == ["project.clone_outcome", "project.clone_outcome"]
 
 
 def test_a_clone_this_run_did_not_make_still_offers_resume(shell, tmp_path: Path):

@@ -6,10 +6,6 @@ import argparse
 
 from yoke_cli.config import onboard as onboard_config
 from yoke_cli.config import onboard_github_copy
-from yoke_contracts.project_contract.installed_layer_scan import (
-    LAYER_DECISIONS,
-    LAYER_DECISION_HELP,
-)
 from yoke_cli.config.project_github_adoption import GITHUB_ADOPTION_INPUT_CHOICES
 
 
@@ -75,13 +71,6 @@ def add_project_args(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Publish to source, stay read-only (just-clone), fork, or duplicate "
              "(make-it-mine). An explicit choice overrides a resumed setup choice.",
-    )
-    parser.add_argument(
-        "--existing-yoke-layer",
-        dest="project_existing_yoke_layer",
-        choices=LAYER_DECISIONS,
-        default=None,
-        help=LAYER_DECISION_HELP,
     )
     parser.add_argument(
         "--github-adoption",

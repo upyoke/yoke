@@ -147,9 +147,6 @@ def test_cursor_stop_and_session_end_resolve_an_existing_root() -> None:
     assert resolved_root not in hook_command_source(
         block["hooks"]["preToolUse"][0]["command"]
     )
-    assert "YOKE_CURSOR_LIFECYCLE_ROOT" not in hook_command_source(
-        block["hooks"]["stop"][0]["command"]
-    )
 
 
 def test_cursor_commands_avoid_the_bytes_its_hook_loader_mishandles() -> None:

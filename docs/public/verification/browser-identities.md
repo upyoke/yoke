@@ -312,8 +312,7 @@ creates the store owner-only; a store that is a link, is not a directory, or
 cannot be created refuses with `browser_identity_store_unavailable`. A profile
 an earlier release saved under `~/.yoke/secrets` is moved into the store the
 first time it is resolved.
-The Machine QA per-OS procedures at `.yoke/docs/verification/test-machines/browser-identities.md`
-(installed by the Machine QA) cover desktop preparation and the first sign-in.
+The Machine QA [per-OS procedures](test-machines/browser-identities.md) cover desktop preparation and the first sign-in.
 
 ## Related
 

@@ -1,8 +1,7 @@
 """Whatever onboarding already finds is the headline, before any choice.
 
-A checkout that already carries a Yoke layer, a repository that already has a
-project, and a checkout already mapped on this machine are all discoveries the
-operator should read before answering anything — and connecting to what exists
+A repository that already has a project and a checkout already mapped on
+this machine are discoveries the operator should read before answering anything — and connecting to what exists
 is the answer already under the cursor. Replacing it stays available, one row
 down, because it is the rare answer rather than the safe one.
 """
@@ -19,11 +18,6 @@ from types import SimpleNamespace
 
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_cli.config import onboard_existing_project
-from yoke_contracts.project_contract import installed_layer_scan as layer
-from yoke_cli.config.onboard_wizard_checkout_inspection_screen import (
-    LAYER_ROWS,
-    inspection_prompt,
-)
 from yoke_cli.config.onboard_wizard_existing_project_detected import (
     CHOICE_CONNECT,
     CHOICE_DETAILS,
@@ -32,27 +26,10 @@ from yoke_cli.config.onboard_wizard_existing_project_detected import (
 )
 from yoke_cli.config.onboard_wizard_stored_project import StoredProjectFlow
 from yoke_cli.config.onboard_wizard_widgets import SelectionList
-from yoke_cli.config.setup_prompt import TONE_ERROR
-
-from runtime.api.cli.onboard_checkout_inspection_fixtures import (
-    repo_with_layer as _repo_with_layer,
-)
 
 
 def _first_row_value(rows) -> str:
     return rows[0].value
-
-
-def test_an_existing_layer_is_announced_and_kept_by_default(tmp_path: Path) -> None:
-    scan = layer.scan(_repo_with_layer(tmp_path))
-
-    prompt = inspection_prompt(scan)
-
-    assert "already has Yoke files" in prompt.title
-    # The headline is a finding, not a failure: the error styling would read
-    # as something having gone wrong with the repository.
-    assert prompt.tone != TONE_ERROR
-    assert _first_row_value(LAYER_ROWS) == layer.LAYER_DECISION_KEEP
 
 
 def test_an_existing_project_is_announced_and_connected_by_default() -> None:

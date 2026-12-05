@@ -41,7 +41,6 @@ FIRST_ANSWERS = {
     "connect.admin_name": "Test Person",
     "github.machine": "skip",
     "project.publish": "keep-local",
-    "project.checkout_layer": "keep",
     "hosting.provider": "skip",
 }
 
@@ -84,7 +83,7 @@ def walk_to_review(
         ("machine-only", None, "project.mode"),
         ("local-checkout", "project.folder", "project.details"),
         ("create-repo", "project.folder", "project.details"),
-        ("clone-remote", "project.clone_folder", "project.checkout_layer"),
+        ("clone-remote", "project.clone_folder", "project.clone_outcome"),
         ("edit-yoke-source", "project.source_folder", "project.source_remote"),
     ],
 )
@@ -113,7 +112,7 @@ def test_every_project_mode_replays_to_the_same_question(
     assert fake.applied[0]["project_mode"] == mode
 
 
-def test_an_existing_project_cloned_in_the_project_step_takes_its_layer_answer(
+def test_an_existing_project_cloned_in_the_project_step_continues_after_the_fetch(
     agent, tmp_path: Path, monkeypatch
 ):
     drive, _ = agent
@@ -136,7 +135,7 @@ def test_an_existing_project_cloned_in_the_project_step_takes_its_layer_answer(
 
     asked = walk_to_review(drive, answers, stop="hosting.provider")
 
-    assert asked[-1] == "project.checkout_layer"
+    assert asked[-1] == "project.clone_folder"
     assert (folder / ".git").is_dir()
 
 

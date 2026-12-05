@@ -15,9 +15,9 @@ dispatch includes it:
 
 Strategy, when it bears on the work: `yoke strategy doc list`, then
 `yoke strategy doc get`. For a plan that changes the database, read
-`.yoke/docs/databases/reference.md`. Judge completeness against
-`.yoke/docs/agents/rules.md` and any teaching against
-`.yoke/docs/documentation/index.md`.
+`docs/public/databases/reference.md`. Judge completeness against
+`docs/public/agents/rules.md` and any teaching against
+`docs/public/documentation/index.md`.
 
 ## Budget
 

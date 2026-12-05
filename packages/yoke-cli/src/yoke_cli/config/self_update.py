@@ -19,8 +19,7 @@ from typing import Any, Mapping
 from yoke_contracts.machine_config import distribution
 from yoke_cli.config import install_binding
 from yoke_cli.self_host import release_target
-from yoke_cli.config import project_update, relay_service_upkeep, scheduled_install
-from yoke_contracts.project_contract.install_error import ProjectInstallError
+from yoke_cli.config import relay_service_upkeep, scheduled_install
 from yoke_contracts.engine_version import compare_engine_versions
 from yoke_contracts.refusal_recovery import compose_refusal
 from yoke_contracts.windows_one_shot_task import OneShotRefused
@@ -72,14 +71,14 @@ def run_update(
 
     if target.version == old_version:
         # An already-current update skips creating a release environment.
-        return _with_project_refresh(
+        return _with_relay_services(
             yoke_bin,
             _result(old_version, old_version, target, channel_target),
         )
 
     _direction(old_version, target.version)  # refuse an unorderable pair first
     new_version = install_release(target, yoke_bin)
-    return _with_project_refresh(
+    return _with_relay_services(
         yoke_bin,
         _result(old_version, new_version, target, channel_target),
     )
@@ -219,11 +218,7 @@ def _scheduled_refusal(
     )
 
 
-def _with_project_refresh(yoke_bin: str, result: dict[str, Any]) -> dict[str, Any]:
-    try:
-        result["project_refresh"] = project_update.refresh_current(yoke_bin)
-    except ProjectInstallError as exc:
-        raise SelfUpdateError(str(exc)) from exc
+def _with_relay_services(yoke_bin: str, result: dict[str, Any]) -> dict[str, Any]:
     # The updated CLI judges each relay service against the document it writes.
     result["relay_services"] = relay_service_upkeep.converge_relays(yoke_bin=yoke_bin)
     return result

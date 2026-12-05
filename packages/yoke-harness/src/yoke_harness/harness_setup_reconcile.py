@@ -16,7 +16,6 @@ from yoke_contracts.codex_hook_trust_store import (
     mint_installed_checkout_trust,
     retrust_recovery,
 )
-from yoke_contracts.global_skill_install import ensure_global_skill, global_skill_ready
 from yoke_contracts.harness_settings_ledger import CLEANUP_FAILED, SAVE_FAILED
 from yoke_contracts.codex_lane_hook_trust import inspect_hook_trust, mirror_hook_trust
 from yoke_contracts.harness_folder_trust import (
@@ -271,7 +270,6 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
                     "hook_trust",
                     "posture",
                     "machine_hooks",
-                    "global_skill",
                     "skill_agents",
                 ):
                     rows.append(
@@ -300,7 +298,7 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
                         lambda: _hooks(target, source, apply=True) and None,
                         apply,
                         lambda: (
-                            f"Run `yoke project refresh` in {source}."
+                            f"Run `yoke project install` in {source}."
                             if target != source
                             and not inspect_hook_file_trust(
                                 source / ".codex/hooks.json"
@@ -331,12 +329,10 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
                 apply,
             )
         )
-        for facet, ready, write in (
-            ("global_skill", global_skill_ready, lambda: ensure_global_skill().warning),
-            ("skill_agents", skill_and_agents_ready,
-             lambda: ensure_skill_and_agents(harnesses=[harness]).warning),
-        ):
-            rows.append(_facet(home, harness, facet, lambda r=ready: r(harness), write, apply))
+        rows.append(_facet(
+            home, harness, "skill_agents", lambda: skill_and_agents_ready(harness),
+            lambda: ensure_skill_and_agents(harnesses=[harness]).warning, apply,
+        ))
     return HarnessSetupResult(tuple(rows))
 
 

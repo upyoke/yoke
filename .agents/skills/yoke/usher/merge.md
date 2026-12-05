@@ -14,7 +14,7 @@ Run the printed command once.
 0 with `landing_pending`: wait, rerun. 3: conflict. Finish the active Git
 operation; never start a second one. Keep both sides' intent, regenerate
 generated files, commit, rerun the same merge. Unclear intent stops for the
-operator ([merge queue landings](../../../../.yoke/docs/github/merge-queue-landings.md)).
+operator ([merge queue landings](../../../../docs/public/github/merge-queue-landings.md)).
 6: the merge already waited the full lock TTL; the refusal names the holding item. Check it, then rerun or release `handoff-to-usher`.
 `merge_target_moved`: pin-only target moves self-recover; any other means refresh the lane and rerun.
 9: queue wait. Else roll back if unlanded (`yoke lifecycle transition`
@@ -27,4 +27,4 @@ yoke claims work release --item PREFIX-N --reason usher-halt-merge-failure --jso
 
 Cancelled checks: rerun the same merge on the same head.
 
-Failing or flaky tests: `.yoke/docs/agents/rules.md#failures`.
+Failing or flaky tests: [failures](../../../../docs/public/agents/rules.md#failures).

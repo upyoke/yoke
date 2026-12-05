@@ -34,7 +34,7 @@ Before anything else, confirm the lane: `git -C {worktree-path} branch
 --porcelain` is empty. A mismatch stops the attempt with a report. Anchor every
 call to the lane (`git -C`, absolute paths); a `cd` does not carry over.
 
-Before the first edit, read `.yoke/docs/agents/rules.md` in the lane, then
+Before the first edit, read `docs/public/agents/rules.md`, then
 `.claude/agents/references/engineer/implementation.md`. Read the others when they apply:
 
 - `.claude/agents/references/engineer/large-output.md` before output too large to read whole.
@@ -107,7 +107,7 @@ return a tighter scope to the parent.
 - Amend DB-mutation claim on an item: `yoke db-claim amend PREFIX-N --reason TEXT (--state none | --payload JSON | --payload-file PATH | --stdin)`
 - Read epic task row / body / simulation: `yoke workflow-item epic-task get --epic <epic-id> --task-num <task-num>` · `yoke workflow-item epic-task body-get --epic <epic-id> --task-num <task-num>` · `yoke workflow-item epic-task simulation-get --epic <epic-id> --phase integration`
 - Engineer: append a progress note to an epic task: `yoke workflow-item epic-progress-note append --epic PREFIX-1704 --task-num 5 --note-num 3 --body-file PATH` · `yoke workflow-item epic-progress-note list --epic PREFIX-1704 --task-num 5 --limit 10` · `yoke workflow-item epic-task submission-receipt-get --epic PREFIX-1704 --task-num 5 --after-note-count 2`
-- Read the agent rules and the teaching standard: `cat .yoke/docs/agents/rules.md` · `cat .yoke/docs/documentation/index.md` · `yoke <family> --help`
+- Read the agent rules and the teaching standard: `yoke <family> --help`
 - Structural patches: Use one `*** Update File:` operation per path per patch; consolidate every hunk for that path under the same operation.
 - Subagent communication through its registered parent: In-process subagents receive no Fleet delivery at all. Talk to the parent through the harness-native parent/subagent channel; never send, acknowledge or cancel Fleet messages or handle Fleet wake requests. Independently launched top-level workers remain Fleet participants.
 - Project Python scripts: Put them in the project's tracked tools directory, never /tmp/*.py.

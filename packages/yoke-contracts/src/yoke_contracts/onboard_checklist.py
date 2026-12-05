@@ -45,9 +45,9 @@ CHECKLIST_LAYERS = (
 )
 
 NEXT_ACTION_HOMES = {
-    layer: ".yoke/docs/start/agent-setup.md"
+    layer: "https://upyoke.com/docs/start/agent-setup"
     if layer == LAYER_MACHINE
-    else ".yoke/docs/start/terminal-onboarding.md"
+    else "https://upyoke.com/docs/start/terminal-onboarding"
     for layer in CHECKLIST_LAYERS
 }
 NEXT_ACTION_FIELDS = ("row_id", "title", "status", "reason", "command", "home")

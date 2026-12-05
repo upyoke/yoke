@@ -12,14 +12,12 @@ import sys
 
 from yoke_contracts import machine_skill_agents_install as agents
 from yoke_contracts.agent_rules_pointer import CLAUDE_PERSONAL_RULES_FILE
-from yoke_contracts.harness_global_skill import copy_path, shared_skill_dir
 
 ROUNDS = 60
 WORKER = r"""
 import sys
 from pathlib import Path
 from time import monotonic, sleep
-from yoke_contracts import global_skill_install as global_skill
 from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts import machine_skill_agents_install as owner
 from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
@@ -29,7 +27,6 @@ root, harness, release, gate, mode = sys.argv[1:]
 spec = HARNESS_MACHINE_HOOKS[harness]
 for config in HARNESS_MACHINE_HOOKS.values():
     assert config.home_path().resolve().is_relative_to(Path(root).resolve())
-assert global_skill.user_home().resolve() == Path(root).resolve()
 for name in owner.HARNESS_PERSONAL_AGENTS:
     assert owner.agents_dir(name).resolve().is_relative_to(Path(root).resolve())
     assert owner.skill_folder(name).resolve().is_relative_to(Path(root).resolve())
@@ -38,8 +35,6 @@ assert ledger.ledger_path().resolve().is_relative_to(Path(root).resolve())
 if release == "updated":
     skill_files = owner.skill_files
     agent_files = owner.agent_files
-    skill_text = global_skill.skill_text
-    global_skill.skill_text = lambda: skill_text() + "\n# release update\n"
     personal.shipped_rules_path = lambda: Path(root) / "updated/rules.md"
     owner.skill_files = lambda tree: {
         name: data + b"\n<!-- release update -->\n"
@@ -57,13 +52,11 @@ while not Path(gate).is_file():
     sleep(0.001)
 warnings = [
     owner.ensure_skill_and_agents(harnesses=[harness]).warning,
-    global_skill.ensure_global_skill().warning,
     *personal.ensure_personal_files(spec),
 ]
 print("\n".join(filter(None, warnings)))
 if mode == "retry":
     assert owner.skill_and_agents_ready(harness)[0], warnings
-    assert global_skill.global_skill_ready(harness)[0], warnings
     assert not personal.ensure_personal_files(spec, apply=False), warnings
 """
 
@@ -120,10 +113,7 @@ def _paths(profile, harnesses):
     env = _environment(profile)
     record = Path(env["YOKE_HOME"]) / "harness-settings-written.json"
     recorded = {Path(entry["file"]) for entry in json.loads(record.read_text())} if record.exists() else set()
-    targets = {
-        shared_skill_dir(profile), copy_path("claude-code", profile),
-        profile / ".claude" / CLAUDE_PERSONAL_RULES_FILE,
-    }
+    targets = {profile / ".claude" / CLAUDE_PERSONAL_RULES_FILE}
     for harness in harnesses:
         targets.add(agents.skill_folder(harness, env))
         folder = agents.agents_dir(harness, env)

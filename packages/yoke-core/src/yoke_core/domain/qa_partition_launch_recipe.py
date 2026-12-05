@@ -32,7 +32,7 @@ def partition_launch_recipe(
     )
     instructions = (
         "Use delegated QA access for the assigned partition. Do not acquire "
-        "an item work claim. Follow .yoke/docs/verification/walking.md#run-and-report. "
+        "an item work claim. Follow https://upyoke.com/docs/verification/walking#run-and-report. "
         f"Begin with: {command}"
     )
     return f"printf '%s\\n' {shlex.quote(instructions)} | {launch}"

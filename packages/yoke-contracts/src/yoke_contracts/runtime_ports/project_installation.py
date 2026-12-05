@@ -17,7 +17,6 @@ class ProjectInstallation(Protocol):
     ProjectInstallError: Any
     apply_bundle: Any
     install: Callable[..., Any]
-    refresh: Callable[..., Any]
     uninstall: Any
 
 

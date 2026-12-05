@@ -141,6 +141,6 @@ def test_brace_matching_checks_each_expanded_operand(tmp_path, hook, missing, pa
 
 
 def test_nested_brace_expansion_retains_whole_paths():
-    assert set(_brace_alternatives(".yoke/{install*,docs/{index,other}.md}")) == {
-        ".yoke/install*", ".yoke/docs/index.md", ".yoke/docs/other.md",
+    assert set(_brace_alternatives(".yoke/{install*,runbooks/{index,other}.md}")) == {
+        ".yoke/install*", ".yoke/runbooks/index.md", ".yoke/runbooks/other.md",
     }

@@ -30,8 +30,7 @@ class _LocalCheckoutShell(onboard_wizard_flow.WizardFlow, CloneOutcomeFlow):
         self.slug_visits = 0
         self.error: BaseException | None = None
 
-    def _show_checkout_inspection(self, scan) -> None:
-        assert not scan.present
+    def _after_checkout_ready(self) -> None:
         self.destination_visits += 1
 
     def _goto_project_details(self) -> None:

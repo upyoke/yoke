@@ -30,7 +30,6 @@ Read [envelope and authority](index.md) first. `none` means no dispatcher work-c
 | `packs.update.run` | `none` |
 | `project.git.bootstrap` | `none` |
 | `project.install.run` | `none` |
-| `project.refresh.run` | `none` |
 | `project.register.run` | `none` |
 | `project.snapshot.ensure_at` | `none` |
 | `project.snapshot.sync` | `none` |

@@ -11,7 +11,6 @@ from yoke_core.domain import documentation_navigation as nav
 from yoke_core.domain.documentation_render import render_page
 from yoke_core.domain.documentation_residue import scan_retired_references
 from yoke_core.domain import install_bundle_docs_validation as validation
-from yoke_core.domain.install_bundle import InstallBundleError, validate_docs_for_bundle
 
 FIXTURES = Path(__file__).parent / "fixtures/documentation_corpus"
 MARKER = "SYNTHETIC_PRIVATE_MARKER"
@@ -68,12 +67,12 @@ def candidate(tmp_path):
 def test_complete_snapshot_and_tracked_source(candidate, tmp_path):
     root, _, _ = candidate
     assert validation.validate_public_corpus(root / "docs/public") == []
-    from yoke_core.domain.install_bundle_managed import docs_bundle_files
+    from yoke_core.domain.install_bundle_tree_build import relative_files
 
     scratch = root / "docs/public/scratch.md"
     scratch.write_text("# Untracked scratch\n[Broken](absent.md)\n", encoding="utf-8", newline="\n")
     assert validation.validate_public_corpus(root / "docs/public") == []
-    assert not any(e["path"].endswith("scratch.md") for e in docs_bundle_files(root))
+    assert not any(rel.endswith("scratch.md") for rel in relative_files(root / "docs/public"))
     snapshot = _corpus(tmp_path / "snapshot")
     assert validation.validate_public_corpus(snapshot) == []
     (snapshot / "unlisted.md").write_text("# Unlisted\n", encoding="utf-8", newline="\n")
@@ -241,16 +240,6 @@ def test_consumer_proof_contract(candidate, value):
         refusals[0].repair
         == "rebuild the consumer from the declared full commit and supply its evidence"
     )
-
-
-def test_publication_cache_tracks_content_and_refuses_gitless_changes(tmp_path):
-    source = _corpus(tmp_path / "docs/public")
-    validate_docs_for_bundle(tmp_path)
-    (source / "index.md").write_text("# Root\n\n[Absent](absent.md)\n", encoding="utf-8", newline="\n")
-    before = (source / "index.md").read_bytes()
-    with pytest.raises(InstallBundleError, match="LINK_TARGET_MISSING"):
-        validate_docs_for_bundle(tmp_path)
-    assert (source / "index.md").read_bytes() == before
 
 
 def test_retired_scan_false_positives_and_anchored_matches(candidate):

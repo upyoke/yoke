@@ -50,8 +50,8 @@ checks, which read this machine's harness homes, hooks, relay and
 connections. It reports each project-scope check it skipped as N/A with
 `project_required` and the recovery: rerun from a project folder or add
 `--project P`. A selection with no machine-scope check refuses
-`project_required`. Repair missing machine setup, such as the `yoke` and
-`yoke-global` skills, the named agents or machine-wide harness hooks, from any
+`project_required`. Repair missing machine setup, such as the `yoke` skill,
+the named agents or machine-wide harness hooks, from any
 folder:
 
 ```bash
@@ -168,11 +168,10 @@ yoke doctor run --install --project P
 
 This checks machine registration, relay, hook version, unattended permissions,
 configured GitHub auth, native CLI sign-in, dashboard build, observed session
-hook registration, foreign install residue, installed guidance and instruction
-discovery. Outside a project it runs the machine checks and reports GitHub
-auth, residue, guidance and discovery as N/A. Each failure gives one next step. Intentional GitHub disablement is
-N/A; absent or unknown evidence is not a pass. Guidance checks prove installed
-configuration. In an active agent session, the session check requires both
+hook registration and foreign install residue. Outside a
+project it runs the machine checks and reports GitHub auth and residue as N/A.
+Each failure gives one next step. Intentional GitHub disablement is
+N/A; absent or unknown evidence is not a pass. In an active agent session, the session check requires both
 registration and confirmed hook delivery; in an ordinary terminal, the install
 roster reports that check N/A with `session_required`. The other install checks
 still run normally. Full-corpus audits remain in the full Doctor selection.

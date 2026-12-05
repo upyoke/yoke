@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from yoke_cli.config import onboard_relay_supervisor
 
 from yoke_contracts import harness_machine_hooks, harness_unattended_posture
 from yoke_contracts import hosting_posture
 from yoke_cli.config import onboard_github_copy
-from yoke_cli.config import onboard_global_skill
 from yoke_cli.config import onboard_skill_agents
 from yoke_cli.config import onboard_hook_resident
 from yoke_cli.config import onboard_machine_registry
 from yoke_cli.config import onboard_project
-from yoke_cli.config.project_onboard_installed_layer import REMOVE_LAYER_ACTION
 from yoke_cli.config.project_clone_support import (
     CLONE_OUTCOME_FORK,
     CLONE_OUTCOME_JUST_CLONE,
@@ -103,11 +100,6 @@ def friendly_line(action: str, target: str, project_name: str = "") -> str:
         return "Reuse this machine's existing Yoke API token"
     if action == onboard_machine_registry.REGISTER_ACTION:
         return "Register this machine in the machine registry"
-    if action == onboard_global_skill.INSTALL_ACTION:
-        return (
-            f"Install the yoke-global skill at {target} for sessions outside a "
-            "project (Claude Code gets its own copy in ~/.claude/skills)"
-        )
     if action == onboard_skill_agents.INSTALL_ACTION:
         return (
             f"Install the yoke skill at {target} and Yoke's named agents in each "
@@ -146,38 +138,13 @@ def friendly_line(action: str, target: str, project_name: str = "") -> str:
         return "Use the source as the publication destination; verify access during push"
     if action == "project-fork-remotes":
         return "Point origin at your fork and track the source as upstream"
-    if action == REMOVE_LAYER_ACTION:
-        return (
-            "Remove the Yoke files this repository already carries, before installing"
-        )
     if action == "project-install-scaffold":
-        return "Install the Yoke project scaffold (.yoke/)"
-    if action == "project-refresh-scaffold":
-        return "Refresh the Yoke project scaffold (.yoke/)"
-    if action == "project-install-agent-rules":
-        return (
-            "Add Yoke's shared rules to canonical AGENTS.md "
-            "(keeps any existing content)"
-        )
+        return _scaffold_line()
     if action == "project-install-tool-permissions":
         return (
-            "Allow Yoke's tools in .claude/settings.json and "
-            ".cursor/cli.json / .cursor/sandbox.json "
-            "(keeps your other settings)"
-        )
-    if action == "project-install-harness-hooks":
-        return (
-            "Install harness hooks in .claude/settings.json, "
-            ".codex/hooks.json, and .cursor/hooks.json. "
-            + (
-                f"Trust {Path(target) / '.codex/hooks.json'} handlers (trusted_hash) and "
-                f"the project folder (projects trust_level) in "
-                f"{harness_unattended_posture.codex_config_path()}; "
-                "when adding folder trust, also set approval_policy and sandbox_mode "
-                "to unattended values if they are missing or different"
-                if harness_unattended_posture.codex_config_path().parent.is_dir()
-                else "Codex is absent: no machine config or hook-trust writes"
-            )
+            "Allow Yoke's tools in .claude/settings.local.json, "
+            ".cursor/cli.json and .cursor/sandbox.json "
+            "(keeps your other settings; skips a file Git tracks)"
         )
     if action == harness_machine_hooks.MACHINE_HOOKS_PLAN_ACTION:
         hook_path = (
@@ -195,8 +162,8 @@ def friendly_line(action: str, target: str, project_name: str = "") -> str:
             "receive server messages. Machine guards run locally. "
             "Unless the folder is disabled, YOKE_ENV or YOKE_SESSION_LAUNCH_CONTEXT "
             "enables the registration route. If Yoke catches an error checking "
-            "the folder, it also uses that route. Inside a project, its own "
-            "hooks run when available. Your other hooks stay in place."
+            "the folder, it also uses that route. Inside a project, they run "
+            "Yoke's full hook chain. Your other hooks stay in place."
         )
     if action == "project-write-board-art":
         return (
@@ -222,6 +189,25 @@ def friendly_line(action: str, target: str, project_name: str = "") -> str:
         )
     humanized = action.replace("-", " ").replace("_", " ").strip().capitalize()
     return f"{humanized}: {target}" if target else humanized
+
+
+def _scaffold_line() -> str:
+    """The project install: settings, views, clone exclude and folder trust."""
+    codex = harness_unattended_posture.codex_config_path()
+    return (
+        "Install the Yoke project scaffold (.yoke/), kept out of Git status "
+        "through the clone's .git/info/exclude, and trust the project folder "
+        "in each installed harness"
+        + (
+            f"; for Codex, trust it (projects trust_level) in {codex}, "
+            "trust the handlers of a .codex/hooks.json the project commits "
+            "(trusted_hash), and when adding folder trust, also set "
+            "approval_policy and sandbox_mode to unattended values if they "
+            "are missing or different"
+            if codex.parent.is_dir()
+            else " (Codex is absent: no Codex config or hook-trust writes)"
+        )
+    )
 
 
 __all__ = ["friendly_line"]

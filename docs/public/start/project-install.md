@@ -16,13 +16,16 @@ operating layer:
 yoke project install ~/path/to/checkout
 ```
 
-That materializes skills, agents, hooks, and `.yoke/docs` from the engine's
-public docs corpus.
+That registers the checkout, seeds the project settings Yoke needs (the
+`.yoke/` contract files, Claude's local allow list, status line and
+auto-memory default, Cursor approvals), renders strategy docs and records what
+it owns. The `yoke` skill, named agents and hooks install once per machine
+during setup; docs and harness manifests ship inside the installed engine.
 
 Check readiness: `yoke doctor run --install --project P`.
 Checks cover machine/relay, hook version, unattended permissions, GitHub auth,
-CLI sign-in, dashboard build, this session's hook delivery, foreign residue,
-guidance versions and instruction discovery. Each failure names its next step.
+CLI sign-in, dashboard build, this session's hook delivery and foreign
+residue. Each failure names its next step.
 Intentional GitHub disablement is N/A; unknown evidence cannot pass.
 Non-interactive setup shows and saves the result; machine-only runs omit project
 checks. Installed hooks need a new harness session to prove actual delivery.
@@ -35,12 +38,24 @@ belongs to your project, and install never edits it. That includes a layer an
 earlier install committed and your own `AGENTS.md` or `.claude/settings.json`.
 The report lists those paths under `tracked_paths_preserved`.
 
-Install writes everything else as untracked files and adds a line for each one
-it creates to the clone's own `.git/info/exclude`. That keeps `git status`
-clean without touching `.gitignore`. The install manifest records the lines
-it added. Refresh retires any it no longer needs, and uninstall removes
-exactly those lines. Lines you wrote yourself are never touched. Lanes start
-from Git history, so they do not receive these local files.
+Install writes everything else as untracked files and keeps them out of
+`git status` through the clone's own `.git/info/exclude`: one `/.yoke/` line
+covers the `.yoke` tree, and each file it creates elsewhere gets its own line.
+It never writes a `.gitignore`. To share a `.yoke` file with your team, track
+it with `git add -f`; Git keeps a tracked file visible. The install record, kept in the
+repository's common Git directory (`.git/yoke/`), lists the files and lines
+install added. `git clean -fdX` never deletes it, and the main checkout and its
+linked worktrees share it. Rerunning install repairs the layer and retires
+lines it no longer needs; uninstall removes exactly those lines and leaves the
+exclude file byte for byte as it was before install. Lines you wrote yourself
+are never touched. Lanes start from Git history, so they do not receive these
+local files.
+
+Run install from the main checkout. Because every worktree shares the one
+record, install from a linked worktree refuses with
+`project_install_linked_worktree` before changing anything and names the main
+checkout to run it in. A CLI update never runs install for you: rerun
+`yoke project install` in a checkout when you want it repaired.
 
 Install never writes a credential helper into the checkout's Git config and
 never changes its remote URL.

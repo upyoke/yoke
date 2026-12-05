@@ -46,8 +46,7 @@ ONBOARD_USAGE = (
     "--project-slug SLUG --project-name NAME --default-branch BRANCH "
     "--public-item-prefix PREFIX [--github-repo OWNER/REPO] "
     "[--github-adoption app-binding|disabled] [--project-org ORG] "
-    "[--publication-destination DESTINATION] "
-    "[--existing-yoke-layer keep|remove]] "
+    "[--publication-destination DESTINATION]] "
     "[--admin-name NAME] [--post-install] "
     "[--resume RUN_ID | --use-different-folder RUN_ID]"
 )

@@ -1,86 +1,59 @@
-"""Packets may only point at docs that reach a managed project.
+"""Packets may only point at docs a reader outside the Yoke repo can open.
 
 Packet bodies travel two ways: managed-project session orientation renders the
 main-agent packet, and every rendered subagent adapter carries its role's packet
-verbatim. Both reach projects that are not Yoke checkouts, so a doc pointer
-only helps if that doc ships. ``.yoke/docs/`` is the shipped set; every other
-docs tree exists only in the Yoke source repo.
+verbatim. Both reach projects that are not Yoke checkouts and hold no Yoke docs,
+so a packet names a doc by its published URL (``https://upyoke.com/docs/...``),
+and every such URL must serve a real ``docs/public`` page and heading.
 """
 
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
+from runtime.api.public_docs_test_support import DOC_URL, unresolved_doc_url
 from yoke_core.domain import schema_api_context as sac
 from yoke_core.domain import schema_api_context_seed as seed
 
 
-SHIPPED_DOCS_PREFIX = ".yoke/docs/"
-ROOT = Path(__file__).resolve().parents[3]
 # Backticked path ending in .md with a `docs/` segment somewhere in it —
-# the shape every doc pointer in a packet note uses.
-_DOC_POINTER = re.compile(r"`([^`\s]*docs/[^`\s]+\.md)`")
+# the shape a repo-relative doc pointer takes.
+_DOC_PATH = re.compile(r"`([^`\s]*docs/[^`\s]+\.md)`")
 
 
-def _doc_pointers(text: str) -> set[str]:
-    return set(_DOC_POINTER.findall(text))
+def _packets() -> dict[str, str]:
+    packets = {f"topic {topic}": sac.render_topic_packet(topic) for topic in seed.TOPICS}
+    packets.update({f"role {role}": sac.render_role_packet(role) for role in seed.ROLE_TOPICS})
+    return packets
 
 
-def test_every_topic_packet_points_only_at_shipped_docs() -> None:
+def test_no_packet_points_at_a_repo_relative_doc_path() -> None:
     offenders = sorted(
-        {
-            pointer
-            for topic in seed.TOPICS
-            for pointer in _doc_pointers(sac.render_topic_packet(topic))
-            if not pointer.startswith(SHIPPED_DOCS_PREFIX)
-        }
+        f"{name}: {pointer}"
+        for name, text in _packets().items()
+        for pointer in _DOC_PATH.findall(text)
     )
 
     assert offenders == [], (
-        "packets point at Yoke source-repo docs that a managed project does "
-        f"not have; ship them under {SHIPPED_DOCS_PREFIX} or drop the "
-        f"pointer: {offenders}"
+        "packets reach projects with no Yoke docs on disk; name the published "
+        f"page (https://upyoke.com/docs/...) instead: {offenders}"
     )
 
 
-def test_every_role_packet_points_only_at_shipped_docs() -> None:
-    # Role packets are what the subagent adapters actually carry, so they
-    # are checked as assembled rather than trusting per-topic coverage.
-    offenders = sorted(
-        {
-            f"{role}: {pointer}"
-            for role in seed.ROLE_TOPICS
-            for pointer in _doc_pointers(sac.render_role_packet(role))
-            if not pointer.startswith(SHIPPED_DOCS_PREFIX)
-        }
-    )
-
-    assert offenders == [], (
-        "role packets point at Yoke source-repo docs that a managed project "
-        f"does not have: {offenders}"
-    )
-
-
-def test_the_pointer_pattern_recognizes_both_shipped_and_source_paths() -> None:
-    # Guards the guard: a regex that matched nothing would make the two
-    # tests above pass no matter what the packets say.
-    sample = (
-        "see `.yoke/docs/functions/index.md` and also "
-        "`docs/atlas.md` plus `runtime/agents/notes.md`"
-    )
-
-    assert _doc_pointers(sample) == {
-        ".yoke/docs/functions/index.md",
-        "docs/atlas.md",
+def test_every_packet_docs_url_names_a_published_page() -> None:
+    urls = {
+        match.group(0)
+        for text in _packets().values()
+        for match in DOC_URL.finditer(text)
     }
 
+    assert urls
+    assert sorted(filter(None, map(unresolved_doc_url, urls))) == []
 
-def test_packet_shipped_targets_exist_in_the_public_docs() -> None:
-    bundle = ROOT / "docs/public"
-    pattern = re.compile(r"\.yoke/docs/([A-Za-z0-9_./-]+\.md)")
-    for role in seed.ROLE_TOPICS:
-        for relative in pattern.findall(sac.render_role_packet(role)):
-            target = (bundle / relative).resolve()
-            assert target.is_relative_to(bundle.resolve()), (role, relative)
-            assert target.is_file(), (role, relative)
+
+def test_the_path_pattern_recognizes_repo_relative_doc_pointers() -> None:
+    # Guards the guard: a regex that matched nothing would make the first
+    # test pass no matter what the packets say.
+    sample = "see `docs/public/functions/index.md` plus `runtime/agents/notes.md`"
+
+    assert _DOC_PATH.findall(sample) == ["docs/public/functions/index.md"]

@@ -16,9 +16,7 @@ from yoke_cli.config import onboard_wizard_steps as steps
 from yoke_cli.config import onboard_wizard_project_screens as project_screens
 from yoke_cli.config import onboard_wizard_clone_visibility
 from yoke_cli.config import project_clone_support as clone_support
-from yoke_cli.config.onboard_wizard_flow_checkout_inspection import (
-    CheckoutInspectionFlow,
-)
+from yoke_cli.config.onboard_wizard_flow_checkout_fetch import CheckoutFetchFlow
 from yoke_cli.config.onboard_wizard_flow_clone_source import CloneSourceFlow
 from yoke_cli.config.onboard_wizard_flow_clone_views import CloneOutcomeFlow
 from yoke_cli.config.onboard_wizard_flow_protocols import CloneFlowShell as _Shell
@@ -30,7 +28,7 @@ from yoke_cli.config.setup_prompt import TONE_ERROR, SetupPrompt
 fetch_private_repos = onboard_wizard_clone_visibility.fetch_private_repos
 
 
-class CloneFlow(CheckoutInspectionFlow, CloneSourceFlow, CloneOutcomeFlow):
+class CloneFlow(CheckoutFetchFlow, CloneSourceFlow, CloneOutcomeFlow):
     # ── Clone visibility (public / private split) ───────────
 
     def _goto_clone_visibility(self: _Shell) -> None:
@@ -234,7 +232,7 @@ class CloneFlow(CheckoutInspectionFlow, CloneSourceFlow, CloneOutcomeFlow):
         if self._run_facts.cloned_here(value):
             # This run made the clone; asking to resume it would be asking about
             # its own work. Fetching again reuses it.
-            self._materialize_and_inspect_checkout()
+            self._fetch_checkout()
             return
         remote = self.result.project_remote_url
         target = Path(value).expanduser()
@@ -245,7 +243,7 @@ class CloneFlow(CheckoutInspectionFlow, CloneSourceFlow, CloneOutcomeFlow):
         ):
             self._goto_resume_or_choose_folder(value)
             return
-        self._materialize_and_inspect_checkout()
+        self._fetch_checkout()
 
     def _goto_resume_or_choose_folder(self: _Shell, checkout: str) -> None:
         self._goto(
@@ -260,7 +258,7 @@ class CloneFlow(CheckoutInspectionFlow, CloneSourceFlow, CloneOutcomeFlow):
             self._goto_clone_folder()
             return
         # The resumable apply steps skip whatever already landed.
-        self._materialize_and_inspect_checkout()
+        self._fetch_checkout()
 
 
 __all__ = ["CloneFlow", "fetch_private_repos"]

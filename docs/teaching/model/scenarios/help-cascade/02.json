@@ -4,7 +4,7 @@
  "status": "draft-copy",
  "audience": "both",
  "when": "Following a source link, updating guidance or diagnosing drift",
- "need": "Product help is authored under docs/public and delivered to the website and installed .yoke/docs. Project rules/docs and installed Pack files have separate ownership.",
+ "need": "Product help is authored under docs/public and delivered to the website and inside the installed engine. Project rules/docs and installed Pack files have separate ownership.",
  "disclosure": "current cue",
  "surface": "Public source → website / install bundle; project-owned documents remain local",
  "gap": "A public and installed copy are distribution, not two authorities. Private Yoke/Platform operations should link to public customer guidance; exact build versions can differ.",

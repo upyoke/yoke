@@ -113,7 +113,7 @@ def test_unsettled_handoff_remains_visible_after_first_work(monkeypatch, status)
         "row_id": "human-interview",
         "command": "/yoke onboard",
         "reason": "setup_required",
-        "home": ".yoke/docs/start/terminal-onboarding.md",
+        "home": "https://upyoke.com/docs/start/terminal-onboarding",
     }
     install_read(
         monkeypatch,

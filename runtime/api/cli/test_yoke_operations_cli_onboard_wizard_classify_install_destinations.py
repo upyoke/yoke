@@ -16,7 +16,6 @@ pytest.importorskip("textual")
 
 from yoke_cli.config.onboard_plan_labels import friendly_line
 from yoke_contracts import harness_machine_hooks, harness_unattended_posture
-from yoke_cli.config import onboard_global_skill  # noqa: E402
 from yoke_cli.config import onboard_hook_resident  # noqa: E402
 from yoke_cli.config import onboard_project  # noqa: E402
 from yoke_cli.config import onboard_report  # noqa: E402
@@ -26,8 +25,6 @@ from yoke_cli.config import onboard_wizard_steps as steps  # noqa: E402
 from yoke_cli.config.project_clone_support import ClonePlan  # noqa: E402
 
 from runtime.api.cli.onboard_wizard_classify_test_support import (  # noqa: E402
-    AGENT_RULES_LINE,
-    HARNESS_HOOKS_LINE,
     TOOL_PERMISSIONS_LINE,
     assert_post_checkout_install_destinations,
     build_plan,
@@ -143,25 +140,19 @@ def test_build_plan_reused_existing_project_lists_missing_art_write(
         "harness-unattended-posture",
         harness_machine_hooks.MACHINE_HOOKS_PLAN_ACTION,
         "register-machine",
-        "install-yoke-global-skill",
         "install-yoke-skill-and-agents",
         onboard_hook_resident.RESTART_ACTION,
-        "project-refresh-scaffold",
-        "project-install-agent-rules",
+        "project-install-scaffold",
         "project-install-tool-permissions",
-        "project-install-harness-hooks",
         "project-write-board-art",
     ]
-    # The posture, machine-wide hooks, both skill installs and evaluator steps are
+    # The posture, machine-wide hooks, the skill install and evaluator steps are
     # machine-level writes, so they group together rather than with the
     # project's own writes.
     assert grouped["machine"] == [
         friendly_line(harness_unattended_posture.POSTURE_PLAN_ACTION, "detected"),
         friendly_line(
             harness_machine_hooks.MACHINE_HOOKS_PLAN_ACTION, "~/.cursor/hooks.json"
-        ),
-        friendly_line(
-            onboard_global_skill.INSTALL_ACTION, onboard_global_skill.INSTALL_TARGET
         ),
         friendly_line(
             onboard_skill_agents.INSTALL_ACTION, onboard_skill_agents.INSTALL_TARGET
@@ -172,10 +163,8 @@ def test_build_plan_reused_existing_project_lists_missing_art_write(
     ]
     assert grouped["core"] == ["Register this machine in the machine registry"]
     assert grouped["repo"] == [
-        "Refresh the Yoke project scaffold (.yoke/)",
-        AGENT_RULES_LINE,
+        friendly_line("project-install-scaffold", ""),
         TOOL_PERMISSIONS_LINE,
-        next(line for line in grouped["repo"] if line.startswith(HARNESS_HOOKS_LINE)),
         "Add a progress map and three art headers and rebuild BOARD.md (kept out of Git status; nothing committed)",
     ]
     assert (
@@ -198,5 +187,5 @@ def test_build_plan_reused_existing_project_lists_missing_art_write(
         "/home/code/externalwebapp." in reuse_lines
     )
     assert (
-        "Project scaffold is already installed; Apply will refresh it." in reuse_lines
+        "Project scaffold is already installed; Apply will repair it." in reuse_lines
     )

@@ -1,4 +1,4 @@
-"""Hosted project-refresh errors retain safe typed server detail."""
+"""Hosted project-install errors retain safe typed server detail."""
 
 from __future__ import annotations
 

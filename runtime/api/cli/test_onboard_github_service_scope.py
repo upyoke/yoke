@@ -262,7 +262,6 @@ def test_final_apply_binding_keeps_the_selected_connection_scope(
         config_path=tmp_path / "config.json",
         progress=None,
         github_auth_target="app-binding",
-        scaffold_action="project-install-scaffold",
         reuse_github_auth=False,
         service_api_url=service_api_url,
         local_connection_selected=local_connection_selected,

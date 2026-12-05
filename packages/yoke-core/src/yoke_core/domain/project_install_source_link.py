@@ -11,8 +11,8 @@ only what this checkout still needs locally:
    same layers ``yoke project install`` uses.
 2. Contract seeding — the seed-if-missing pass copy mode uses; the Yoke
    repo tracks its own contract files, so this is normally a no-op.
-3. Manifest — ``.yoke/install-manifest.json`` with ``"mode": "source-link"``.
-   ``refresh`` re-runs the same repair; ``uninstall`` refuses.
+3. Manifest — the install record in the common Git directory, with
+   ``"mode": "source-link"``. ``uninstall`` refuses.
 
 No bundle fetch ever happens in source-link mode, and normal ``yoke project
 install`` does not enter this branch. Detection marker: ``pyproject.toml``
@@ -103,9 +103,6 @@ def install_source_link(
 
     old_manifest = files_layer.load_manifest(repo_root) or {}
     warnings: list[str] = []
-    git_hooks_removed = files_layer.remove_retired_git_hooks(
-        repo_root, manifest=old_manifest, warnings=warnings
-    )
     permissions_record, permissions_report = (
         get_settings_permissions().apply_settings_permissions(
             repo_root,
@@ -155,7 +152,6 @@ def install_source_link(
         "repo_root": str(repo_root),
         "yoke_version": manifest["yoke_version"],
         "source": "in-checkout",
-        "git_hooks_removed": git_hooks_removed,
         "actions": permissions_report["actions"] + status_line_report["actions"],
         "contract_files_written": contract_written,
         "contract_files_existing": contract_existing,

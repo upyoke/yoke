@@ -51,7 +51,7 @@ HARNESS_SUBAGENT_CAPABILITIES: dict[str, HarnessSubagentCapability] = {
     ),
     "codex": HarnessSubagentCapability(
         parallel_subagents="supported",
-        mechanism="custom agents (.codex/agents/yoke-<role>.toml)",
+        mechanism="personal custom agents (yoke-<role>)",
         verified_on_surface="codex-cli",
         evidence=(
             "Observed 2026-10-16: a codex-cli Conduct session ran an epic's "

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from pathlib import Path
 
 from runtime.api.cli.project_clone_test_support import allow_local_clone
@@ -63,4 +64,4 @@ def test_onboard_existing_project_clone_accepts_versioned_api_url(
     assert report["project_onboarding"]["install"]["project_id"] == 37
     assert api.requests_for("GET", "/v1/projects/37/install-bundle")
     assert not any("/v1/v1/" in request["path"] for request in api.requests)
-    assert (checkout / ".yoke/install-manifest.json").is_file()
+    assert install_manifest_path(checkout).is_file()

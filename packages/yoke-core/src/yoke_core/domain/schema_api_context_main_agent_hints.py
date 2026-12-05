@@ -23,7 +23,7 @@ RELEASE_ROLE_HINT = (
     "deployment wake asks for its stage, read `yoke qa plan partitions "
     "--item PREFIX-N --stage STAGE --deployment-run-id RUN --project P`. "
     "Run command-only partitions and launch free walks using "
-    ".yoke/docs/verification/walking.md#launch-a-walker. If partitions are held, "
+    "https://upyoke.com/docs/verification/walking#launch-a-walker. If partitions are held, "
     "keep the claim and wait for reports. "
     "Run `yoke merge item PREFIX-N --result ... --verification ...` only when "
     "a delivery wake names it. Depth: each command's `--help`."

@@ -9,6 +9,7 @@ not write is never overwritten.
 from __future__ import annotations
 
 import os
+import re
 import stat
 import tomllib
 from pathlib import Path
@@ -23,6 +24,7 @@ from yoke_contracts.harness_personal_agents import (
     personal_agents_for_harness,
 )
 from yoke_contracts.harness_settings_revert import revert_recorded
+from yoke_contracts.shipped_tree_paths import rewrite_tree_paths
 
 
 @pytest.fixture()
@@ -61,6 +63,13 @@ def test_install_places_skill_and_agents_for_every_harness(home: Path) -> None:
         assert install.skill_and_agents_ready(harness_id, _env(home)) == (True, "")
 
 
+def _assert_tree_paths_resolve(text: str, where: Path) -> None:
+    root = _tree().as_posix()
+    refs = re.findall(rf"{re.escape(root)}/([\w./-]*[\w-])", text)
+    for ref in refs:
+        assert (_tree() / ref).exists(), (where, ref)
+
+
 def test_agents_carry_the_rules_pointer_and_tree_paths(home: Path) -> None:
     install.ensure_skill_and_agents(_env(home))
     rules = f"{_tree().as_posix()}/{RULES_RELATIVE_PATH}"
@@ -69,12 +78,33 @@ def test_agents_carry_the_rules_pointer_and_tree_paths(home: Path) -> None:
         for path in folder.iterdir():
             text = path.read_text(encoding="utf-8")
             assert f"Yoke rules: read `{rules}`" in text, path
-            assert "`.yoke/docs/" not in text and "`.claude/agents/references/" not in text
-            for project_path, tree_path in install.TREE_REFERENCES:
-                for line in text.splitlines():
-                    if tree_path in line:
-                        ref = line.split(f"{_tree().as_posix()}/", 1)[1].split("`")[0]
-                        assert (_tree() / ref).is_file(), (path, ref)
+            assert "`docs/public/" not in text and "`.claude/agents/references/" not in text
+            _assert_tree_paths_resolve(text, path)
+
+
+def test_skill_pages_link_docs_in_the_shipped_tree(home: Path) -> None:
+    install.ensure_skill_and_agents(_env(home))
+    folder = home / ".claude/skills/yoke"
+    linked = 0
+    for page in folder.rglob("*.md"):
+        text = page.read_text(encoding="utf-8")
+        assert "../docs/public/" not in text, page
+        linked += text.count(f"{_tree().as_posix()}/docs/public/")
+        _assert_tree_paths_resolve(text, page)
+    assert linked
+
+
+def test_rewrite_tree_paths_points_only_tree_relative_docs_into_the_tree() -> None:
+    tree = Path("/opt/tree")
+    text = (
+        "[a](../../../../docs/public/agents/rules.md#names) `docs/public/x.md` "
+        "`.claude/agents/references/engineer/a.md` other/docs/public/keep.md"
+    )
+    assert rewrite_tree_paths(text, tree) == (
+        "[a](/opt/tree/docs/public/agents/rules.md#names) `/opt/tree/docs/public/x.md` "
+        "`/opt/tree/runtime/harness/claude/agents/references/engineer/a.md` "
+        "other/docs/public/keep.md"
+    )
 
 
 def test_named_role_identity_is_kept(home: Path) -> None:
@@ -181,7 +211,6 @@ def test_malformed_shipped_agent_is_named() -> None:
 
 @pytest.mark.posix_only(reason="POSIX umask and mode bits")
 def test_new_harness_files_are_not_writable_by_other_users(home, monkeypatch):
-    from yoke_contracts import global_skill_install
     from yoke_contracts.agent_rules_pointer import CLAUDE_PERSONAL_RULES_FILE
     from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
     from yoke_harness.hooks.machine_personal_files import ensure_personal_files
@@ -198,7 +227,6 @@ def test_new_harness_files_are_not_writable_by_other_users(home, monkeypatch):
         install.agents_dir("codex", env) / "yoke-engineer.toml",
         install.skill_folder("codex", env) / "SKILL.md",
         claude.home_path(env) / CLAUDE_PERSONAL_RULES_FILE,
-        global_skill_install.shared_skill_dir(home) / "SKILL.md",
     ]
     assert all(path.resolve().is_relative_to(home.resolve()) for path in paths)
     assert ledger.ledger_path().resolve().is_relative_to(home.parent.resolve())
@@ -207,7 +235,6 @@ def test_new_harness_files_are_not_writable_by_other_users(home, monkeypatch):
     try:
         assert not install.ensure_skill_and_agents(env, harnesses=["codex"]).warning
         assert not ensure_personal_files(claude, env)
-        assert not global_skill_install.ensure_global_skill(env).warning
     finally:
         os.umask(previous_umask)
 

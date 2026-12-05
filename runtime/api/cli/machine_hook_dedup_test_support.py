@@ -3,15 +3,51 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 
+from yoke_contracts.hook_runner.config_owner import (
+    CLAUDE_CONFIG_OWNER,
+    CURSOR_PROJECT_CONFIG_OWNER,
+)
+from yoke_contracts.hook_shell_command import windows_hook_command
+from yoke_contracts.machine_hooks_render import YOKE_HOOK_EVALUATE
 from yoke_core.domain.agents_render_hooks import (
     render_claude_hooks_block,
     render_codex_hooks_block,
     render_cursor_hooks_block,
 )
+
+_VERB = re.compile(rf"{re.escape(YOKE_HOOK_EVALUATE)} (\w+)")
+_OWNER = {
+    "claude-code": CLAUDE_CONFIG_OWNER,
+    "codex": None,
+    "cursor": CURSOR_PROJECT_CONFIG_OWNER,
+}
+
+
+def native_project_hooks(harness_id: str, hooks: dict) -> dict:
+    """A project hook map in this host's command form.
+
+    Codex carries its Windows command beside the POSIX one on every host;
+    Claude and Cursor hold one command, in the host's form.
+    """
+    result = deepcopy(hooks)
+    if harness_id != "codex" and os.name != "nt":
+        return result
+    for entries in result.values():
+        for entry in entries:
+            for handler in entry.get("hooks", [entry]):
+                verb = _VERB.search(handler.get("command", ""))
+                if verb is None:
+                    continue
+                command = windows_hook_command(harness_id, verb.group(1), _OWNER[harness_id])
+                handler["commandWindows" if harness_id == "codex" else "command"] = command
+    return result
 
 
 def native_windows(monkeypatch, *, git_bash: bool = False) -> None:
@@ -45,29 +81,19 @@ def yoke_on_path(monkeypatch) -> None:
     )
 
 
-_BUNDLE_KEY = {
-    "claude-code": "claude_settings_hooks",
-    "codex": "codex_hooks",
-    "cursor": "cursor_hooks",
-}
-
-
 def write_project(root: Path, harness_id: str, *, native: bool = True) -> None:
-    """The project render for one harness, as project install writes it here.
+    """The project render for one harness, as a project config holds it.
 
-    ``native`` selects this host's command form the way install does; without
+    ``native`` selects this host's command form; without
     it the file keeps the server's POSIX form, as a tracked render does.
     """
-    from yoke_cli.project_install.hook_platform import native_bundle_hooks
-
     hooks = {
         "claude-code": render_claude_hooks_block,
         "codex": render_codex_hooks_block,
         "cursor": lambda: render_cursor_hooks_block()["hooks"],
     }[harness_id]()
     if native:
-        key = _BUNDLE_KEY[harness_id]
-        hooks = native_bundle_hooks({"hooks": {key: hooks}})["hooks"][key]
+        hooks = native_project_hooks(harness_id, hooks)
     path = root / {
         "claude-code": ".claude/settings.json",
         "codex": ".codex/hooks.json",

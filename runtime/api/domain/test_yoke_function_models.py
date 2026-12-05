@@ -147,7 +147,7 @@ class TestFunctionErrorRecoveryHint(unittest.TestCase):
         self.assertIsNone(err.recovery_hint)
 
     def test_existing_recovery_hint_is_left_verbatim(self):
-        hint = "See .yoke/docs/functions/index.md."
+        hint = "See https://upyoke.com/docs/functions."
         err = FunctionError(
             code="payload_invalid",
             message="bad payload",

@@ -279,7 +279,7 @@ def test_startup_block_carries_the_one_line_message_trust_rule(monkeypatch) -> N
 def _orientation(monkeypatch) -> str:
     from yoke_core.domain import session_orientation
 
-    monkeypatch.setattr(session_orientation, "_advisory_lines", lambda _: [])
+    monkeypatch.setattr(session_orientation, "_advisory_lines", lambda: [])
     monkeypatch.setattr(session_orientation, "_git_line", lambda *_: "main")
     return session_orientation.render_orientation({"session_id": "s"}, Path("/checkout"))
 

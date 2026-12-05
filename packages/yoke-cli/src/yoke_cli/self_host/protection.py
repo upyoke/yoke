@@ -57,7 +57,7 @@ class SelfHostProtectionError(RuntimeError):
     """A self-host bundle could not be protected safely."""
 
 
-def reconcile_gitignore(path: Path) -> bool:
+def reconcile_bundle_gitignore(path: Path) -> bool:
     """Put the canonical managed block last, preserving operator content."""
     existing, mode = _read_regular_text_without_symlinks(path)
 
@@ -341,5 +341,5 @@ __all__ = [
     "assert_sensitive_paths_untracked",
     "atomic_replace_bytes",
     "install_github_app_private_key",
-    "reconcile_gitignore",
+    "reconcile_bundle_gitignore",
 ]

@@ -1,0 +1,9 @@
+{
+ "id": "contract-ignore-policy",
+ "title": "Project ignore policy",
+ "status": "observed",
+ "summary": "Install writes /.yoke/ to the clone-local .git/info/exclude, so seeded settings, rendered views, the install recovery record and session scratch under .yoke/tmp/ stay out of Git's untracked files and merge cleanliness checks. A team that shares a .yoke file tracks it with git add -f; Git keeps tracked files visible. Install writes no .gitignore file.",
+ "sources": ["packages/yoke-cli/src/yoke_cli/project_install/clone_excludes.py", "packages/yoke-cli/src/yoke_cli/project_install/git_boundary.py", "runtime/api/domain/test_clone_excludes.py"],
+ "page": "maintenance",
+ "position": 3
+}

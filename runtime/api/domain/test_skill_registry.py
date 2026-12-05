@@ -1,5 +1,6 @@
 """Skill inventory covers installed procedures and all dispatch surfaces."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -154,3 +155,16 @@ def test_startup_orientation_retains_compact_order_and_manifest_filters():
     ]
     assert compact_entrypoint_display([]) == ""
     assert prompt_reminder_lines([]) == []
+
+
+def test_outside_skill_links_name_published_pages():
+    """The skill a session outside every project reads links only real pages."""
+    text = (ROOT / ".agents/skills/yoke/outside/SKILL.md").read_text(encoding="utf-8")
+    paths = re.findall(r"https://upyoke\.com/docs((?:/[\w.-]+)*)", text)
+    assert paths
+    docs = ROOT / "docs" / "public"
+    for path in paths:
+        page = path.strip("/")
+        assert (docs / f"{page}.md").is_file() or (
+            docs / page / "index.md"
+        ).is_file(), f"/yoke outside links https://upyoke.com/docs{path}, not a page"

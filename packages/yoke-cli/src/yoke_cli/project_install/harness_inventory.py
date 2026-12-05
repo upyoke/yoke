@@ -1,8 +1,10 @@
 """Client-side harness presence for install persist and the upsert adapter.
 
 Lives in the CLI package so product install never imports ``yoke_core``.
-Codex is approved only when every normalized hook handler matches the
-``trusted_hash`` stored for every literal spelling of ``.codex/hooks.json``.
+The hook glue is each harness's machine hooks file
+(:mod:`yoke_contracts.harness_machine_hooks`). Codex is approved only when
+every normalized hook handler matches the ``trusted_hash`` stored for every
+literal spelling of its hooks file.
 """
 
 from __future__ import annotations
@@ -20,6 +22,12 @@ from yoke_contracts.codex_hook_trust import (
 )
 from yoke_contracts.codex_hook_trust_toml import entries_for, read_trust_state
 from yoke_contracts.harness_folder_trust import codex_path_spellings
+from yoke_contracts.harness_machine_hooks import machine_hooks_for_harness
+
+
+def _machine_glue(harness_id: str) -> Path:
+    """The harness's machine hooks file, where Yoke installs its hooks."""
+    return machine_hooks_for_harness(harness_id).user_config_path()
 
 
 def _exists(path: Path) -> bool:
@@ -48,14 +56,10 @@ def _json_object(path: Path) -> tuple[Optional[dict[str, Any]], bool]:
     return payload, False
 
 
-def _codex_hooks(checkout: Path) -> Path:
-    return checkout / ".codex" / "hooks.json"
-
-
 def _codex_report(checkout: Path) -> Optional[dict[str, Any]]:
     home = Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex"))
     config_present = _dir_present(home) or _exists(home / "config.toml")
-    hooks = _codex_hooks(checkout)
+    hooks = _machine_glue("codex")
     glue_present = _exists(hooks)
     payload, malformed = _json_object(hooks) if glue_present else (None, False)
     if glue_present and payload is not None and "hooks" not in payload:
@@ -114,8 +118,7 @@ def _claude_ran_here(checkout: Path) -> bool:
 def _claude_report(checkout: Path) -> Optional[dict[str, Any]]:
     config_path = _claude_config_path()
     config_present = _exists(config_path) or _dir_present(config_path.parent)
-    glue = checkout / ".claude" / "settings.json"
-    payload, malformed = _json_object(glue)
+    payload, malformed = _json_object(_machine_glue("claude-code"))
     glue_present = payload is not None or malformed
     project_entry = _claude_ran_here(checkout)
     if not (config_present or glue_present or project_entry):
@@ -133,8 +136,7 @@ def _claude_report(checkout: Path) -> Optional[dict[str, Any]]:
 
 def _cursor_report(checkout: Path) -> Optional[dict[str, Any]]:
     config_present = _dir_present(Path.home() / ".cursor")
-    glue = checkout / ".cursor" / "hooks.json"
-    payload, malformed = _json_object(glue)
+    payload, malformed = _json_object(_machine_glue("cursor"))
     glue_present = payload is not None or malformed
     if not (config_present or glue_present):
         return None

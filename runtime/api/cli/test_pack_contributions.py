@@ -14,8 +14,6 @@ from yoke_cli.packs import relink
 from yoke_cli.packs.merge import plan_get, plan_update
 from yoke_cli.packs.receipt import load_receipt
 from yoke_cli.packs.runner_support import _validate_bundle
-from yoke_cli.project_install.managed_markdown import apply_managed_markdown
-from yoke_contracts.project_contract.managed_block import block_span, render_block
 from yoke_core.domain import pack_catalog
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -72,17 +70,6 @@ def operation(root, *, action="get", apply=False, **kwargs):
     )
 
 
-def guidance(root, body="Yoke rules", records=None):
-    return apply_managed_markdown(
-        root,
-        {
-            "blocks": {"rules": body},
-            "targets": [{"path": "AGENTS.md", "block": "rules"}],
-        },
-        records,
-    )[0]
-
-
 @pytest.mark.parametrize("existing", [False, True])
 def test_real_scaffold_install_refresh_and_update_preserve_project_bytes(
     tmp_path, scaffold, monkeypatch, existing
@@ -92,8 +79,8 @@ def test_real_scaffold_install_refresh_and_update_preserve_project_bytes(
     if existing:
         (tmp_path / "AGENTS.md").write_bytes(custom.encode())
         (tmp_path / ".gitignore").write_bytes(ignores.encode())
-    records = guidance(tmp_path)
-    before = (tmp_path / "AGENTS.md").read_bytes()
+    agents = tmp_path / "AGENTS.md"
+    before = agents.read_bytes() if agents.exists() else b""
     preview = operation(tmp_path)
     assert preview["conflict_count"] == 0
     assert not (tmp_path / ".yoke/packs.json").exists()
@@ -105,14 +92,12 @@ def test_real_scaffold_install_refresh_and_update_preserve_project_bytes(
     if existing:
         assert (tmp_path / ".gitignore").read_bytes().startswith(ignores.encode())
     assert not (tmp_path / "CLAUDE.md").exists()
-    assert "BEGIN YOKE PACK" not in text.decode()[slice(*block_span(text.decode()))]
     # Repeating get has the existing named recovery and makes no changes.
     with pytest.raises(runner.PackClientError, match="already installed.*use update"):
         operation(tmp_path, apply=True)
     repeat = operation(tmp_path, action="update", apply=True)
     assert not repeat["plans"][0]["plan"]["changed"]
     assert (tmp_path / "AGENTS.md").read_bytes() == text
-    guidance(tmp_path, "Refreshed Yoke rules", records)
     refreshed = (tmp_path / "AGENTS.md").read_bytes()
     assert custom.encode() in refreshed if existing else True
     assert refreshed.count(b"BEGIN YOKE PACK") == 1
@@ -161,7 +146,7 @@ def test_application_collision_refuses_entire_install_with_recovery(tmp_path, sc
     existing = tmp_path / "app/api/main.py"
     existing.parent.mkdir(parents=True)
     existing.write_text("print('custom application')\n", encoding="utf-8", newline="\n")
-    guidance(tmp_path)
+    (tmp_path / "AGENTS.md").write_text("# Project rules\n", encoding="utf-8")
     before = (tmp_path / "AGENTS.md").read_bytes()
     report = operation(tmp_path, apply=True)
     assert report["refused"]
@@ -172,9 +157,7 @@ def test_application_collision_refuses_entire_install_with_recovery(tmp_path, sc
     assert not (tmp_path / ".yoke/packs.json").exists()
 
 
-@pytest.mark.parametrize(
-    "shape", ["missing_end", "duplicate", "reversed", "nested_yoke", "inline"]
-)
+@pytest.mark.parametrize("shape", ["missing_end", "duplicate", "reversed", "inline"])
 def test_malformed_boundaries_refuse_without_writes(tmp_path, scaffold, shape):
     entry = next(row for row in scaffold["files"] if row["path"] == "AGENTS.md")
     content = entry["content"]
@@ -183,7 +166,6 @@ def test_malformed_boundaries_refuse_without_writes(tmp_path, scaffold, shape):
         "missing_end": content.replace(end, ""),
         "duplicate": content + content,
         "reversed": end + "\n" + begin + "\n",
-        "nested_yoke": render_block(content) + "\n",
         "inline": "project prefix " + content,
     }[shape]
     (tmp_path / "AGENTS.md").write_text(invalid, encoding="utf-8", newline="\n")
@@ -242,7 +224,7 @@ def test_customized_old_guidance_has_reachable_manual_recovery(tmp_path, scaffol
     refusal = plan_update(tmp_path, [prior], [incoming])
     assert refusal["conflicts"][0]["reason"] == "whole_file_to_contribution_conflict"
     reconciled = (
-        render_block("Yoke rules") + "\n# Custom policy\n" + incoming["content"]
+        "# Project rules\n\n# Custom policy\n" + incoming["content"]
     )
     target.write_text(reconciled, encoding="utf-8", newline="\n")
     recovered = plan_update(tmp_path, [prior], [incoming])

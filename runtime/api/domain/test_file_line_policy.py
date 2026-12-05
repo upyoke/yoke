@@ -75,31 +75,6 @@ def test_limit_key_is_not_read_as_an_exception_glob(
         assert not any("file_line_limit" in glob for glob in globs)
 
 
-def test_installer_rendered_adapters_are_generated_without_a_manifest(
-    tmp_path: pathlib.Path,
-) -> None:
-    """Classification must not depend on the gitignored install manifest.
-
-    A fresh clone or CI runner has no `.yoke/install-manifest.json`. When
-    the verdict was derived from it, the same commit classified generated
-    on an installed checkout and authored in CI — a gate that disagrees
-    with itself by environment. Tracked path shape is the authority.
-    """
-    _write(tmp_path / ".claude" / "agents" / "yoke-engineer.md", _lines(800))
-    _write(tmp_path / ".codex" / "agents" / "yoke-engineer.toml", _lines(800))
-    assert not (tmp_path / ".yoke" / "install-manifest.json").exists()
-
-    for gate in (core_gate, harness_gate):
-        for rendered in (
-            ".claude/agents/yoke-engineer.md",
-            ".codex/agents/yoke-engineer.toml",
-        ):
-            assert (
-                gate.classify_path(rendered, repo_root=tmp_path)
-                == gate.Classification.GENERATED
-            ), (gate.__name__, rendered)
-
-
 def test_unusable_limit_falls_back_to_default(tmp_path: pathlib.Path) -> None:
     """A typo must never silently relax the limit."""
     for raw in ("not-a-number", "0", "-10", ""):
@@ -128,9 +103,3 @@ def test_generated_data_exception_may_grow(tmp_path, gate):
     assert gate.classify_change(
         old=800, new=900, limit=350, classification=classification,
     ) == (False, False, "")
-
-
-@pytest.mark.parametrize("gate", [core_gate, harness_gate])
-def test_known_generated_paths_override_old_source_exception(tmp_path, gate):
-    _config(tmp_path, "file_line_exception=.yoke/docs/**\n")
-    assert gate.classify_path(".yoke/docs/reference.md", repo_root=tmp_path) == gate.Classification.GENERATED

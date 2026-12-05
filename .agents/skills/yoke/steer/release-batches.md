@@ -16,9 +16,9 @@ yoke --env CONTROL_PLANE watch deploy -- RUN_ID
 Every run records that commit and key `RELEASE_KEY:FLOW`. A refusal cancels
 runs already made by the call. A correction needs a new set on its passing
 commit; earlier proof does not cover it. For tip binding, see
-`.yoke/docs/deployments/cutting-runs.md#create-a-release-set`.
+[create a release set](../../../../docs/public/deployments/cutting-runs.md#create-a-release-set).
 
-Cut while member QA runs; keep the execution ID (`.yoke/docs/deployments/takeover.md`).
+Cut while member QA runs; keep the execution ID ([takeover](../../../../docs/public/deployments/takeover.md)).
 Open walks carry intact to the successor; never hold a release for an open walk.
 The create receipt's `carried_execution_ids` names each carried execution.
 
@@ -33,7 +33,7 @@ CONTROL_PLANE is the project-owning HTTPS connection (`--env`, or checkout routi
 DB env refuses run creation with `use_https_env`. Both targets use the selected
 source `release_lineage`. A self-replacing run uses the paired `*-db-admin`
 driver: `stage-db-admin` for Stage ownership, `prod-db-admin` for Production. Retry lost creates with the same key; re-drive with
-`watch deploy`. Migrations: `.yoke/docs/databases/index.md`.
+`watch deploy`. Migrations: [databases](../../../../docs/public/databases/index.md).
 
 ## Member QA
 
@@ -47,9 +47,9 @@ Stop with `yoke qa plan abort`, never kill the runner.
 yoke qa plan partitions --item PREFIX-N --stage STAGE --deployment-run-id RUN --project {_project}
 ```
 
-Run command-only partitions and launch free walks using `.yoke/docs/verification/walking.md#launch-a-walker`.
+Run command-only partitions and launch free walks using [launch a walker](../../../../docs/public/verification/walking.md#launch-a-walker).
 
-Failed QA: `.yoke/docs/verification/failed-item-qa.md`.
+Failed QA: [failed item qa](../../../../docs/public/verification/failed-item-qa.md).
 
 ### Manual-wake member QA
 

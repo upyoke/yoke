@@ -40,18 +40,18 @@ from yoke_harness.ssh_mac_golden_capture_script import render_golden_capture_scr
 @pytest.mark.parametrize(
     ("relative_path", "dangling"),
     [
-        (".agents/skills/yoke-global", False),
-        (".claude/skills/yoke-global", True),
+        (".agents/skills/yoke", False),
+        (".claude/skills/yoke", True),
     ],
 )
-def test_capture_refuses_the_installed_global_skill(
+def test_capture_refuses_the_installed_yoke_skill(
     tmp_path, relative_path, dangling
 ):
     home = tmp_path / "home"
     skill = home / relative_path
     skill.parent.mkdir(parents=True)
     if dangling:
-        skill.symlink_to(home / ".agents/skills/yoke-global")
+        skill.symlink_to(home / ".agents/skills/yoke")
     else:
         skill.mkdir()
     other_skill = skill.parent / "user-skill"
