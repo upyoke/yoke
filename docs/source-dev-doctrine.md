@@ -164,9 +164,11 @@ Never `models publish` the shipped content to an environment: that records an op
 - Hooks: `runtime/harness/claude/settings.json` and `runtime/harness/codex/hooks.json`.
   Harness manifest schema: `runtime/harness/manifest-schema.md`.
 - Install-bundle docs are authored under `docs/public/`, their only committed copy. The
-  yoke-core wheel build packages the bundle; `.yoke/docs` here is a gitignored generated copy.
-  The native harness views (`.claude/agents`, `.codex/hooks.json` ...) are gitignored too.
-  Dev setup and lane preparation refresh them ([agents](agents.md)).
+  yoke-core wheel build packages the bundle. This checkout has no `.yoke/docs` or
+  `.yoke/harness` copy: read `docs/public/` and `runtime/harness/<harness>/manifest.json`.
+- Hooks, the `yoke` skill and named agents come from the per-machine install, not from
+  project files ([agents](agents.md)). `yoke dev setup` seeds Claude's allow list, status
+  line and auto-memory default into the excluded `.claude/settings.local.json`.
 - Machine config: `~/.yoke/config.json`; machines: [machine registry](machine-registry.md).
 
 ## Review, teaching and cleanup
