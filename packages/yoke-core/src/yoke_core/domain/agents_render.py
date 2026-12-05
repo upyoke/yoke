@@ -54,7 +54,6 @@ from yoke_core.domain.agents_render_source_bind import assert_renderer_seed
 from yoke_core.domain.workspace_authority import (
     assert_target_under_session_work_authority,
 )
-from yoke_core.domain import agents_render_project_install
 from yoke_contracts.filesystem_safety import (
     atomic_replace_bytes,
     first_symlink_component,
@@ -193,11 +192,6 @@ def write_all(
     results: dict[str, tuple[str, str]] = {}
     root = Path(target_root)
     assert_renderer_seed(root)
-    project_results = agents_render_project_install.write_if_applicable(
-        target_root=root, dry_run=dry_run
-    )
-    if project_results is not None:
-        return project_results
     for rel_path, rendered in _enumerate_outputs(root):
         out_path = root / rel_path
         rel = rel_path.as_posix()
@@ -224,9 +218,6 @@ def detect_substrate_drift(*, target_root: Optional[Path] = None) -> list[str]:
     """
     root = _resolve_reader_root(target_root)
     assert_renderer_seed(root)
-    project_drift = agents_render_project_install.drift_if_applicable(target_root=root)
-    if project_drift is not None:
-        return project_drift
     drift: list[str] = []
     for agent in AGENTS:
         canonical_path = root / CANONICAL_DIR / f"{agent}.md"

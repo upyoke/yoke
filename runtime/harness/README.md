@@ -18,17 +18,17 @@ runtime/harness/
   bootstrap.py             # Shared startup-read renderer
   claude/                 # Claude Code adapter
     manifest.json         # Adapter manifest (identity, affordances, limitations)
-    settings.json         # Hook source merged into an installed project's .claude/settings.json
+    settings.json         # Rendered Claude hook pack; projects receive no copy
     agents/               # Rendered Claude agent adapters (yoke-*.md)
     # Hook entrypoints live under yoke_core.hooks
   codex/                  # Codex adapter
     manifest.json         # Adapter manifest (identity, affordances, limitations)
-    hooks.json            # Hook source merged into an installed project's .codex/hooks.json
+    hooks.json            # Rendered Codex hook pack; projects receive no copy
     agents/               # Rendered Codex custom-agent adapters (yoke-*.toml)
     # Python entrypoints live under yoke_core.hooks.*
   cursor/                 # Cursor adapter
     manifest.json         # Adapter manifest (identity, affordances, limitations)
-    hooks.json            # Hook source merged into an installed project's .cursor/hooks.json
+    hooks.json            # Rendered Cursor hook pack; projects receive no copy
     agents/               # Rendered Cursor custom-agent adapters (yoke-*.md)
     # Python entrypoints live under yoke_core.hooks.*
   {future-harness}/       # Future adapters follow the same pattern

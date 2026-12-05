@@ -1,14 +1,15 @@
 """Install-bundle surfaces must not carry this repo's own specifics.
 
-`.agents/skills/yoke`, the Claude harness rules, and the rendered agent
-adapters are copied verbatim into every project Yoke installs into. Anything
-in them that names this repo's paths or its work-item prefix teaches a target
-project something false about itself, and the copy is silent — the drift only
-shows up when an agent in that project runs a path that does not exist or
-types an item ref with the wrong prefix.
+`.agents/skills/yoke`, the public docs, and the rendered agent adapters ship
+in the install-bundle tree and are copied once per machine into each harness's
+home, where agents read them in every project. Anything in them that names
+this repo's paths or its work-item prefix teaches a project something false
+about itself, and the copy is silent — the drift only shows up when an agent
+in that project runs a path that does not exist or types an item ref with the
+wrong prefix.
 
-Repo-specific teaching belongs in AGENTS.md below the managed-block marker,
-which stays local to this repository.
+Repo-specific teaching belongs in this repository's own AGENTS.md, which the
+install bundle does not ship.
 """
 
 from __future__ import annotations
@@ -18,12 +19,10 @@ import re
 from pathlib import Path
 
 
-from yoke_core.domain.agents_render_project_install import write_project_install
-
 REPO = Path(__file__).resolve().parents[2]
 
 # Mirrors install_bundle.INSTALL_BUNDLE_SOURCE_DIRS plus the canonical agent
-# bodies those adapters render from — every tree copied into a target project.
+# bodies those adapters render from — every tree the install bundle ships.
 SHIPPED_ROOTS = (
     REPO / ".agents" / "skills" / "yoke",
     REPO / "docs" / "public",
@@ -137,27 +136,6 @@ def test_rendered_adapters_do_not_name_canonical_agent_sources() -> None:
                 if "runtime/agents/" in text:
                     offenders.append(str(path.relative_to(REPO)))
     assert offenders == [], f"rendered adapters name runtime/agents/: {offenders}"
-
-
-def test_conditional_agent_reference_resolves_in_an_installed_project(
-    tmp_path: Path,
-) -> None:
-    """A rendered agent's conditional reference is copied into its target path."""
-    target = tmp_path / "project"
-    target.mkdir()
-    write_project_install(target_root=target)
-
-    prompt = (target / ".claude" / "agents" / "yoke-engineer.md").read_text()
-    reference = (
-        target
-        / ".claude"
-        / "agents"
-        / "references"
-        / "engineer"
-        / "migration-protocol.md"
-    )
-    assert ".claude/agents/references/engineer/migration-protocol.md" in prompt
-    assert reference.is_file()
 
 
 def test_shipped_surfaces_use_the_generic_item_prefix() -> None:
