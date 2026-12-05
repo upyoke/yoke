@@ -34,6 +34,7 @@ wake target — survives idle reaping: `yoke sessions keepalive hold <session-id
 Project hook configs call `yoke hook evaluate <event>`. Each non-dry invocation
 sends event/payload, pid/ppid, cwd, environment and installed revision over a Unix
 socket to one evaluator per machine user. The resident imports the engine once, reuses an HTTPS pool and isolates callers. Dry runs stay local; the active connection selects in-process or HTTPS evaluation.
+A new resident listens first, then imports the SessionStart and UserPromptSubmit chains and the orientation composer before it answers; hooks that connect meanwhile queue for that load (`yoke_harness.hook_resident_warmup`). On a local universe the two session-hook dispatches, the anchor liveness probe (`sessions.list`) and the orientation's setup-facts read (`onboard.checklist.get`), register only their own handler domain (`ensure_handlers_loaded(domain=...)`), never the whole catalog; any other function registers every remaining domain once (`yoke_function_registry.register_domain`).
 
 On HTTPS, the client reads the payload and detects executor/agent identity once.
 It evaluates the chain's client-home policies through
@@ -276,11 +277,12 @@ counts. Starts or client wall inside the delivery window remain pending.
 
 ## Configuration and trust
 
-- Claude: `runtime/harness/claude/settings.json` materializes as a regular
+- A Yoke source checkout has no project hook files; machine hooks run every event ([guard scope](public/agents/harness-discovery.md#guard-scope)).
+- Claude: install merges `runtime/harness/claude/settings.json` into a project's
   `.claude/settings.json`. Hook ordering is preserved. Claude owner markers
   make those entries no-op when Cursor scans them; `.cursor/hooks.json` is
   Cursor's sole Yoke hook owner.
-- Codex: `runtime/harness/codex/hooks.json` is reached by `.codex/hooks.json`.
+- Codex: install merges `runtime/harness/codex/hooks.json` into `.codex/hooks.json`.
   Install/refresh mints normalized hashes for the authored file or refuses with
   Hooks → Trust recovery. Preparation refreshes main-checkout hashes before
   mirroring hooks that match after folding CRLF to LF to each literal lane path.
@@ -291,7 +293,7 @@ counts. Starts or client wall inside the delivery window remain pending.
 
 Per-agent lifecycle hooks belong to adapter frontmatter: canonical bodies in
 `runtime/agents/`, generated Claude adapters in `runtime/harness/claude/agents/`,
-exposed by `.claude/agents`. Use `yoke agents render`; never hand-edit adapters.
+installed per machine in `~/.claude/agents`. Use `yoke agents render`; never hand-edit adapters.
 
 Claude hook schema is all-or-nothing: malformed entries disable the entire
 settings file. Use nested `{hooks: [{type, command}]}`, not flat `{type, command}`.
@@ -302,9 +304,8 @@ one: a worker commits every completed change before it returns. A delivered
 `SubagentStop` still routes through the shared runner to `session_dispatch`.
 
 `session_dispatch` is a client-home policy. On HTTPS the client runs its
-machine-local SessionStart duties through `yoke_harness.hooks.session_lifecycle`:
-it fast-forwards the project's default-branch checkout (warning
-`YOKE_MAIN_CHECKOUT_NOT_SYNCED` with the recovery when it cannot) and persists
+machine-local SessionStart duty through `yoke_harness.hooks.session_lifecycle`:
+it never fetches or moves the default branch, and only persists
 `YOKE_SESSION_ID` into Claude's `CLAUDE_ENV_FILE`. The relay records the Codex
 runtime cache. The control-plane duties run on the server: registration through
 relay ensure-register, end-of-session cleanup and the stale-session reap through

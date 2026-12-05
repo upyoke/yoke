@@ -41,7 +41,7 @@ def _make_adapter_tree(
 ) -> Path:
     """Build a fake repo with canonical bodies and Codex adapters."""
     canonical = tmp_path / "runtime/agents"
-    codex = tmp_path / ".codex/agents"
+    codex = tmp_path / "runtime/harness/codex/agents"
     canonical.mkdir(parents=True)
     codex.mkdir(parents=True)
     for agent in _CANONICAL_AGENTS:
@@ -67,12 +67,11 @@ def test_adapter_drift_pass_with_provisioned_clean_tree(monkeypatch, tmp_path, c
     assert rec.results[0].result == "PASS"
 
 
-def test_adapter_drift_pass_when_codex_dir_missing(monkeypatch, tmp_path, conn):
-    """Substrate-absent PASS-with-note matches the hc_path_integrity precedent."""
+def test_adapter_drift_fails_when_rendered_dir_missing(monkeypatch, tmp_path, conn):
     monkeypatch.setattr(mod, "_root_path", lambda rel: tmp_path / rel)
     rec = _record(hc_codex_agent_adapter_drift, conn)
-    assert rec.results[0].result == "PASS"
-    assert "not provisioned" in rec.results[0].detail
+    assert rec.results[0].result == "FAIL"
+    assert "yoke agents render" in rec.results[0].detail
 
 
 def test_adapter_drift_fail_on_canonical_drift(monkeypatch, tmp_path, conn):
@@ -127,7 +126,7 @@ def test_adapter_drift_fail_on_stale_schema_residue(monkeypatch, tmp_path, conn)
         "max_turns = 120\n"
         'prompt = """\n# canonical body for engineer\n"""\n'
     )
-    (root / ".codex/agents/yoke-engineer.toml").write_text(stale, encoding="utf-8")
+    (root / "runtime/harness/codex/agents/yoke-engineer.toml").write_text(stale, encoding="utf-8")
     monkeypatch.setattr(mod, "_root_path", lambda rel: root / rel)
     rec = _record(hc_codex_agent_adapter_drift, conn)
     assert rec.results[0].result == "FAIL"

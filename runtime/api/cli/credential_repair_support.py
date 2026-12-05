@@ -239,6 +239,8 @@ def saved_approval(server, monkeypatch, *, screen):
         return admission.save_machine_credential(credential, {}, server.config)
 
     class AgentShell(setup_agent_approvals.AgentApprovals):
+        _private_connect_alias = None
+
         def __init__(self):
             self.result = SimpleNamespace(
                 config_path=server.config, destination=DESTINATION_SERVER

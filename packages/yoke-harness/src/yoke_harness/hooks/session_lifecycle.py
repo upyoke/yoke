@@ -1,14 +1,11 @@
 """Session lifecycle duties that belong to the machine running the harness.
 
 ``yoke_core.hooks.session_dispatch`` is a ``CLIENT`` policy
-(:mod:`yoke_contracts.hook_runner.policy_home`). Two of its SessionStart
-duties touch only this machine, and this module is their one
-implementation, used by the relay client and by the in-process dispatch:
-
-- fast-forward the project's default-branch checkout to its remote, never
-  touching local commits or uncommitted work;
-- persist ``YOKE_SESSION_ID`` into Claude's ``CLAUDE_ENV_FILE`` so every
-  later Bash call in the session inherits its identity.
+(:mod:`yoke_contracts.hook_runner.policy_home`). One of its SessionStart
+duties touches only this machine: persisting ``YOKE_SESSION_ID`` into
+Claude's ``CLAUDE_ENV_FILE`` so every later Bash call in the session inherits
+its identity. This module is its one implementation, used by the relay client
+and by the in-process dispatch.
 
 The control-plane duties run where the session row lives: an in-process
 local universe runs them in ``session_dispatch``; over HTTPS the authority
@@ -18,42 +15,26 @@ runs registration (relay ensure-register), the resume block
 (``relay_identity_guard.capture_codex_session``). Orientation emission is
 confirmed independently from registration and resume handling.
 
-Every duty is best effort and never fails the hook; an update that could not
-run is written to stderr as ``YOKE_MAIN_CHECKOUT_NOT_SYNCED`` with the
-recovery the freshness check names.
+Every duty is best effort and never fails the hook.
 """
 
 from __future__ import annotations
 
 import os
 import re
-import sys
 from pathlib import Path
 from typing import Mapping
 
-from yoke_cli.config.repo_upstream_freshness import refresh_base_branch
 from yoke_contracts.hook_runner.chain_registry import SESSION_START_EVENT
 from yoke_contracts.hook_runner.project_scope import resolve_hook_project_scope
-from yoke_contracts.machine_config.checkout import main_checkout
 from yoke_contracts.session_identity import AMBIENT_ENV_VARS
 
 from yoke_harness.hooks.identity_runtime import is_codex, is_cursor
-from yoke_harness.hooks.local_policy_common import NOOP, PolicyResult, cwd_from_payload
+from yoke_harness.hooks.local_policy_common import NOOP, PolicyResult
 
-NOT_SYNCED_MARKER = "YOKE_MAIN_CHECKOUT_NOT_SYNCED"
 _UUID_RE = re.compile(
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 )
-
-
-def sync_session_main_checkout(repo_root: str) -> str:
-    """Bring the default branch of *repo_root* current; return any advisory."""
-    freshness = refresh_base_branch(repo_root, "", use_cache=False)
-    if not freshness.needs_attention:
-        return ""
-    advisory = f"main checkout not fast-forwarded: {freshness.note}"
-    sys.stderr.write(f"WARNING: {NOT_SYNCED_MARKER}: {advisory}\n")
-    return advisory
 
 
 def env_file_session_id(payload: Mapping[str, object]) -> str:
@@ -93,12 +74,11 @@ def persist_session_env(payload: Mapping[str, object]) -> bool:
 
 
 def session_lifecycle(event_name: str, payload: dict, executor: str) -> PolicyResult:
-    """Run this machine's SessionStart duties for a Yoke project session."""
+    """Run this machine's SessionStart duty for a Yoke project session."""
     if event_name != SESSION_START_EVENT:
         return PolicyResult(NOOP)
     if resolve_hook_project_scope(payload).project_id is None:
         return PolicyResult(NOOP)
-    sync_session_main_checkout(str(main_checkout(cwd_from_payload(payload))))
     # Claude is the dispatch's default family: Codex and Cursor have no env file.
     if not is_codex(executor) and not is_cursor(executor):
         persist_session_env(payload)
@@ -106,9 +86,7 @@ def session_lifecycle(event_name: str, payload: dict, executor: str) -> PolicyRe
 
 
 __all__ = [
-    "NOT_SYNCED_MARKER",
     "env_file_session_id",
     "persist_session_env",
     "session_lifecycle",
-    "sync_session_main_checkout",
 ]

@@ -3,14 +3,14 @@
 import json
 from pathlib import Path
 
-from yoke_contracts.project_contract.managed_block import extract_block_body
+from yoke_contracts.project_contract.managed_block import MANAGED_BLOCK_BEGIN
 
 REPO = Path(__file__).resolve().parents[2]
 
 
-def test_shared_rules_carry_a_managed_block():
-    text = (REPO / "AGENTS.md").read_text()
-    assert extract_block_body(text)
+def test_repository_rules_carry_no_managed_block():
+    """Shared rules live in the agent rules doc; AGENTS.md is team-owned."""
+    assert MANAGED_BLOCK_BEGIN not in (REPO / "AGENTS.md").read_text()
 
 
 def test_all_harnesses_declare_the_same_canonical_instruction_source():

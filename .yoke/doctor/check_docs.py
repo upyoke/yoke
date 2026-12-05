@@ -43,7 +43,6 @@ def hc_doc_drift(conn, args: DoctorArgs, rec: RecordCollector) -> None:
         ".agents/skills/yoke/scripts/",
         "runtime/harness/claude/agents/yoke-",
         ".agents/skills/yoke/",
-        "runtime/harness/claude/rules/",
     )
     doc_exts = (
         "docs/",

@@ -53,6 +53,7 @@ REPAIR_COMMAND: str = "python3 -m yoke_core.tools.render_user_writing_inline"
 # One entry per surface where an agent learns how to write to its user.
 INVENTORY: tuple[str, ...] = (
     "runtime/harness/project-rules.md",
+    "docs/public/agents/rules.md",
     "packages/yoke-contracts/src/yoke_contracts/global_skill/SKILL.md",
 )
 

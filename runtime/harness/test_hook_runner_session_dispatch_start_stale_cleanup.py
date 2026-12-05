@@ -73,9 +73,6 @@ def _quiet_start():
             "yoke_core.hooks.session_dispatch._is_yoke_target",
             return_value=True,
         ),
-        mock.patch(
-            "yoke_harness.hooks.session_lifecycle.sync_session_main_checkout",
-        ),
     ):
         yield
 
@@ -279,9 +276,6 @@ def test_local_session_start_sweeps_only_the_stale_claimless_session(
         mock.patch(
             "yoke_core.hooks.session_dispatch._is_yoke_target",
             return_value=True,
-        ),
-        mock.patch(
-            "yoke_harness.hooks.session_lifecycle.sync_session_main_checkout",
         ),
         mock.patch(
             "yoke_core.hooks.session_dispatch._run_claude_session_start",

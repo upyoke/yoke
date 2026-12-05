@@ -109,8 +109,6 @@ def _source_path(rel: str) -> str | None:
     if rel.startswith(".yoke/"):
         source = view_source(rel)
         return source if source != rel else None
-    if rel.startswith(".claude/rules/"):
-        return "runtime/harness/claude/rules/" + rel.removeprefix(".claude/rules/")
     for harness in ("claude", "codex", "cursor"):
         prefix = f".{harness}/agents/"
         if rel.startswith(prefix):

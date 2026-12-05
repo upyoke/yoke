@@ -38,7 +38,6 @@ from yoke_project_checks.check_agents_hooks import (  # noqa: F401
     _python_module_exists,
     hc_hook_executability,
     hc_self_test,
-    hc_session_startup_hook,
 )
 from yoke_project_checks.check_agents_prompts import (  # noqa: F401
     hc_prompt_command_consistency,

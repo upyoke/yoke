@@ -21,9 +21,6 @@ def _seed_repo(root: Path, *, include_settings: bool = True) -> None:
     (root / "docs").mkdir(parents=True)
     canonical_agents_dir = root / "runtime" / "harness" / "claude" / "agents"
     canonical_agents_dir.mkdir(parents=True)
-    runtime_agents_dir = root / ".claude" / "agents"
-    runtime_agents_dir.parent.mkdir(parents=True, exist_ok=True)
-    runtime_agents_dir.symlink_to(Path("../runtime/harness/claude/agents"), target_is_directory=True)
     for name in (
         "yoke-product-manager",
         "yoke-product-designer",
@@ -60,8 +57,10 @@ def _seed_repo(root: Path, *, include_settings: bool = True) -> None:
                 ]
             ), encoding="utf-8", newline="\n"
         )
-        (root / ".claude" / "settings.json").symlink_to(
-            Path("../runtime/harness/claude/settings.json")
+        local_settings = root / ".claude" / "settings.local.json"
+        local_settings.parent.mkdir(parents=True, exist_ok=True)
+        local_settings.write_text(
+            canonical_settings.read_text(encoding="utf-8"), encoding="utf-8", newline="\n"
         )
 
     (root / "AGENTS.md").write_text("rules\n", encoding="utf-8", newline="\n")
@@ -91,7 +90,7 @@ def test_all_critical_pass_with_no_gh(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "All critical checks passed" in out
     assert "Directory structure" in out
-    assert "Permission rules configured" in out
+    assert "Permission rules in .claude/settings.local.json" in out
     assert "lanes ignored" in out
     assert ("brew" + " install gh") not in out
     assert ("GitHub CLI" + " installed") not in out
@@ -147,7 +146,7 @@ def test_fails_when_permission_rules_missing(tmp_path, monkeypatch, capsys):
 
     assert run_checks(tmp_path) == 1
     out = capsys.readouterr().out
-    assert "Permission rules configured" in out
+    assert "Permission rules in .claude/settings.local.json" in out
     assert "Some critical checks failed." in out
 
 

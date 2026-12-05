@@ -5,10 +5,11 @@
 <!-- /yoke:breadcrumbs -->
 
 Yoke supports Claude Code CLI, desktop Code, and the editor surface. Shared
-project instructions come from `AGENTS.md`; Yoke skills live in
-`.agents/skills/yoke/` and Claude discovers them through
-`.claude/skills/yoke`. See [Native discovery](harness-discovery.md) for the
-supported engine floor and configuration checks.
+project instructions come from `AGENTS.md`. Claude finds the `yoke` skill and
+the named agents in the per-machine install under `~/.claude`; see
+[Machine skills and agents](machine-skills-and-agents.md). See
+[Native discovery](harness-discovery.md) for the supported engine floor and
+configuration checks.
 
 ## Start work
 
@@ -29,9 +30,10 @@ Setup can find Claude's bundled CLI even when it is absent from PATH.
 
 Setup writes `~/.claude/rules/yoke.md`, a pointer to the shipped
 [agent rules](rules.md) that Claude loads in every project, child agents
-included. Project install seeds Yoke's tool permissions, status line and
-auto-memory default in the checkout's excluded `.claude/settings.local.json`.
-It sets the status line and auto-memory only when neither that file nor your
+included. Project install, and `yoke dev setup` in a Yoke source checkout,
+seed Yoke's tool permissions, status line and auto-memory default in the
+checkout's excluded `.claude/settings.local.json`.
+They set the status line and auto-memory only when neither that file nor your
 team's `.claude/settings.json` sets them. A native Windows lane gets its own
 copy of that file, because Claude there does not read the checkout's.
 

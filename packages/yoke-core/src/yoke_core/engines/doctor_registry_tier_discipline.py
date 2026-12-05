@@ -38,7 +38,7 @@ TIER_GLOBS: dict[int, tuple[str, ...]] = {
     0: (
         "AGENTS.md",
         "runtime/harness/project-rules.md",
-        "runtime/harness/claude/rules/session.md",
+        "docs/public/agents/rules.md",
         "docs/prompt-philosophy.md",
     ),
     # Tier 2 — orientation docs, read on demand.

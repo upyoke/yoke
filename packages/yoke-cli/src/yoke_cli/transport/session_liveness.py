@@ -25,6 +25,7 @@ from yoke_contracts.api.function_call import ActorContext, TargetRef
 
 
 _Dispatch = Callable[..., Any]
+SESSIONS_REGISTRAR = "yoke_core.domain.handlers._register_sessions"
 
 
 def refresh_session_heartbeat(
@@ -101,8 +102,12 @@ def contender_is_live(session_id: str) -> Optional[bool]:
     if not session_id:
         return None
     try:
+        from yoke_cli.commands.local_dispatch_preload import ensure_handlers_loaded
         from yoke_cli.transport.dispatcher import call_dispatcher
 
+        # Anchor writes run inside session hooks; on a local universe the
+        # whole handler catalog cost a cold Windows hook its budget.
+        ensure_handlers_loaded(domain=SESSIONS_REGISTRAR)
         response = call_dispatcher(
             function_id="sessions.list",
             target=TargetRef(kind="global"),

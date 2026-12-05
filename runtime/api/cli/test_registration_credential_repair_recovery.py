@@ -286,6 +286,7 @@ def test_invite_sign_in_survives_a_failed_repair(registration_server, monkeypatc
             api_url=URL, config_path=server.config, destination="server"
         ),
         _run_facts=SimpleNamespace(record=lambda *_: None),
+        _private_connect_alias=None,
         _goto_yoke_verify_success=accepted.append,
         _goto_invite_error=lambda _error: pytest.fail(
             "repair failure became an invite failure"

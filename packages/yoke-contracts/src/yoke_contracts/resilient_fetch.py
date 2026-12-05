@@ -96,7 +96,7 @@ def fetch_bytes(
         except FetchVerificationError:
             raise
         except urllib.error.HTTPError as exc:
-            retryable = 500 <= int(exc.code) < 600
+            retryable = int(exc.code) >= 500
             if not retryable or attempt == MAX_ATTEMPTS:
                 raise _transport_error(
                     url, attempt, f"HTTP {exc.code}", retryable, int(exc.code)

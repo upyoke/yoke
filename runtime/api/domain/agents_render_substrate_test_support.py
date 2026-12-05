@@ -14,7 +14,6 @@ import pytest
 from yoke_core.domain.agents_render import (
     AGENTS,
     CANONICAL_DIR,
-    CODEX_NATIVE_AGENTS_DIR,
     CODEX_OUT_DIR,
     ROLES_WITH_INLINE_REFERENCES,
     detect_substrate_drift,

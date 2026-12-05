@@ -1,7 +1,7 @@
-"""The sweep's registry hygiene: one prune, driver trees left to their pass.
+"""The sweep's registry hygiene, with driver trees left to their own pass.
 
-Every sweep runs ``git worktree prune`` once, so a registration whose folder
-is gone is dropped wherever it lived, while locked registrations survive.
+Every sweep removes the record of each missing, unlocked worktree in a managed
+folder. Locked records, and a person's worktrees anywhere else, survive.
 Deploy-run driver trees are judged only by the deploy-run pass, so the item
 pass never reports them as having no terminal owner. Unregistered managed
 folders holding only ignored files are removed; one holding a non-ignored
@@ -19,6 +19,10 @@ from runtime.api.engines._merge_prune_test_helpers import (
     _install,
     _repo,
 )
+from runtime.api.engines.test_worktree_record_removal import (
+    _assert_works_once_back,
+    _personal,
+)
 from yoke_core.engines import deploy_run_worktree_retirement as _retirement
 from yoke_core.engines.deploy_run_worktree_naming import driver_worktree_path
 from yoke_core.engines.merge_worktree_safe_prune import prune_managed_worktrees
@@ -28,18 +32,41 @@ def _listed(repo: Path) -> str:
     return _git(repo, "worktree", "list", "--porcelain").stdout
 
 
-def test_a_registration_whose_folder_is_gone_anywhere_is_pruned(
+def test_a_missing_worktree_outside_managed_folders_keeps_its_record(
     monkeypatch, tmp_path: Path
 ):
     repo, _worktree, branch = _repo(tmp_path)
-    adhoc = tmp_path / "scratch" / "adhoc"
-    _git(repo, "worktree", "add", "--detach", str(adhoc), "HEAD")
-    shutil.rmtree(adhoc)
+    personal, head = _personal(repo, tmp_path / "mine")
     git_io, _lines = _install(monkeypatch, repo, _Conn(branch))
 
     prune_managed_worktrees(**git_io, repo_root=str(repo), target="main")
 
-    assert adhoc.as_posix() not in _listed(repo)
+    assert personal.as_posix() in _listed(repo)
+    _assert_works_once_back(personal, head)
+
+
+def test_only_missing_unlocked_managed_records_are_removed(
+    monkeypatch, tmp_path: Path
+):
+    repo, _worktree, branch = _repo(tmp_path)
+    managed = [
+        repo / ".worktrees" / "gone",
+        repo / ".claude" / "worktrees" / "agent",
+    ]
+    locked = repo / ".worktrees" / "locked"
+    for path in (*managed, locked):
+        _git(repo, "worktree", "add", "--detach", str(path), "HEAD")
+    _git(repo, "worktree", "lock", "--reason", "initializing", str(locked))
+    for path in (*managed, locked):
+        shutil.rmtree(path)
+    git_io, lines = _install(monkeypatch, repo, _Conn(branch, terminal=False))
+
+    prune_managed_worktrees(**git_io, repo_root=str(repo), target="main")
+
+    listed = _listed(repo)
+    assert not any(path.as_posix() in listed for path in managed)
+    assert locked.as_posix() in listed
+    assert not any("WARNING" in line for line in lines)
 
 
 def test_a_locked_registration_survives_the_prune(monkeypatch, tmp_path: Path):

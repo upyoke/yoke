@@ -24,7 +24,7 @@ wake while that process lives. The client reports that scope as a fact
 points to ``yoke sessions wake schedule``. A ``stop`` call arms no timer and
 stays allowed. The canonical long-command shape for main sessions is the
 ``Bash(run_in_background=true)`` + ``Monitor`` pair documented in
-``runtime/harness/claude/rules/session.md``.
+``docs/public/agents/claude.md`` ("Long commands and waits").
 
 Subagent context detection
 --------------------------

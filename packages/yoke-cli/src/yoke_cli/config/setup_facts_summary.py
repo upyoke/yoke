@@ -67,6 +67,9 @@ def next_line(action: Mapping[str, Any]) -> str:
     return f"Next: {command} ({action['reason']}) — more: {action['home']}"
 
 
+_CHECKLIST_REGISTRAR = "yoke_core.domain.handlers._register_onboard_checklist"
+
+
 def read_project(
     root: str | Path,
     *,
@@ -92,7 +95,9 @@ def read_project(
                     "setup_project_unbound",
                     "Run yoke project register PATH --project-id N.",
                 )
-            ensure_handlers_loaded()
+            # Only the checklist read runs here, so only its domain loads:
+            # the whole catalog cost a cold Windows hook its budget.
+            ensure_handlers_loaded(domain=_CHECKLIST_REGISTRAR)
             response = call_dispatcher(
                 function_id="onboard.checklist.get",
                 target=TargetRef(kind="global", project_id=str(selected)),

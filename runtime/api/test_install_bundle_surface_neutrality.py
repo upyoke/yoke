@@ -176,45 +176,6 @@ def test_shipped_surfaces_use_the_generic_item_prefix() -> None:
     )
 
 
-MANAGED_BLOCK_FILES = (REPO / "AGENTS.md",)
-BLOCK_BEGIN = "<!-- BEGIN YOKE MANAGED BLOCK -->"
-BLOCK_END = "<!-- END YOKE MANAGED BLOCK -->"
-
-# A health-check id that happens to contain the lowercase prefix. It is a
-# runtime identifier, not an item reference, so it ships verbatim.
-MANAGED_BLOCK_ALLOWED = ("HC-historical-yok-n-cruft",)
-
-
-def _managed_block(path: Path) -> str:
-    text = path.read_text(encoding="utf-8")
-    begin = text.index(BLOCK_BEGIN)
-    end = text.index(BLOCK_END)
-    return text[begin:end]
-
-
-def test_managed_blocks_use_the_generic_item_prefix() -> None:
-    """`yoke project install` copies these blocks into every project.
-
-    Content below the END marker is repo-local and may name this repo's
-    items freely; content inside the block may not.
-    """
-    offenders = []
-    for path in MANAGED_BLOCK_FILES:
-        if not path.is_file():
-            continue
-        block = _managed_block(path)
-        for allowed in MANAGED_BLOCK_ALLOWED:
-            block = block.replace(allowed, "")
-        if REPO_ITEM_PREFIX in block:
-            offenders.append(f"{path.name} ({block.count(REPO_ITEM_PREFIX)})")
-    assert offenders == [], (
-        f"repo item prefix {REPO_ITEM_PREFIX!r} inside a managed block: "
-        f"{offenders}. The block is copied verbatim into every installed "
-        "project; move repo-specific examples below the END marker or use "
-        f"{GENERIC_ITEM_PLACEHOLDER!r}."
-    )
-
-
 def test_the_generic_placeholder_is_actually_in_use() -> None:
     """Guard against the prefix check passing because examples vanished."""
     users = [
@@ -243,7 +204,6 @@ def _bundle_files(root: Path) -> list[dict[str, str]]:
     return [
         *install_bundle._skill_files(root),
         *install_bundle._agent_files(root),
-        *install_bundle._rules_files(root),
         *docs_bundle_files(root),
     ]
 

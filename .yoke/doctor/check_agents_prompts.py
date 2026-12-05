@@ -32,8 +32,6 @@ def hc_prompt_command_consistency(conn, args: DoctorArgs, rec: RecordCollector) 
     for pattern_path in [
         Path(repo_root) / "AGENTS.md",
         Path(repo_root) / "CLAUDE.md",
-        Path(repo_root) / "runtime" / "harness" / "claude" / "rules" / "session.md",
-        Path(repo_root) / ".claude" / "rules" / "session.md",
     ]:
         if pattern_path.is_file():
             text = pattern_path.read_text(errors="replace")

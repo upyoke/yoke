@@ -29,6 +29,7 @@ def _ctx(tmp_path):
     repo = tmp_path / "repo"
     worktree = repo / ".worktrees" / TEST_ITEM_REF
     worktree.mkdir(parents=True)
+    (worktree / ".git").touch()
     return merge_worktree.MergeContext(
         args=merge_worktree.MergeArgs(
             branch=TEST_ITEM_REF, target="main", local_merge=True

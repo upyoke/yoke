@@ -233,7 +233,10 @@ class MachineAdmissionChoiceFlow:
                 credential.api_url, credential.token
             )
             return save_machine_credential(
-                credential, verification, self.result.config_path
+                credential,
+                verification,
+                self.result.config_path,
+                env_alias=self._private_connect_alias,
             )
 
         self._run_checking(

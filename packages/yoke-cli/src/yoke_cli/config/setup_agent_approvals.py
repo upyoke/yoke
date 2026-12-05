@@ -101,7 +101,7 @@ class AgentApprovals:
                 credential,
                 verification,
                 self.result.config_path,
-                env_alias=self._private_connect_alias if pending.self_host else None,
+                env_alias=self._private_connect_alias,
             )
         except hosted_machine_authorization.HostedMachineAuthorizationDenied as exc:
             self._forget_approval("machine")

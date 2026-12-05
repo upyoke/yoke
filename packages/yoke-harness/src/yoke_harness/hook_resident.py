@@ -83,7 +83,9 @@ class _ResidentServer(_TransportServer):
         self.http_opener = ResidentHttpOpener()
         self.observations = ObservationQueue(self.http_opener)
         from yoke_cli.commands.adapters.hook_inprocess import evaluate_inprocess
+        from yoke_harness.hook_resident_warmup import preload_first_turn
 
+        preload_first_turn()
         self.evaluate_inprocess = evaluate_inprocess
 
     def begin_request(self) -> None:

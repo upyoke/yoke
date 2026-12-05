@@ -72,10 +72,6 @@ def lifecycle(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(session_dispatch, "_root_and_db", lambda _: (str(root), "db"))
     monkeypatch.setattr(session_dispatch, "_is_yoke_target", lambda *a: True)
     monkeypatch.setattr(session_dispatch, "_reap_stale_sessions", lambda *a: None)
-    monkeypatch.setattr(
-        "yoke_harness.hooks.session_lifecycle.sync_session_main_checkout",
-        lambda *a: None,
-    )
     monkeypatch.setattr(codex_payload, "resolve_session_id", lambda _: "session")
     facts = SessionModelFacts(requested_model="requested", model="served")
     monkeypatch.setattr(session_dispatch, "_codex_model_facts", lambda *a: facts)

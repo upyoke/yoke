@@ -1,10 +1,8 @@
 """Advance a project's default-branch checkout after a landing.
 
-Session start does the same through
-:func:`yoke_harness.hooks.session_lifecycle.sync_session_main_checkout`, on
-the machine that owns the checkout. Both ask the same question the preparation surfaces ask — is this
+A landing asks the same question the preparation surfaces ask — is this
 checkout's default branch current with its remote, and can it be brought
-current without touching anything local — so both delegate to the one
+current without touching anything local — so it delegates to the one
 implementation in :mod:`yoke_cli.config.repo_upstream_freshness` rather
 than carrying a second one. A landed merge is never unwound by local state:
 local commits and uncommitted changes are preserved, and whatever stopped

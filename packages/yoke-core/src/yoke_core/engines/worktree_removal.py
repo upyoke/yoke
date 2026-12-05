@@ -5,9 +5,14 @@ record last. A doctor ``--fix`` run killed by its check budget mid-removal once
 left a registered worktree with thousands of tracked files gone, which every
 later residue read preserved as dirty work. Removal here is three resumable
 steps instead: rename the directory to a tombstone on the same filesystem (one
-atomic step), ``git worktree prune`` the now-missing registration, then delete
-the tombstone. An interruption after the rename leaves only a tombstone, which
+atomic step), remove that one now-missing registration, then delete the
+tombstone. An interruption after the rename leaves only a tombstone, which
 any later sweep finishes through :func:`finish_tombstones`.
+
+Only the retired record goes, through ``git worktree remove`` on its missing
+path: ``git worktree prune`` would also drop a person's own moved worktree.
+Git reuses a freed record name, so the path a record holds, not a tombstone's
+link alone, proves whose it is.
 
 A removal runs to completion once started: it is not bounded by a caller's
 shrinking check deadline, and its git step has its own fixed timeout. A
@@ -26,6 +31,11 @@ from pathlib import Path
 from yoke_contracts.harness_lane_cleanup import worktree_cleanup_warning
 from yoke_contracts.doctor_budget import pause_check_budget, remaining_budget
 from yoke_contracts.filesystem_safety import retry_sharing_violations
+from yoke_core.engines.git_worktree_registry import (
+    ParsedWorktree,
+    is_managed_worktree_path,
+    parse_worktree_porcelain,
+)
 
 TOMBSTONE_PREFIX = ".removing-"
 # git steps are bounded on their own clock, never the caller's deadline.
@@ -144,7 +154,7 @@ def _remove(repo_root: Path, path: Path) -> WorktreeRemoval:
         return WorktreeRemoval(False, f"{path} is not a worktree git registers")
     lock = admin / "locked"
     if lock.exists():
-        # git worktree prune keeps a locked registration, so the tree stays.
+        # git refuses to remove a locked registration, so the tree stays.
         note = lock.read_text(encoding="utf-8", errors="replace").strip()
         return WorktreeRemoval(
             False, f"worktree is locked ({note or 'no reason recorded'})"
@@ -194,25 +204,92 @@ def _admin_dir(tree: Path) -> Path | None:
     return admin if admin.is_absolute() else (tree / admin).resolve()
 
 
+def remove_missing_managed_records(repo_root: str | Path) -> dict[Path, str]:
+    """Remove the record of each missing, unlocked worktree in a managed folder.
+
+    Returns why each record that should have gone is still there, by path. An
+    unreadable registry is reported against the checkout itself.
+    """
+    root = Path(repo_root).resolve()
+    entries = _registry(root)
+    if isinstance(entries, str):
+        return {root: entries}
+    kept: dict[Path, str] = {}
+    for entry in entries:
+        path = Path(entry.path).resolve()
+        if entry.lock_reason is not None or not is_managed_worktree_path(path, root):
+            continue
+        if _is_missing(path) and (refused := _remove_missing_record(root, path)):
+            kept[path] = refused
+    return kept
+
+
+def _registry(repo_root: Path) -> list[ParsedWorktree] | str:
+    """Every worktree git records, or why the list could not be read."""
+    listed = _git(repo_root, "worktree", "list", "--porcelain")
+    if isinstance(listed, str):
+        return listed
+    return parse_worktree_porcelain(listed.decode("utf-8", errors="surrogateescape"))
+
+
+def _is_missing(path: Path) -> bool:
+    """Whether nothing is at ``path``; one that cannot be read is not missing."""
+    try:
+        path.lstat()
+    except OSError as exc:
+        return isinstance(exc, (FileNotFoundError, NotADirectoryError))
+    return False
+
+
+def _remove_missing_record(repo_root: Path, path: Path) -> str:
+    """Remove the one record of missing ``path``; return why it stays."""
+    entries = _registry(repo_root)
+    if isinstance(entries, str):
+        return entries
+    matches = [entry for entry in entries if Path(entry.path).resolve() == path]
+    if not matches:
+        return ""  # another removal already finished it
+    if len(matches) > 1:
+        return f"git holds {len(matches)} records for {path}"
+    if not _is_missing(path):
+        # With a folder there, git would delete the folder as well.
+        return f"a folder is back at {path}"
+    removed = _git(repo_root, "worktree", "remove", matches[0].path)
+    return removed if isinstance(removed, str) else ""
+
+
+def _release_record(repo_root: Path, tombstone: Path) -> str:
+    """Remove the tombstone's own record, if any; return why it stays."""
+    admin = _admin_dir(tombstone)
+    if admin is None or not admin.is_dir():
+        return ""
+    try:
+        link = Path((admin / "gitdir").read_text(encoding="utf-8").strip())
+    except OSError as exc:
+        return f"its git record is unreadable: {exc}"
+    path = (admin / link).resolve().parent
+    if path != tombstone.resolve() and (current := _admin_dir(path)) is not None:
+        if current.resolve() == admin.resolve():
+            return ""  # the record's name now belongs to the worktree at path
+    # A tombstone is named for its worktree and sits in that worktree's home.
+    name = tombstone.name.removeprefix(TOMBSTONE_PREFIX).rpartition("-")[0]
+    home = _tombstone_home(repo_root.resolve(), path)
+    if path.name != name or home != tombstone.parent.resolve():
+        return f"its git record now names {path}"
+    if refused := _remove_missing_record(repo_root, path):
+        return refused
+    return f"git still records {path}" if admin.is_dir() else ""
+
+
 def _finish(repo_root: Path, leftovers: list[Path]) -> list[WorktreeRemoval]:
-    pruned = _git(repo_root, "worktree", "prune")
-    if isinstance(pruned, str):
-        return [
-            WorktreeRemoval(
-                False, f"{pruned}; tombstone {leftover} is kept for the next sweep"
-            )
-            for leftover in leftovers
-        ]
     results = []
     for leftover in leftovers:
-        admin = _admin_dir(leftover)
-        if admin is not None and admin.is_dir():
-            # Git still records this tree (a lock survives prune): keep it.
+        if refused := _release_record(repo_root, leftover):
             results.append(
                 WorktreeRemoval(
                     False,
-                    f"git still registers tombstone {leftover}; it is kept for "
-                    "an operator to unlock or restore",
+                    f"tombstone {leftover} is kept: {refused}. The next sweep "
+                    "retries it; unlock or restore that worktree if this repeats",
                 )
             )
             continue
@@ -265,6 +342,7 @@ __all__ = [
     "TOMBSTONE_PREFIX",
     "WorktreeRemoval",
     "finish_tombstones",
+    "remove_missing_managed_records",
     "remove_stray_folder",
     "remove_worktree",
     "removal_deferral",

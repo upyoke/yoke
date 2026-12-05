@@ -1,6 +1,6 @@
-"""A landing and a session start advance a checkout only when it is safe.
+"""A landing advances a checkout only when it is safe.
 
-Both surfaces delegate to the shared upstream-freshness primitive, so these
+It delegates to the shared upstream-freshness primitive, so these
 cases exercise real repositories rather than a canned command sequence: the
 question is what happens to the checkout, not which git verbs run.
 """
@@ -15,7 +15,6 @@ from yoke_core.engines.main_checkout_sync import (
     NOT_SYNCED,
     fast_forward_main_checkout,
 )
-from yoke_harness.hooks.session_lifecycle import sync_session_main_checkout
 
 DEFAULT_BRANCH = "trunk"
 
@@ -137,12 +136,3 @@ def test_unreadable_remote_is_a_named_advisory_not_a_silent_pass(landed):
 
     assert advisory.startswith(NOT_SYNCED)
     assert "could not fetch" in advisory
-
-
-def test_session_start_syncs_the_branch_the_remote_declares(landed):
-    checkout, landed_sha = landed
-
-    advisory = sync_session_main_checkout(str(checkout))
-
-    assert advisory == ""
-    assert _git(checkout, "rev-parse", DEFAULT_BRANCH) == landed_sha

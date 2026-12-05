@@ -15,9 +15,6 @@ The bundle carries:
   ``.codex/agents/yoke-*.toml`` plus ``.cursor/agents/yoke-*.md``, copied
   from the server tree's committed ``runtime/harness/<harness>/agents/``
   adapters.
-* **Session rules** — the shared Claude session rules
-  (``.claude/rules/`` from ``runtime/harness/claude/rules``) that the
-  lifecycle skills assume are installed.
 * **Hooks** — the exact ``hooks`` subtrees a project's ``.claude/settings.json``,
   ``.codex/hooks.json``, and ``.cursor/hooks.json`` need, rendered from the
   canonical hook chain that the committed harness settings files also use
@@ -48,7 +45,6 @@ from yoke_contracts.project_contract.install_bundle import BUNDLE_SCHEMA
 from yoke_contracts.project_contract.installed_layer import (
     CANONICAL_SKILLS_DEST,
     CLAUDE_AGENTS_DEST,
-    CLAUDE_RULES_DEST,
     CODEX_AGENTS_DEST,
     CURSOR_AGENTS_DEST,
 )
@@ -62,7 +58,6 @@ SKILLS_SOURCE = CANONICAL_SKILLS_DEST
 CLAUDE_AGENTS_SOURCE = "runtime/harness/claude/agents"
 CODEX_AGENTS_SOURCE = "runtime/harness/codex/agents"
 CURSOR_AGENTS_SOURCE = "runtime/harness/cursor/agents"
-CLAUDE_RULES_SOURCE = "runtime/harness/claude/rules"
 DOCS_SOURCE = source_installed_views.DOCS_SOURCE
 DOCS_DEST = source_installed_views.DOCS_VIEW
 
@@ -70,7 +65,6 @@ DOCS_DEST = source_installed_views.DOCS_VIEW
 INSTALL_BUNDLE_SOURCE_DIRS = (
     SKILLS_SOURCE,
     CLAUDE_AGENTS_SOURCE,
-    CLAUDE_RULES_SOURCE,
     CODEX_AGENTS_SOURCE,
     CURSOR_AGENTS_SOURCE,
     PACKS_SOURCE,
@@ -218,27 +212,6 @@ def _agent_entry(path: Path, dest: str) -> Dict[str, str]:
     if content is None:
         raise InstallBundleError(f"agent adapter source is missing or non-text: {path}")
     return {"path": dest, "content": content}
-
-
-def _rules_files(root: Path) -> List[Dict[str, str]]:
-    """The shared Claude session rules a managed project needs.
-
-    Copies the server tree's ``runtime/harness/claude/rules`` tree to
-    ``.claude/rules`` — the harness session rules (worktree/commit/lint
-    discipline etc.) that the lifecycle skills assume are present.
-    """
-    files: List[Dict[str, str]] = []
-    source = root / CLAUDE_RULES_SOURCE
-    if not source.is_dir():
-        raise InstallBundleError(
-            f"claude rules source dir is missing from the server tree: {source}"
-        )
-    for path in sorted(
-        p for p in source.rglob("*") if p.is_file() and not is_bundle_junk_path(p)
-    ):
-        rel = path.relative_to(source).as_posix()
-        files.append(_agent_entry(path, f"{CLAUDE_RULES_DEST}/{rel}"))
-    return files
 
 
 def _hooks_block() -> Dict[str, Any]:

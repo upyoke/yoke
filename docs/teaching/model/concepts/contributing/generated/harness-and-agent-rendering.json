@@ -5,5 +5,5 @@
  "audience": "Maintainers",
  "page": "contributing",
  "position": 1,
- "summary": "Native harness views are ignored render-owned outputs. Rendering uses portable links (symlink, junction or content-checked copy) for Claude, Codex and Cursor; drift detection compares their content. The browser tester reference is a real render-owned file, so a checkout does not depend on Git symlink support."
+ "summary": "Rendering writes Claude, Codex and Cursor adapters under runtime/harness/; drift detection compares their content. A Yoke source checkout has no native harness views; the per-machine install supplies hooks, the yoke skill and named agents. The browser tester reference is a real render-owned file, so a checkout does not depend on Git symlink support."
 }

@@ -37,7 +37,7 @@ def item_dispatch(conn, monkeypatch):
     _seed_item(conn, item_id=42, project_id=project_id)
     _seed_path_claim(conn, claim_id=1048, item_id=42)
     seen = []
-    monkeypatch.setattr(dispatcher, "_ensure_handlers_registered", lambda: None)
+    monkeypatch.setattr(dispatcher, "_ensure_handlers_registered", lambda *_args: None)
     monkeypatch.setattr(
         dispatcher,
         "bind_actor_identity",

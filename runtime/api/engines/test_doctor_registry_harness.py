@@ -41,7 +41,6 @@ _ENGINE_CONFIG_SLUGS = (
 # Session/harness substrate checks that read this repo's own hook wiring and
 # machine browser runtime, so this project keeps them in ``.yoke/doctor/``.
 _PROJECT_SESSION_SLUGS = (
-    "session-startup-hook",
     "browser-substrate",
 )
 

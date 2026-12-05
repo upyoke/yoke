@@ -26,6 +26,7 @@ from yoke_core.domain.session_wake_deferral import restore_deferred_wake_budget
 from yoke_core.domain.session_model_columns import resume_model_selection
 from yoke_core.domain.session_native_process_observation import (
     absorb_completed_wake_report,
+    record_settled_wake_exit,
 )
 from yoke_core.domain.session_relay_job_leases import require_job_lease
 from yoke_core.domain.session_relay_storage import (
@@ -232,6 +233,7 @@ def report_wake_job(
             now=now,
             running_native_pid=(evidence or {}).get("running_native_pid"),
         )
+    record_settled_wake_exit(conn, str(row[5] or ""), result_code, evidence, now)
     conn.commit()
     return {"attempt_id": attempt_id, "result_code": result_code}
 

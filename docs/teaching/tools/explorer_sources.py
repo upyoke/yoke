@@ -6,7 +6,7 @@ SOURCES = (
     ('setup', 'Install and setup', 'Instructions, questions and recovery while getting Yoke ready.'),
     ('global-hooks', 'Global hook messages', 'What Yoke tells the agent outside a Yoke project.'),
     ('project-hooks', 'Project hook messages', 'What Yoke tells the agent at events inside a Yoke project.'),
-    ('rules', 'AGENTS.md', 'Shared Yoke rules, plus this repository’s additions outside the managed block.'),
+    ('rules', 'Agent rules', 'Shared Yoke rules from the agent rules doc, plus this repository’s AGENTS.md sections.'),
     ('skills', 'Skills', 'Procedures the agent reads when using a Yoke skill.'),
     ('roles', 'Agent role instructions', 'Responsibilities and working instructions for each assigned role.'),
     ('help', 'Command help', 'The help tree: root, command groups, then individual operations.'),
