@@ -61,8 +61,7 @@ def add_documents(add):
 def rule_topics(add, path, start, end, scope):
     lines = path.read_text(encoding="utf-8").splitlines()
     headings = [(i, re.sub(r'^#+ ', '', line)) for i, line in enumerate(lines)
-                if start <= i < end and re.match(r'^#{1,2} ', line)
-                and line != '# Yoke — Project Rules']
+                if start <= i < end and re.match(r'^#{2,3} ', line)]
     if not headings or headings[0][0] > start:
         headings.insert(0, (start, 'Rule loading and feedback'))
     for index, (first, title) in enumerate(headings):
@@ -78,13 +77,14 @@ def rule_topics(add, path, start, end, scope):
 
 
 def add_rules(add):
+    # The agent rules doc ships to every project; AGENTS.md holds only this
+    # repository's own sections.
+    shared = REPO / 'docs/public/agents/rules.md'
+    rule_topics(add, shared, 0, len(shared.read_text(encoding="utf-8").splitlines()), 'shared')
     project = REPO / 'AGENTS.md'
     local = project.read_text(encoding="utf-8").splitlines()
-    end = '<!-- END YOKE MANAGED BLOCK -->'
-    # Everything through the managed block's end ships to installed projects,
-    # including the portable field-note preamble; the rest is this repository's.
-    rule_topics(add, project, 0, local.index(end), 'shared')
-    rule_topics(add, project, local.index(end) + 1, len(local), 'repository')
+    first = next(i for i, line in enumerate(local) if line.startswith('## '))
+    rule_topics(add, project, first, len(local), 'repository')
 
 
 def add_sections(add, node, path):

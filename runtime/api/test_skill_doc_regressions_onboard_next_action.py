@@ -45,7 +45,7 @@ def test_steer_vets_then_files_dashes_itself():
     assert "Vet any item you have not vetted yourself\nbefore launching it." in loop
 
 
-def test_project_rules_file_decisions_as_requests():
-    rules = (ROOT / "AGENTS.md").read_text()
+def test_agent_rules_file_decisions_as_requests():
+    rules = (ROOT / "docs/public/agents/rules.md").read_text()
     assert "yoke decision-requests ask" in rules
     assert "yoke decision-requests resolve" in rules

@@ -188,11 +188,10 @@ def test_rules_combine_shared_topics_and_only_local_additions(explorer):
         'Yoke repository'}
     assert any(n['title'] == 'Rule loading and feedback' and
                n['guidance_scope'] == 'shared' for n in topics)
-    local = (TOOLS.parents[2] / 'AGENTS.md').read_text(encoding="utf-8").splitlines()
-    end = local.index('<!-- END YOKE MANAGED BLOCK -->')
     for node in topics:
-        if node['guidance_scope'] == 'repository':
-            assert node['document_lines'][0] > end
+        expected = 'AGENTS.md' if node['guidance_scope'] == 'repository' else (
+            'docs/public/agents/rules.md')
+        assert node['document'].endswith(expected)
     assert nodes['source:rules']['guidance_scope'] == 'mixed'
     assert nodes['doc:docs/source-dev-doctrine.md']['guidance_scope'] == 'repository'
     assert nodes['doc:docs/public/start/install.md']['guidance_scope'] == 'shared'
