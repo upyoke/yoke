@@ -3,8 +3,8 @@
  "title": "Evaluator readiness and diagnostics",
  "status": "observed",
  "surface_refs": ["global-hooks", "command-feedback"],
- "sources": ["packages/yoke-cli/src/yoke_cli/hook_resident_lifecycle.py", "docs/hooks.md"],
- "summary": "Setup restarts and keeps the evaluator warm; install verifies it and then stops it, leaving no resident running. Revision changes re-exec into the current immutable CLI release, holding its lease, while retaining resident ownership; source development retains its interpreter. Pre-fix residents require one operator restart after installation.",
+ "sources": ["docs/hooks.md", "packages/yoke-cli/src/yoke_cli/hook_resident_keepwarm.py", "packages/yoke-cli/src/yoke_cli/hook_resident_lifecycle.py"],
+ "summary": "Setup restarts and keeps the evaluator warm, and on a machine with a registered project the standing relay keeps it warm across the idle retirement; install verifies it and then stops it, leaving no resident running. Revision changes re-exec into the current immutable CLI release, holding its lease, while retaining resident ownership; source development retains its interpreter. Pre-fix residents require one operator restart after installation.",
  "commands": ["yoke hook resident"],
  "position": 6
 }

@@ -1,0 +1,165 @@
+"""The standing relay keeps this machine's hook resident warm."""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+
+import pytest
+
+from runtime.api.cli.hook_transport_test_support import resident_test_paths
+from yoke_cli import hook_resident_keepwarm as keepwarm
+from yoke_cli import hook_resident_start
+from yoke_contracts import hook_resident_health
+from yoke_contracts.hook_evaluator_protocol import RESIDENT_IDLE_TIMEOUT_SECONDS
+from yoke_contracts.machine_config import reader as machine_config
+from yoke_harness.hook_resident_probe import receive_request
+
+
+def _registered(monkeypatch, checkouts) -> None:
+    monkeypatch.setattr(
+        machine_config, "all_registered_checkouts", lambda **_kw: list(checkouts)
+    )
+
+
+def _record_starts(monkeypatch) -> list:
+    started: list = []
+    monkeypatch.setattr(
+        hook_resident_start, "_start_resident", lambda *args: started.append(args)
+    )
+    return started
+
+
+def test_refresh_runs_at_most_once_per_interval_well_inside_the_idle_window() -> None:
+    now = [0.0]
+    calls: list[float] = []
+    step = keepwarm.ResidentKeepWarm(
+        refresh=lambda: calls.append(now[0]) or keepwarm.WARM, clock=lambda: now[0]
+    )
+    while now[0] < RESIDENT_IDLE_TIMEOUT_SECONDS * 3:
+        step()
+        now[0] += 0.5  # the relay's idle tick
+    gaps = [later - earlier for earlier, later in zip(calls, calls[1:])]
+    assert gaps and max(gaps) <= RESIDENT_IDLE_TIMEOUT_SECONDS / 2
+    assert min(gaps) >= keepwarm.REFRESH_INTERVAL_SECONDS
+
+
+def test_no_registered_project_means_no_resident(monkeypatch) -> None:
+    _registered(monkeypatch, [])
+    started = _record_starts(monkeypatch)
+    assert keepwarm.keep_resident_warm() == keepwarm.NO_PROJECT
+    assert started == []
+
+
+def test_an_absent_resident_is_started_through_the_shared_start_lock(
+    monkeypatch, tmp_path
+) -> None:
+    _registered(monkeypatch, [tmp_path])
+    started = _record_starts(monkeypatch)
+    monkeypatch.setattr(
+        hook_resident_health,
+        "resident_revision_problem",
+        lambda *_a: "YOKE_HOOK_RESIDENT_UNREACHABLE: FileNotFoundError",
+    )
+    with resident_test_paths(monkeypatch) as paths:
+        assert keepwarm.keep_resident_warm() == keepwarm.STARTED
+    assert len(started) == 1 and started[0][0] == paths
+
+
+def test_a_resident_of_another_build_is_left_to_retire(monkeypatch, tmp_path) -> None:
+    _registered(monkeypatch, [tmp_path])
+    started = _record_starts(monkeypatch)
+    monkeypatch.setattr(
+        hook_resident_health,
+        "resident_revision_problem",
+        lambda *_a: "YOKE_HOOK_VERSION_MISMATCH: loaded old, installed new",
+    )
+    with resident_test_paths(monkeypatch):
+        assert keepwarm.keep_resident_warm() == keepwarm.OTHER_BUILD
+    assert started == []
+
+
+def test_a_failed_refresh_is_named_and_never_stops_the_relay(capsys) -> None:
+    def broken() -> str:
+        raise OSError("pipe busy")
+
+    step = keepwarm.ResidentKeepWarm(refresh=broken, clock=lambda: 0.0)
+    step()
+    assert step.last_outcome == "failed:OSError"
+    assert "the next session hook starts the resident itself" in capsys.readouterr().err
+
+
+@pytest.fixture
+def live_resident(monkeypatch):
+    """A real resident server answering on the platform transport."""
+    from yoke_harness.hook_resident import _ResidentServer
+
+    with resident_test_paths(monkeypatch) as paths:
+        lock_fd = os.open(paths.lock, os.O_CREAT | os.O_RDWR, 0o600)
+        server = _ResidentServer(str(paths.socket), lock_fd)
+        server.load_evaluator()
+        stop = threading.Event()
+
+        def serve() -> None:
+            while not stop.is_set():
+                server.handle_request()
+
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        try:
+            yield server
+        finally:
+            stop.set()
+            server.server_close()
+            server.observations.close(drain_timeout=0.1)
+            server.http_opener.close()
+            os.close(lock_fd)
+
+
+def test_the_relay_keeps_a_resident_from_retiring_across_its_idle_window(
+    monkeypatch, tmp_path, live_resident
+) -> None:
+    import yoke_cli.hook_resident_client as client
+
+    _registered(monkeypatch, [tmp_path])
+    same_build = type(
+        "Request", (), {"revision": live_resident.loaded_revision, "environment": {}}
+    )()
+    monkeypatch.setattr(client, "_request", lambda *_a: same_build)
+
+    def age_to_one_second_before_retiring() -> None:
+        live_resident.last_activity = time.monotonic() - (
+            RESIDENT_IDLE_TIMEOUT_SECONDS - 1
+        )
+
+    # Without the relay, an idle window with no hook retires the resident.
+    age_to_one_second_before_retiring()
+    time.sleep(1.5)
+    assert live_resident.idle_expired()
+
+    # The relay's refresh lands inside that window and keeps it serving.
+    age_to_one_second_before_retiring()
+    assert keepwarm.keep_resident_warm() == keepwarm.WARM
+    time.sleep(1.5)
+    assert not live_resident.idle_expired()
+
+
+class _GonePeer:
+    """A queued connection whose caller has already closed its end."""
+
+    def __init__(self, error: BaseException) -> None:
+        self.error = error
+
+    def recv(self, _size):
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    "error",
+    [BrokenPipeError(109, "The pipe has been ended"), ConnectionResetError(), EOFError()],
+)
+def test_a_caller_gone_before_its_request_is_quiet(error, capsys) -> None:
+    assert receive_request(_GonePeer(error), "rev") is None
+    captured = capsys.readouterr()
+    assert captured.err == "" and captured.out == ""

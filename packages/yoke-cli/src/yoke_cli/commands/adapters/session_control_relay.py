@@ -238,7 +238,11 @@ def relay_serve(args: List[str]) -> int:
     if is_subagent_execution():
         return usage_error(FLEET_OWNERSHIP_GUIDANCE)
     try:
-        outcome = serve_release_daemon(cycle_maintenance=_contain_stranded_natives)
+        from yoke_cli.hook_resident_keepwarm import with_resident_keep_warm
+
+        outcome = serve_release_daemon(
+            cycle_maintenance=with_resident_keep_warm(_contain_stranded_natives)
+        )
     except Exception as exc:
         print(
             json.dumps(
