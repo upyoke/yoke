@@ -24,7 +24,7 @@ class CodexReplay:
         self.env = {"HOME": str(tmp_path / "home")}
         self.register_at_start, self.registered, self.steps = register_at_start, set(), []
 
-    def run(self, name, argv, *, cwd, stdin, shell, accepted=(0,)):
+    def run(self, name, argv, *, cwd, stdin, accepted=(0,)):
         self.steps.append(name)
         payload = json.loads(stdin)
         session = payload["session_id"]
