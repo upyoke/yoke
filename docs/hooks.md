@@ -277,8 +277,7 @@ counts. Starts or client wall inside the delivery window remain pending.
 
 ## Configuration and trust
 
-- A Yoke source checkout has no project hook files; the per-machine hooks run
-  every event there ([guard scope](public/agents/harness-discovery.md#guard-scope)).
+- A Yoke source checkout has no project hook files; machine hooks run every event ([guard scope](public/agents/harness-discovery.md#guard-scope)).
 - Claude: install merges `runtime/harness/claude/settings.json` into a project's
   `.claude/settings.json`. Hook ordering is preserved. Claude owner markers
   make those entries no-op when Cursor scans them; `.cursor/hooks.json` is
