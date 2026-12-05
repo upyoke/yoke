@@ -55,6 +55,7 @@ class FakeCloudMachine:
         self.name = name
         self.running = False
         self.events: list[str] = []
+        self.origins: list[str] = []
 
     def dispatch(self, **kw: Any) -> FunctionCallResponse:
         name = kw["function_id"]
@@ -77,8 +78,11 @@ class FakeCloudMachine:
             success=True, function=name, version="v1", result=result
         )
 
-    def power_on(self, project: str, settings: dict[str, str]) -> None:
+    def power_on(
+        self, project: str, settings: dict[str, str], *, lease_origin: str
+    ) -> None:
         assert self.lease is not None, "powered on without a lease"
+        self.origins.append(lease_origin)
         assert settings["cloud_instance_id"] == "i-0abc"
         self.running = True
         self.events.append("power_on")
@@ -132,12 +136,21 @@ def test_exec_on_a_stopped_unleased_machine_leases_powers_on_runs_and_releases(
         "test_machine.get",
     ]
     assert fake.lease is None and fake.running
+    assert fake.origins == ["acquired"]
 
 
-def test_exec_takes_its_own_holdover_so_its_release_renews_it(machine) -> None:
-    fake = machine({"session_id": "mine", "holdover_expires_at": "2026-11-19T01:02:00Z"})
+@pytest.mark.parametrize(
+    ("expires", "origin"),
+    [("2999-01-01T00:00:00Z", "held_before"), ("2026-11-19T01:02:00Z", "acquired")],
+)
+def test_exec_takes_its_own_holdover_so_its_release_renews_it(
+    machine, expires, origin
+) -> None:
+    fake = machine({"session_id": "mine", "holdover_expires_at": expires})
 
     assert _exec("true") == 0
+    # Only a live hold-over kept the host from an idle stop.
+    assert fake.origins == [origin]
 
     assert fake.events == [
         "test_machine.get",
@@ -173,6 +186,7 @@ def test_exec_borrows_the_callers_own_lease_and_leaves_it_held(machine) -> None:
         "test_machine.lease_execution_heartbeat",
     ]
     assert fake.lease == {"session_id": "mine"}
+    assert fake.origins == ["borrowed"]
 
 
 def test_a_failed_power_on_refuses_by_name_and_still_releases(
@@ -180,7 +194,7 @@ def test_a_failed_power_on_refuses_by_name_and_still_releases(
 ) -> None:
     fake = machine()
 
-    def fail(*_: Any) -> None:
+    def fail(*_: Any, **__: Any) -> None:
         raise RuntimeError("cloud unavailable")
 
     monkeypatch.setattr(cloud_machine_power, "power_on", fail)
@@ -300,6 +314,7 @@ def test_exec_borrowing_a_walks_lease_keeps_that_walk_alive(test_db, walk) -> No
     state, beat = _walk_row(test_db, execution["id"])
     assert state == "walking" and beat > stale
     assert host.events.count("test_machine.lease_execution_heartbeat") == 2
+    assert host.origins == ["borrowed"]
     reap_stale_plan_executions(test_db)
     assert _walk_row(test_db, execution["id"])[0] == "walking"
 

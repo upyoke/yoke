@@ -212,7 +212,7 @@ def test_ad_hoc_exec_windows_command_enters_wsl(monkeypatch, tmp_path):
         success=True, function="lease", version="v1", result={"claim_id": 7}
     )
     monkeypatch.setattr(custody.dispatcher, "call_dispatcher", lambda **kw: lease)
-    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a: None)
+    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a, **k: None)
     monkeypatch.setattr(adapter, "_helpers", SimpleNamespace(ensure_handlers_loaded=lambda: None))
     monkeypatch.setattr(
         adapter, "build_actor", lambda **kw: SimpleNamespace(session_id="mine")

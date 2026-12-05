@@ -101,7 +101,7 @@ def controller(monkeypatch):
 
 def test_start_attaches_disposable_ip_and_keeps_magicdns(controller):
     runner = FakeRunner(
-        [details("VM deallocated"), details(), nic(), OK, OK, OK, details()]
+        [details("VM deallocated"), nic(), OK, OK, OK, details()]
     )
     assert (
         power.power_on("project", SETTINGS, runner=runner, emit=lambda _: None) is None
@@ -109,15 +109,14 @@ def test_start_attaches_disposable_ip_and_keeps_magicdns(controller):
     actions = [call["argv"][1:3] for call in runner.calls]
     assert actions == [
         ["vm", "show"],
-        ["vm", "show"],
         ["network", "nic"],
         ["network", "public-ip"],
         ["network", "nic"],
         ["vm", "start"],
         ["vm", "show"],
     ]
-    assert "Standard" in runner.calls[3]["argv"]
-    assert IP_ID in runner.calls[4]["argv"]
+    assert "Standard" in runner.calls[2]["argv"]
+    assert IP_ID in runner.calls[3]["argv"]
     assert [fn for fn, _ in controller] == [
         "test_machine.get", "projects.capability_settings.get", "test_machine.power_started", "ssh",
     ]
@@ -130,19 +129,18 @@ def test_start_attaches_disposable_ip_and_keeps_magicdns(controller):
 def test_running_azure_machine_keeps_existing_power_ip_without_start_or_login(
     controller,
 ):
-    runner = FakeRunner([details(), details(), nic(True)])
+    runner = FakeRunner([details(), nic(True)])
     assert (
         power.power_on("project", SETTINGS, runner=runner, emit=lambda _: None) is None
     )
     assert not any(fn in {"ssh", "test_machine.power_started"} for fn, _ in controller)
-    assert not any("start" in call["argv"] for call in runner.calls)
+    assert [call["argv"][1:3] for call in runner.calls] == [["vm", "show"], ["network", "nic"]]
 
 
 def test_failed_start_names_azure_recovery(controller):
     runner = FakeRunner(
         [
             details("VM stopped"),
-            details(),
             nic(),
             OK,
             OK,
@@ -160,7 +158,6 @@ def test_waits_for_an_inflight_deallocation_before_start():
         [
             details("VM deallocating"),
             details("VM deallocated"),
-            details(),
             nic(),
             OK,
             OK,
@@ -170,7 +167,7 @@ def test_waits_for_an_inflight_deallocation_before_start():
     )
     provider = AzureMachinePower(runner, ("az",), {}, ID, "project", lambda _: None)
     assert provider.start() == "VM deallocating"
-    assert runner.calls[6]["argv"][1:3] == ["vm", "start"]
+    assert runner.calls[5]["argv"][1:3] == ["vm", "start"]
 
 
 def test_unmanaged_static_ip_names_rollout_recovery():
@@ -194,7 +191,7 @@ def test_unmanaged_static_ip_names_rollout_recovery():
 
 
 def test_power_transition_timeout_names_recovery():
-    runner = FakeRunner([details("VM starting"), details(), nic(True)])
+    runner = FakeRunner([details("VM starting"), nic(True)])
     clock = iter([0, 601])
     provider = AzureMachinePower(
         runner, ("az",), {}, ID, "project", lambda _: None, clock=lambda: next(clock)
@@ -233,13 +230,13 @@ def test_fleet_report_names_cloud_provider(monkeypatch):
 
 @pytest.mark.parametrize("instance_id", [ID, ID.lower(), ID.upper()])
 def test_power_accepts_resource_id_casing_allowed_by_settings(instance_id):
-    runner = FakeRunner([details(), details(), nic(), OK, OK])
+    runner = FakeRunner([details(), nic(), OK, OK])
     provider = AzureMachinePower(
         runner, ("az",), {}, instance_id, "project", lambda _: None
     )
     assert provider.public_ip_id.lower() == IP_ID.lower()
     assert provider.start() == "running"
-    create = runner.calls[3]["argv"]
+    create = runner.calls[2]["argv"]
     assert create[create.index("--resource-group") + 1].lower() == "lab"
 
 

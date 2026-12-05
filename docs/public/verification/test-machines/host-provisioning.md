@@ -194,7 +194,18 @@ with no marker stay running. A manual stop and restart before a Yoke-confirmed
 stop can leave the marker set.
 `yoke test-machine exec`, desktop access and browser authorization each take
 the host's lease for their duration (or borrow the caller's own), power a
-stopped host on, and release afterwards; a foreign lease refuses them. EC2 uses auto-assigned
+stopped host on, and release afterwards; a foreign lease refuses them. A
+command that borrows a lease, or takes its session's live hold-over, first
+tries one SSH login (30 seconds at most); when the host answers, it makes no
+cloud provider call. A command that newly acquires the lease always reads the
+provider's power state. On Azure the power path signs in once per operation
+in a fresh, disposable CLI cache and reads the VM once. A timed-out sign-in,
+`vm show` or `nic show` is retried, 150 seconds per attempt and 3 attempts at
+most, with one line naming each retry. A timed-out `vm start` or
+`vm deallocate` is never sent again: Yoke re-reads the VM and waits for, or
+refuses on, the state it finds. A release-time stop that still fails prints
+`test_machine_power_stop_failed`, says the VM may still be allocated and
+billing, and names the exact `vm deallocate` command. EC2 uses auto-assigned
 public IPv4 while running; no Elastic IP. Azure keeps the private subnet: its
 sole NIC IP configuration receives a Standard public IP named `VM-yoke-power`
 created on start to supply outbound access. Standard public IPs are static and

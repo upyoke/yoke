@@ -81,7 +81,7 @@ def route(monkeypatch, tmp_path):
 
     from yoke_core.domain import cloud_machine_power
 
-    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a: None)
+    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a, **k: None)
     monkeypatch.setattr(gui, "check_yoke_installation", lambda **kw: None)
     monkeypatch.setattr(remote.dispatcher, "call_dispatcher", dispatch)
     monkeypatch.setattr(gui, "run_gui_command", execute)
@@ -247,7 +247,7 @@ def test_no_browser_capability_still_has_default_identity(route, monkeypatch, ca
 
     from yoke_core.domain import cloud_machine_power
 
-    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a: None)
+    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a, **k: None)
     monkeypatch.setattr(gui, "check_yoke_installation", lambda **kw: None)
     monkeypatch.setattr(remote.dispatcher, "call_dispatcher", dispatch)
     assert authorize("--identity", "default", "--json") == 0

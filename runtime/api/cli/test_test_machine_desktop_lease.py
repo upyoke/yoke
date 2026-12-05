@@ -31,7 +31,7 @@ def test_lease_survives_power_and_desktop_and_only_owned_hold_releases(
         events.append(name)
         return SimpleNamespace(success=True, result={"claim_id": 12}, error=None)
 
-    def power(*args):
+    def power(*args, **kwargs):
         events.append("power")
         if failure == "power":
             raise RuntimeError("cloud unavailable")
@@ -78,7 +78,7 @@ def test_own_holdover_is_taken_and_the_renewed_holdover_is_named(monkeypatch, ca
         return SimpleNamespace(success=True, result=result, error=None)
 
     monkeypatch.setattr(custody.dispatcher, "call_dispatcher", dispatch)
-    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a: None)
+    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a, **k: None)
     with custody.desktop_lease(
         project="acme",
         test_machine="lab",
@@ -115,7 +115,7 @@ def test_a_release_without_holdover_names_none(monkeypatch, capsys):
 
 def test_foreign_holder_refuses_without_power(monkeypatch):
     monkeypatch.setattr(
-        cloud_machine_power, "power_on", lambda *a: pytest.fail("powered")
+        cloud_machine_power, "power_on", lambda *a, **k: pytest.fail("powered")
     )
     with pytest.raises(RuntimeError, match="test_machine_leased"):
         with custody.desktop_lease(
@@ -136,7 +136,7 @@ def test_a_walk_heartbeat_the_server_lacks_is_named_and_the_command_runs(
                             recovery_hint="Use the older command form.")
     monkeypatch.setattr(custody.dispatcher, "call_dispatcher",
                         lambda **kw: SimpleNamespace(success=False, error=error))
-    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a: None)
+    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a, **k: None)
     ran = []
     with custody.desktop_lease(
         project="acme", test_machine="lab", settings={}, reason="test-machine exec",
@@ -154,7 +154,7 @@ def test_steering_assistance_leaves_foreign_lease_unchanged(monkeypatch):
     monkeypatch.setattr(
         custody.dispatcher, "call_dispatcher", lambda **kw: pytest.fail("lease changed")
     )
-    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a: None)
+    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a, **k: None)
     with custody.desktop_lease(
         project="acme",
         test_machine="lab",
@@ -171,7 +171,7 @@ def test_authorize_powers_before_precheck_and_viewer_and_releases_after_sign_in(
 ):
     events = []
     monkeypatch.setattr(
-        cloud_machine_power, "power_on", lambda *a: events.append("power")
+        cloud_machine_power, "power_on", lambda *a, **k: events.append("power")
     )
     monkeypatch.setattr(
         gui, "check_yoke_installation", lambda **kw: events.append("installed")
@@ -287,7 +287,7 @@ def test_desktop_access_holds_lease_until_view_returns(monkeypatch, capsys, fail
     monkeypatch.setattr(cli, "call_dispatcher", dispatch)
     monkeypatch.setattr(custody.dispatcher, "call_dispatcher", dispatch)
     monkeypatch.setattr(
-        cloud_machine_power, "power_on", lambda *a: events.append("power")
+        cloud_machine_power, "power_on", lambda *a, **k: events.append("power")
     )
     monkeypatch.setattr(desktop_access, "open_desktop_access", view)
     assert cli.test_machine_desktop_access(
@@ -312,7 +312,7 @@ def test_another_sessions_lapsed_holdover_is_acquired_not_refused(monkeypatch):
         return SimpleNamespace(success=True, result={"claim_id": 13}, error=None)
 
     monkeypatch.setattr(custody.dispatcher, "call_dispatcher", dispatch)
-    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a: None)
+    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a, **k: None)
     lapsed = {"id": 12, "session_id": "other", "holdover_expires_at": "2026-01-01T00:00:00Z"}
     with custody.desktop_lease(
         project="acme",
@@ -328,7 +328,7 @@ def test_another_sessions_lapsed_holdover_is_acquired_not_refused(monkeypatch):
 
 
 def test_another_sessions_live_holdover_refuses(monkeypatch):
-    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a: pytest.fail("powered"))
+    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a, **k: pytest.fail("powered"))
     live = {"id": 12, "session_id": "other", "holdover_expires_at": "2999-01-01T00:00:00Z"}
     with pytest.raises(RuntimeError, match="test_machine_leased"):
         with custody.desktop_lease(
