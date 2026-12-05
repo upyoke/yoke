@@ -1,4 +1,4 @@
-"""CLI round-trip tests for ``yoke project install/refresh/uninstall``."""
+"""CLI round-trip tests for ``yoke project install/uninstall``."""
 
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ def _seed_local_postgres_connection(cfg, tmp_path) -> None:
     assert rc == 0
 
 
-def test_install_then_refresh_then_uninstall_round_trip(
+def test_install_then_rerun_then_uninstall_round_trip(
     cfg, repo, fake_bundle, tmp_path, capsys
 ) -> None:
     _seed_connection(cfg, tmp_path)
@@ -110,12 +110,11 @@ def test_install_then_refresh_then_uninstall_round_trip(
     assert report["snapshot_sync"]["status"] == "failed"
     assert "could not reach" in report["snapshot_sync"]["message"]
     assert report["snapshot_sync"]["repair_command"] == ""
-    assert (repo / ".claude/skills/yoke/onboard/SKILL.md").is_file()
+    assert not (repo / ".claude/skills").exists()
     assert install_manifest_path(repo).is_file()
     assert report["clone_excludes"]["added"] == [
         "/.worktrees/", "/.claude/settings.local.json", "/.yoke/install-pending.json"
     ]
-    assert "/.claude/skills/yoke" in report["clone_excludes"]["owned"]
     assert not (repo / ".gitignore").exists()
     assert git(repo, "status", "--porcelain").stdout == ""
     assert sorted(report["contract_files_written"]) == sorted(
@@ -123,16 +122,16 @@ def test_install_then_refresh_then_uninstall_round_trip(
     )
     assert (repo / ".yoke/lint-config").is_file()
 
-    # Project edits to seeded contract files survive refresh.
+    # Project edits to seeded contract files survive a rerun.
     (repo / ".yoke/lint-config").write_text(
         "lint_destructive_git=warn\n", encoding="utf-8"
     )
 
-    # Refresh resolves the project id from the registered mapping.
+    # A rerun resolves the project id from the registered mapping.
     rc = yoke_operations_cli.main(
         [
             "project",
-            "refresh",
+            "install",
             str(repo),
             "--config",
             str(cfg),
@@ -141,8 +140,7 @@ def test_install_then_refresh_then_uninstall_round_trip(
     )
     assert rc == 0
     report = json.loads(capsys.readouterr().out)
-    assert report["operation"] == "refresh"
-    assert report["files_written"] == []
+    assert report["operation"] == "install"
     assert report["contract_files_written"] == []
     assert report["clone_excludes"]["added"] == []
     assert ".yoke/lint-config" in report["contract_files_existing"]
@@ -173,7 +171,7 @@ def test_install_then_refresh_then_uninstall_round_trip(
     assert not (repo / ".yoke/board-art").exists()
 
 
-def test_refresh_discards_out_of_policy_prior_contract_record(
+def test_rerun_discards_out_of_policy_prior_contract_record(
     cfg, repo, fake_bundle, tmp_path, capsys
 ) -> None:
     _seed_connection(cfg, tmp_path)
@@ -206,7 +204,7 @@ def test_refresh_discards_out_of_policy_prior_contract_record(
     rc = yoke_operations_cli.main(
         [
             "project",
-            "refresh",
+            "install",
             str(repo),
             "--config",
             str(cfg),
@@ -218,9 +216,9 @@ def test_refresh_discards_out_of_policy_prior_contract_record(
     report = json.loads(capsys.readouterr().out)
     assert report["prior_contract_records_discarded"] == [inert_path]
     assert inert_file.read_text(encoding="utf-8") == "project-owned\n"
-    refreshed = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert inert_path not in refreshed["contract_files"]
-    assert "_discarded_prior_contract_records" not in refreshed
+    rerun = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert inert_path not in rerun["contract_files"]
+    assert "_discarded_prior_contract_records" not in rerun
 
 
 def test_install_without_project_id_exits_nonzero(cfg, repo, capsys) -> None:
@@ -279,7 +277,7 @@ def test_install_accepts_non_prod_local_postgres_bundle(
     assert report["operation"] == "install"
     assert report["source"] == "local-postgres:edit-yoke-source"
     assert install_manifest_path(repo).exists()
-    assert (repo / ".claude/skills/yoke/onboard/SKILL.md").is_file()
+    assert not (repo / ".claude/skills").exists()
 
 
 def test_install_refuses_prod_marked_local_postgres_before_repo_writes(

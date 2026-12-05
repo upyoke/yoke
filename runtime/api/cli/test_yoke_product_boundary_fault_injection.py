@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 
 from runtime.api.cli.product_boundary_test_support import (
-    REPO_ROOT,
     _assert_clean_client_boundary,
     _run_product_cli,
 )
@@ -162,7 +161,7 @@ def test_local_only_dispatch_fails_closed_when_core_authority_is_blocked(
     assert "Traceback" not in run.stderr
 
 
-def test_ordinary_packaged_refresh_does_not_import_core(
+def test_ordinary_packaged_install_does_not_import_core(
     tmp_path: Path,
 ) -> None:
     target = tmp_path / "external-project"
@@ -171,7 +170,7 @@ def test_ordinary_packaged_refresh_does_not_import_core(
         tmp_path,
         [
             "project",
-            "refresh",
+            "install",
             str(target),
             "--project-id",
             "7",
@@ -219,35 +218,3 @@ def test_status_fails_when_hook_runtime_package_is_missing(
         issue["code"] == "import_missing" and "yoke_harness" in issue["message"]
         for issue in report["issues"]
     )
-
-
-def test_source_refresh_preview_diagnoses_without_hook_runtime(
-    tmp_path: Path,
-) -> None:
-    target = tmp_path / "external-project"
-    target.mkdir()
-    run = _run_product_cli(
-        tmp_path,
-        [
-            "project",
-            "refresh",
-            str(target),
-            "--source-checkout",
-            str(REPO_ROOT),
-            "--project-id",
-            "8",
-            "--project-slug",
-            "preview-project",
-            "--json",
-        ],
-        include_harness=False,
-    )
-
-    assert run.returncode == 0, run.stderr
-    report = json.loads(run.stdout)
-    assert report["preview"] is True
-    assert report["target_writes"] is False
-    assert run.boundary["blocked_attempts"] == []
-    assert run.boundary["forbidden_loaded"] == []
-    # A folder outside Git has no install record; the run wrote nothing.
-    assert list(target.iterdir()) == []

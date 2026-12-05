@@ -69,7 +69,7 @@ MIGRATION_HISTORY_CONTRACT_TESTS = (
 
 
 PRODUCT_CLI_BOUNDARY_TESTS = (
-    # Wheel subprocesses reach project install/refresh/uninstall by CLI words,
+    # Wheel subprocesses reach project install/uninstall by CLI words,
     # with no import edge to the client behavior they must exercise.
     "tests/import_graph/test_yoke_cli_wheel_smoke.py",
     # Command summaries are JSON data under commands/summaries/, read by path.
