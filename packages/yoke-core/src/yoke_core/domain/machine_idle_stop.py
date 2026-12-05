@@ -12,6 +12,7 @@ from yoke_core.domain.ec2_instance_power import Ec2InstancePowerError
 from yoke_contracts.azure_admin import AzureAdminError
 from yoke_contracts.azure_cli_prerequisite import AzureCliPrerequisiteError
 from yoke_core.domain import cloud_machine_power as power
+from yoke_core.domain.cloud_machine_ssh_readiness import emit_stderr
 
 # Set while stop_released runs, so releasing its own hold does not re-enter it.
 _stopping: ContextVar[bool] = ContextVar("cloud_machine_power_stopping", default=False)
@@ -24,19 +25,17 @@ def _stop_if_running(
     emit: Callable[[str], None],
 ) -> None:
     name = settings["resource_name"]
-    recovery = (
-        f"yoke {settings.get('cloud_provider', 'aws')} admin-status --project {project}"
-    )
     try:
         with power.machine_power(project, settings, runner, emit) as provider:
-            recovery = provider.stop_command
             provider.stop()
             power._call("test_machine.power_stopped", {"test_machine": name})
     except (Ec2InstancePowerError, AzureAdminError, AzureCliPrerequisiteError) as exc:
         emit(
             compose_refusal(
-                f"test_machine_power_stop_failed: idle Test Machine {name} may still be allocated: {exc}",
-                recovery=f"fix the named cause; its next lease release retries, or run `{recovery}`",
+                f"test_machine_power_stop_failed: idle Test Machine {name} may still be "
+                f"allocated and billing: {exc}",
+                recovery="fix the named cause; its next lease release retries, or stop it "
+                f"now with `{power.stop_command(project, settings)}`",
             )
         )
 
@@ -64,7 +63,7 @@ def stop_released(
     machines: list[Mapping[str, str]],
     *,
     runner: CommandRunner | None = None,
-    emit: Callable[[str], None] = power._emit,
+    emit: Callable[[str], None] = emit_stderr,
     actor=None,
     relay_env=None,
 ) -> None:

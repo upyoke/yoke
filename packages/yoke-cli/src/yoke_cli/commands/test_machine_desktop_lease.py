@@ -50,6 +50,7 @@ def desktop_lease(
 ):
     """Borrow the caller's lease or an authorized assist; release only our own."""
     claim_id = None
+    lease_origin = "borrowed"
     if not operator_access:
         if detail is None:
             detail = _call(
@@ -67,6 +68,10 @@ def desktop_lease(
         # renews it instead of letting it lapse mid-command.
         # A lapsed hold-over of another session is released by the acquire.
         if not lease or lease.get("holdover_expires_at"):
+            # Only a live hold-over of ours kept the host from an idle stop.
+            held = lease and lease["session_id"] == actor.session_id
+            held = held and not holdover_lapsed(lease)
+            lease_origin = "held_before" if held else "acquired"
             claim_id = _call(
                 "test_machine.lease_acquire",
                 {"test_machine": test_machine},
@@ -82,7 +87,7 @@ def desktop_lease(
             if not operator_access:
                 power = _power()
                 with power.power_dispatch_scope(actor=actor):
-                    power.power_on(project, settings)
+                    power.power_on(project, settings, lease_origin=lease_origin)
         except Exception as exc:
             code, message, recovery = host_control_failure(exc, phase="lease_power_on")
             raise RuntimeError(f"{code}: {message}. {recovery}") from exc

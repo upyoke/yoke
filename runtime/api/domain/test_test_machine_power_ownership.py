@@ -194,9 +194,9 @@ def test_client_rechecks_marker_under_lease_and_clears_only_on_confirmed_stop(
         ips = data([{"id": ip_id.upper()}, {"id": ip_id.replace("vm-yoke-power", "other")}])
         runner = FakeRunner([
             data({"powerState": "VM running"}), outcome, deallocated,
-            deallocated, nic, outcome, ips, outcome,
+            nic, outcome, ips, outcome,
         ])
-        expected_actions = ["show", "deallocate", "show", "show", "nic", "nic", "public-ip", "public-ip"]
+        expected_actions = ["show", "deallocate", "show", "nic", "nic", "public-ip", "public-ip"]
         stop_command = f"yoke azure exec --project {project} -- vm deallocate --ids {instance_id}"
 
     @contextmanager
@@ -250,7 +250,7 @@ def test_client_rechecks_marker_under_lease_and_clears_only_on_confirmed_stop(
     else:
         assert actions == expected_actions
         if provider == "azure":
-            assert runner.calls[5]["argv"] == [
+            assert runner.calls[4]["argv"] == [
                 "az", "network", "nic", "ip-config", "update",
                 "--resource-group", "network-lab", "--nic-name", "nic",
                 "--name", "primary", "--public-ip-address", "null", "--output", "json",

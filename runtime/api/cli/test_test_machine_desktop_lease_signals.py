@@ -17,7 +17,7 @@ def _run(monkeypatch, lease, signum=None):
         return SimpleNamespace(success=True, result={"claim_id": 12}, error=None)
 
     monkeypatch.setattr(custody.dispatcher, "call_dispatcher", dispatch)
-    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a: None)
+    monkeypatch.setattr(cloud_machine_power, "power_on", lambda *a, **k: None)
     with custody.desktop_lease(
         project="acme",
         test_machine="lab",
