@@ -79,18 +79,10 @@ restrictions or hooks may disappear before dispatch.
 ## Hook trust and lane lifecycle
 
 Codex trust is keyed by literal hook path and normalized handler identity.
-Project install/refresh mints current hashes only for the Yoke-authored file
-it installs, replacing that path's stale hashes. Failure to update config
-refuses with the native Hooks/Trust recovery. Changes outside that install
-boundary remain the operator's trust decision.
-
-A lane has a different literal path. Preparation mirrors only the main
-checkout's current byte-identical trust; relay launches use the manifested
-opening-hook enablement so registration is not stranded. Removal deletes the
-lane's hook tables and project record. `yoke codex hook-trust sweep --dry-run`
-reports deleted-path residue; the non-dry-run form removes only stale
-absolute paths, preserving existing paths and unrecognized third-party
-entries. Read its `--help` before cleanup.
+Yoke's hooks live in the machine file `$CODEX_HOME/hooks.json`, so one trust
+set covers every checkout and lane. Setup trusts only the handlers Yoke wrote
+there; a project or lane `.codex/hooks.json` stays the operator's trust
+decision. Lane removal deletes the lane's folder trust record.
 
 Claude's trust boundary is the project directory, with
 `hasTrustDialogAccepted` in its project record rather than a per-hook hash

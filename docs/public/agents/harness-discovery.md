@@ -140,13 +140,12 @@ Official sources checked 2026-10-08:
 ## Harness setup and later installs
 
 Run `yoke doctor run --only harness-setup --fix` to repair folder trust,
-Codex hook trust, unattended permissions, machine-wide hooks, the `yoke`
-skill and the named agents together.
+unattended permissions, machine-wide hooks (with Codex trust for Yoke's
+machine handlers), the `yoke` skill and the named agents together.
 Setup, project install, source launcher install and lane preparation
 call the same idempotent reconcile. The relay detects a newly present harness
 home and reconciles every registered checkout and its Git-registered lanes.
 It never creates an absent harness home; CLI presence alone is not installation.
-Lane hook trust is mirrored only from identical trusted checkout content.
 Malformed or unwritable files are preserved and named with recovery while
 other facets continue. If folder trust fails for the lane being prepared,
 preparation reports the affected harness and path and returns an error.
@@ -163,8 +162,7 @@ or open Codex.
 ## Retired lane settings
 
 Lane retirement removes path-owned state for that exact
-retired lane in Claude Code, Codex and Cursor, plus Codex hook trust for the lane's
-own hooks file. Shared machine hooks, approval posture, live lanes and
+retired lane in Claude Code, Codex and Cursor. Shared machine hooks, approval posture, live lanes and
 settings outside managed roots stay in place. Each format uses the
 same ownership selection and publishes config changes atomically.
 

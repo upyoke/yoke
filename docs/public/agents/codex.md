@@ -50,15 +50,17 @@ The shared harness reconcile writes what Codex needs into that file:
 plane already passes launched workers, plus a `[projects."<checkout>"]` trust
 entry so Codex does not ask about the directory either. It only writes a key
 that is absent, reports rather than overwrites a value you set yourself, and
-leaves your model choices in place. It mints checkout hook trust and mirrors
-that trust to lanes whose hooks match after folding CRLF to LF. Run
-`yoke project install` in the main checkout to install current hooks and renew
-source trust. If the lane's hooks differ, restore them to match the trusted
-source, then run `yoke doctor run --only harness-setup --fix`. To keep an
-intentional lane-only change, open the lane in Codex and use **Hooks → Trust**.
+leaves your model choices in place.
+
+Yoke's hooks live in `$CODEX_HOME/hooks.json` and serve every checkout and
+lane. Setup trusts only the handlers Yoke wrote there and keeps the trust of
+handlers you added. If Doctor reports the machine hooks untrusted, run
+`yoke doctor run --only harness-setup --fix`. Yoke does not trust a project or
+lane `.codex/hooks.json`; to run one, open that folder in Codex and use
+**Hooks → Trust**.
 
 On Windows, Yoke records both drive-letter spellings, such as `C:\` and
-`c:\`, for folder and hook trust. The Codex VS Code extension looks up
+`c:\`, for folder trust. The Codex VS Code extension looks up
 the lowercase drive letter.
 
 Yoke serializes its folder trust, posture, hook trust and owned-setting removal

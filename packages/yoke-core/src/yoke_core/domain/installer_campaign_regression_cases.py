@@ -300,12 +300,12 @@ LATE_HARNESS = _command_case(
     instructions=(
         "Use a disposable CODEX_HOME and temporarily preserve its executable outside discovery while configuring Yoke, "
         "then restore the executable and rerun public setup for the newly available harness. Verify native version "
-        "and unattended permissions. Project hook trust and real-session pickup belong to the exploration mission. Keep sign-in data untouched and restore the "
+        "and unattended permissions. Machine hook trust and real-session pickup belong to the exploration mission. Keep sign-in data untouched and restore the "
         "executable even if setup fails. Never move the personal Codex home. CLI presence alone is not a passing discovery result."
     ),
     outcome=(
         "A harness made available after setup has unattended permissions. "
-        "The exploration mission separately proves project hook trust and actual session delivery."
+        "The exploration mission separately proves machine hook trust and actual session delivery."
     ),
 )
 

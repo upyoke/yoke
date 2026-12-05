@@ -283,13 +283,10 @@ counts. Starts or client wall inside the delivery window remain pending.
   make those entries no-op when Cursor scans them; `.cursor/hooks.json` is
   Cursor's sole Yoke hook owner.
 - Codex: `runtime/harness/codex/hooks.json` is the rendered hook pack; no project copy.
-  Install/refresh mints normalized hashes for the authored file or refuses with
-  Hooks → Trust recovery. Preparation refreshes main-checkout hashes before
-  mirroring hooks that match after folding CRLF to LF to each literal lane path.
-  For recovery from stale trust or changed hooks, see [Codex](public/agents/codex.md).
-  Teardown removes lane hook/project records. Inspect deleted-path residue with
-  `yoke codex hook-trust sweep --dry-run`; `yoke codex hook-trust sweep` removes
-  only that residue. Doctor checks main/lane hashes and sweep need.
+  Setup trusts only Yoke's handlers in `$CODEX_HOME/hooks.json` (normalized
+  `trusted_hash` in `$CODEX_HOME/config.toml`) and keeps a person's handlers'
+  trust as it was. Yoke trusts no project or lane `.codex/hooks.json`; see
+  [Codex](public/agents/codex.md).
 
 Per-agent lifecycle hooks belong to adapter frontmatter: canonical bodies in
 `runtime/agents/`, generated Claude adapters in `runtime/harness/claude/agents/`,
