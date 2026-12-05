@@ -121,7 +121,6 @@ def test_project_bundle_receipt_matches_top_level_engine_release(
     monkeypatch.setattr(bundle_sources, "server_tree_root", lambda: tmp_path)
     monkeypatch.setattr(bundle_sources, "_skill_files", lambda root: [])
     monkeypatch.setattr(bundle_sources, "_agent_files", lambda root: [])
-    monkeypatch.setattr(bundle_sources, "_rules_files", lambda root: [])
     monkeypatch.setattr(bundle_sources, "_hooks_block", lambda: {})
     monkeypatch.setattr(bundle_sources, "yoke_version", lambda: "0.1.1+launch.45")
     monkeypatch.setattr(install_bundle_managed, "docs_bundle_files", lambda root: [])

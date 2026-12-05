@@ -243,7 +243,6 @@ def _bundle_files(root: Path) -> list[dict[str, str]]:
     return [
         *install_bundle._skill_files(root),
         *install_bundle._agent_files(root),
-        *install_bundle._rules_files(root),
         *docs_bundle_files(root),
     ]
 

@@ -1,8 +1,8 @@
 """Tests for the source-link strategy + project-install handoff.
 
-Exercises detection, the project-install handoff refusal, symlink repair,
-git hook install, contract seeding, manifest
-mode recording, and the source-link uninstall refusal — against scratch
+Exercises detection, the project-install handoff refusal, the Claude local
+settings seed, retired git hook removal, contract seeding, manifest mode
+recording, and the source-link uninstall refusal — against scratch
 directory trees and scratch git repos only, never the operator's real
 checkout or its shared ``.git/``. Post-commit shim shape coverage lives
 in ``runtime/api/test_post_commit_hook.py``; copy-mode file/manifest
@@ -19,9 +19,7 @@ import pytest
 
 from yoke_cli.project_install import runner as project_install
 from yoke_core.domain import project_install_source_link as source_link
-from runtime.api.domain.native_view_test_support import seed_native_view_sources
-from yoke_contracts.project_contract.source_native_views import NATIVE_AGENT_LINKS
-from yoke_core.domain.agents_render_cursor import render_cursor_hooks_json
+from yoke_core.domain.agents_render_claude import CLAUDE_PERMISSIONS, CLAUDE_STATUS_LINE
 from yoke_cli.project_install.files import MANIFEST_REL, MODE_COPY, MODE_KEY, MODE_SOURCE_LINK
 from yoke_contracts.project_contract.install_error import ProjectInstallError
 
@@ -32,18 +30,10 @@ def _seed_yoke_checkout(root: Path) -> None:
     """Minimal tree satisfying ``is_yoke_source_checkout``."""
     root.mkdir(parents=True, exist_ok=True)
     (root / "pyproject.toml").write_text('[project]\nname = "yoke"\n', encoding="utf-8")
-    (root / "runtime" / "harness").mkdir(parents=True)
-    cursor_hooks = root / "runtime" / "harness" / "cursor" / "hooks.json"
-    cursor_hooks.parent.mkdir(parents=True)
-    cursor_hooks.write_text(render_cursor_hooks_json(), encoding="utf-8")
-    claude_settings = root / "runtime" / "harness" / "claude" / "settings.json"
-    claude_settings.parent.mkdir(parents=True)
-    claude_settings.write_text('{"hooks": {}}\n', encoding="utf-8")
     for harness in ("claude", "codex", "cursor"):
         manifest = root / "runtime" / "harness" / harness / "manifest.json"
         manifest.parent.mkdir(parents=True, exist_ok=True)
         manifest.write_text(f'{{"harness_id": "{harness}"}}\n', encoding="utf-8")
-    seed_native_view_sources(root)
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
 
 
@@ -125,21 +115,44 @@ class TestModeResolution:
         )
 
 
-class TestSourceLinkNativeViews:
-    def test_creates_every_native_view(self, checkout):
-        report = source_link.install_source_link(checkout)
-        for native, source in NATIVE_AGENT_LINKS:
-            assert (checkout / native).resolve() == (checkout / source).resolve()
-            assert native.as_posix() in report["source_views_refreshed"]
+class TestSourceLinkHarnessFiles:
+    def test_writes_no_harness_view_or_project_hook_file(self, checkout):
+        source_link.install_source_link(checkout)
+        untracked = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=all"],
+            cwd=checkout, check=True, capture_output=True, text=True,
+        ).stdout.split("\n")
+        written = sorted(line[3:] for line in untracked if line.startswith("?? "))
+        assert [path for path in written if not path.startswith((".yoke/", "pyproject", "runtime/"))] == [
+            ".claude/settings.local.json"
+        ]
+        for rel in (".yoke/docs", ".yoke/harness", ".codex", ".cursor", ".claude/settings.json"):
+            assert not (checkout / rel).exists(), rel
 
-    def test_stale_native_view_is_replaced(self, checkout):
-        stale = checkout / ".claude" / "agents"
-        stale.mkdir(parents=True)
-        (stale / "old.md").write_text("stale\n", encoding="utf-8")
+    def test_seeds_claude_local_settings_once(self, checkout):
         report = source_link.install_source_link(checkout)
-        assert ".claude/agents" in report["source_views_refreshed"]
-        assert not (stale / "old.md").exists()
-        assert (stale / "entry.md").read_text(encoding="utf-8") == "# rendered\n"
+        local = json.loads(
+            (checkout / ".claude/settings.local.json").read_text(encoding="utf-8")
+        )
+        assert local["permissions"]["allow"] == list(CLAUDE_PERMISSIONS["allow"])
+        assert local["statusLine"] == CLAUDE_STATUS_LINE
+        assert local["autoMemoryEnabled"] is False
+        assert report["actions"]
+        manifest = _manifest(checkout)
+        assert manifest["settings_permissions"]["rendered_allow"] == list(
+            CLAUDE_PERMISSIONS["allow"]
+        )
+        assert manifest["settings_status_line"]
+
+        local["statusLine"] = {"type": "command", "command": "mine"}
+        (checkout / ".claude/settings.local.json").write_text(
+            json.dumps(local), encoding="utf-8"
+        )
+        source_link.install_source_link(checkout, operation="refresh")
+        kept = json.loads(
+            (checkout / ".claude/settings.local.json").read_text(encoding="utf-8")
+        )
+        assert kept["statusLine"]["command"] == "mine"
 
 
 class TestSourceLinkContractAndManifest:
@@ -154,14 +167,12 @@ class TestSourceLinkContractAndManifest:
             report["contract_files_written"]
         )
 
-    def test_manifest_records_mode_and_link_inventory(self, checkout):
+    def test_manifest_records_mode(self, checkout):
         report = source_link.install_source_link(checkout)
         manifest = _manifest(checkout)
         assert manifest[MODE_KEY] == MODE_SOURCE_LINK
-        assert "symlinks" not in manifest
-        assert manifest["materialized_files"] == dict(
-            source_link.DEV_MATERIALIZED_FILES
-        )
+        for retired in ("symlinks", "materialized_files", "cursor_permissions"):
+            assert retired not in manifest
         assert "git_hooks" not in manifest
         assert manifest["manifest_schema"] == MANIFEST_SCHEMA
         assert report[MODE_KEY] == MODE_SOURCE_LINK
@@ -235,7 +246,7 @@ class TestUninstallRefusal:
             project_install.uninstall(checkout)
         message = str(exc_info.value)
         assert "refusing to uninstall" in message
-        assert "git-tracked source-dev files" in message
+        assert "Yoke source checkout" in message
         assert (checkout / MANIFEST_REL).exists(), "manifest untouched"
 
     def test_uninstall_refuses_in_source_checkout_with_modeless_manifest(

@@ -22,11 +22,6 @@ from yoke_core.domain.agents_render_conditional import (
     detect_conditional_marker_drift,
     rendered_agent_path,
 )
-from yoke_contracts.project_contract.source_native_views import (
-    NATIVE_AGENT_LINKS,
-    ensure_native_agents_link,
-    native_agents_link_drift,
-)
 from yoke_core.domain.agents_render_cursor import (
     render_cursor_agent,
     render_cursor_hooks_json,
@@ -67,21 +62,14 @@ from yoke_contracts.filesystem_safety import (
 
 CLAUDE_OUT_DIR = Path("runtime") / "harness" / "claude" / "agents"
 CODEX_OUT_DIR = Path("runtime") / "harness" / "codex" / "agents"
-CODEX_NATIVE_AGENTS_DIR = Path(".codex/agents")
 CURSOR_OUT_DIR = Path("runtime") / "harness" / "cursor" / "agents"
-CURSOR_NATIVE_AGENTS_DIR = Path(".cursor/agents")
 
 CLAUDE_SETTINGS_PATH = Path("runtime") / "harness" / "claude" / "settings.json"
-CLAUDE_NATIVE_SETTINGS_PATH = Path(".claude") / "settings.json"
 CLAUDE_MANIFEST_PATH = Path("runtime") / "harness" / "claude" / "manifest.json"
 CODEX_HOOKS_PATH = Path("runtime") / "harness" / "codex" / "hooks.json"
 CODEX_MANIFEST_PATH = Path("runtime") / "harness" / "codex" / "manifest.json"
 CURSOR_HOOKS_PATH = Path("runtime") / "harness" / "cursor" / "hooks.json"
 CURSOR_MANIFEST_PATH = Path("runtime") / "harness" / "cursor" / "manifest.json"
-CURSOR_NATIVE_HOOKS_PATH = Path(".cursor") / "hooks.json"
-_MATERIALIZED_CONFIG_PATHS = frozenset(
-    {CLAUDE_NATIVE_SETTINGS_PATH, CURSOR_NATIVE_HOOKS_PATH}
-)
 
 AGENTS = [
     "product-manager",
@@ -176,7 +164,6 @@ def _enumerate_outputs(target_root: Optional[Path] = None) -> list[tuple[Path, s
         )
     outputs.extend(rendered_reference_outputs(root / CANONICAL_DIR))
     outputs.append((CLAUDE_SETTINGS_PATH, render_claude_settings_json()))
-    outputs.append((CLAUDE_NATIVE_SETTINGS_PATH, render_claude_settings_json()))
     outputs.append((CLAUDE_MANIFEST_PATH, render_claude_manifest_json()))
     for agent in AGENTS:
         outputs.append(
@@ -196,7 +183,6 @@ def _enumerate_outputs(target_root: Optional[Path] = None) -> list[tuple[Path, s
         )
     outputs.append((CURSOR_HOOKS_PATH, render_cursor_hooks_json()))
     outputs.append((CURSOR_MANIFEST_PATH, render_cursor_manifest_json()))
-    outputs.append((CURSOR_NATIVE_HOOKS_PATH, render_cursor_hooks_json()))
     return outputs
 
 
@@ -215,42 +201,21 @@ def write_all(
     for rel_path, rendered in _enumerate_outputs(root):
         out_path = root / rel_path
         rel = rel_path.as_posix()
-        materialize = rel_path in _MATERIALIZED_CONFIG_PATHS
-        if materialize:
-            symlink = first_symlink_component(root, out_path)
-            if symlink is not None:
-                raise RuntimeError(
-                    f"refusing render through symlinked parent {symlink}"
-                )
         if dry_run:
             existing = out_path.read_text(encoding="utf-8") if out_path.exists() else ""
-            action = (
-                "would-write"
-                if rendered != existing or materialize and out_path.is_symlink()
-                else "skip"
-            )
+            action = "would-write" if rendered != existing else "skip"
             results[rel] = (action, rendered)
             continue
         existing = out_path.read_text(encoding="utf-8") if out_path.exists() else None
-        if existing == rendered and not (materialize and out_path.is_symlink()):
+        if existing == rendered:
             results[rel] = ("skip", rendered)
             continue
         _atomic_write(out_path, rendered, target_root=root)
         results[rel] = ("write", rendered)
-    for native_dir, out_dir in NATIVE_AGENT_LINKS:
-        if not (root / out_dir).exists():
-            continue
-        link_action, link_target = ensure_native_agents_link(
-            root, out_dir, native_dir, dry_run=dry_run,
-            before_write=assert_target_under_session_work_authority,
-        )
-        results[native_dir.as_posix()] = (link_action, link_target)
     return results
 
 
-def detect_substrate_drift(
-    *, target_root: Optional[Path] = None, include_native_views: bool = True,
-) -> list[str]:
+def detect_substrate_drift(*, target_root: Optional[Path] = None) -> list[str]:
     """Compare every rendered substrate output to on-disk content.
 
     Returns a list of human-readable drift descriptions. Empty list means
@@ -288,17 +253,11 @@ def detect_substrate_drift(
         outputs = []
     for rel_path, rendered in outputs:
         out_path = root / rel_path
-        if rel_path in _MATERIALIZED_CONFIG_PATHS and out_path.is_symlink():
-            drift.append(f"invalid symlink: {rel_path}")
-            continue
         if not out_path.exists():
             drift.append(f"missing: {rel_path}")
             continue
         if out_path.read_text(encoding="utf-8") != rendered:
             drift.append(f"drift: {rel_path}")
-    for native_dir, out_dir in NATIVE_AGENT_LINKS if include_native_views else ():
-        if (root / out_dir).exists():
-            drift.extend(native_agents_link_drift(root, out_dir, native_dir))
     return drift
 
 
