@@ -1,12 +1,14 @@
-"""Run machine harness installs in independent processes on disposable profiles."""
+"""Race machine harness installs in independent processes on disposable profiles.
+
+Each race mode has its own test file, so the suite splitter places the two
+slow races on different shards.
+"""
 
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-
-import pytest
 
 from yoke_contracts import machine_skill_agents_install as agents
 from yoke_contracts.agent_rules_pointer import CLAUDE_PERSONAL_RULES_FILE
@@ -135,8 +137,8 @@ def _paths(profile, harnesses):
     return expected, recorded
 
 
-@pytest.mark.parametrize("update", [False, True], ids=["install", "update"])
-def test_overlapping_harness_writes_keep_ownership(tmp_path, update, capsys):
+def run_race(tmp_path, update, capsys):
+    """Race installs (or updates) for ROUNDS rounds, then retry; assert ownership."""
     unrecorded_rounds = process_errors = retry_errors = warnings = 0
     failures = []
     harnesses = ["claude-code"] if update else ["codex", "claude-code"]
