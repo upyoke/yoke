@@ -2,9 +2,8 @@
 
 Drives :func:`project_install.apply_bundle` with fake bundles against a
 tmp repo, covering seeding, refresh preservation/recreation, adoption
-self-heal, manifest tracking, and contract path/policy refusal. Managed
-``files``/manifest mechanics live in ``test_project_install.py``;
-hook-merge and uninstall specifics in ``test_project_install_hooks.py``.
+self-heal, manifest tracking, and contract path/policy refusal. Manifest
+mechanics live in ``test_project_install.py``.
 """
 
 from __future__ import annotations
@@ -50,7 +49,6 @@ def test_fresh_install_seeds_contract_files(repo) -> None:
     assert set(manifest["contract_files"]) == {
         e["path"] for e in DEFAULT_CONTRACT_FILES
     }
-    assert set(manifest["contract_files"]).isdisjoint(manifest["files"])
 
 
 def test_refresh_never_overwrites_edited_contract_files(repo) -> None:
@@ -63,7 +61,7 @@ def test_refresh_never_overwrites_edited_contract_files(repo) -> None:
         (repo / rel).write_text(content, encoding="utf-8")
 
     report = apply_bundle(
-        repo, make_bundle(), operation="refresh", source="test"
+        repo, make_bundle(), source="test"
     )
 
     assert report["contract_files_written"] == []
@@ -81,7 +79,7 @@ def test_refresh_recreates_missing_contract_file(repo) -> None:
     (repo / missing["path"]).unlink()
 
     report = apply_bundle(
-        repo, make_bundle(), operation="refresh", source="test"
+        repo, make_bundle(), source="test"
     )
 
     assert report["contract_files_written"] == [missing["path"]]
@@ -109,8 +107,7 @@ def test_contract_entry_leaving_bundle_stays_tracked_for_uninstall(
     apply_bundle(repo, make_bundle(), source="test")
 
     apply_bundle(
-        repo, make_bundle(contract=DEFAULT_CONTRACT_FILES[:1]),
-        operation="refresh", source="test",
+        repo, make_bundle(contract=DEFAULT_CONTRACT_FILES[:1]), source="test",
     )
 
     manifest = _manifest(repo)
@@ -162,7 +159,7 @@ def test_refresh_readopts_after_manifest_lost_contract_key(repo) -> None:
     (repo / edited).write_text("project tuning\n", encoding="utf-8")
 
     report = apply_bundle(
-        repo, make_bundle(), operation="refresh", source="test"
+        repo, make_bundle(), source="test"
     )
 
     pristine = sorted(
@@ -183,7 +180,7 @@ def test_unknown_manifest_keys_survive_refresh(repo) -> None:
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
 
-    apply_bundle(repo, make_bundle(), operation="refresh", source="test")
+    apply_bundle(repo, make_bundle(), source="test")
 
     assert _manifest(repo)["future_field"] == {"from": "a newer CLI"}, (
         "unknown top-level manifest keys are carried forward on rewrite"

@@ -38,7 +38,7 @@ def test_refresh_discards_noncanonical_prior_strategy_record(tmp_path) -> None:
     inert_file.parent.mkdir(parents=True)
     inert_file.write_text("project-owned\n", encoding="utf-8")
 
-    report = apply_bundle(repo, make_bundle(), operation="refresh")
+    report = apply_bundle(repo, make_bundle())
 
     assert report["prior_strategy_records_discarded"] == [inert_path]
     assert inert_file.read_text(encoding="utf-8") == "project-owned\n"

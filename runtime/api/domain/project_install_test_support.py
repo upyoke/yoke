@@ -13,7 +13,6 @@ from yoke_cli.project_install.runner import ProjectInstallError, apply_bundle
 
 from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from yoke_core.domain.project_install_test_helpers import (
-    DEFAULT_FILES,
     make_bundle,
 )
 

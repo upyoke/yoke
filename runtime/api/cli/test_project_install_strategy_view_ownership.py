@@ -14,13 +14,12 @@ import pytest
 
 from yoke_cli.project_install import files, runner
 from yoke_cli.project_install.uninstall import uninstall
-from yoke_core.domain.project_install_test_helpers import strategy_entry
+from yoke_core.domain.project_install_test_helpers import make_bundle, strategy_entry
 
 from runtime.api.cli.project_install_git_test_support import (
     bind_bundle,
     git,
     local_only_checkout,
-    managed_bundle,
     remote_world,
 )
 
@@ -33,7 +32,7 @@ def _offline_install(monkeypatch, tmp_path):
     monkeypatch.setenv("YOKE_MACHINE_HOME", str(tmp_path / "machine-home"))
     monkeypatch.delenv("YOKE_MACHINE_CONFIG_FILE", raising=False)
     monkeypatch.delenv("YOKE_ENV", raising=False)
-    bundle = managed_bundle()
+    bundle = make_bundle()
     bundle["strategy_files"] = [ENTRY]
     bind_bundle(monkeypatch, bundle)
     from yoke_cli.project_install import harness_machine_persist

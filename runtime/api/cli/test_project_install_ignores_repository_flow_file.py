@@ -19,7 +19,6 @@ from runtime.api.cli.project_install_git_test_support import (
     git,
     local_only_checkout,
 )
-from yoke_cli.project_install import repository_layer
 from yoke_cli.project_install import runner
 from yoke_core.domain.project_install_test_helpers import make_bundle
 
@@ -89,16 +88,7 @@ def install_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         "_register_in_machine_config",
         lambda *_args, **_kwargs: False,
     )
-    monkeypatch.setattr(
-        repository_layer,
-        "apply_bundle",
-        lambda *_args, **_kwargs: {},
-    )
-    monkeypatch.setattr(
-        repository_layer,
-        "mint_codex_hook_trust",
-        lambda *_args: {"changed": False},
-    )
+    monkeypatch.setattr(runner, "apply_bundle", lambda *_args, **_kwargs: {})
     monkeypatch.setattr(
         runner,
         "sync_local_snapshot_for_write",

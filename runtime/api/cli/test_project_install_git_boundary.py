@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from yoke_cli.project_install import files, runner
+from yoke_cli.project_install import runner
 from yoke_cli.project_install.uninstall import uninstall
 
 from runtime.api.cli.project_install_git_test_support import (
@@ -24,7 +24,8 @@ from runtime.api.cli.project_install_git_test_support import (
     remote_world,
 )
 
-SKILL = ".agents/skills/yoke/SKILL.md"
+# A contract file every install seeds.
+SEEDED = ".yoke/lint-config"
 
 
 @pytest.fixture(autouse=True)
@@ -79,10 +80,9 @@ def test_a_clean_checkout_behind_its_remote_is_neither_fetched_nor_moved(tmp_pat
     assert world.remote_tip() == advanced
     assert world.remote_subjects()[0] == "teammate"
     assert status(world.checkout) == ""
-    assert (world.checkout / SKILL).is_file()
-    # The tracked AGENTS.md is the project's: no managed block is written.
+    assert (world.checkout / SEEDED).is_file()
+    # The tracked AGENTS.md is the project's: install writes nothing there.
     assert (world.checkout / "AGENTS.md").read_text() == OPERATOR_TEXT
-    assert "AGENTS.md" in report["tracked_paths_preserved"]
     for gone in ("commit", "publication", "checkout"):
         assert gone not in report
 
@@ -117,8 +117,8 @@ def test_an_unborn_repository_stays_unborn(tmp_path):
     assert git_state(root) == before
     assert str(before["head"]).startswith("unborn:")
     assert status(root) == ""
-    assert (root / SKILL).is_file()
-    assert (root / "AGENTS.md").is_file()
+    assert (root / SEEDED).is_file()
+    assert not (root / "AGENTS.md").exists()
 
 
 def test_a_linked_worktree_is_untouched_by_installing_its_main_checkout(tmp_path):
@@ -135,7 +135,7 @@ def test_a_linked_worktree_is_untouched_by_installing_its_main_checkout(tmp_path
     assert git_state(world.checkout) == main_before
     assert git_state(lane) == lane_before
     assert status(lane) == lane_dirty
-    assert not (lane / SKILL).exists()
+    assert not (lane / SEEDED).exists()
 
 
 def test_two_projects_keep_separate_excludes_and_uninstall_one(tmp_path):
@@ -150,8 +150,8 @@ def test_two_projects_keep_separate_excludes_and_uninstall_one(tmp_path):
     uninstall(first)
 
     assert status(first) == "" and status(second) == ""
-    assert not (first / SKILL).exists()
-    assert (second / SKILL).is_file()
+    assert not (first / SEEDED).exists()
+    assert (second / SEEDED).is_file()
     assert exclude_file(second).read_bytes() == second_exclude
 
 
@@ -178,12 +178,10 @@ def test_a_tracked_settings_file_is_never_merged_into(tmp_path):
     git(root, "commit", "-q", "-m", "team settings")
     before = git_state(root)
 
-    report = runner.install(root, project_id=7)
+    runner.install(root, project_id=7)
 
     assert git_state(root) == before
     assert settings.read_text() == '{"model": "team choice"}\n'
-    assert ".claude/settings.json" in report["tracked_paths_preserved"]
-    assert ".claude/settings.json" not in files.load_manifest(root)["hook_entries"]
 
 
 def test_uninstall_restores_the_pre_install_checkout_and_its_own_excludes(tmp_path):
@@ -201,17 +199,17 @@ def test_uninstall_restores_the_pre_install_checkout_and_its_own_excludes(tmp_pa
     assert git_state(root) == before
     assert status(root) == clean
     assert exclude.read_bytes() == original_exclude
-    assert not (root / SKILL).exists()
+    assert not (root / SEEDED).exists()
 
 
 def test_uninstall_keeps_a_user_edited_install_file(tmp_path):
     root = local_only_checkout(tmp_path)
     runner.install(root, project_id=7)
-    (root / SKILL).write_text("# my notes\n")
+    (root / SEEDED).write_text("# my notes\n")
     before = git_state(root)
 
     report = uninstall(root)
 
     assert git_state(root) == before
-    assert (root / SKILL).read_text() == "# my notes\n"
-    assert SKILL in report["files_skipped_modified"]
+    assert (root / SEEDED).read_text() == "# my notes\n"
+    assert SEEDED in report["contract_files_preserved_modified"]

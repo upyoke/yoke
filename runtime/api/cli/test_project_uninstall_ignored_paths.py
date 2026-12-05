@@ -2,8 +2,8 @@
 
 Removal deletes the ``.yoke/.gitignore`` that kept the strategy views and
 other local views ignored. Uninstall must still leave HEAD and the
-index alone and the strategy views out of Git. The install's own append to
-``.yoke/project.config`` must not read as an operator edit at uninstall.
+index alone and the strategy views out of Git. A seeded
+``.yoke/project.config`` leaves with uninstall; an edited one stays.
 """
 
 import subprocess
@@ -32,7 +32,7 @@ def git(root, *args):
 
 
 def _bundle():
-    bundle = make_bundle(
+    return make_bundle(
         contract=[
             *DEFAULT_CONTRACT_FILES,
             contract_entry(".yoke/.gitignore", GITIGNORE),
@@ -40,11 +40,6 @@ def _bundle():
         ],
         strategy=[strategy_entry("mission", "Our mission.\n")],
     )
-    bundle["managed_markdown"] = {
-        "blocks": {"doctrine": "# Yoke doctrine\n"},
-        "targets": [{"path": "AGENTS.md", "block": "doctrine"}],
-    }
-    return bundle
 
 
 @pytest.fixture
@@ -113,8 +108,7 @@ def test_check_previews_the_kept_strategy_views_the_real_run_names(checkout):
     assert check["warnings"] == kept and len(kept) == 1
 
 
-def test_install_appended_project_config_is_removed_without_warning(checkout):
-    assert "AGENTS.md" in (checkout / PROJECT_CONFIG_REL).read_text()
+def test_seeded_project_config_is_removed_without_warning(checkout):
     report = uninstall(checkout)
     assert PROJECT_CONFIG_REL in report["contract_files_removed"]
     assert not (checkout / PROJECT_CONFIG_REL).exists()

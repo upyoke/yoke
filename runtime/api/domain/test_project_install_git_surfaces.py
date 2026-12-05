@@ -10,7 +10,7 @@ import pytest
 from yoke_cli.project_install import checkout_gate
 from yoke_cli.project_install import runner as project_install
 from yoke_cli.project_install.runner import apply_bundle
-from yoke_core.domain.project_install_test_helpers import DEFAULT_FILES, make_bundle
+from yoke_core.domain.project_install_test_helpers import make_bundle
 from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from runtime.api.domain.project_install_test_support import record_path
 
@@ -87,7 +87,7 @@ def test_clone_excludes_install_and_uninstall_preserve_foreign_rules(repo) -> No
     owned = _manifest(repo)["clone_excludes"]
     # The operator's own /.worktrees/ line is never claimed.
     assert "/.worktrees/" not in owned
-    assert {"/.claude/settings.local.json", "/.agents/skills/yoke"} <= set(owned)
+    assert "/.claude/settings.local.json" in owned
     assert root_ignore.read_text(encoding="utf-8") == "dist/\n"
     assert checkout_gate.porcelain(repo) == []
 
@@ -117,22 +117,16 @@ def test_legacy_root_ignore_line_survives(repo, repair) -> None:
     assert root_ignore.read_text(encoding="utf-8") == ".worktrees/\n"
 
 
-def test_install_refresh_drop_uninstall_round_trip(repo) -> None:
+def test_install_repair_uninstall_round_trip(repo) -> None:
     apply_bundle(repo, make_bundle(), source="test")
-    kept = DEFAULT_FILES[:2]
-    dropped = [e["path"] for e in DEFAULT_FILES[2:]]
+    seeded = sorted(_manifest(repo)["contract_files"])
+    assert seeded
 
-    report = apply_bundle(
-        repo, make_bundle(files=kept), operation="refresh", source="test"
-    )
+    report = apply_bundle(repo, make_bundle(), source="test")
 
-    for path in dropped:
-        assert path in report["files_pruned"]
-        assert not (repo / path).exists()
-    assert set(_manifest(repo)["files"]) == {e["path"] for e in kept}
-
+    assert report["contract_files_written"] == []
     project_install.uninstall(repo)
 
     assert not install_manifest_path(repo).exists()
-    for entry in kept:
-        assert not (repo / entry["path"]).exists()
+    for rel in seeded:
+        assert not (repo / rel).exists()

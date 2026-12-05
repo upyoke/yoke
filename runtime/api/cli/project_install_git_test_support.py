@@ -14,8 +14,6 @@ from pathlib import Path
 from yoke_core.domain.project_install_test_helpers import make_bundle
 
 OPERATOR_TEXT = "# Operator rules\n\nkeep this paragraph\n"
-MANAGED_BLOCK = "yoke managed content, current version\n"
-STALE_BLOCK = "yoke managed content, older version\n"
 
 @dataclass(frozen=True)
 class RemoteWorld:
@@ -104,58 +102,6 @@ def local_only_checkout(tmp_path: Path) -> Path:
     return root
 
 
-def agents_markdown(block: str) -> str:
-    """``AGENTS.md`` as an install leaves it: a managed block, then their text.
-
-    The block is rendered through the product's own marker renderer, so a
-    test never hand-writes markers that could drift from the real ones.
-    """
-    from yoke_contracts.project_contract.managed_block import render_block
-
-    return f"{render_block(block)}\n\n{OPERATOR_TEXT}"
-
-
-def managed_markdown_only(block: str) -> str:
-    """The file as an install CREATES it: its block and nothing else.
-
-    A managed target the project does not already carry gets only the
-    install's own region, so there is no operator text in it yet — which is
-    the state the ownership proof must not mistake for an operator edit.
-    """
-    from yoke_contracts.project_contract.managed_block import render_block
-
-    return f"{render_block(block)}\n"
-
-
-def rewrite_outside_block(target: Path, operator_text: str) -> None:
-    """Replace only the operator's text, keeping the managed block verbatim.
-
-    The install owns the marked region and the operator owns everything
-    around it, so this writes the change a person makes to their own prose
-    in a file the install also writes into.
-    """
-    from yoke_contracts.project_contract.managed_block import block_span
-
-    current = target.read_text(encoding="utf-8")
-    span = block_span(current)
-    assert span is not None, f"{target} carries no managed block to preserve"
-    start, end = span
-    target.write_text(
-        f"{current[start:end]}\n\n{operator_text}",
-        encoding="utf-8",
-    )
-
-
-def managed_bundle(block: str = MANAGED_BLOCK) -> dict:
-    """A bundle that also renders one managed block into ``AGENTS.md``."""
-    bundle = make_bundle()
-    bundle["managed_markdown"] = {
-        "blocks": {"rules": block},
-        "targets": [{"path": "AGENTS.md", "block": "rules"}],
-    }
-    return bundle
-
-
 def bind_bundle(monkeypatch, bundle: dict | None = None) -> None:
     """Point the install runner at a fake bundle and skip machine registration."""
     from yoke_cli.project_install import runner
@@ -165,7 +111,7 @@ def bind_bundle(monkeypatch, bundle: dict | None = None) -> None:
     monkeypatch.setattr(
         runner,
         "_resolve_bundle",
-        lambda *_a, **_k: (bundle if bundle is not None else managed_bundle(), "test"),
+        lambda *_a, **_k: (bundle if bundle is not None else make_bundle(), "test"),
     )
     monkeypatch.setattr(
         runner,
@@ -175,17 +121,11 @@ def bind_bundle(monkeypatch, bundle: dict | None = None) -> None:
 
 
 __all__ = [
-    "MANAGED_BLOCK",
     "OPERATOR_TEXT",
     "RemoteWorld",
-    "STALE_BLOCK",
-    "agents_markdown",
     "bind_bundle",
     "git",
     "identify",
     "local_only_checkout",
-    "managed_bundle",
-    "managed_markdown_only",
     "remote_world",
-    "rewrite_outside_block",
 ]

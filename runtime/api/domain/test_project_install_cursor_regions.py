@@ -12,7 +12,6 @@ import json
 import pytest
 
 from yoke_contracts.project_contract.install_error import ProjectInstallError
-from yoke_cli.project_install.files import assert_safe_bundle_paths
 from yoke_contracts.cursor_permissions import (
     CURSOR_CLI_ALLOW,
     CURSOR_CLI_REL,
@@ -83,7 +82,7 @@ def test_refresh_leaves_the_regions_untouched(repo) -> None:
     apply_bundle(repo, make_bundle(), source="test")
     before = (repo / CURSOR_CLI_REL).read_text(encoding="utf-8")
 
-    report = apply_bundle(repo, make_bundle(), operation="refresh", source="test")
+    report = apply_bundle(repo, make_bundle(), source="test")
 
     assert (repo / CURSOR_CLI_REL).read_text(encoding="utf-8") == before
     assert all(
@@ -95,7 +94,7 @@ def test_refresh_keeps_the_manifest_record_of_what_install_added(repo) -> None:
     apply_bundle(repo, make_bundle(), source="test")
     before = _record(repo)[CURSOR_PERMISSIONS_MANIFEST_KEY]
 
-    apply_bundle(repo, make_bundle(), operation="refresh", source="test")
+    apply_bundle(repo, make_bundle(), source="test")
 
     # A refresh adds nothing new; without carry-forward the record would be
     # emptied and uninstall would stop removing what install wrote.
@@ -104,7 +103,7 @@ def test_refresh_keeps_the_manifest_record_of_what_install_added(repo) -> None:
 
 def test_uninstall_after_a_refresh_still_cleans_up(repo) -> None:
     apply_bundle(repo, make_bundle(), source="test")
-    apply_bundle(repo, make_bundle(), operation="refresh", source="test")
+    apply_bundle(repo, make_bundle(), source="test")
 
     project_install.uninstall(repo)
 
@@ -157,8 +156,3 @@ def test_uninstall_removes_regions_it_created(repo) -> None:
     assert not (repo / CURSOR_CLI_REL).exists()
     assert not (repo / CURSOR_SANDBOX_REL).exists()
 
-
-@pytest.mark.parametrize("rel", [CURSOR_CLI_REL, CURSOR_SANDBOX_REL])
-def test_a_bundle_may_not_ship_a_merge_managed_file_literally(rel) -> None:
-    with pytest.raises(ProjectInstallError, match="merge-managed harness"):
-        assert_safe_bundle_paths([rel])

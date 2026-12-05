@@ -32,7 +32,6 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from yoke_contracts.executor_labels import EXECUTOR_EMOJI, canonical_harness_id
-from yoke_contracts.project_contract.installed_layer import CLAUDE_RULES_DEST
 from yoke_contracts.hook_inline_context import inline_context_bytes_for_harness
 from yoke_contracts.startup_context_budget import (
     budget_phrase,
@@ -40,7 +39,6 @@ from yoke_contracts.startup_context_budget import (
     root_rules_bytes,
 )
 from yoke_core.domain import schema_api_context_seed as seed
-from yoke_core.domain.install_bundle import CLAUDE_RULES_SOURCE
 from yoke_core.domain.agents_render_conditional import (
     HARNESS_IDS,
     rendered_agents_dir,
@@ -49,25 +47,8 @@ from yoke_core.domain.agents_render_conditional import (
 
 # The rules files each harness reads before its first turn, per harness, as
 # ordered candidate paths: the first one that exists is the one measured.
-#
-# Two layouts have to resolve, because the same report runs in both. A Yoke
-# source checkout keeps the Claude session rules under the renderer's source
-# path and exposes ``.claude/rules`` as a symlink to it; an installed project
-# has no ``runtime/`` tree at all and carries the bundle's real file at the
-# installed path. Measuring only the source path would silently report zero
-# bytes for that contributor in every external checkout — understating the
-# channel exactly where the rules are most likely to be over it.
-#
-# The two paths come from the mapping the installer already owns rather than
-# from literals here, so a move cannot leave this measurement behind.
 ROOT_RULES_SOURCES: dict[str, tuple[tuple[str, ...], ...]] = {
-    "claude": (
-        ("AGENTS.md",),
-        (
-            f"{CLAUDE_RULES_SOURCE}/session.md",
-            f"{CLAUDE_RULES_DEST}/session.md",
-        ),
-    ),
+    "claude": (("AGENTS.md",),),
     "codex": (("AGENTS.md",),),
     "cursor": (("AGENTS.md",),),
 }
