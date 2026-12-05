@@ -10,9 +10,8 @@ from yoke_core.domain.install_bundle import InstallBundleError
 
 
 # The authored project-agnostic doctrine body every managed project's
-# AGENTS.md block carries. The root AGENTS.md block is rendered from it
-# (``yoke_core.tools.render_project_rules_block``), so the wheel build reads
-# no repo-root file.
+# AGENTS.md block carries. It lives in the harness tree, so the wheel build
+# reads no repo-root file.
 PROJECT_RULES_SOURCE = "runtime/harness/project-rules.md"
 
 INSTALL_BUNDLE_SOURCE_FILES = (PROJECT_RULES_SOURCE, *HARNESS_MANIFEST_SOURCES)
