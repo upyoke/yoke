@@ -15,9 +15,12 @@ conditional blocks and dispatch metadata into native adapters:
 
 | Harness | Output and native discovery |
 |---|---|
-| Claude | Markdown/YAML `runtime/harness/claude/agents/yoke-{agent}.md`, reached by `.claude/agents`. |
-| Codex | TOML `runtime/harness/codex/agents/yoke-{agent}.toml`, reached by `.codex/agents`. |
-| Cursor | Markdown `runtime/harness/cursor/agents/yoke-{agent}.md`, reached by `.cursor/agents`. |
+| Claude | Markdown/YAML `runtime/harness/claude/agents/yoke-{agent}.md`, installed per machine in `~/.claude/agents`. |
+| Codex | TOML `runtime/harness/codex/agents/yoke-{agent}.toml`, installed per machine in `$CODEX_HOME/agents`. |
+| Cursor | Markdown `runtime/harness/cursor/agents/yoke-{agent}.md`, installed per machine in `~/.cursor/agents`. |
+
+A Yoke source checkout has no project-level agent views; see
+[machine skills and agents](public/agents/machine-skills-and-agents.md).
 
 Claude sidecars own its tools/model/hooks/turn fields. Codex emits required
 `name`, `description`, `developer_instructions` and supported optional fields;
@@ -223,11 +226,12 @@ source/renderer owners; inspect generated markers before editing them. Doctor
 checks canonical drift. Current definitions, bootstrap and exact tool/event
 surfaces come from manifests, not a prose copy.
 
-Cursor `.cursor/cli.json` / `.cursor/sandbox.json` are installer-owned unions of
-Yoke's region, preserving operator entries and resolving network origins from
-the installing machine config. They are not byte-exact renderer outputs;
-`HC-cursor-permission-config` checks the region. Read current install ownership
-before updating these settings.
+In an installed project, Cursor `.cursor/cli.json` / `.cursor/sandbox.json` are
+installer-owned unions of Yoke's region, preserving operator entries and
+resolving network origins from the installing machine config. They are not
+byte-exact renderer outputs; `HC-cursor-permission-config` checks the region.
+A Yoke source checkout has neither file; Cursor approvals there come from the
+machine posture. Read current install ownership before updating these settings.
 
 A new harness needs a manifest, renderer shape, shared-descriptor consumer,
 capability-registry membership, smoke runbook and applicable Doctor checks.

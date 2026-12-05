@@ -8,6 +8,7 @@ checked per config rather than trusted because Yoke rendered it.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import stat
 from typing import Any
@@ -41,18 +42,9 @@ _HARNESS_BY_CONFIG = {
 #: Cursor refuses a hook config reached through a symlink, and it scans both
 #: its own file and Claude's, so for these two a symlink is a real defect that
 #: silently costs the project its hooks. Codex reads its own file directly and
-#: accepts a link, which is how Yoke's own checkout ships it — `.codex/hooks.json`
-#: points into `runtime/harness/codex/`. Applying Cursor's constraint to the
-#: Codex path would fail every checkout that follows Yoke's own layout, so the
-#: rejection stays scoped to the scanners that have it.
+#: accepts a link, so the rejection stays scoped to the scanners that have it.
 _CURSOR_SCANNED_CONFIGS = frozenset({Path(".claude/settings.json"), _CURSOR_CONFIG})
 
-#: Configs whose absence is a harness this project does not wire rather than a
-#: defect. Yoke writes `.codex/hooks.json` only where Codex is in use, so a
-#: checkout without one has no shape to be wrong; the other two keep the
-#: presence expectations they already had, because relaxing those would drop a
-#: protection this check did not set out to change.
-_OPTIONAL_CONFIGS = frozenset({Path(".codex/hooks.json")})
 _UNREADABLE = object()
 
 
@@ -138,7 +130,10 @@ def hc_project_hook_config_validity(
     issues: list[str] = []
     checked: list[str] = []
     for relative in _CONFIG_PATHS:
-        if relative in _OPTIONAL_CONFIGS and not (selected / relative).exists():
+        # Yoke's hooks run from each harness's machine config; a checkout
+        # carries a project config only where a team or an install wrote one,
+        # so an absent file has no shape to be wrong.
+        if not os.path.lexists(selected / relative):
             continue
         checked.append(relative.as_posix())
         _validate_payload(
@@ -149,13 +144,19 @@ def hc_project_hook_config_validity(
     if issues:
         rec.record(_HC_NAME, _HC_DESC, "FAIL", "\n".join(issues))
         return
+    if not checked:
+        rec.record(
+            _HC_NAME, _HC_DESC, "PASS",
+            "no project hook configs; the machine hooks run every event",
+        )
+        return
     rec.record(
         _HC_NAME,
         _HC_DESC,
         "PASS",
-        # Name the files rather than the harnesses: an optional config this
-        # checkout does not carry is absent from the list, so a reader can see
-        # what was examined instead of inferring it from a PASS.
+        # Name the files rather than the harnesses: a config this checkout
+        # does not carry is absent from the list, so a reader can see what was
+        # examined instead of inferring it from a PASS.
         "regular and schema-valid: " + ", ".join(checked),
     )
 

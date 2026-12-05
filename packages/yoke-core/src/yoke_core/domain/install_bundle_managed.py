@@ -5,9 +5,8 @@ size budget. Owns the repo-root doctrine source files, the managed-markdown
 block set a managed project installs, and the Claude permissions region.
 
 The doctrine block body is the server tree's authored
-``runtime/harness/project-rules.md``. This repo's own root AGENTS.md block is
-rendered from that same file, so there is one source for the shipped agnostic
-doctrine and the wheel build reads no repo-root file.
+``runtime/harness/project-rules.md``, so the wheel build reads no repo-root
+file.
 """
 
 from __future__ import annotations
@@ -31,8 +30,8 @@ def managed_bundle_keys(root: Path) -> Dict[str, Any]:
     """The managed-markdown and managed ``.claude/settings.json`` regions."""
     return {
         "managed_markdown": _managed_markdown(root),
-        "claude_settings_permissions": _claude_settings_permissions(),
-        "claude_settings_status_line": _claude_settings_status_line(),
+        "claude_settings_permissions": claude_settings_permissions_region(),
+        "claude_settings_status_line": claude_settings_status_line_region(),
     }
 
 
@@ -112,7 +111,7 @@ def docs_bundle_files(root: Path) -> List[Dict[str, str]]:
     return entries
 
 
-def _claude_settings_permissions() -> Dict[str, Any]:
+def claude_settings_permissions_region() -> Dict[str, Any]:
     """The permissions region a managed project's .claude/settings.json needs.
 
     Single source: the Claude substrate renderer's permission contract. Without
@@ -126,7 +125,7 @@ def _claude_settings_permissions() -> Dict[str, Any]:
     }
 
 
-def _claude_settings_status_line() -> Dict[str, Any]:
+def claude_settings_status_line_region() -> Dict[str, Any]:
     """The status line an installed project needs to attest served context.
 
     Single source: the Claude substrate renderer, so the command a customer
@@ -138,6 +137,8 @@ def _claude_settings_status_line() -> Dict[str, Any]:
 
 
 __all__ = [
+    "claude_settings_permissions_region",
+    "claude_settings_status_line_region",
     "doctrine_body",
     "managed_bundle_keys",
 ]

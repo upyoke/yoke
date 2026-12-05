@@ -30,8 +30,7 @@ for those review notes. Scenario checks still establish whether teaching works.
 `docs/public` is the only committed copy. The yoke-core wheel build validates
 it and refuses before packaging an invalid corpus, and bundle assembly validates
 the served corpus again, including gitless wheel and container trees, before
-delivery. A Yoke source checkout's `.yoke/docs` is a gitignored copy that
-`yoke dev setup` and lane preparation regenerate.
+delivery. A Yoke source checkout has no `.yoke/docs` copy.
 Edit the source under `docs/public/`. Successful validation is cached only for that root
 and its content digest.
 

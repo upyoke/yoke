@@ -277,11 +277,12 @@ counts. Starts or client wall inside the delivery window remain pending.
 
 ## Configuration and trust
 
-- Claude: `runtime/harness/claude/settings.json` materializes as a regular
+- A Yoke source checkout has no project hook files; machine hooks run every event ([guard scope](public/agents/harness-discovery.md#guard-scope)).
+- Claude: install merges `runtime/harness/claude/settings.json` into a project's
   `.claude/settings.json`. Hook ordering is preserved. Claude owner markers
   make those entries no-op when Cursor scans them; `.cursor/hooks.json` is
   Cursor's sole Yoke hook owner.
-- Codex: `runtime/harness/codex/hooks.json` is reached by `.codex/hooks.json`.
+- Codex: install merges `runtime/harness/codex/hooks.json` into `.codex/hooks.json`.
   Install/refresh mints normalized hashes for the authored file or refuses with
   Hooks → Trust recovery. Preparation refreshes main-checkout hashes before
   mirroring hooks that match after folding CRLF to LF to each literal lane path.
@@ -292,7 +293,7 @@ counts. Starts or client wall inside the delivery window remain pending.
 
 Per-agent lifecycle hooks belong to adapter frontmatter: canonical bodies in
 `runtime/agents/`, generated Claude adapters in `runtime/harness/claude/agents/`,
-exposed by `.claude/agents`. Use `yoke agents render`; never hand-edit adapters.
+installed per machine in `~/.claude/agents`. Use `yoke agents render`; never hand-edit adapters.
 
 Claude hook schema is all-or-nothing: malformed entries disable the entire
 settings file. Use nested `{hooks: [{type, command}]}`, not flat `{type, command}`.

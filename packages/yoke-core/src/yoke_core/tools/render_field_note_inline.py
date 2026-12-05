@@ -56,10 +56,11 @@ REPAIR_COMMAND: str = "python3 -m yoke_core.tools.render_field_note_inline"
 _SHARED_LONG_FORM_PATH: str = "runtime/agents/_shared/ouroboros-field-note.md"
 
 
-# Every session loads the AGENTS.md managed block, so skills and the Claude
-# session rules do not repeat the directive.
+# Every session is pointed at the agent rules, so skills do not repeat the
+# directive.
 INVENTORY: tuple[str, ...] = (
     "runtime/harness/project-rules.md",
+    "docs/public/agents/rules.md",
     "docs/OVERVIEW.md",
     "docs/public/agents/commands.md",
     "docs/prompt-philosophy.md",

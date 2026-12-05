@@ -7,13 +7,12 @@ Also owns the shared hook-command parsing helpers used by
 ``doctor_hc_agents.hc_agent_consistency``: ``_extract_hook_command``,
 ``_classify_hook_command``, ``_python_module_exists``.
 
-HC functions: HC-hook-executability, HC-self-test, HC-session-startup-hook
+HC functions: HC-hook-executability, HC-self-test
 """
 
 from __future__ import annotations
 
 import importlib.util
-import json
 import os
 import re
 import shlex
@@ -170,42 +169,6 @@ def hc_self_test(conn, args: DoctorArgs, rec: RecordCollector) -> None:
         rec.record("HC-self-test", "Self-test", "PASS", "")
 
 
-def hc_session_startup_hook(conn, args: DoctorArgs, rec: RecordCollector) -> None:
-    """HC-session-startup-hook: Session startup hook presence and configuration."""
-    repo_root = _base._resolve_repo_root()
-    if not repo_root:
-        rec.record("HC-session-startup-hook", "Session startup hook", "PASS", "")
-        return
-
-    issues: List[str] = []
-    settings_path = Path(repo_root) / ".claude" / "settings.json"
-    if settings_path.is_file():
-        try:
-            settings = json.loads(settings_path.read_text(errors="replace"))
-            hooks = settings.get("hooks", {})
-            user_prompt = hooks.get("UserPromptSubmit", [])
-            found = False
-            if isinstance(user_prompt, list):
-                for entry in user_prompt:
-                    hooks_list = entry.get("hooks", []) if isinstance(entry, dict) else []
-                    for h in hooks_list:
-                        cmd = h.get("command", "") if isinstance(h, dict) else ""
-                        if "yoke hook evaluate UserPromptSubmit" in cmd:
-                            found = True
-            if not found:
-                issues.append(
-                    "- UserPromptSubmit hook missing yoke hook evaluate owner"
-                )
-        except (json.JSONDecodeError, TypeError):
-            issues.append("- .claude/settings.json is not valid JSON")
-    else:
-        issues.append("- .claude/settings.json not found")
-
-    if issues:
-        rec.record("HC-session-startup-hook", "Session startup hook", "WARN", "\n".join(issues))
-    else:
-        rec.record("HC-session-startup-hook", "Session startup hook", "PASS", "")
-
 # Slug and display name are the ones this check has always reported under.
 from yoke_project_checks._declare import (  # noqa: E402
     self_project_checks,
@@ -214,5 +177,4 @@ from yoke_project_checks._declare import (  # noqa: E402
 PROJECT_HEALTH_CHECKS = self_project_checks(
     ('hook-executability', 'Hook script executability', hc_hook_executability),
     ('self-test', 'Self-test', hc_self_test),
-    ('session-startup-hook', 'Session startup hook', hc_session_startup_hook),
 )

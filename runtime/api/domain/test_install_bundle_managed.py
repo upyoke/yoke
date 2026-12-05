@@ -89,13 +89,8 @@ def test_bundle_ships_managed_markdown_and_permissions(conn) -> None:
     # A managed project needs canonical AGENTS.md plus the Claude tool
     # permissions — a fresh install otherwise has no rules files and prompts on
     # every Bash/Write/Edit/Monitor call. The doctrine body is the shipped
-    # project-rules source, and this repo's own root AGENTS.md block is rendered
-    # from it (dogfooding), so what ships is what yoke runs.
-    from yoke_contracts.project_contract.managed_block import (
-        MANAGED_BLOCK_BEGIN,
-        extract_block_body,
-        render_block,
-    )
+    # project-rules source.
+    from yoke_contracts.project_contract.managed_block import MANAGED_BLOCK_BEGIN
     from yoke_core.domain.agents_render_claude import CLAUDE_PERMISSIONS
 
     bundle = install_bundle.build_bundle(1, conn)
@@ -110,12 +105,7 @@ def test_bundle_ships_managed_markdown_and_permissions(conn) -> None:
         assert body and MANAGED_BLOCK_BEGIN not in body
     root = install_bundle.server_tree_root()
     authored = (root / PROJECT_RULES_SOURCE).read_text("utf-8").strip("\n")
-    # The doctrine block is the shipped project-rules source...
     assert mm["blocks"]["doctrine"] == authored
-    # ...and this repo's root AGENTS.md carries exactly that rendered block.
-    agents_text = (REPO_ROOT / "AGENTS.md").read_text("utf-8")
-    assert extract_block_body(agents_text) == authored
-    assert render_block(authored) in agents_text
     # The doctrine names the command that reads the architecture model.
     assert (
         "yoke project-structure get --project P --family architecture_model"

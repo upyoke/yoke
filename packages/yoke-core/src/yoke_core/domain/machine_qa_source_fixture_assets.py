@@ -66,112 +66,39 @@ require(
     ).strip()
     == expected_branch
 )
-links = (
+for relative in (
     ".claude/agents",
     ".claude/rules",
+    ".claude/settings.json",
     ".claude/skills/yoke",
     ".codex/agents",
     ".codex/hooks.json",
-    "runtime/harness/claude/agents/references/yoke-tester-browser.md",
-)
-for relative in links:
-    require((root / relative).is_symlink())
-materialized_configs = (
-    (".claude/settings.json", "runtime/harness/claude/settings.json"),
-    (".cursor/hooks.json", "runtime/harness/cursor/hooks.json"),
-)
-for relative, source in materialized_configs:
-    config = root / relative
-    require(config.is_file())
-    require(not config.is_symlink())
-    require(config.read_bytes() == (root / source).read_bytes())
+    ".cursor/agents",
+    ".cursor/hooks.json",
+    ".yoke/docs",
+    ".yoke/harness",
+):
+    require(not os.path.lexists(root / relative))
 manifest = json.loads(
     (root / ".yoke" / "install-manifest.json").read_text(encoding="utf-8")
 )
 require(manifest.get("mode") == "source-link")
-manifest_links = manifest.get("symlinks") or {}
-for relative in links:
-    require(relative in manifest_links)
-materialized = manifest.get("materialized_files") or {}
-for relative, source in materialized_configs:
-    require(materialized.get(relative) == source)
 require(all(hook.name.endswith(".sample") for hook in (root / ".git" / "hooks").glob("*")))
-for relative in links:
-    require(os.path.islink(root / relative))
 """
 
 
 SOURCE_LINK_MODULE = r"""from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
-
-DEV_SYMLINKS = (
-    (".claude/agents", "../runtime/harness/claude/agents"),
-    (".claude/rules", "../runtime/harness/claude/rules"),
-    (".claude/skills/yoke", "../../.agents/skills/yoke"),
-    (".codex/agents", "../runtime/harness/codex/agents"),
-    (".codex/hooks.json", "../runtime/harness/codex/hooks.json"),
-    (
-        "runtime/harness/claude/agents/references/yoke-tester-browser.md",
-        "../../../../agents/tester-browser.md",
-    ),
-)
-
-DEV_MATERIALIZED_FILES = (
-    (".claude/settings.json", "runtime/harness/claude/settings.json"),
-    (".cursor/hooks.json", "runtime/harness/cursor/hooks.json"),
-)
-
-
-def _ensure_link(root, relative, target, actions, warnings):
-    path = root / relative
-    if path.is_symlink():
-        if os.readlink(path) == target:
-            actions.append(f"Exists: {relative} -> {target}")
-        else:
-            warnings.append(f"{relative} has an unexpected target")
-        return
-    if path.exists():
-        warnings.append(f"{relative} is not a symlink")
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.symlink_to(target)
-    actions.append(f"Created: {relative} -> {target}")
-
-
-def _ensure_file(root, relative, source, actions, warnings):
-    path = root / relative
-    source_path = root / source
-    if path.is_symlink():
-        path.unlink()
-    if path.exists() and not path.is_file():
-        warnings.append(f"{relative} is not a regular file")
-        return
-    content = source_path.read_bytes()
-    if path.is_file() and path.read_bytes() == content:
-        actions.append(f"Exists: {relative} (materialized from {source})")
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(content)
-    actions.append(f"Updated: {relative} (materialized from {source})")
 
 
 def install_source_link(repo_root, operation="install"):
     root = Path(repo_root)
-    actions = []
-    warnings = []
-    for relative, target in DEV_SYMLINKS:
-        _ensure_link(root, relative, target, actions, warnings)
-    for relative, source in DEV_MATERIALIZED_FILES:
-        _ensure_file(root, relative, source, actions, warnings)
     manifest = {
         "manifest_schema": 1,
         "yoke_version": "source-dev-recipe",
         "mode": "source-link",
-        "symlinks": dict(DEV_SYMLINKS),
-        "materialized_files": dict(DEV_MATERIALIZED_FILES),
         "contract_files": {},
     }
     manifest_path = root / ".yoke" / "install-manifest.json"
@@ -186,15 +113,13 @@ def install_source_link(repo_root, operation="install"):
         "repo_root": str(root),
         "yoke_version": manifest["yoke_version"],
         "source": "in-checkout",
-        "symlinks_created": len(actions),
-        "symlinks_ok": 0,
-        "actions": actions,
+        "actions": [],
         "contract_files_written": 0,
         "contract_files_existing": 0,
         "contract_files_adopted": 0,
         "manifest": str(manifest_path),
         "machine_config_newly_registered": False,
-        "warnings": warnings,
+        "warnings": [],
     }
 """
 

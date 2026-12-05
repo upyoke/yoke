@@ -86,6 +86,30 @@ def test_a_checkout_without_codex_wired_is_not_a_defect(
     assert ".codex/hooks.json" not in result.detail
 
 
+def test_a_checkout_without_project_hook_configs_passes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Machine hooks run every event; no project config has no shape to be wrong."""
+    result = _run(tmp_path, monkeypatch)
+
+    assert result.result == "PASS"
+    assert "no project hook configs" in result.detail
+
+
+def test_a_dangling_config_link_is_checked_not_skipped(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / ".codex").mkdir()
+    (tmp_path / ".codex/hooks.json").symlink_to(tmp_path / "missing.json")
+
+    result = _run(tmp_path, monkeypatch)
+
+    assert result.result == "FAIL"
+    assert ".codex/hooks.json is unreadable" in result.detail
+
+
 def test_a_valid_codex_config_is_checked_and_named(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

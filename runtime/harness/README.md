@@ -16,21 +16,21 @@ Each harness adapter lives in its own subdirectory:
 runtime/harness/
   bootstrap-spec.json      # Shared startup-read spec (single source of truth)
   bootstrap.py             # Shared startup-read renderer
-  project-rules.md         # Shipped doctrine body of every project's AGENTS.md managed block
+  project-rules.md         # Shipped doctrine body of every installed project's AGENTS.md managed block
   claude/                 # Claude Code adapter
-    settings.json         # Hook source materialized at .claude/settings.json
+    manifest.json         # Adapter manifest (identity, affordances, limitations)
+    settings.json         # Hook source merged into an installed project's .claude/settings.json
     agents/               # Rendered Claude agent adapters (yoke-*.md)
-    rules/                # Claude-specific session rules
     # Hook entrypoints live under yoke_core.hooks
   codex/                  # Codex adapter
     manifest.json         # Adapter manifest (identity, affordances, limitations)
-    hooks.json            # Hook configuration (surfaced via the generated .codex/hooks.json view)
+    hooks.json            # Hook source merged into an installed project's .codex/hooks.json
     agents/               # Rendered Codex custom-agent adapters (yoke-*.toml)
     # Python entrypoints live under yoke_core.hooks.*
   cursor/                 # Cursor adapter
     manifest.json         # Adapter manifest (identity, affordances, limitations)
-    hooks.json            # Hook configuration (copied to the source-dev .cursor surface)
-    agents/               # Rendered Cursor custom-agent adapters (yoke-*.md, surfaced via .cursor/agents)
+    hooks.json            # Hook source merged into an installed project's .cursor/hooks.json
+    agents/               # Rendered Cursor custom-agent adapters (yoke-*.md)
     # Python entrypoints live under yoke_core.hooks.*
   {future-harness}/       # Future adapters follow the same pattern
     manifest.json
@@ -38,7 +38,9 @@ runtime/harness/
     python entrypoint(s)
 ```
 
-`project-rules.md` is the one authored source of the Yoke managed block: the yoke-core wheel ships it and the install bundle serves it as `managed_markdown` doctrine. Edit it there, then run `python3 -m yoke_core.tools.render_project_rules_block --target-root .` to render this repository's root `AGENTS.md` block; CI rejects drift.
+`project-rules.md` is the one authored source of the Yoke managed block: the yoke-core wheel ships it and the install bundle serves it as `managed_markdown` doctrine. This repository's root `AGENTS.md` has no managed block.
+
+A Yoke source checkout has no project hook, agent, skill or rule views. Hooks, the `yoke` skill and named agents come from the per-machine install ([machine skills and agents](../../docs/public/agents/machine-skills-and-agents.md)).
 
 The agent adapter directories are populated by the substrate renderer (`python3 -m yoke_core.domain.agents_render`) from the canonical bodies at `runtime/agents/{agent}.md`. See [`docs/harness-substrate.md`](../../docs/harness-substrate.md) for the universal-source + per-harness-renderer model.
 

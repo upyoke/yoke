@@ -1,9 +1,8 @@
 """HC-shipped-doctrine-path-portability: shipped doctrine cites reachable paths.
 
-``yoke project install`` ships two kinds of surface into every managed project
-verbatim: the AGENTS.md managed block (its body is the shipped
-``runtime/harness/project-rules.md``), and the Claude session rules tree. A
-repo path named inside any of them only means something to its reader if the
+``yoke project install`` ships the AGENTS.md managed block into every managed
+project verbatim (its body is the shipped ``runtime/harness/project-rules.md``).
+A repo path named inside it only means something to its reader if the
 install bundle puts a file there. Citing a Yoke source path the bundle does not
 ship — a ``docs/archive/`` decision record, a harness-build reference under
 ``docs/``, an in-tree tool module — reads as a dangling reference in every
@@ -16,7 +15,7 @@ A cited path gets one of three answers:
   this tree, or an exact file the bundle writes. Fine.
 * **Yoke-only** — it is tracked in this repo but the bundle ships nothing at
   that path. FAIL: move the material out of the shipped source (into the
-  root AGENTS.md repo-internals section), or cite the shipped path instead.
+  root AGENTS.md), or cite the shipped path instead.
 * **Not a repo path** — untracked (a generated view every project rebuilds for
   itself), a ``<placeholder>``, a bare directory convention, or a home-relative
   path. Skipped; this check is about portability, not spelling.
@@ -38,8 +37,6 @@ from yoke_core.domain.install_bundle import (
     CANONICAL_SKILLS_DEST,
     CLAUDE_AGENTS_DEST,
     CLAUDE_AGENTS_SOURCE,
-    CLAUDE_RULES_DEST,
-    CLAUDE_RULES_SOURCE,
     CODEX_AGENTS_DEST,
     CODEX_AGENTS_SOURCE,
     CURSOR_AGENTS_DEST,
@@ -47,7 +44,6 @@ from yoke_core.domain.install_bundle import (
     DOCS_DEST,
     DOCS_SOURCE,
     SKILLS_SOURCE,
-    is_bundle_junk_path,
 )
 from yoke_core.domain.install_bundle_sources import (
     HARNESS_MANIFEST_SOURCES,
@@ -72,7 +68,6 @@ _INSTALL_DESTINATIONS: Tuple[Tuple[str, str], ...] = (
     (CLAUDE_AGENTS_DEST, CLAUDE_AGENTS_SOURCE),
     (CODEX_AGENTS_DEST, CODEX_AGENTS_SOURCE),
     (CURSOR_AGENTS_DEST, CURSOR_AGENTS_SOURCE),
-    (CLAUDE_RULES_DEST, CLAUDE_RULES_SOURCE),
     (DOCS_DEST, DOCS_SOURCE),
 )
 
@@ -117,24 +112,13 @@ def _exact_installed_paths() -> Set[str]:
 
 
 def _shipped_surfaces(root: Path) -> List[Tuple[str, str]]:
-    """``(label, text)`` for every managed-markdown block plus the session rules."""
+    """``(label, text)`` for every managed-markdown block."""
     surfaces: List[Tuple[str, str]] = []
     source = root / PROJECT_RULES_SOURCE
     if source.is_file():
         body = source.read_text(encoding="utf-8", errors="replace").strip("\n")
         if body:
             surfaces.append((f"AGENTS.md managed block ({PROJECT_RULES_SOURCE})", body))
-    rules = root / CLAUDE_RULES_SOURCE
-    if rules.is_dir():
-        for path in sorted(
-            p for p in rules.rglob("*") if p.is_file() and not is_bundle_junk_path(p)
-        ):
-            surfaces.append(
-                (
-                    f"{CLAUDE_RULES_DEST}/{path.relative_to(rules).as_posix()}",
-                    path.read_text(encoding="utf-8", errors="replace"),
-                )
-            )
     return surfaces
 
 
@@ -208,7 +192,7 @@ def hc_shipped_doctrine_path_portability(
             _HC_NAME,
             _HC_DESC,
             "PASS",
-            "no managed doctrine block or session rules in this checkout; "
+            "no managed doctrine block in this checkout; "
             "nothing ships from here",
         )
         return

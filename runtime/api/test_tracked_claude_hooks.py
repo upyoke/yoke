@@ -1,8 +1,8 @@
 """Regression guard for YOK-1384: tracked Claude hook launchers must not
 inject worktree-local DB paths.
 
-The tracked hook surface (``.claude/settings.json`` and the generated
-adapter files at ``.claude/agents/yoke-*.md``) used to prefix every observe / observe_pre /
+The tracked hook surface (``runtime/harness/claude/settings.json`` and the
+generated adapter files at ``runtime/harness/claude/agents/yoke-*.md``) used to prefix every observe / observe_pre /
 lint launcher with ``YOKE_DB="${CLAUDE_PROJECT_DIR:-$PWD}/data/yoke.db"``
 and pass the same worktree-local path via ``--db``. Inside a linked worktree
 (``.worktrees/<branch>/``) with ``CLAUDE_PROJECT_DIR`` unset, ``$PWD``
@@ -34,8 +34,8 @@ import pytest
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SETTINGS_JSON = REPO_ROOT / ".claude" / "settings.json"
-AGENTS_DIR = REPO_ROOT / ".claude" / "agents"
+SETTINGS_JSON = REPO_ROOT / "runtime" / "harness" / "claude" / "settings.json"
+AGENTS_DIR = REPO_ROOT / "runtime" / "harness" / "claude" / "agents"
 
 
 # Hook commands that resolve DB paths through the Python fallback surface
