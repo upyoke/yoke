@@ -46,18 +46,12 @@ def first_turn_modules() -> tuple[str, ...]:
 
 
 def preload_first_turn() -> None:
-    """Import the first turn's modules and, on a local universe, its handlers."""
+    """Import the modules the first SessionStart and prompt evaluations use."""
     for module_id in first_turn_modules():
         try:
             importlib.import_module(module_id)
         except Exception as exc:  # noqa: BLE001 — the request reports it
             _report(f"import {module_id}", exc)
-    try:
-        from yoke_cli.commands.local_dispatch_preload import ensure_handlers_loaded
-
-        ensure_handlers_loaded()
-    except (Exception, SystemExit) as exc:  # noqa: BLE001 — the request reports it
-        _report("load the handler registry", exc)
 
 
 def _report(step: str, exc: BaseException) -> None:

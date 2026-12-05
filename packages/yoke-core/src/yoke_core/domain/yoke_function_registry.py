@@ -15,6 +15,7 @@ Public surface:
 - :class:`RegistryEntry` — frozen dataclass per registered id.
 - :class:`RegistryDuplicateError`, :class:`RegistryValidationError`.
 - :func:`register` — import-time write.
+- :func:`register_domain` — run one domain registrar once per registry.
 - :func:`lookup`, :func:`list_entries`, :func:`schema_for`.
 - :func:`require_floor_for_unserved_ids` — re-enable the new-id floor check.
 - :func:`reset_registry_for_tests` — test-only reset hook.
@@ -31,6 +32,8 @@ Registrations declare only the events their handler emits.
 
 from __future__ import annotations
 
+import sys
+import threading
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Type
 
@@ -96,6 +99,11 @@ _REGISTRY: Dict[str, RegistryEntry] = {}
 # because fixtures reuse unfloored ids; require_floor_for_unserved_ids
 # turns it back on for the floor contract tests.
 _REQUIRE_UNSERVED_FLOOR = True
+# Domain registrars already run against this registry. A caller that needs
+# one domain (the hook orientation's setup-facts read) registers just that
+# one; a later full registration still runs every other domain exactly once.
+_REGISTERED_DOMAINS: set[str] = set()
+_DOMAIN_LOCK = threading.RLock()
 
 
 def register(
@@ -193,6 +201,27 @@ def register(
     return entry
 
 
+def register_domain(registrar: Any) -> None:
+    """Run *registrar*'s ``register`` against this registry once.
+
+    Concurrent first callers serialize here, so no caller sees a domain
+    half-registered. A registrar that raises is not recorded, so its
+    failure repeats loudly instead of leaving a silently partial catalog.
+    """
+    key = registrar.__name__
+    with _DOMAIN_LOCK:
+        if key in _REGISTERED_DOMAINS:
+            return
+        registrar.register(sys.modules[__name__])
+        _REGISTERED_DOMAINS.add(key)
+
+
+def registered_domains() -> frozenset[str]:
+    """Names of the domain registrars that have run against this registry."""
+    with _DOMAIN_LOCK:
+        return frozenset(_REGISTERED_DOMAINS)
+
+
 def lookup(function_id: str) -> Optional[RegistryEntry]:
     """Return the entry for ``function_id`` or ``None``."""
     return _REGISTRY.get(function_id)
@@ -225,7 +254,9 @@ def require_floor_for_unserved_ids() -> None:
 def reset_registry_for_tests() -> None:
     """Test-only reset hook. Real code should never call this."""
     global _REQUIRE_UNSERVED_FLOOR
-    _REGISTRY.clear()
+    with _DOMAIN_LOCK:
+        _REGISTRY.clear()
+        _REGISTERED_DOMAINS.clear()
     _REQUIRE_UNSERVED_FLOOR = False
 
 
@@ -235,6 +266,8 @@ __all__ = [
     "RegistryDuplicateError",
     "RegistryValidationError",
     "register",
+    "register_domain",
+    "registered_domains",
     "lookup",
     "list_entries",
     "schema_for",

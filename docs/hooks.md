@@ -34,12 +34,14 @@ wake target — survives idle reaping: `yoke sessions keepalive hold <session-id
 Project hook configs call `yoke hook evaluate <event>`. Each non-dry invocation
 sends event/payload, pid/ppid, cwd, environment and installed revision over a Unix
 socket to one evaluator per machine user. The resident imports the engine once, reuses an HTTPS pool and isolates callers. Dry runs stay local; the active connection selects in-process or HTTPS evaluation.
-A new resident listens first, then loads what a session's first turn needs before it
-answers: the SessionStart and UserPromptSubmit chains, the orientation composer and, on
-a local universe, the handler registry (`yoke_harness.hook_resident_warmup`). Hooks that
-connect meanwhile queue for that one load, so the first prompt after a cold start is
-answered at warm cost. A load that fails here goes to the resident log, and the request
-that needs it names the failure.
+A new resident listens first, then imports the SessionStart and UserPromptSubmit chains
+and the orientation composer before it answers (`yoke_harness.hook_resident_warmup`);
+hooks that connect meanwhile queue for that one load, and a failed import goes to the
+resident log for the request that needs it to name. On a local universe the
+orientation's setup-facts read registers only the onboarding-checklist handlers
+(`ensure_handlers_loaded(domain=...)`), not the whole catalog; the dispatcher keeps that
+narrow load for a function it already serves and registers every other domain, once
+each, when another function is called (`yoke_function_registry.register_domain`).
 
 On HTTPS, the client reads the payload and detects executor/agent identity once.
 It evaluates the chain's client-home policies through

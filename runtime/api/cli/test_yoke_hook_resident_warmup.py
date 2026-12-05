@@ -126,24 +126,14 @@ def test_first_turn_modules_cover_both_chains_and_orientation() -> None:
     assert len(modules) == len(set(modules))
 
 
-def test_failed_warm_up_steps_are_reported_and_left_to_the_request(
+def test_a_failed_warm_up_import_is_reported_and_left_to_the_request(
     monkeypatch, capsys
 ) -> None:
-    from yoke_cli.commands import local_dispatch_preload
-
     monkeypatch.setattr(
         hook_resident_warmup, "first_turn_modules", lambda: ("yoke_absent_module",)
-    )
-
-    def refuse_convergence() -> None:
-        raise SystemExit(1)
-
-    monkeypatch.setattr(
-        local_dispatch_preload, "ensure_handlers_loaded", refuse_convergence
     )
     hook_resident_warmup.preload_first_turn()
 
     log = capsys.readouterr().err
     assert "could not import yoke_absent_module (ModuleNotFoundError" in log
-    assert "could not load the handler registry (SystemExit" in log
     assert "will name the failure and its recovery" in log

@@ -19,8 +19,15 @@ import sys
 _convergence_attempted = False
 
 
-def ensure_handlers_loaded() -> None:
+def ensure_handlers_loaded(*, domain: str | None = None) -> None:
     """Register the engine's handlers when in-process dispatch is sanctioned.
+
+    *domain* names one domain registrar module to register instead of the
+    whole catalog, for a caller that dispatches only that domain's
+    functions and runs inside a hook budget. Importing the catalog module
+    loads every handler, which a cold Windows hook could not afford; the
+    dispatcher keeps the narrow load for any function that domain
+    registered and registers the rest when another function is called.
 
     The gate is transport-keyed on the active connection: an https
     connection relays to the server, so no local handlers load; a
@@ -41,12 +48,21 @@ def ensure_handlers_loaded() -> None:
     if _active_connection_is_protected_postgres():
         return
     try:
-        register = importlib.import_module(
-            "yoke_core.domain.handlers.__init_register__"
-        )
+        if domain is None:
+            catalog = importlib.import_module(
+                "yoke_core.domain.handlers.__init_register__"
+            )
+        else:
+            registry = importlib.import_module(
+                "yoke_core.domain.yoke_function_registry"
+            )
+            registrar = importlib.import_module(domain)
     except ImportError:
         return
-    register.register_all_handlers()
+    if domain is None:
+        catalog.register_all_handlers()
+    else:
+        registry.register_domain(registrar)
     _converge_local_universe()
 
 

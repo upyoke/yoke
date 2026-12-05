@@ -209,39 +209,35 @@ _DOMAIN_REGISTRARS = (
 )
 
 _REGISTRATION_LOCK = threading.Lock()
-_REGISTRATION_COMPLETE = False
 
 
 def register_all_handlers() -> None:
-    """Register every Yoke function handler, idempotently.
+    """Register every Yoke function handler, idempotently and per domain.
 
-    Returns immediately when a complete registration cycle has already
-    populated the registry — the FastAPI lifespan runs
-    `register_all_handlers()` on every `TestClient` instantiation, so
-    this guard makes the function safe to call repeatedly within the same
-    process. Real handler-id collisions still raise
-    `RegistryDuplicateError` from `yoke_core.domain.yoke_function_registry.register`
-    because they are caught by the per-id check there; the guard here only
-    short-circuits the already-fully-registered case. The lock makes the
-    first registration cycle atomic to concurrent callers, so a second
+    Each domain registrar runs at most once per registry
+    (`yoke_function_registry.register_domain`), so repeated calls — the
+    FastAPI lifespan runs this on every `TestClient` instantiation — and
+    calls after a caller registered a single domain both end with every
+    domain registered exactly once. Real handler-id collisions still raise
+    `RegistryDuplicateError` from `yoke_function_registry.register`. The
+    lock makes a first full cycle atomic to concurrent callers, so a second
     first request cannot observe the registry halfway through bootstrap.
 
-    Tests that need a fresh registration cycle (e.g. function-dispatcher
-    tests with a fake DB) opt in by calling
+    A registry holding entries that no domain registrar wrote is a test's
+    fake catalog: dispatcher tests install a tiny registry and exercise
+    dispatch without the production catalog, so it is left alone. Tests
+    that need a fresh registration cycle call
     `yoke_core.domain.yoke_function_registry.reset_registry_for_tests()`
     immediately before `register_all_handlers()`.
     """
-    global _REGISTRATION_COMPLETE
     with _REGISTRATION_LOCK:
-        if _REGISTRATION_COMPLETE and yoke_function_registry.list_entries():
+        registered = yoke_function_registry.registered_domains()
+        if not registered and yoke_function_registry.list_entries():
             return
-        if yoke_function_registry.list_entries():
-            # Dispatcher tests may intentionally install a tiny fake registry
-            # and then exercise dispatch without the production catalog.
+        if len(registered) == len(_DOMAIN_REGISTRARS):
             return
         for module in _DOMAIN_REGISTRARS:
-            module.register(yoke_function_registry)
-        _REGISTRATION_COMPLETE = True
+            yoke_function_registry.register_domain(module)
 
 
 __all__ = ["register_all_handlers"]
