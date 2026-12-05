@@ -24,7 +24,7 @@ def install_read(monkeypatch, response):
         },
     }
     monkeypatch.setattr(onboard_setup_facts, "collect", lambda **_: observed)
-    monkeypatch.setattr(_helpers, "ensure_handlers_loaded", lambda: None)
+    monkeypatch.setattr(_helpers, "ensure_handlers_loaded", lambda **_kwargs: None)
     monkeypatch.setattr(machine_config, "project_id", lambda *_: 9)
     calls = []
 
@@ -242,7 +242,7 @@ def test_relay_503_is_one_request_and_names_what_the_client_saw(
 
     observed = {"machine_id": "m", "observations": {}}
     monkeypatch.setattr(onboard_setup_facts, "collect", lambda **_: observed)
-    monkeypatch.setattr(_helpers, "ensure_handlers_loaded", lambda: None)
+    monkeypatch.setattr(_helpers, "ensure_handlers_loaded", lambda **_kwargs: None)
     monkeypatch.setattr(machine_config, "project_id", lambda *_: 9)
     monkeypatch.setattr(
         https_transport,
