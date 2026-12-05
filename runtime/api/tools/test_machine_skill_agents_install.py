@@ -179,7 +179,7 @@ def test_malformed_shipped_agent_is_named() -> None:
         install.render_agent("no frontmatter", personal_agents_for_harness("cursor"), Path("/tree"))
 
 
-@pytest.mark.skipif(os.name == "nt", reason="POSIX umask and mode bits")
+@pytest.mark.posix_only(reason="POSIX umask and mode bits")
 def test_new_harness_files_are_not_writable_by_other_users(home, monkeypatch):
     from yoke_contracts import global_skill_install
     from yoke_contracts.agent_rules_pointer import CLAUDE_PERSONAL_RULES_FILE

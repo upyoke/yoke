@@ -138,6 +138,7 @@ def _paths(profile, harnesses):
 @pytest.mark.parametrize("update", [False, True], ids=["install", "update"])
 def test_overlapping_harness_writes_keep_ownership(tmp_path, update, capsys):
     unrecorded_rounds = process_errors = retry_errors = warnings = 0
+    failures = []
     harnesses = ["claude-code"] if update else ["codex", "claude-code"]
     for index in range(ROUNDS):
         profile = tmp_path / f"profile {index}"
@@ -153,6 +154,7 @@ def test_overlapping_harness_writes_keep_ownership(tmp_path, update, capsys):
             profile, harnesses * (2 if update else 1), release, tmp_path / f"race-{index}",
         )
         process_errors += sum(status != 0 for status, _, _ in results)
+        failures += [f"round {index}: {error.strip()[-2000:]}" for status, _, error in results if status]
         warnings += sum(bool(out.strip()) for _, out, _ in results)
         expected, recorded = _paths(profile, harnesses)
         unrecorded_rounds += any(path.exists() and path not in recorded for path in expected)
@@ -169,4 +171,4 @@ def test_overlapping_harness_writes_keep_ownership(tmp_path, update, capsys):
     )
     with capsys.disabled():
         print(counts)
-    assert (unrecorded_rounds, process_errors, retry_errors) == (0, 0, 0), counts
+    assert (unrecorded_rounds, process_errors, retry_errors) == (0, 0, 0), "\n".join([counts, *failures[:3]])
