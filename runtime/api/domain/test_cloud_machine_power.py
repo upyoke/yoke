@@ -143,7 +143,7 @@ def test_ssh_wait_on_a_non_windows_host_only_logs_in(ssh_key):
     runner = _LoginRunner([OK])
     wait_for_ssh_login("yoke", {**CLOUD, "os": "linux"}, lambda _l: None, runner=runner)
     assert runner.calls[0][-2:] == ["Administrator@54.0.0.1", "exit"]
-    assert runner.inputs == [None]
+    assert runner.inputs == [""]  # never the caller's inherited stdin
 
 
 def test_ssh_wait_timeout_refuses_with_the_last_error(ssh_key):
@@ -222,7 +222,7 @@ def test_native_windows_ssh_readiness_does_not_invoke_wsl(ssh_key):
     assert "Get-LocalUser -Name $testUser" in script and "IsAccountLocked" in script
     assert "if ($auto -eq '0')" in script and "Automatic sign-in is off." in script
     assert not any(verb in script.lower() for verb in ("cim", "wmi", "add-type", "wsl", "'active'"))
-    assert runner.inputs == [None]
+    assert runner.inputs == [""]  # never the caller's inherited stdin
 
 
 def test_native_windows_waits_for_console_after_ssh(ssh_key):
@@ -301,6 +301,7 @@ def test_held_lease_host_that_answers_ssh_skips_every_cloud_call(
     lines: list[str] = []
     power_on("yoke", CLOUD, runner=runner, emit=lines.append, lease_origin=origin)
     assert [call["argv"][0] for call in runner.calls] == ["ssh"]
+    assert isinstance(runner.calls[0]["input_text"], str)  # never inherited stdin
     assert runner.calls[0]["timeout"] == cloud_machine_ssh_readiness.SSH_PROBE_SECONDS
     assert reads == ["test_machine.get"]  # registered_power_project still checks
     assert "no cloud power read" in lines[0]

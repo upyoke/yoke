@@ -58,7 +58,11 @@ def _readiness_command(os_name: str, user: str) -> tuple[str, str | None]:
 
 
 def _login_probe(settings: Mapping[str, str]) -> tuple[list[str], str | None] | None:
-    """The key login argv and stdin, or None without the machine-local key."""
+    """The key login argv and stdin, or None without the machine-local key.
+
+    The stdin is always text, never None: an inherited stdin would let ssh
+    consume the payload the calling host command is about to send.
+    """
     key = test_machine_secret_path(settings["resource_name"], "ssh_private_key")
     if not key.exists():
         return None
@@ -66,7 +70,7 @@ def _login_probe(settings: Mapping[str, str]) -> tuple[list[str], str | None] | 
     argv += [part for option in SSH_PROBE_OPTIONS for part in ("-o", option)]
     argv += get_test_machine_remote_exec().host_key_options(settings)
     command, probe_input = _readiness_command(settings["os"], settings["user"])
-    return argv + [f"{settings['user']}@{settings['host']}", command], probe_input
+    return argv + [f"{settings['user']}@{settings['host']}", command], probe_input or ""
 
 
 def host_answers_ssh(
