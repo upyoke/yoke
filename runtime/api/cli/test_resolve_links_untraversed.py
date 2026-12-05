@@ -94,7 +94,7 @@ def test_unreadable_link_refuses_with_its_recovery(tmp_path, monkeypatch):
 
     monkeypatch.setattr(links, "_recorded_target", denied)
 
-    with pytest.raises(ProjectInstallError, match="cannot be resolved safely.*rerun yoke project refresh"):
+    with pytest.raises(ProjectInstallError, match="cannot be resolved safely.*rerun yoke project install"):
         assert_resolved_targets_within(root, [".claude/skills/yoke"], context="install recovery checkout")
 
 
@@ -104,20 +104,6 @@ def test_link_loop_refuses(tmp_path):
     loop.symlink_to(loop)
     with pytest.raises(RuntimeError, match="link_loop"):
         links.resolve_links(loop / "x")
-
-
-@windows_smoke
-def test_discovery_link_state_reads_without_traversal(tmp_path, monkeypatch):
-    from yoke_cli.project_install import recovery_checkout, skill_discovery
-
-    root = _checkout(tmp_path)
-    link = root / ".claude" / "skills" / "yoke"
-    _dir_link(root / ".agents" / "skills" / "yoke", link, monkeypatch)
-    _refuse_traversal(monkeypatch)
-
-    assert skill_discovery.entry_state(root, ".claude/skills/yoke") == skill_discovery.LINKED
-    assert recovery_checkout.state(link) == "link:" + str(root / ".agents" / "skills" / "yoke")
-    skill_discovery.preflight(root)
 
 
 @windows_smoke

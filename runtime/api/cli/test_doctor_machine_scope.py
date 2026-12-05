@@ -136,7 +136,7 @@ def test_full_outside_a_project_runs_machine_checks_and_names_project_checks(
 def test_machine_scope_excludes_checks_that_read_a_project():
     machine = machine_scope_slugs()
     assert {"harness-setup", "machine-hooks", "connections"} <= machine
-    assert not {"project-gh-auth", "install-residue", "instruction-discovery"} & machine
+    assert not {"project-gh-auth", "install-residue"} & machine
 
 
 def test_setup_readiness_without_a_project_names_project_install_checks(

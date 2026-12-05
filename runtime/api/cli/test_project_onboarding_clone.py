@@ -15,7 +15,6 @@ from runtime.api.cli.project_onboarding_test_helpers import (
     write_https_config,
 )
 from yoke_cli.config import onboard
-from yoke_cli.project_install.released_bundle_files import ReleasedBundleFiles
 from yoke_contracts import onboard_destinations as onboard_destinations
 from yoke_cli.config import onboard_project
 from yoke_cli.config import project_clone_support
@@ -37,9 +36,6 @@ def test_project_import_clones_existing_remote_binds_identity_and_installs(
         ".codex/agents/yoke-qa-walker.toml": "released Codex agent",
         ".cursor/agents/yoke-qa-walker.md": "released Cursor agent",
     }
-    monkeypatch.setattr(
-        ReleasedBundleFiles, "proves", lambda self, rel, text: agents.get(rel) == text
-    )
     for rel, content in agents.items():
         target = source / rel
         target.parent.mkdir(parents=True)

@@ -176,45 +176,6 @@ def test_shipped_surfaces_use_the_generic_item_prefix() -> None:
     )
 
 
-MANAGED_BLOCK_FILES = (REPO / "AGENTS.md",)
-BLOCK_BEGIN = "<!-- BEGIN YOKE MANAGED BLOCK -->"
-BLOCK_END = "<!-- END YOKE MANAGED BLOCK -->"
-
-# A health-check id that happens to contain the lowercase prefix. It is a
-# runtime identifier, not an item reference, so it ships verbatim.
-MANAGED_BLOCK_ALLOWED = ("HC-historical-yok-n-cruft",)
-
-
-def _managed_block(path: Path) -> str:
-    text = path.read_text(encoding="utf-8")
-    begin = text.index(BLOCK_BEGIN)
-    end = text.index(BLOCK_END)
-    return text[begin:end]
-
-
-def test_managed_blocks_use_the_generic_item_prefix() -> None:
-    """`yoke project install` copies these blocks into every project.
-
-    Content below the END marker is repo-local and may name this repo's
-    items freely; content inside the block may not.
-    """
-    offenders = []
-    for path in MANAGED_BLOCK_FILES:
-        if not path.is_file():
-            continue
-        block = _managed_block(path)
-        for allowed in MANAGED_BLOCK_ALLOWED:
-            block = block.replace(allowed, "")
-        if REPO_ITEM_PREFIX in block:
-            offenders.append(f"{path.name} ({block.count(REPO_ITEM_PREFIX)})")
-    assert offenders == [], (
-        f"repo item prefix {REPO_ITEM_PREFIX!r} inside a managed block: "
-        f"{offenders}. The block is copied verbatim into every installed "
-        "project; move repo-specific examples below the END marker or use "
-        f"{GENERIC_ITEM_PLACEHOLDER!r}."
-    )
-
-
 def test_the_generic_placeholder_is_actually_in_use() -> None:
     """Guard against the prefix check passing because examples vanished."""
     users = [
@@ -236,15 +197,12 @@ FENCED_BLOCK = re.compile(r"^(```|~~~).*?^\1", re.MULTILINE | re.DOTALL)
 
 
 def _bundle_files(root: Path) -> list[dict[str, str]]:
-    """Every tree file the install bundle writes, keyed by installed path."""
-    from yoke_core.domain import install_bundle
-    from yoke_core.domain.install_bundle_managed import docs_bundle_files
+    """Every file the packaged yoke-core tree ships, keyed by tree path."""
+    from yoke_core.domain.install_bundle_tree_build import bundle_files
 
     return [
-        *install_bundle._skill_files(root),
-        *install_bundle._agent_files(root),
-        *install_bundle._rules_files(root),
-        *docs_bundle_files(root),
+        {"path": rel, "content": data.decode("utf-8", errors="replace")}
+        for rel, data in bundle_files(target_root=root).items()
     ]
 
 
@@ -274,17 +232,17 @@ def _dead_bundle_links(files: list[dict[str, str]]) -> list[str]:
 
 
 def test_installed_links_resolve_inside_the_install_bundle():
-    """A shipped link must land on a file every installed project receives.
+    """A shipped link must land on a file the packaged yoke-core tree carries.
 
     Paths that exist only in this repository — `docs/archive/`, source
-    modules — resolve here and dangle in every installed project, so the
-    check resolves links against the bundle's installed paths, not this tree.
+    modules — resolve here and dangle in every installed engine, so the
+    check resolves links against the packaged tree, not this checkout.
     """
     dead = _dead_bundle_links(_bundle_files(REPO))
     assert dead == [], (
         f"install-bundle links that dangle in an installed project: {dead}. "
         "Inline the needed sentence, point at a command's --help, or link a "
-        "file the bundle ships (docs/public installs at .yoke/docs)."
+        "file the packaged tree ships."
     )
 
 

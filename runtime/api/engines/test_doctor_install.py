@@ -194,14 +194,6 @@ def test_install_skips_only_absent_session_and_session_scope_still_requires_proo
         assert "yoke doctor run --session" in result.detail
 
 
-def test_missing_instruction_pointer_fails_even_with_configured_hooks(
-    monkeypatch, tmp_path
-):
-    (tmp_path / "AGENTS.md").write_text("configured")
-    monkeypatch.setattr(guidance, "project_root", lambda a: tmp_path)
-    assert run(guidance.hc_instruction_discovery)[0].result == "FAIL"
-
-
 @pytest.mark.parametrize(
     "config",
     [

@@ -5,7 +5,6 @@ from __future__ import annotations
 from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from yoke_contracts.project_contract.install_bundle import (
     BUNDLE_SCHEMA,
-    SKILL_DISCOVERY_LINKS,
 )
 
 import http.server
@@ -210,27 +209,11 @@ def test_https_bundle_identity_failure_precedes_registration_and_repo_writes(
 
 
 def _bundle() -> dict[str, Any]:
-    hook = {
-        "matcher": "Bash",
-        "hooks": [
-            {
-                "type": "command",
-                "command": "/bin/zsh -lc 'yoke hook evaluate PreToolUse'",
-            },
-        ],
-    }
     return {
         "bundle_schema": BUNDLE_SCHEMA,
-        "skill_discovery_links": dict(SKILL_DISCOVERY_LINKS),
         "yoke_version": "9.9.9",
         "project_id": PROJECT_ID,
         "project_slug": "external-demo",
-        "files": [
-            {
-                "path": ".agents/skills/yoke/onboard/SKILL.md",
-                "content": "# onboard\n",
-            },
-        ],
         "project_contract_files": [
             {
                 "path": ".yoke/project.config",
@@ -239,10 +222,6 @@ def _bundle() -> dict[str, Any]:
                 "category": "project_policy",
             },
         ],
-        "hooks": {
-            "claude_settings_hooks": {"PreToolUse": [hook]},
-            "codex_hooks": {"PreToolUse": [hook]},
-        },
     }
 
 
@@ -270,12 +249,9 @@ def _assert_installed_project_layer(checkout: Path) -> None:
         for path in checkout.rglob("*")
         if path.is_file()
     }
-    assert {
-        ".agents/skills/yoke/onboard/SKILL.md",
-        ".claude/settings.json",
-        ".codex/hooks.json",
-        ".yoke/project.config",
-    } <= installed
+    assert ".yoke/project.config" in installed
+    for absent in (".agents", ".claude/settings.json", ".codex/hooks.json"):
+        assert not any(rel == absent or rel.startswith(absent + "/") for rel in installed)
     assert install_manifest_path(checkout).is_file()
     assert all(path.endswith(".sample") for path in installed if path.startswith(".git/hooks/"))
     # The engine reaches machines through the wheel channel, never as source

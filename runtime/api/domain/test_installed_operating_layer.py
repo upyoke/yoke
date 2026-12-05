@@ -1,4 +1,4 @@
-"""Tracked operating-layer provenance in project install bundles."""
+"""Reading an earlier install's operating-layer receipt and source builds."""
 
 from __future__ import annotations
 
@@ -9,21 +9,20 @@ import pytest
 
 from yoke_contracts.project_contract.installed_layer import (
     INSTALLED_LAYER_RECEIPT_REL,
-    installed_layer_receipt_entry,
     read_installed_layer_receipt,
+    render_installed_layer_receipt,
 )
-from yoke_core.domain import install_bundle as bundle_sources
-from yoke_core.domain import install_bundle_managed
 from yoke_core.domain import install_bundle_project
-from yoke_core.domain import project_policy_capabilities
-from yoke_core.domain.install_bundle_sources import HARNESS_MANIFEST_SOURCES
 from yoke_contracts.project_contract.install_manifest import install_manifest_path
 from runtime.api.domain.project_install_test_support import git_checkout
 
 
-class _Connection:
-    def commit(self) -> None:
-        pass
+def installed_layer_receipt_entry(release: str, *, source_build: str = "") -> dict:
+    """A receipt file as an earlier install wrote it."""
+    return {
+        "path": INSTALLED_LAYER_RECEIPT_REL,
+        "content": render_installed_layer_receipt(release, source_build=source_build),
+    }
 
 
 def test_receipt_reader_finds_the_checkout_from_a_nested_path(tmp_path) -> None:
@@ -98,54 +97,6 @@ def test_receipt_reader_ignores_malformed_or_missing_receipts(tmp_path) -> None:
     assert read_installed_layer_receipt(tmp_path / "absent") is None
 
 
-def test_project_bundle_receipt_matches_top_level_engine_release(
-    tmp_path,
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(
-        install_bundle_project,
-        "_project_row",
-        lambda project_id, conn: ("sample", "Sample", "main"),
-    )
-    monkeypatch.setattr(install_bundle_project, "_contract_files", lambda name: [])
-    monkeypatch.setattr(
-        install_bundle_project,
-        "_strategy_files",
-        lambda project_id, name, conn: [],
-    )
-    monkeypatch.setattr(
-        project_policy_capabilities,
-        "ensure_default_policy_capabilities",
-        lambda conn, project_id: {},
-    )
-    monkeypatch.setattr(bundle_sources, "server_tree_root", lambda: tmp_path)
-    monkeypatch.setattr(bundle_sources, "_skill_files", lambda root: [])
-    monkeypatch.setattr(bundle_sources, "_agent_files", lambda root: [])
-    monkeypatch.setattr(bundle_sources, "_rules_files", lambda root: [])
-    monkeypatch.setattr(bundle_sources, "_hooks_block", lambda: {})
-    monkeypatch.setattr(bundle_sources, "yoke_version", lambda: "0.1.1+launch.45")
-    monkeypatch.setattr(install_bundle_managed, "docs_bundle_files", lambda root: [])
-    monkeypatch.setattr(install_bundle_managed, "managed_bundle_keys", lambda root: {})
-
-    for rel in HARNESS_MANIFEST_SOURCES:
-        source = tmp_path / rel
-        source.parent.mkdir(parents=True, exist_ok=True)
-        source.write_text("{}\n")
-    bundle = install_bundle_project.build_project_bundle(7, _Connection())
-
-    assert bundle["yoke_version"] == "0.1.1+launch.45"
-    receipt_entry = next(
-        entry
-        for entry in bundle["files"]
-        if entry["path"] == INSTALLED_LAYER_RECEIPT_REL
-    )
-    receipt = json.loads(receipt_entry["content"])
-    assert receipt == {
-        "schema": 1,
-        "source_engine_release": bundle["yoke_version"],
-    }
-
-
 @pytest.mark.parametrize(
     "build", ["abc123", "A" * 40, "g" * 40, "a" * 41, " " + "a" * 40]
 )
@@ -179,7 +130,7 @@ def _committed_checkout(root):
     (root / "runtime/harness").mkdir(parents=True)
     (root / "pyproject.toml").write_text('[project]\nname = "yoke"\n')
     (root / "AGENTS.md").write_text("repo rules\n")
-    (root / "runtime/harness/project-rules.md").write_text("teaching\n")
+    (root / "runtime/harness/README.md").write_text("teaching\n")
 
     def git(*args):
         return subprocess.run(
@@ -215,7 +166,7 @@ def test_proven_source_build_preserves_dirty_checkout_head(tmp_path) -> None:
     assert (
         install_bundle_project.proven_source_build(tmp_path, require_clean=True) == head
     )
-    rules = "runtime/harness/project-rules.md"
+    rules = "runtime/harness/README.md"
     (tmp_path / rules).write_text("changed teaching\n")
     assert install_bundle_project.proven_source_build(tmp_path) == head
     with pytest.raises(install_bundle_project.CandidateIdentityError) as error:

@@ -3,14 +3,8 @@
 import json
 from pathlib import Path
 
-from yoke_contracts.project_contract.managed_block import extract_block_body
 
 REPO = Path(__file__).resolve().parents[2]
-
-
-def test_shared_rules_carry_a_managed_block():
-    text = (REPO / "AGENTS.md").read_text()
-    assert extract_block_body(text)
 
 
 def test_all_harnesses_declare_the_same_canonical_instruction_source():
