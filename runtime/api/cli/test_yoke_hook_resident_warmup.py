@@ -137,3 +137,43 @@ def test_a_failed_warm_up_import_is_reported_and_left_to_the_request(
     log = capsys.readouterr().err
     assert "could not import yoke_absent_module (ModuleNotFoundError" in log
     assert "will name the failure and its recovery" in log
+
+
+def test_simultaneous_first_turn_hooks_on_a_warm_resident_get_orientation(
+    cold_resident,
+) -> None:
+    """A kept-warm resident answers sessionStart and the first prompt together.
+
+    Cursor Agents creates the chat on the first submit, so both events fire at
+    once. With the resident already warm, neither waits for a load.
+    """
+    socket_path, revision = cold_resident
+    time.sleep(_WARM_SECONDS + 0.5)  # what the relay's keep-warm provides
+    answers: list[tuple[str, dict, float]] = []
+    lock = threading.Lock()
+
+    def call(event_name: str) -> None:
+        started = time.monotonic()
+        response = _round_trip(
+            socket_path, _request(event_name, cwd=os.getcwd(), revision=revision)
+        )
+        with lock:
+            answers.append((event_name, response, time.monotonic() - started))
+
+    threads = [
+        threading.Thread(target=call, args=(event_name,))
+        for event_name in (SESSION_START_EVENT, SESSION_ORIENTATION_EVENT)
+        for _ in range(_HOOKS_PER_STEP)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=20)
+
+    assert len(answers) == 2 * _HOOKS_PER_STEP, answers
+    for event_name, response, waited in answers:
+        assert response.get("status") == "ok", response
+        assert "cold" not in response.get("stdout", ""), (event_name, response)
+        assert waited < _WARM_SECONDS, (event_name, waited)
+    prompts = [r for e, r, _ in answers if e == SESSION_ORIENTATION_EVENT]
+    assert all(_ORIENTATION in r.get("stdout", "") for r in prompts), prompts

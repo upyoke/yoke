@@ -35,8 +35,18 @@ def answer_probe(peer, frame: dict, loaded_revision: str) -> bool:
     return True
 
 
+# A caller that stopped listening (its hook budget ran out while this
+# resident was still starting) leaves a queued connection whose pipe is
+# already closed. Nobody is waiting for an answer, so it is not an error.
+_CALLER_GONE = (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, EOFError)
+
+
 def receive_request(peer, loaded_revision: str) -> HookEvaluatorRequest | None:
-    frame = receive_frame(peer)
+    """The caller's request, or ``None`` for a probe or a caller already gone."""
+    try:
+        frame = receive_frame(peer)
+    except _CALLER_GONE:
+        return None
     if answer_probe(peer, frame, loaded_revision):
         return None
     return HookEvaluatorRequest.from_mapping(frame)

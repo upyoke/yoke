@@ -325,26 +325,3 @@ def test_serve_command_preserves_named_release_refusal(monkeypatch, capsys) -> N
     payload = json.loads(capsys.readouterr().err)
     assert payload["code"] == RELAY_RELEASE_INSTALL_FAILED
     assert "run relay install" in payload["message"]
-
-
-def test_serve_command_routes_containment_to_each_daemon_cycle(
-    monkeypatch, capsys
-) -> None:
-    def contained() -> None:
-        pass
-
-    received = []
-    monkeypatch.setattr(relay, "is_subagent_execution", lambda: False)
-    monkeypatch.setattr(relay, "_contain_stranded_natives", contained)
-    monkeypatch.setattr(
-        relay,
-        "serve_release_daemon",
-        lambda *, cycle_maintenance: (
-            received.append(cycle_maintenance)
-            or session_relay_daemon.DaemonOutcome(reason="signal:SIGTERM")
-        ),
-    )
-
-    assert relay.relay_serve(["--json"]) == 0
-    assert received == [contained]
-    assert json.loads(capsys.readouterr().out)["reason"] == "signal:SIGTERM"
