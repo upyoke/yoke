@@ -21,10 +21,16 @@ from yoke_harness import session_relay_daemon
 from yoke_harness.hook_resident_probe import receive_request
 
 
-def _registered(monkeypatch, checkouts) -> None:
+def _registered(monkeypatch, checkouts, *, hook_cli: str = "1.0.test") -> None:
+    """A native-Windows relay whose build is the one hooks run, unless told otherwise."""
+    from yoke_contracts import engine_version
+
     monkeypatch.setattr(
         machine_config, "all_registered_checkouts", lambda **_kw: list(checkouts)
     )
+    monkeypatch.setattr(keepwarm, "_platform_keeps_warm", lambda: True)
+    monkeypatch.setattr(engine_version, "installed_engine_version", lambda: "1.0.test")
+    monkeypatch.setattr(keepwarm, "_installed_hook_cli_version", lambda: hook_cli)
 
 
 def _record_starts(monkeypatch) -> list:
@@ -81,6 +87,32 @@ def test_a_resident_of_another_build_is_left_to_retire(monkeypatch, tmp_path) ->
     )
     with resident_test_paths(monkeypatch):
         assert keepwarm.keep_resident_warm() == keepwarm.OTHER_BUILD
+    assert started == []
+
+
+def test_off_native_windows_the_resident_keeps_retiring_at_idle(
+    monkeypatch, tmp_path
+) -> None:
+    _registered(monkeypatch, [tmp_path])
+    monkeypatch.setattr(keepwarm, "_platform_keeps_warm", lambda: False)
+    started = _record_starts(monkeypatch)
+    assert keepwarm.keep_resident_warm() == keepwarm.OFF_PLATFORM
+    assert started == []
+
+
+@pytest.mark.parametrize("hook_cli", ["0.9.other", ""])
+def test_a_relay_whose_build_is_not_the_hook_cli_never_starts_a_resident(
+    monkeypatch, tmp_path, hook_cli
+) -> None:
+    """A pinned or source-built relay would start a resident hooks then restart cold."""
+    _registered(monkeypatch, [tmp_path], hook_cli=hook_cli)
+    started = _record_starts(monkeypatch)
+    monkeypatch.setattr(
+        hook_resident_health,
+        "resident_revision_problem",
+        lambda *_a: "YOKE_HOOK_RESIDENT_UNREACHABLE: FileNotFoundError",
+    )
+    assert keepwarm.keep_resident_warm() == keepwarm.BUILD_SKEW
     assert started == []
 
 

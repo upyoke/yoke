@@ -66,12 +66,15 @@ def _cursor_project_owns_guard(verb: str) -> str:
     """Step Cursor's machine hook aside in PowerShell, before any process starts.
 
     Cursor runs the project's and the user's ``hooks.json`` for every event.
-    When the session folder's project config carries this verb's Yoke hook,
-    the machine hook only starts ``yoke`` to reach that same conclusion. On a
-    loaded 2-core Windows machine that start took seconds during a chat's
-    first turn. The check reads only that file and answers exactly what the
-    Python step-aside would print. Anything it cannot prove falls through to
-    ``yoke hook evaluate``, whose duplicate check stays the authority.
+    When the session folder's project config owns this verb, the machine hook
+    only starts ``yoke`` to reach that same conclusion. On a loaded 2-core
+    Windows machine that start took seconds during a chat's first turn. The
+    check mirrors ``hook_config_dedup._config_owns`` for the project file: a
+    real (not symlinked) file Cursor would load (``version`` 1) holding this
+    verb's ``cursor-project`` Yoke entry under every native event the verb
+    runs on. It then answers exactly what the Python step-aside prints.
+    Anything it cannot prove falls through to ``yoke hook evaluate``, whose
+    duplicate check stays the authority.
 
     The guard starts with the ``if`` builtin so start checks still see a
     startable command, and its match pattern names the project owner without
@@ -83,14 +86,21 @@ def _cursor_project_owns_guard(verb: str) -> str:
         f"yoke hook evaluate {verb} {HOOK_HARNESS_OPTION} cursor "
         f"*{CURSOR_PROJECT_CONFIG_OWNER}*"
     )
+    events = HARNESS_MACHINE_HOOKS["cursor"].native_events_for(verb)
+    if not events:
+        return ""
+    owned = " -and ".join(
+        f"@($h.hooks.'{event}' | Where-Object {{ $_.command -like '{pattern}' }}).Count"
+        for event in events
+    )
     return (
         "if ($env:CURSOR_PROJECT_DIR) { try { "
         "$d = $env:CURSOR_PROJECT_DIR -replace '^/([A-Za-z]:)', '$1'; "
-        "$h = Get-Content -Raw -LiteralPath (Join-Path $d '.cursor\\hooks.json') "
-        "-ErrorAction Stop | ConvertFrom-Json; "
-        "if (@($h.hooks.PSObject.Properties.Value | ForEach-Object { $_ } | "
-        f"Where-Object {{ $_.command -like '{pattern}' }}).Count) "
-        f"{{ {answer}exit 0 }} }} catch {{}} }}; "
+        "$c = Join-Path $d '.cursor'; $p = Join-Path $c 'hooks.json'; "
+        "if (-not ((Get-Item -LiteralPath $c -Force -ErrorAction Stop).LinkType -or "
+        "(Get-Item -LiteralPath $p -Force -ErrorAction Stop).LinkType)) { "
+        "$h = Get-Content -Raw -LiteralPath $p -ErrorAction Stop | ConvertFrom-Json; "
+        f"if ($h.version -eq 1 -and {owned}) {{ {answer}exit 0 }} }} }} catch {{}} }}; "
     )
 
 

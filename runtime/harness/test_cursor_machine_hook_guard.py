@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
 from yoke_contracts.hook_runner.config_owner import (
     CURSOR_PROJECT_CONFIG_OWNER,
     CURSOR_USER_CONFIG_OWNER,
@@ -44,16 +45,24 @@ def test_only_cursors_machine_owner_gets_the_guard() -> None:
         assert windows_hook_command(harness, "Stop", owner).startswith("yoke hook evaluate ")
 
 
-def _project_hooks(folder: Path, verbs, *, owner: str = CURSOR_PROJECT_CONFIG_OWNER) -> None:
+def _project_hooks(
+    folder: Path,
+    verbs,
+    *,
+    owner: str = CURSOR_PROJECT_CONFIG_OWNER,
+    events=None,
+    version=1,
+) -> None:
+    """Write a project hooks.json with each verb's entry under its native events."""
     (folder / ".cursor").mkdir(parents=True, exist_ok=True)
-    hooks = {
-        verb[0].lower() + verb[1:]: [
-            {"command": windows_hook_command("cursor", verb, owner), "timeout": 30}
-        ]
-        for verb in verbs
-    }
+    hooks: dict = {}
+    for verb in verbs:
+        for event in events or HARNESS_MACHINE_HOOKS["cursor"].native_events_for(verb):
+            hooks.setdefault(event, []).append(
+                {"command": windows_hook_command("cursor", verb, owner), "timeout": 30}
+            )
     (folder / ".cursor" / "hooks.json").write_text(
-        json.dumps({"version": 1, "hooks": hooks}), encoding="utf-8"
+        json.dumps({"version": version, "hooks": hooks}), encoding="utf-8"
     )
 
 
@@ -117,19 +126,38 @@ def test_cursors_slash_prefixed_drive_path_is_read_as_the_folder(tmp_path) -> No
 @pytest.mark.windows
 @pytest.mark.windows_only(reason="executes the rendered PowerShell hook command")
 @pytest.mark.parametrize(
-    "case", ["other_event", "machine_owner_only", "malformed", "missing"]
+    ("case", "verb"),
+    [
+        ("other_event", "SessionStart"),
+        ("entry_under_another_event_key", "SessionStart"),
+        ("one_of_two_native_events_missing", "PreToolUse"),
+        ("wrong_version", "SessionStart"),
+        ("machine_owner_only", "SessionStart"),
+        ("malformed", "SessionStart"),
+        ("missing", "SessionStart"),
+    ],
 )
-def test_anything_the_guard_cannot_prove_falls_through_to_yoke(tmp_path, case) -> None:
+def test_anything_the_guard_cannot_prove_falls_through_to_yoke(
+    tmp_path, case, verb
+) -> None:
     project = tmp_path / "project"
     project.mkdir()
     if case == "other_event":
         _project_hooks(project, ["Stop"])
+    elif case == "entry_under_another_event_key":
+        _project_hooks(project, [verb], events=["stop"])
+    elif case == "one_of_two_native_events_missing":
+        # PreToolUse runs on beforeShellExecution and preToolUse; the project
+        # hook must own both, or non-shell tools would lose their hook.
+        _project_hooks(project, [verb], events=["beforeShellExecution"])
+    elif case == "wrong_version":
+        _project_hooks(project, [verb], version=2)
     elif case == "machine_owner_only":
-        _project_hooks(project, ["SessionStart"], owner=CURSOR_USER_CONFIG_OWNER)
+        _project_hooks(project, [verb], owner=CURSOR_USER_CONFIG_OWNER)
     elif case == "malformed":
         (project / ".cursor").mkdir()
         (project / ".cursor" / "hooks.json").write_text("{not json", encoding="utf-8")
 
-    _stdout, started = _run(tmp_path, "SessionStart", str(project))
+    _stdout, started = _run(tmp_path, verb, str(project))
 
     assert started

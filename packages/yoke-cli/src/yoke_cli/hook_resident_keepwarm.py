@@ -9,7 +9,14 @@ budget, and the first prompt lost its startup orientation.
 The relay already runs for the whole login on every machine it serves. Once
 per refresh interval, well inside the idle window, its maintenance tick:
 
+* does nothing off native Windows. Keeping a resident costs about 80 MB of
+  private memory for as long as the login lasts; macOS, Linux and WSL keep
+  idle retirement, where no first-turn miss was measured;
 * does nothing on a machine with no registered project checkout;
+* does nothing unless the relay's own build is the one hooks run (the
+  ``yoke`` on PATH). A relay pinned to another release, or a source build,
+  would otherwise start a resident of its own build each cycle, which the
+  first hook then restarts cold;
 * sends a health probe to a resident of this build, which counts as
   activity and keeps it from retiring;
 * starts one when none listens, through the same start lock, pipe or
@@ -25,6 +32,9 @@ session starts the resident itself, as it always has; only slower.
 
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
 import time
 from typing import Callable
 
@@ -39,6 +49,34 @@ STARTED = "started"
 OTHER_BUILD = "other_build"
 NO_PROJECT = "no_project"
 UNSUPPORTED = "unsupported"
+OFF_PLATFORM = "off_platform"
+BUILD_SKEW = "build_skew"
+
+_VERSION_PROBE_SECONDS = 30
+
+
+def _platform_keeps_warm() -> bool:
+    """Native Windows only: where the cold first turn was measured."""
+    return os.name == "nt"
+
+
+def _installed_hook_cli_version() -> str:
+    """The version the ``yoke`` hooks start would report, or ``""``."""
+    launcher = shutil.which("yoke")
+    if not launcher:
+        return ""
+    try:
+        result = subprocess.run(
+            [launcher, "--version"],
+            capture_output=True,
+            text=True,
+            timeout=_VERSION_PROBE_SECONDS,
+            stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    lines = result.stdout.strip().splitlines() if result.returncode == 0 else []
+    return lines[-1].strip() if lines else ""
 
 
 def keep_resident_warm() -> str:
@@ -49,8 +87,15 @@ def keep_resident_warm() -> str:
     from yoke_contracts.hook_resident_health import resident_revision_problem
     from yoke_contracts.machine_config import reader as machine_config
 
+    from yoke_contracts.engine_version import installed_engine_version
+
+    if not _platform_keeps_warm():
+        return OFF_PLATFORM
     if not machine_config.all_registered_checkouts(existing_only=True):
         return NO_PROJECT
+    relay_version = installed_engine_version()
+    if not relay_version or _installed_hook_cli_version() != relay_version:
+        return BUILD_SKEW
     paths = hook_resident_paths.resident_paths()
     if hook_resident_paths.resident_transport_refusal(paths) is not None:
         return UNSUPPORTED
