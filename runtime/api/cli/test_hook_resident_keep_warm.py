@@ -30,7 +30,7 @@ def _registered(monkeypatch, checkouts, *, hook_cli: str = "1.0.test") -> None:
     )
     monkeypatch.setattr(keepwarm, "_platform_keeps_warm", lambda: True)
     monkeypatch.setattr(engine_version, "installed_engine_version", lambda: "1.0.test")
-    monkeypatch.setattr(keepwarm, "_installed_hook_cli_version", lambda: hook_cli)
+    monkeypatch.setattr(keepwarm, "_installed_hook_cli_version", lambda *_a: hook_cli)
 
 
 def _record_starts(monkeypatch) -> list:
@@ -114,6 +114,56 @@ def test_a_relay_whose_build_is_not_the_hook_cli_never_starts_a_resident(
     )
     assert keepwarm.keep_resident_warm() == keepwarm.BUILD_SKEW
     assert started == []
+
+
+def test_the_hook_cli_version_is_probed_once_per_launcher_and_relay_build(
+    monkeypatch, tmp_path
+) -> None:
+    import subprocess
+
+    launcher = tmp_path / "yoke.cmd"
+    launcher.write_text("launcher", encoding="utf-8")
+    spawned: list = []
+
+    def run(argv, **kwargs):
+        spawned.append(argv)
+        assert kwargs["timeout"] <= 5
+        return subprocess.CompletedProcess(argv, 0, stdout="1.0.test\n", stderr="")
+
+    monkeypatch.setattr(keepwarm.shutil, "which", lambda _name: str(launcher))
+    monkeypatch.setattr(keepwarm.subprocess, "run", run)
+    monkeypatch.setattr(keepwarm, "_VERSION_CACHE", {})
+
+    assert keepwarm._installed_hook_cli_version("1.0.test") == "1.0.test"
+    assert keepwarm._installed_hook_cli_version("1.0.test") == "1.0.test"
+    assert len(spawned) == 1, "an unchanged launcher and relay build must not respawn"
+
+    os.utime(launcher, ns=(1, 1))  # an update rewrote the launcher
+    keepwarm._installed_hook_cli_version("1.0.test")
+    keepwarm._installed_hook_cli_version("2.0.test")  # the relay moved build
+    assert len(spawned) == 3
+
+
+def test_a_version_probe_that_times_out_counts_as_skew_and_is_not_cached(
+    monkeypatch, tmp_path
+) -> None:
+    import subprocess
+
+    launcher = tmp_path / "yoke.cmd"
+    launcher.write_text("launcher", encoding="utf-8")
+    calls: list = []
+
+    def slow(argv, **kwargs):
+        calls.append(argv)
+        raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+
+    monkeypatch.setattr(keepwarm.shutil, "which", lambda _name: str(launcher))
+    monkeypatch.setattr(keepwarm.subprocess, "run", slow)
+    monkeypatch.setattr(keepwarm, "_VERSION_CACHE", {})
+
+    assert keepwarm._installed_hook_cli_version("1.0.test") == ""
+    assert keepwarm._installed_hook_cli_version("1.0.test") == ""
+    assert len(calls) == 2
 
 
 def test_a_failed_refresh_is_named_and_never_stops_the_relay(capsys) -> None:

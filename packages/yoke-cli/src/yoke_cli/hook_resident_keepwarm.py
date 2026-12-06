@@ -52,7 +52,11 @@ UNSUPPORTED = "unsupported"
 OFF_PLATFORM = "off_platform"
 BUILD_SKEW = "build_skew"
 
-_VERSION_PROBE_SECONDS = 30
+# A version probe that cannot answer quickly counts as a build mismatch: the
+# relay's loop must not stall behind a CLI start on a loaded machine.
+_VERSION_PROBE_SECONDS = 5
+# One answered probe per (launcher path, launcher mtime, relay version).
+_VERSION_CACHE: dict[tuple[str, int, str], str] = {}
 
 
 def _platform_keeps_warm() -> bool:
@@ -60,11 +64,23 @@ def _platform_keeps_warm() -> bool:
     return os.name == "nt"
 
 
-def _installed_hook_cli_version() -> str:
-    """The version the ``yoke`` hooks start would report, or ``""``."""
+def _installed_hook_cli_version(relay_version: str) -> str:
+    """The version the ``yoke`` hooks start would report, or ``""``.
+
+    The answer is cached for the launcher path, its modification time and
+    this relay's own version, so the relay starts ``yoke --version`` again
+    only after an install, an update or its own restart onto another build.
+    A probe that fails or times out is not cached.
+    """
     launcher = shutil.which("yoke")
     if not launcher:
         return ""
+    try:
+        key = (launcher, os.stat(launcher).st_mtime_ns, relay_version)
+    except OSError:
+        return ""
+    if key in _VERSION_CACHE:
+        return _VERSION_CACHE[key]
     try:
         result = subprocess.run(
             [launcher, "--version"],
@@ -76,7 +92,11 @@ def _installed_hook_cli_version() -> str:
     except (OSError, subprocess.SubprocessError):
         return ""
     lines = result.stdout.strip().splitlines() if result.returncode == 0 else []
-    return lines[-1].strip() if lines else ""
+    version = lines[-1].strip() if lines else ""
+    if version:
+        _VERSION_CACHE.clear()  # Only the current key is ever useful.
+        _VERSION_CACHE[key] = version
+    return version
 
 
 def keep_resident_warm() -> str:
@@ -94,7 +114,7 @@ def keep_resident_warm() -> str:
     if not machine_config.all_registered_checkouts(existing_only=True):
         return NO_PROJECT
     relay_version = installed_engine_version()
-    if not relay_version or _installed_hook_cli_version() != relay_version:
+    if not relay_version or _installed_hook_cli_version(relay_version) != relay_version:
         return BUILD_SKEW
     paths = hook_resident_paths.resident_paths()
     if hook_resident_paths.resident_transport_refusal(paths) is not None:
