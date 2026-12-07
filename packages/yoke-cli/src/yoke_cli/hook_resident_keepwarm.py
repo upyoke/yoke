@@ -14,7 +14,7 @@ per refresh interval, well inside the idle window, its maintenance tick:
   idle retirement, where no first-turn miss was measured;
 * does nothing on a machine with no registered project checkout;
 * does nothing unless the relay's own build is the one hooks run (the
-  ``yoke`` on PATH). A relay pinned to another release, or a source build,
+  installed ``yoke`` launcher at its tool location). A relay pinned to another release, or a source build,
   would otherwise start a resident of its own build each cycle, which the
   first hook then restarts cold;
 * sends a health probe to a resident of this build, which counts as
@@ -33,9 +33,9 @@ session starts the resident itself, as it always has; only slower.
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import time
+from pathlib import Path
 from typing import Callable
 
 from yoke_contracts.hook_evaluator_protocol import RESIDENT_IDLE_TIMEOUT_SECONDS
@@ -65,16 +65,26 @@ def _platform_keeps_warm() -> bool:
 
 
 def _installed_hook_cli_version(relay_version: str) -> str:
-    """The version the ``yoke`` hooks start would report, or ``""``.
+    """The version the installed ``yoke`` launcher reports, or ``""``.
+
+    The launcher is the installed operator CLI at its fixed tool location,
+    found the way the relay's release follow finds it: the relay's own PATH
+    can be a stale logon PATH that does not list it. It is probed with the
+    relay's own Python state stripped, or it would report the relay's
+    release as its own.
 
     The answer is cached for the launcher path, its modification time and
     this relay's own version, so the relay starts ``yoke --version`` again
     only after an install, an update or its own restart onto another build.
     A probe that fails or times out is not cached.
     """
-    launcher = shutil.which("yoke")
-    if not launcher:
-        return ""
+    from yoke_cli.config.cli_release_runtime import operator_launcher_path
+    from yoke_contracts.machine_config.relay_instance import (
+        strip_relay_owned_python_state,
+    )
+    from yoke_contracts.shell_path_state import tool_bin_dir
+
+    launcher = str(operator_launcher_path(Path(tool_bin_dir())))
     try:
         key = (launcher, os.stat(launcher).st_mtime_ns, relay_version)
     except OSError:
@@ -88,6 +98,7 @@ def _installed_hook_cli_version(relay_version: str) -> str:
             text=True,
             timeout=_VERSION_PROBE_SECONDS,
             stdin=subprocess.DEVNULL,
+            env=strip_relay_owned_python_state(),
         )
     except (OSError, subprocess.SubprocessError):
         return ""

@@ -116,13 +116,48 @@ def test_a_relay_whose_build_is_not_the_hook_cli_never_starts_a_resident(
     assert started == []
 
 
+def _installed_launcher(monkeypatch, tmp_path):
+    """The installed operator launcher at the tool location the relay reads."""
+    from yoke_cli.config.cli_release_runtime import operator_launcher_path
+    from yoke_contracts import shell_path_state
+
+    monkeypatch.setattr(shell_path_state, "tool_bin_dir", lambda *_a: str(tmp_path))
+    launcher = operator_launcher_path(tmp_path)
+    launcher.write_text("launcher", encoding="utf-8")
+    return launcher
+
+
+def test_the_installed_launcher_is_probed_without_path_or_relay_python_state(
+    monkeypatch, tmp_path
+) -> None:
+    """The relay's PATH may be a stale logon PATH; its Python state would lie."""
+    import subprocess
+
+    from yoke_contracts.machine_config import relay_instance
+
+    launcher = _installed_launcher(monkeypatch, tmp_path)
+    monkeypatch.setenv("PATH", "")
+    stripped = {"STRIPPED": "1"}
+    monkeypatch.setattr(relay_instance, "strip_relay_owned_python_state", lambda: stripped)
+    calls: list = []
+
+    def run(argv, **kwargs):
+        calls.append((argv, kwargs.get("env")))
+        return subprocess.CompletedProcess(argv, 0, stdout="1.0.test\n", stderr="")
+
+    monkeypatch.setattr(keepwarm.subprocess, "run", run)
+    monkeypatch.setattr(keepwarm, "_VERSION_CACHE", {})
+
+    assert keepwarm._installed_hook_cli_version("1.0.test") == "1.0.test"
+    assert calls == [([str(launcher), "--version"], stripped)]
+
+
 def test_the_hook_cli_version_is_probed_once_per_launcher_and_relay_build(
     monkeypatch, tmp_path
 ) -> None:
     import subprocess
 
-    launcher = tmp_path / "yoke.cmd"
-    launcher.write_text("launcher", encoding="utf-8")
+    launcher = _installed_launcher(monkeypatch, tmp_path)
     spawned: list = []
 
     def run(argv, **kwargs):
@@ -130,7 +165,6 @@ def test_the_hook_cli_version_is_probed_once_per_launcher_and_relay_build(
         assert kwargs["timeout"] <= 5
         return subprocess.CompletedProcess(argv, 0, stdout="1.0.test\n", stderr="")
 
-    monkeypatch.setattr(keepwarm.shutil, "which", lambda _name: str(launcher))
     monkeypatch.setattr(keepwarm.subprocess, "run", run)
     monkeypatch.setattr(keepwarm, "_VERSION_CACHE", {})
 
@@ -149,15 +183,13 @@ def test_a_version_probe_that_times_out_counts_as_skew_and_is_not_cached(
 ) -> None:
     import subprocess
 
-    launcher = tmp_path / "yoke.cmd"
-    launcher.write_text("launcher", encoding="utf-8")
+    _installed_launcher(monkeypatch, tmp_path)
     calls: list = []
 
     def slow(argv, **kwargs):
         calls.append(argv)
         raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
 
-    monkeypatch.setattr(keepwarm.shutil, "which", lambda _name: str(launcher))
     monkeypatch.setattr(keepwarm.subprocess, "run", slow)
     monkeypatch.setattr(keepwarm, "_VERSION_CACHE", {})
 
