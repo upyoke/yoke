@@ -30,7 +30,12 @@ from runtime.api.cli.hook_transport_test_support import (
 from yoke_cli import hook_resident_client as client
 from yoke_cli.commands.adapters import hooks
 from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
-from yoke_contracts.hook_budget import harness_budget_ceiling_ms, hook_budget_ms
+from yoke_contracts.hook_budget import (
+    HARNESS_TIMEOUT_HEADROOM_MS,
+    TOTAL_TIMEOUT_DEFAULT_MS,
+    harness_budget_ceiling_ms,
+    hook_budget_ms,
+)
 from yoke_contracts.machine_hooks_render import CLAUDE_SESSION_END_HOOK_TIMEOUT_S
 from yoke_contracts.hook_evaluator_protocol import (
     HookEvaluatorRequest,
@@ -180,11 +185,19 @@ def test_the_budget_stays_below_every_harness_hook_timeout(monkeypatch) -> None:
     shortest = min(s.hook_timeout_seconds for s in HARNESS_MACHINE_HOOKS.values())
     assert harness_budget_ceiling_ms() < shortest * 1000
     assert harness_budget_ceiling_ms() < CLAUDE_SESSION_END_HOOK_TIMEOUT_S * 1000
-    assert hook_budget_ms({}) == 10000
+    assert hook_budget_ms({}) == TOTAL_TIMEOUT_DEFAULT_MS == 20000
     assert hook_budget_ms({"YOKE_HOOK_TOTAL_TIMEOUT_MS": "3600000"}) == (
         harness_budget_ceiling_ms()
     )
-    assert hook_budget_ms({"YOKE_HOOK_TOTAL_TIMEOUT_MS": "-1"}) == 10000
+    assert hook_budget_ms({"YOKE_HOOK_TOTAL_TIMEOUT_MS": "-1"}) == 20000
+
+
+def test_the_default_budget_fits_under_every_harness_timeout_minus_headroom() -> None:
+    """The default is never clamped: it leaves each harness's start-and-exit room."""
+    timeouts = [s.hook_timeout_seconds for s in HARNESS_MACHINE_HOOKS.values()]
+    for seconds in (*timeouts, CLAUDE_SESSION_END_HOOK_TIMEOUT_S):
+        assert TOTAL_TIMEOUT_DEFAULT_MS <= seconds * 1000 - HARNESS_TIMEOUT_HEADROOM_MS
+    assert TOTAL_TIMEOUT_DEFAULT_MS <= harness_budget_ceiling_ms()
 
 
 @pytest.mark.parametrize("harness_dir", ["claude", "codex", "cursor"])

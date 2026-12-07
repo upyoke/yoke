@@ -27,13 +27,13 @@ def _timeouts(block: dict) -> dict[str, set]:
 
 
 def test_only_session_end_gains_a_timeout_in_both_layers() -> None:
-    assert CLAUDE_SESSION_END_HOOK_TIMEOUT_S == 15
+    assert CLAUDE_SESSION_END_HOOK_TIMEOUT_S == 25
     for block in (
         render_claude_hooks_block(),
         render_user_hook_entries(HARNESS_MACHINE_HOOKS["claude-code"]),
     ):
         timeouts = _timeouts(block)
-        assert timeouts.pop("SessionEnd") == {15}
+        assert timeouts.pop("SessionEnd") == {25}
         assert timeouts and all(value == {None} for value in timeouts.values())
 
 
@@ -41,7 +41,7 @@ def test_committed_claude_settings_match_the_render() -> None:
     rendered = render_claude_settings_json()
     committed = REPO_ROOT / "runtime/harness/claude/settings.json"
     assert committed.read_text(encoding="utf-8") == rendered
-    assert json.loads(rendered)["hooks"]["SessionEnd"][0]["hooks"][0]["timeout"] == 15
+    assert json.loads(rendered)["hooks"]["SessionEnd"][0]["hooks"][0]["timeout"] == 25
 
 
 def test_upgrade_replaces_the_old_session_end_entry_in_place() -> None:
@@ -54,6 +54,6 @@ def test_upgrade_replaces_the_old_session_end_entry_in_place() -> None:
     added, replaced = converge_event_entries("SessionEnd", entries, provided)
 
     assert entries == [operator, *provided]
-    assert entries[1]["hooks"][0]["timeout"] == 15
+    assert entries[1]["hooks"][0]["timeout"] == 25
     assert len(added) == len(replaced) == 1
     assert converge_event_entries("SessionEnd", entries, provided) == ([], [])
