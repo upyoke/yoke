@@ -59,14 +59,18 @@ def test_machine_only_setup_finishes_with_answers_only(agent):
     assert not setup_agent_answers.store_path().exists()
 
 
-@pytest.mark.parametrize("failed_check", ["install-health", "hook-evaluator"])
+@pytest.mark.parametrize("failed_check", ["install-health", "hook-evaluator", "skill-agents"])
 def test_applied_setup_reports_readiness_problems(agent, monkeypatch, failed_check):
     drive, fake = agent
     apply = type(fake).__call__
     recovery = "Run the check's recovery command."
     health = {"ready": True}
     evaluator = {"ready": True}
-    if failed_check == "install-health":
+    skill_agents = {"lines": [], "reason": "", "recovery": "", "refused": [], "backups": []}
+    if failed_check == "skill-agents":
+        skill_agents = {**skill_agents, "reason": "harness_file_install_failed",
+                        "refused": ["could not install yoke-boss.md"], "recovery": recovery}
+    elif failed_check == "install-health":
         health = {
             "ready": False,
             "results": [{"hc": "HC-machine-path", "severity": "FAIL"}],
@@ -78,7 +82,7 @@ def test_applied_setup_reports_readiness_problems(agent, monkeypatch, failed_che
     def report(self, kwargs, **options):
         result = apply(self, kwargs, **options)
         if kwargs.get("apply"):
-            result.update(install_health=health, hook_evaluator=evaluator)
+            result.update(install_health=health, hook_evaluator=evaluator, skill_agents=skill_agents)
         return result
 
     monkeypatch.setattr(type(fake), "__call__", report)
@@ -94,7 +98,7 @@ def test_applied_setup_reports_readiness_problems(agent, monkeypatch, failed_che
     assert line["hook_evaluator"] == evaluator
     assert recovery in line["recovery"]
     assert "setup is done" not in line["guidance"]
-    check_name = "HC-machine-path" if failed_check == "install-health" else "hook-resident"
+    check_name = {"install-health": "HC-machine-path", "hook-evaluator": "hook-resident"}.get(failed_check, failed_check)
     assert check_name in line["guidance"]
     assert line["guidance"].index("recovery") < line["guidance"].index("next steps")
     assert not setup_agent_answers.store_path().exists()

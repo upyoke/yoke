@@ -254,10 +254,15 @@ def test_skills_and_agents_converge_for_each_installed_harness(machine, monkeypa
     agent.write_text("mine", encoding="utf-8")
     fixed = setup.reconcile_harness_setup(paths=[])
     (row,) = [r for r in fixed.rows if r.facet == "skill_agents" and r.harness_id == "claude-code"]
-    [backup] = agent.parent.glob("yoke-engineer.md.yoke-backup-*")
-    assert row.outcome == "written" and f"{agent} moved aside to {backup}" in row.detail
+    [backup] = (home / ".claude").glob("yoke-backups/*/yoke-engineer.md")
+    assert row.outcome == "written" and f"is kept at {backup}" in row.detail
     assert backup.read_text(encoding="utf-8") == "mine"
     assert agent.read_text(encoding="utf-8") != "mine"
+    later = setup.inspect_harness_setup(paths=[])
+    (seen,) = [r for r in later.rows if r.facet == "skill_agents" and r.harness_id == "claude-code"]
+    assert seen.outcome == "already_set" and f"is kept at {backup}" in seen.detail
+    for folder in (home / ".claude/agents", home / ".claude/skills"):
+        assert not any("yoke-backups" in str(p) or p.name.endswith("-backup") for p in folder.rglob("*"))
 
 
 @pytest.mark.windows_only(reason="Reconciles both drive spellings of a native checkout")

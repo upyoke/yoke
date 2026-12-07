@@ -135,7 +135,7 @@ def test_persons_path_appearing_after_check_is_preserved(install, home, monkeypa
 def _assert_persons_file_kept(install):
     """Yoke-named paths keep the person's file as a backup; others keep it in place."""
     if install.path.name == "yoke" or install.path.name.startswith("yoke-"):
-        [backup] = install.path.parent.glob(f"{install.path.name}.yoke-backup-*")
+        [backup] = install.path.parent.parent.glob(f"yoke-backups/*/{install.path.name}")
         kept = backup / install.file.relative_to(install.path) if backup.is_dir() else backup
         assert kept.read_text(encoding="utf-8") == "a person's file"
         assert not install.path.exists()

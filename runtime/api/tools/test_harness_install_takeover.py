@@ -18,7 +18,7 @@ OWNED = pytest.mark.parametrize("install", ["agent", "skill"], indirect=True)
 
 
 def _backups(install) -> list[Path]:
-    return sorted(install.path.parent.glob(f"{install.path.name}.yoke-backup-*"))
+    return sorted(install.path.parent.parent.glob(f"yoke-backups/*/{install.path.name}"))
 
 
 def _kept(install, backup: Path) -> Path:
@@ -103,7 +103,29 @@ def test_a_file_that_is_not_yoke_named_is_untouched(home):
 
     assert not agents.ensure_skill_and_agents(harnesses=["codex"]).reason
     assert mine.read_text(encoding="utf-8") == "mine"
-    assert list(folder.glob("my-agent.toml.yoke-backup-*")) == []
+    assert not (folder.parent / "yoke-backups").exists()
     assert ledger.created_file_entry(mine) not in ledger.read()
     revert_recorded()
     assert mine.read_text(encoding="utf-8") == "mine"
+
+
+@OWNED
+def test_no_backup_lands_where_a_harness_loads_agents_or_skills(install):
+    install.file.parent.mkdir(parents=True, exist_ok=True)
+    install.file.write_text("someone else's file", encoding="utf-8")
+
+    assert install.run() == ""
+    [backup] = _backups(install)
+    assert backup.parent.parent.name == agents.BACKUP_FOLDER
+    assert backup.parent.parent.parent == install.path.parent.parent
+    loaded = install.path.parent
+    assert sorted(p.name for p in loaded.iterdir()) == [install.path.name]
+
+
+def test_a_current_install_passes_while_another_process_holds_the_record_lock(home):
+    """Nothing to write and nothing retired: no lock, so a concurrent install can't fail it."""
+    agents.agents_dir("codex").parent.mkdir(parents=True, exist_ok=True)
+    assert not agents.ensure_skill_and_agents(harnesses=["codex"]).reason
+    with ledger.mutation():
+        result = agents.ensure_skill_and_agents(harnesses=["codex"])
+    assert result.reason == "" and result.warning == ""

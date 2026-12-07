@@ -32,7 +32,7 @@ def env(tmp_path: Path) -> dict[str, str]:
 
 def _agents(env: dict[str, str]) -> list[Path]:
     return [
-        next(p for p in install.agents_dir(harness, env).glob("yoke-engineer.*") if ".yoke-backup-" not in p.name)
+        next(install.agents_dir(harness, env).glob("yoke-engineer.*"))
         for harness in HARNESS_PERSONAL_AGENTS
     ]
 
@@ -42,7 +42,7 @@ def _skills(env: dict[str, str]) -> list[Path]:
 
 
 def _backups(path: Path) -> list[Path]:
-    return sorted(path.parent.glob(f"{path.name}.yoke-backup-*"))
+    return sorted(path.parent.parent.glob(f"yoke-backups/*/{path.name}"))
 
 
 def _replace(env: dict[str, str]) -> list[Path]:

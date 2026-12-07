@@ -26,8 +26,9 @@ The `yoke-*` agent files and the `yoke` skill folder are always Yoke's. Setup,
 the doctor fix, update and session start write Yoke's copy there and record it.
 
 - **Your own file, folder or link at one of these paths** is moved aside first,
-  to a backup beside it named `<name>.yoke-backup-<UTC time>`, and Setup's row
-  and summary name the backup. A copy that already matches Yoke's exactly is
+  to `<harness home>/yoke-backups/<UTC time>/<name>`, outside the folders a
+  harness loads agents and skills from. Setup's summary, Setup's
+  `skill_agents` row and every later `yoke doctor run` name the backup. A copy that already matches Yoke's exactly is
   just recorded, with no backup. Uninstall removes only Yoke's copy and keeps
   the backup. For your own agent or skill, use a name that does not start with
   `yoke`.

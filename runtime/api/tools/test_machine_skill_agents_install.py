@@ -158,8 +158,8 @@ def test_a_foreign_file_at_a_yoke_path_is_backed_up_and_replaced(home: Path) -> 
     result = install.ensure_skill_and_agents(_env(home))
 
     assert not result.reason
-    [agent_backup] = own_agent.parent.glob("yoke-engineer.md.yoke-backup-*")
-    [skill_backup] = own_skill.parent.glob("yoke.yoke-backup-*")
+    [agent_backup] = (home / ".claude").glob("yoke-backups/*/yoke-engineer.md")
+    [skill_backup] = (home / ".agents").glob("yoke-backups/*/yoke")
     assert agent_backup.read_text(encoding="utf-8") == "mine"
     assert (skill_backup / "SKILL.md").read_text(encoding="utf-8") == "mine"
     assert own_agent.read_text(encoding="utf-8") != "mine"

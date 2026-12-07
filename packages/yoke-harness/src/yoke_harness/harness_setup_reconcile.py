@@ -23,6 +23,7 @@ from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
 from yoke_contracts.harness_posture_install import configure_harness_unattended_posture
 from yoke_contracts.harness_posture_read import posture_findings
 from yoke_contracts.machine_skill_agents_install import (
+    backup_notes,
     ensure_skill_and_agents,
     skill_and_agents_ready,
 )
@@ -141,12 +142,6 @@ def _machine_hooks(harness: str) -> tuple[bool, str]:
     return result.outcome == "installed", f"{reason}: {result.line()}"
 
 
-def _skill_agents_output(harness: str) -> str:
-    """The install's refusal, or the backups it made of files it replaced."""
-    result = ensure_skill_and_agents(harnesses=[harness])
-    return result.warning or "; ".join(result.backups)
-
-
 def _facet(
     target: Path,
     harness: str,
@@ -155,13 +150,13 @@ def _facet(
     write: Callable,
     apply: bool,
     record_matching: bool = False,
-    report_output: bool = False,
+    note: Callable[[], str] | None = None,
 ) -> HarnessSetupRow:
     """*record_matching* runs *write* even when ready, to record a value set unrecorded."""
     try:
         ready, detail = inspect()
         if ready and not (apply and record_matching):
-            return HarnessSetupRow(str(target), harness, name, "already_set")
+            return HarnessSetupRow(str(target), harness, name, "already_set", note() if note else "")
         was_ready, output = ready, ""
         if apply:
             output = str(write() or "")
@@ -171,11 +166,11 @@ def _facet(
                 return HarnessSetupRow(str(target), harness, name, "refused", output, RECOVERY)
             ready, detail = inspect()
         if was_ready and ready and output in ("", "[]"):
-            return HarnessSetupRow(str(target), harness, name, "already_set")
+            return HarnessSetupRow(str(target), harness, name, "already_set", note() if note else "")
         outcome = "written" if ready else "refused"
         return HarnessSetupRow(
             str(target), harness, name, outcome,
-            (output if report_output else "") if ready else f"harness_setup_incomplete: {detail}; {output}",
+            (note() if note else "") if ready else f"harness_setup_incomplete: {detail}; {output}",
             "" if ready else RECOVERY,
         )
     except Exception as exc:  # each facet must leave the rest runnable
@@ -288,7 +283,8 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
         )
         rows.append(_facet(
             home, harness, "skill_agents", lambda: skill_and_agents_ready(harness),
-            lambda: _skill_agents_output(harness), apply, record_matching=True, report_output=True,
+            lambda: ensure_skill_and_agents(harnesses=[harness]).warning, apply,
+            record_matching=True, note=lambda: "; ".join(backup_notes(harness)),
         ))
     return HarnessSetupResult(tuple(rows))
 
