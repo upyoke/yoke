@@ -26,9 +26,12 @@ from yoke_contracts.hook_evaluator_protocol import (
 # While hooks are recent, an unauthenticated health read on the same pool
 # keeps one connection open. It runs beside hooks, never on their path, and
 # a failed read only means the next hook reconnects as it would anyway.
-KEEP_WARM_INTERVAL_S = 40.0
-KEEP_WARM_ACTIVE_S = 600.0
-_KEEP_WARM_TIMEOUT_S = 5.0
+# This owns only the server connection. The relay's ResidentKeepWarm
+# (yoke_cli.hook_resident_keepwarm) owns the resident process's lifetime; this
+# read is not hook activity and never delays the resident's idle retirement.
+CONNECTION_WARM_INTERVAL_S = 40.0
+CONNECTION_WARM_ACTIVE_S = 600.0
+_CONNECTION_WARM_TIMEOUT_S = 5.0
 
 _HOP_BY_HOP_HEADERS = frozenset(
     {"connection", "content-length", "host", "proxy-connection", "transfer-encoding"}
@@ -214,25 +217,27 @@ class ResidentHttpOpener:
             self._last_hook = time.monotonic()
             if self._warm_thread is None and not self._closed.is_set():
                 self._warm_thread = threading.Thread(
-                    target=self._keep_warm, name="hook-keep-warm", daemon=True
+                    target=self._keep_connection_warm,
+                    name="hook-connection-warm",
+                    daemon=True,
                 )
                 self._warm_thread.start()
 
-    def _keep_warm(self) -> None:
-        while not self._closed.wait(KEEP_WARM_INTERVAL_S):
+    def _keep_connection_warm(self) -> None:
+        while not self._closed.wait(CONNECTION_WARM_INTERVAL_S):
             with self._warm_lock:
                 now = time.monotonic()
                 url = self._warm_url
                 due = (
-                    now - self._last_hook < KEEP_WARM_ACTIVE_S
-                    and now - self._last_request >= KEEP_WARM_INTERVAL_S
+                    now - self._last_hook < CONNECTION_WARM_ACTIVE_S
+                    and now - self._last_request >= CONNECTION_WARM_INTERVAL_S
                 )
                 if due:
                     self._last_request = now
             if not due:
                 continue
             try:
-                self._client.get(url, timeout=_KEEP_WARM_TIMEOUT_S).close()
+                self._client.get(url, timeout=_CONNECTION_WARM_TIMEOUT_S).close()
             except (httpx.HTTPError, OSError):
                 pass  # The next hook reconnects, exactly as without this read.
 
@@ -241,4 +246,8 @@ class ResidentHttpOpener:
         self._client.close()
 
 
-__all__ = ["KEEP_WARM_ACTIVE_S", "KEEP_WARM_INTERVAL_S", "ResidentHttpOpener"]
+__all__ = [
+    "CONNECTION_WARM_ACTIVE_S",
+    "CONNECTION_WARM_INTERVAL_S",
+    "ResidentHttpOpener",
+]

@@ -7,7 +7,11 @@ HTTP connection pool; a normal warm hook reuses TLS connections. The hosted
 edge closes a connection after between 65 and 90 seconds idle, so for ten
 minutes after a hook the resident sends a public health read on the pool every
 40 seconds when nothing else used it. That read runs on its own thread and
-never on a hook's path. Configuration and credentials are read for the caller
+never on a hook's path. It keeps only the server connection open; it is not
+hook activity, so the resident still retires at idle. Keeping the resident
+process itself alive is the standing relay's job on native Windows
+(`yoke_cli.hook_resident_keepwarm`, described in [hooks](../hooks.md)).
+Configuration and credentials are read for the caller
 on every hook, so updates and different machine homes stay visible. Work
 derived from an unchanged config is reused: relay validation per distinct
 config and environment, and the unknown-key scan per file stamp.

@@ -1,4 +1,4 @@
-"""The resident keeps one connection warm only while hooks are recent."""
+"""The resident keeps its server connection warm only while hooks are recent."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def _wait_for(condition, seconds: float = 5.0) -> bool:
 
 
 def test_no_health_read_runs_before_any_hook(monkeypatch) -> None:
-    monkeypatch.setattr(hook_resident_http, "KEEP_WARM_INTERVAL_S", 0.02)
+    monkeypatch.setattr(hook_resident_http, "CONNECTION_WARM_INTERVAL_S", 0.02)
     seen: list[str] = []
     opener = _opener(seen)
     try:
@@ -54,8 +54,8 @@ def test_no_health_read_runs_before_any_hook(monkeypatch) -> None:
 
 
 def test_recent_hooks_keep_the_connection_warm_until_they_stop(monkeypatch) -> None:
-    monkeypatch.setattr(hook_resident_http, "KEEP_WARM_INTERVAL_S", 0.02)
-    monkeypatch.setattr(hook_resident_http, "KEEP_WARM_ACTIVE_S", 0.3)
+    monkeypatch.setattr(hook_resident_http, "CONNECTION_WARM_INTERVAL_S", 0.02)
+    monkeypatch.setattr(hook_resident_http, "CONNECTION_WARM_ACTIVE_S", 0.3)
     seen: list[str] = []
     opener = _opener(seen)
     try:
@@ -70,8 +70,8 @@ def test_recent_hooks_keep_the_connection_warm_until_they_stop(monkeypatch) -> N
         opener.close()
 
 
-def test_close_stops_the_keep_warm_thread(monkeypatch) -> None:
-    monkeypatch.setattr(hook_resident_http, "KEEP_WARM_INTERVAL_S", 0.02)
+def test_close_stops_the_connection_warm_thread(monkeypatch) -> None:
+    monkeypatch.setattr(hook_resident_http, "CONNECTION_WARM_INTERVAL_S", 0.02)
     seen: list[str] = []
     opener = _opener(seen)
     _evaluate(opener)
@@ -83,7 +83,7 @@ def test_close_stops_the_keep_warm_thread(monkeypatch) -> None:
 
 
 def test_a_failed_health_read_leaves_hooks_untouched(monkeypatch) -> None:
-    monkeypatch.setattr(hook_resident_http, "KEEP_WARM_INTERVAL_S", 0.02)
+    monkeypatch.setattr(hook_resident_http, "CONNECTION_WARM_INTERVAL_S", 0.02)
     calls: list[str] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
