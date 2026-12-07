@@ -6,21 +6,12 @@ import hashlib
 import json
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Iterator
 
 from yoke_contracts import harness_folder_trust as trust
 from yoke_contracts import harness_settings_ledger as ledger
-from yoke_contracts.codex_config_posture import remove_trust_table
-from yoke_contracts.codex_hook_trust_toml import CodexHookTrustStoreError, read_config
 from yoke_contracts.harness_settings_revert import revert_entry
-from yoke_contracts.harness_unattended_posture import (
-    CODEX_PROJECTS_TABLE,
-    CODEX_TRUST_LEVEL,
-    CODEX_TRUST_LEVEL_KEY,
-)
-from yoke_contracts.skill_agents_ownership import replaced_by_user
 
-_MISSING = object()
 _LEFT_ALONE = "left your setting in place:"
 
 
@@ -86,20 +77,14 @@ def revert_folder_trust(
                                 )
                             )
                             continue
-                    if retired:
-                        line = ""
-                    elif check:
-                        line = _planned_revert(entry)
-                    else:
-                        line = revert_entry(entry)
+                    line = "" if retired else revert_entry(entry, check=check)
                     if line.startswith(_LEFT_ALONE):
                         results.append(
                             _result(family, "preserved", "trust_modified", root)
                         )
                     else:
                         entries.remove(entry)
-                        if not check:
-                            _drop_created_folder(entries, entry)
+                        _drop_created_folder(entries, entry, check)
                         results.append(
                             _result(
                                 family,
@@ -129,70 +114,12 @@ def _ledger_entries(check: bool) -> Iterator[list]:
         yield entries
 
 
-def _planned_revert(entry: dict) -> str:
-    """What ``revert_entry`` would report for one folder-trust entry, read only.
-
-    Only the three folder-trust kinds ``_scope`` selects reach here. An empty
-    line means nothing to revert; a ``left your setting in place:`` line means
-    the value changed after Yoke wrote it; any other line means a revert.
-    """
-    kind = entry["kind"]
-    target = Path(entry["file"])
-    if kind == "created_file":
-        if replaced_by_user(target):
-            return f"kept {target}: it no longer holds what Yoke installed"
-        return f"removed {target}" if target.is_file() else ""
-    if not target.is_file():
-        return ""
-    if kind == "json":
-        return _planned_json(target, entry)
-    if kind == "codex_trust":
-        return _planned_codex_trust(target, entry["trust_key"])
-    raise ValueError(f"unknown recorded folder trust kind {kind!r}")
-
-
-def _planned_json(target: Path, entry: dict) -> str:
-    keys = list(entry["keys"])
-    node: Any = json.loads(target.read_text(encoding="utf-8"))
-    for key in keys[:-1]:
-        if not isinstance(node, dict) or not isinstance(node.get(key), dict):
-            return ""
-        node = node[key]
-    current = node.get(keys[-1], _MISSING) if isinstance(node, dict) else _MISSING
-    previous = entry.get("previous", _MISSING)
-    if current is _MISSING or (
-        previous is not _MISSING and type(current) is type(previous) and current == previous
-    ):
-        return ""
-    owned = (entry["value"], *tuple(entry.get("derived", ())))
-    if not any(type(current) is type(own) and current == own for own in owned):
-        return f"{_LEFT_ALONE} {'.'.join(keys)} = {current!r} in {target}"
-    return f"{'removed' if previous is _MISSING else 'restored'} {'.'.join(keys)} in {target}"
-
-
-def _planned_codex_trust(target: Path, trust_key: str) -> str:
-    try:
-        text, document = read_config(target.resolve(strict=False))
-    except CodexHookTrustStoreError as exc:
-        raise ValueError(str(exc)) from exc
-    table = (document.get(CODEX_PROJECTS_TABLE) or {}).get(trust_key)
-    if not isinstance(table, dict) or CODEX_TRUST_LEVEL_KEY not in table:
-        return ""
-    dotted = f"{CODEX_PROJECTS_TABLE}[{trust_key}]"
-    if (
-        table != {CODEX_TRUST_LEVEL_KEY: CODEX_TRUST_LEVEL}
-        or remove_trust_table(text, trust_key) is None
-    ):
-        return f"{_LEFT_ALONE} {dotted} = {table!r} in {target}"
-    return f"removed {dotted} from {target}"
-
-
-def _drop_created_folder(entries: list, entry: dict) -> None:
+def _drop_created_folder(entries: list, entry: dict, check: bool = False) -> None:
     """Remove the per-workspace folder Yoke made for a Cursor trust file, once empty."""
     if entry["kind"] != "created_file":
         return
     folder = ledger.created_parent_dir_entry(Path(entry["file"]).parent)
-    if folder in entries and not revert_entry(folder).startswith("kept "):
+    if folder in entries and not revert_entry(folder, check=check).startswith("kept "):
         entries.remove(folder)
 
 
