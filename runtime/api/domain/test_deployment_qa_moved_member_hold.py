@@ -28,6 +28,7 @@ from yoke_contracts.api.function_call import (
     FunctionCallRequest,
     TargetRef,
 )
+from yoke_core.domain.deployment_qa_pass_carry_text import carried_passes_count
 from yoke_core.domain.deployment_qa_takeover_notice import notify_moved_member_qa
 from yoke_core.domain.deployment_stage_receipts import (
     allocate_deployment_stage_receipt,
@@ -146,4 +147,6 @@ def test_takeover_tells_each_moved_owner_once(test_db, monkeypatch):
             assert "QA dispatch will wake" not in body
         else:
             assert "item QA stage 'item-qa'" in body
+            assert carried_passes_count(NEW) in body
+            assert "Only its moved cases without a pass are still owed" in body
             assert "do not act on the predecessor's wake" in body

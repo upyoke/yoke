@@ -24,6 +24,11 @@ from runtime.api.domain.deployment_qa_stage_wake_delivery_test_support import (
 )
 from yoke_contracts.timestamps import utc_now
 from yoke_core.domain.deployment_qa_manual_wake import MANUAL_WAKE_RECHECK_INSTRUCTION
+from yoke_core.domain.deployment_qa_pass_carry_text import (
+    CARRY_EXCEPTIONS,
+    FOREIGN_EVIDENCE_RULE,
+    carried_passes_count,
+)
 from yoke_core.domain.deployment_qa_takeover_notice import notify_moved_member_qa
 from yoke_core.domain.session_scheduled_wake import schedule_session_wake
 from yoke_core.domain.work_claim_targets import make_item_target, make_steering_target
@@ -94,6 +99,8 @@ def test_holder_without_a_future_recheck_is_notified(test_db: Any) -> None:
     [body] = _moved(test_db, SOAKING)
     assert _recipients(test_db, f"deployment-qa-moved:{NEW}:{SOAKING}") == [HOLDER_A]
     assert "manual-wake QA moved" in body
+    assert carried_passes_count(NEW) in body
+    assert CARRY_EXCEPTIONS in body
     assert "No dispatch will wake you for it: check the evidence" in body
     assert MANUAL_WAKE_RECHECK_INSTRUCTION in body
     assert "dispatch will wake you;" not in body
@@ -132,7 +139,9 @@ def test_recheck_holder_with_an_automatic_requirement_is_notified(
     [body] = _moved(test_db, SOAKING)
     assert body == (
         f"YOK-{SOAKING}'s QA moved from run {OLD} to run {NEW}. "
-        f"It opens when {NEW} reaches item QA stage 'item-qa'. "
+        f"{carried_passes_count(NEW)} Only its moved cases without a pass "
+        f"are still owed, and they open when {NEW} reaches item QA stage "
+        f"'item-qa'. {CARRY_EXCEPTIONS} {FOREIGN_EVIDENCE_RULE} "
         "The successor's QA dispatch will wake you; do not act on the "
         "predecessor's wake."
     )

@@ -259,7 +259,11 @@ writer guards read one rule, so any change to the scope rule reaches both.
 A failed deployment run keeps open requirements and in-flight executions,
 including failed cases, until retry or takeover by a later containing release
 on the same flow and target. Requirement and execution IDs, history and host
-custody survive. A rebound target keeps its immutable `deployment.starting_run_id`.
+custody survive. Passes already recorded on moved requirements keep counting on
+the successor, whichever run recorded them, unless recorded against a different
+destination or before the case's method_config was corrected; evidence from a
+standalone plan, another member or another stage counts only through a
+steering waiver. A rebound target keeps its immutable `deployment.starting_run_id`.
 Cancellation aborts the live executions still on the run and retracts its
 unsettled requirements at once; passing proof and standing plans remain. An
 execution under a recorded abort keeps its host until cleanup proof settles it.

@@ -127,11 +127,19 @@ reservation. Its requester must still hold the item's work claim. A walk
 that already started keeps the build identity of its captures.
 
 A moved member with no open walk and its own item QA to run gets one notice:
-its QA moved to the newer run and opens when that run reaches its item QA
-stage, so the old run's wake is no longer the command. If all moved cases
-already passed, the notice says the recorded passes carry and there is nothing
-to re-run. A member owing only shared plans gets none, because its plan groups
-moved whole.
+its QA moved to the newer run, so the old run's wake is no longer the command.
+Every such notice says recorded passes carry. If all moved cases already
+passed, there is nothing to re-run. Otherwise the notice says passes already
+recorded on the moved requirements still count, whichever run recorded them,
+and only the cases without a pass are owed when the newer run reaches its item
+QA stage (or, for manual-wake QA, only the evidence without a pass). It names
+the exceptions: a pass recorded against a different destination or before the
+case's method_config was corrected does not carry, and requirements kept on
+the old run and closed plan groups do not move. Evidence from a standalone
+plan, another member's requirement or another stage counts only when steering
+waives the requirement with it. The item QA stage's wake states the same rule.
+A member owing only shared plans gets no notice, because its plan groups moved
+whole.
 
 ## Single Test Machine cases carry over
 
