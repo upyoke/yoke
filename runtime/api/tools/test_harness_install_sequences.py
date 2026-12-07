@@ -137,26 +137,30 @@ def test_record_file_held_open_by_another_process_is_replaced_once_released(inst
     record = ledger.ledger_path()
     record.parent.mkdir(parents=True, exist_ok=True)
     record.write_text("[]\n", encoding="utf-8")
-    replace, refused = ledger.os.replace, []
+    replace, refused, holders = ledger.os.replace, [], []
+    ready = tmp_path / "holder-ready"
 
-    def counted(source, target):
+    def held_at_first_save(source, target):
+        if Path(target) == record and not holders:
+            # Another process opens the record just as the install saves it.
+            holders.append(subprocess.Popen([sys.executable, "-c", HOLD_OPEN, str(record), str(ready), "1.0"]))
+            deadline = time.monotonic() + 20
+            while not ready.exists():
+                assert holders[0].poll() is None and time.monotonic() < deadline, "the holder never opened the record"
+                time.sleep(0.01)
         try:
             return replace(source, target)
         except PermissionError:
             refused.append(target)
             raise
 
-    monkeypatch.setattr(ledger.os, "replace", counted)
-    ready = tmp_path / "holder-ready"
-    holder = subprocess.Popen([sys.executable, "-c", HOLD_OPEN, str(record), str(ready), "1.5"])
+    monkeypatch.setattr(ledger.os, "replace", held_at_first_save)
     try:
-        deadline = time.monotonic() + 20
-        while not ready.exists():
-            assert holder.poll() is None and time.monotonic() < deadline, "the holder never opened the record"
-            time.sleep(0.01)
         assert install.run() == ""
     finally:
-        holder.wait(timeout=20)
+        for holder in holders:
+            holder.wait(timeout=20)
+    assert holders, "the install never saved its record"
     assert install.entry in ledger.read()
     if os.name == "nt":
         assert refused, "the record was never held open while the install saved it"
