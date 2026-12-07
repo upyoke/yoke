@@ -110,19 +110,22 @@ def filter_tables(
     headers = [(index, doc) for index, doc in headers if doc is not None]
     if not headers:
         return text, 0, 0
-    chunks = ["".join(lines[: headers[0][0]])]
+    kept = lines[: headers[0][0]]
     removed_hooks, removed_projects = set(), set()
     for offset, (start, document) in enumerate(headers):
         end = headers[offset + 1][0] if offset + 1 < len(headers) else len(lines)
         identity = _table_identity(document)
-        if identity and identity[0] == "hook" and identity[1] in hook_keys:
-            removed_hooks.add(identity[1])
+        removed = removed_hooks if identity and identity[0] == "hook" and identity[1] in hook_keys else (
+            removed_projects if identity and identity[0] == "project" and identity[1] in project_paths else None
+        )
+        if removed is None:
+            kept.extend(lines[start:end])
             continue
-        if identity and identity[0] == "project" and identity[1] in project_paths:
-            removed_projects.add(identity[1])
-            continue
-        chunks.append("".join(lines[start:end]))
-    return "".join(chunks), len(removed_hooks), len(removed_projects)
+        removed.add(identity[1])
+        # append_hook_entries wrote one blank line before the table; drop it too.
+        if kept and not kept[-1].strip():
+            kept.pop()
+    return "".join(kept), len(removed_hooks), len(removed_projects)
 
 
 def mutate(
