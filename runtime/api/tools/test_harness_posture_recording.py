@@ -147,3 +147,20 @@ def test_uninstall_leaves_no_codex_lock_sidecar(home, monkeypatch):
     revert_recorded()
     assert path.read_text(encoding="utf-8") == PROMPTING["codex"]
     assert not sidecar.exists()
+
+
+def test_sidecar_that_cannot_be_unlinked_while_held_is_removed_after_release(home, monkeypatch):
+    """Windows refuses to unlink an open file; the sidecar goes after release."""
+    path = _seed("codex", PROMPTING["codex"])
+    unlink, calls = codex_hook_trust_toml._unlink, []
+
+    def refused_while_held(lock_path):
+        calls.append(lock_path)
+        return False if len(calls) == 1 else unlink(lock_path)
+
+    monkeypatch.setattr(codex_hook_trust_toml, "_unlink", refused_while_held)
+    monkeypatch.setattr(codex_hook_trust_toml, "FileLock", _KeepsSidecar)
+    configure_harness_unattended_posture(harnesses=("codex",), stream=io.StringIO())
+    sidecar = path.with_name(f".{path.name}.yoke.lock")
+    assert len(calls) == 2 and not sidecar.exists()
+    assert not any(entry["kind"] == "created_file" for entry in ledger.read())

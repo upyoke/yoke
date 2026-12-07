@@ -136,22 +136,30 @@ def mutate(
 
     Some FileLock releases keep the lock sidecar, so the call that created it
     unlinks it while still holding the lock; a waiter that locked the unlinked
-    file sees it gone and retries. A sidecar that cannot be removed is recorded
-    for ``yoke uninstall`` instead of being left behind unowned.
+    file sees it gone and retries. Where an open file cannot be unlinked, it is
+    retried after release, and a sidecar that still cannot be removed is
+    recorded for ``yoke uninstall`` instead of being left behind unowned.
     """
     target = path
     try:
         target = path.resolve(strict=False)
         lock_path = target.with_name(f".{target.name}.yoke.lock")
         created_lock = not lock_path.exists()
-        with FileLock(
-            str(lock_path), timeout=CONFIG_LOCK_TIMEOUT_SECONDS, mode=0o600
-        ):
-            try:
-                return _mutate_locked(target, planner)
-            finally:
-                if created_lock:
-                    _remove_own_sidecar(lock_path)
+        pending = False
+        try:
+            with FileLock(
+                str(lock_path), timeout=CONFIG_LOCK_TIMEOUT_SECONDS, mode=0o600
+            ):
+                try:
+                    return _mutate_locked(target, planner)
+                finally:
+                    pending = created_lock and not _unlink(lock_path)
+        finally:
+            # Windows cannot unlink an open file; its FileLock removes the
+            # sidecar on release, and a lock another process holds cannot be
+            # deleted there, so retry once and record only what remains.
+            if pending and not _unlink(lock_path):
+                record_lock_sidecar(lock_path)
     except Timeout as exc:
         raise CodexHookTrustStoreError(
             compose_refusal(
@@ -171,11 +179,12 @@ def mutate(
         ) from exc
 
 
-def _remove_own_sidecar(lock_path: Path) -> None:
+def _unlink(lock_path: Path) -> bool:
     try:
         lock_path.unlink(missing_ok=True)
     except OSError:
-        record_lock_sidecar(lock_path)
+        return False
+    return True
 
 
 def record_lock_sidecar(lock_path: Path) -> None:
