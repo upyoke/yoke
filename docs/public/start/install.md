@@ -137,9 +137,10 @@ For **A team server**, follow [teammate invitations and machine connections](../
 
 Flags: `--yes` for non-interactive apply; `--local` or `--connect URL` to skip
 the destination picker.
-With `--connect URL --env NAME`, machine approval saves the connection as
-`NAME`; without `--env`, or with `prod` or `stage` for the hosted service, a
-hosted sign-in saves it under your organization's name.
+With `--env NAME`, machine approval saves the connection as `NAME`, whether
+you pass `--connect URL` or pick the destination in the wizard; without
+`--env`, or with `prod` or `stage` for the hosted service, a sign-in saves it
+under your organization's name.
 
 To start a new install from a backup, run `yoke setup`, choose **This machine**
 or **Host a server here**, then **Start from a backup**. Select the portable

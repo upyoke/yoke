@@ -61,19 +61,19 @@ def wizard_defaults(
 ) -> onboard_wizard.WizardDefaults:
     """The presets every setup shell starts from, taken from the command line."""
     private_connect_alias = None
-    if (
-        destination
-        in (onboard_destinations.DESTINATION_SERVER, onboard_destinations.DESTINATION_HOSTED)
-        and parsed.connect_url
-    ):
+    if destination != onboard_destinations.DESTINATION_LOCAL:
         private_connect_alias = (
             parsed.env_name or os.environ.get(ENV_OVERRIDE, "").strip() or None
         )
-    # A hosted sign-in saves under the org name unless --env names it. The
-    # hosted selectors choose the server, not the connection name.
-    if destination == onboard_destinations.DESTINATION_HOSTED and (
-        private_connect_alias
-        in (onboard_destinations.ENV_PRODUCTION, onboard_destinations.ENV_STAGE)
+    # A sign-in saves under the org name unless --env names it, including when
+    # the picker chooses the destination later. The hosted selectors choose the
+    # server, not the connection name; only --connect to a team server keeps them.
+    team_server_url = (
+        destination == onboard_destinations.DESTINATION_SERVER and parsed.connect_url
+    )
+    if not team_server_url and private_connect_alias in (
+        onboard_destinations.ENV_PRODUCTION,
+        onboard_destinations.ENV_STAGE,
     ):
         private_connect_alias = None
     return onboard_wizard.WizardDefaults(
