@@ -182,6 +182,8 @@ def _worker(scenario: str, ready: int, config: Path, continue_read: int) -> int:
     parsed = SimpleNamespace(
         config_path=str(config),
         api_url=None,
+        env_name=None,
+        connect_url=None,
         token=None,
         token_file=None,
         quick=False,
