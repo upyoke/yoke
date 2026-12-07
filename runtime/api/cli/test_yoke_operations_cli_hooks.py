@@ -25,6 +25,7 @@ from runtime.api.cli.hook_relay_test_support import (
 
 from yoke_cli.commands.adapters import hooks as hooks_adapter
 from yoke_cli.main import main as cli_main
+from yoke_contracts.hook_budget import TOTAL_TIMEOUT_DEFAULT_MS
 from yoke_cli.transport.https import TransportError
 
 
@@ -115,8 +116,8 @@ def test_hook_evaluate_https_posts_contract_and_relays(
     assert body["payload_extra"] == _HOME_FACT
     assert "entrypoint" in body
     assert "model" not in body, "tool-call relays never pay the transcript read"
-    assert 0 < body["deadline_ms"] <= 10000
-    assert 0 < captured["timeout"] <= 10.0
+    assert 0 < body["deadline_ms"] <= TOTAL_TIMEOUT_DEFAULT_MS
+    assert 0 < captured["timeout"] <= TOTAL_TIMEOUT_DEFAULT_MS / 1000
     out = capsys.readouterr()
     assert out.err == "yoke (PreToolUse): DENY: blocked by policy\n"
     assert rc == 2

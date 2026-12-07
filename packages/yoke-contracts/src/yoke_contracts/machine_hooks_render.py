@@ -58,7 +58,7 @@ CURSOR_HOOK_TIMEOUT_S = HARNESS_MACHINE_HOOKS["cursor"].hook_timeout_seconds
 #: Claude gives SessionEnd hooks 1.5 s before cancelling them ("Hook
 #: cancelled") unless an entry sets ``timeout``, which Claude caps at 60 s.
 #: Claude waits only as long as the hook runs, so a fast exit is unchanged.
-CLAUDE_SESSION_END_HOOK_TIMEOUT_S = 15
+CLAUDE_SESSION_END_HOOK_TIMEOUT_S = 25
 CLAUDE_SESSION_END_EVENT = "SessionEnd"
 
 

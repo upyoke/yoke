@@ -16,7 +16,7 @@ from yoke_contracts.machine_hooks_render import CLAUDE_SESSION_END_HOOK_TIMEOUT_
 
 
 TOTAL_TIMEOUT_ENV = "YOKE_HOOK_TOTAL_TIMEOUT_MS"
-TOTAL_TIMEOUT_DEFAULT_MS = 10000
+TOTAL_TIMEOUT_DEFAULT_MS = 20000
 # Room under the harness timeout for the hook process's own start and exit.
 HARNESS_TIMEOUT_HEADROOM_MS = 5000
 

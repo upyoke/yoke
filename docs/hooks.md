@@ -105,10 +105,10 @@ normal, and the next hook restarts it.
 
 ### Deadlines and degradation
 
-One hook process has one budget: `YOKE_HOOK_TOTAL_TIMEOUT_MS` (default 10000ms) from
+One hook process has one budget: `YOKE_HOOK_TOTAL_TIMEOUT_MS` (default 20000ms) from
 its start, capped 5 s below the shortest manifest `machine_hooks.hook_timeout_seconds`
-and Claude's SessionEnd `timeout` (15 s; without it Claude cancels SessionEnd after
-1.5 s) (`yoke_contracts.hook_budget`). Connecting, starting, restart handshakes and
+and Claude's SessionEnd `timeout` (25 s; without it Claude cancels SessionEnd after
+1.5 s), so the ceiling is 20 s (`yoke_contracts.hook_budget`). Connecting, starting, restart handshakes and
 the answer all spend it; the resident evaluates inside what is left. A launched resident that exits before listening ends the
 wait (`YOKE_HOOK_RESIDENT_START_FAILED`). Under two seconds left skips the fallback.
 A hook never locks a harness: budget (`hook_budget_exhausted`), resident, relay,
@@ -125,10 +125,11 @@ subfolders use `yoke folder disable PATH`; `yoke folder enable PATH` restores.
 start time; a loading one exits at once. Failures name a running pid or held start lock with recovery;
 a restart accepts a resident a live hook launched meanwhile. A failed Windows pipe accept is logged and retried after 100ms; five in a row end the resident, and the next hook cold-starts one.
 
-The shared `hook_runner_total_timeout_ms` ceiling (default 10000ms;
-`yoke_core.domain.hook_runner_deadline`) spans both chain halves. Client policies
-consume it in order; POST uses the remainder and passes `deadline_ms`; the server
-clamps that remainder to its ceiling and stops launching policies at exhaustion.
+The engine's `hook_runner_total_timeout_ms` ceiling (default 10000ms;
+`yoke_core.domain.hook_runner_deadline`) bounds the policy chain the engine runs.
+Client policies consume the hook process's own budget (default 20000ms, above) in
+order; POST uses the remainder and passes `deadline_ms`; the server clamps that
+remainder to its 10000ms ceiling and stops launching policies at exhaustion.
 A computed deny survives expiry. Otherwise `degraded` includes
 `deadline_exhausted` and `deadline_skipped:N:a,b,c`. Server metrics are
 `yoke.hook.wait_ms` and `yoke.hook.requests`, with
