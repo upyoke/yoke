@@ -70,4 +70,8 @@ def test_cursor_delivers_the_hook_payload_to_yoke(tmp_path, owner, verb) -> None
 
     assert result.returncode == 0, (command, result.stderr)
     assert received.exists(), (command, result.stderr)
-    assert received.read_text(encoding="utf-8").strip() == payload, command
+    # Windows PowerShell pipes text to a native command with a UTF-8 byte-order
+    # mark; what matters is that the payload itself arrives.
+    delivered = received.read_text(encoding="utf-8-sig").strip()
+    assert delivered, f"no payload reached yoke: {command}"
+    assert json.loads(delivered) == json.loads(payload), command
