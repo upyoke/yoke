@@ -52,6 +52,8 @@ from yoke_core.domain.qa_host_holdover import DIRECT_OPERATION_REASON, HOLDOVER_
 from yoke_core.domain.qa_host_turns import HOST_TURN_REASON
 from yoke_core.domain.work_claim_targets import make_qa_admission_target
 
+pytestmark = pytest.mark.usefixtures("hosted_prod_connection")
+
 TARGET = make_qa_admission_target(MACHINE)
 HOLDER = ActorContext(actor_id="1", session_id="holder")
 RESET = {"operation": "reset", "checks": (), "baselines": ("clean",)}

@@ -161,6 +161,7 @@ def test_active_machine_lease_projects_its_owning_work_item() -> None:
     }
 
 
+@pytest.mark.usefixtures("hosted_prod_connection")
 def test_baselines_keep_full_reset_distinct_from_shell_preconfiguration() -> None:
     control = FakeHostControl()
     fresh = run_host_baseline(control, "fresh-host")

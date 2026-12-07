@@ -7,9 +7,9 @@ from typing import Any, Mapping
 from yoke_contracts.api_urls import HOSTED_PLATFORM_URL
 from yoke_contracts.machine_qa_execution import (
     GUI_SESSION_CONTEXT,
+    HOST_BASELINES,
     REQUIRED_SESSION_CONTEXT_FIELD,
 )
-from yoke_core.domain.host_baseline_operations import HOST_BASELINE_OPERATIONS
 from yoke_core.domain.machine_qa_recipe_contracts import (
     MachineQaRecipeError,
     execution_blocker,
@@ -28,7 +28,7 @@ MACHINE_METHODS = frozenset(
     for method_id, definition in _MACHINE_METHOD_DEFINITIONS.items()
     if definition["runner_id"] == "host_control"
 )
-_REGISTERED_HOST_BASELINES = frozenset(HOST_BASELINE_OPERATIONS)
+_REGISTERED_HOST_BASELINES = frozenset(HOST_BASELINES)
 _MAX_STEPS = 100
 _MAX_ASSERTIONS = 50
 ASSERTION_ARGV_MAX_ITEMS = 32

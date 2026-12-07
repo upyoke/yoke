@@ -6,7 +6,6 @@ from yoke_contracts import shell_path_state as path_doctor
 from yoke_contracts.api_urls import DISTRIBUTION_PROD_URL, DISTRIBUTION_STAGE_URL
 
 
-DISTRIBUTION_URL = DISTRIBUTION_STAGE_URL
 HOSTED_PROD_API_URL = DISTRIBUTION_PROD_URL
 HOSTED_STAGE_API_URL = DISTRIBUTION_STAGE_URL
 SOURCE_DEV_ORIGIN = "https://github.com/upyoke/yoke.git"
@@ -108,7 +107,6 @@ __all__ = [
     "APPLY_REPORT_AUDIT_PATH",
     "APPLY_RESUME_PATH",
     "CAMPAIGN_WORKSPACE_PATHS",
-    "DISTRIBUTION_URL",
     "EMPTY_TOKEN_PATH",
     "FAKE_TOKEN_PATH",
     "HOSTED_PROD_API_URL",

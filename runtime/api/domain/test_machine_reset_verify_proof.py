@@ -35,6 +35,8 @@ from yoke_core.domain.machine_verification_recording import (
 )
 from yoke_core.domain.qa_host_health import host_unhealthy
 
+pytestmark = pytest.mark.usefixtures("hosted_prod_connection")
+
 
 def _failed_reset() -> None:
     failed, _ = run_operation("reset", control=FakeHostControl(refuse_full_reset=True))

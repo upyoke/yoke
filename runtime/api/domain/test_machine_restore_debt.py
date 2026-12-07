@@ -17,6 +17,8 @@ from yoke_core.domain.qa_artifact_recording import handle_qa_artifact_add
 from yoke_core.domain.machine_reset_debt import reset_owed
 from yoke_core.domain import machine_qa_submission_recording as recording
 
+pytestmark = pytest.mark.usefixtures("hosted_prod_connection")
+
 removed_mission = cleanup_support.removed_mission
 
 

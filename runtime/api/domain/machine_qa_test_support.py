@@ -4,6 +4,10 @@ import json
 import sqlite3
 import subprocess
 
+from runtime.api.domain.machine_qa_mac_shell_double import (
+    MANAGED_PATH_BLOCK,
+    FakeMacShell,
+)
 from runtime.api.domain.machine_qa_operator_double import FakeOperatorOperations
 from yoke_harness.posix_mission_operations import PosixMissionOperations
 from yoke_contracts.machine_qa_execution import HOST_TEST_COMMAND
@@ -36,7 +40,7 @@ BASELINE_PATHS = frozenset(
 )
 
 
-class FakeHostControl(PosixMissionOperations, FakeOperatorOperations):
+class FakeHostControl(FakeMacShell, PosixMissionOperations, FakeOperatorOperations):
     os = "macos"
     home = "/Users/tester"
     shell = "/bin/zsh"
@@ -106,15 +110,9 @@ class FakeHostControl(PosixMissionOperations, FakeOperatorOperations):
         remote.existing.add("/Users/tester/.yoke/secrets/stage.token")
 
         def project_product_state(command: str) -> None:
-            if " path fix --yes" not in command:
-                return
-            block = (
-                "# >>> BEGIN YOKE MANAGED PATH >>>\n"
-                'export PATH="$HOME/.local/bin:$PATH"\n'
-                "# <<< END YOKE MANAGED PATH <<<\n"
-            )
-            self.files["/Users/tester/.zprofile"] = block
-            self.files["/Users/tester/.zshenv"] = block
+            if " path fix --yes" in command:
+                self.files["/Users/tester/.zprofile"] = MANAGED_PATH_BLOCK
+                self.files["/Users/tester/.zshenv"] = MANAGED_PATH_BLOCK
 
         remote.on_successful_command = project_product_state
         self.fixture_remotes.append(remote)
