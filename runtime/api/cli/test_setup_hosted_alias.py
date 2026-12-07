@@ -71,6 +71,32 @@ def test_wizard_defaults_keep_an_explicit_name(monkeypatch, destination, env_nam
     assert defaults.private_connect_alias == expected
 
 
+@pytest.mark.parametrize(
+    "env_name,expected",
+    [
+        ("qa-k1", "qa-k1"),
+        (None, None),
+        (destinations.ENV_PRODUCTION, None),
+        (destinations.ENV_STAGE, None),
+    ],
+)
+def test_picker_destination_keeps_an_explicit_name(monkeypatch, env_name, expected):
+    """No --connect: the picker chooses the destination after defaults are built."""
+    monkeypatch.delenv("YOKE_ENV", raising=False)
+    defaults = onboard_interactive.wizard_defaults(
+        _parsed(env_name, connect_url=None), env_name or "", "quick", None
+    )
+    assert defaults.private_connect_alias == expected
+
+
+def test_global_env_reaches_a_picker_destination(monkeypatch):
+    monkeypatch.setenv("YOKE_ENV", "qa-k1")
+    defaults = onboard_interactive.wizard_defaults(
+        _parsed(None, connect_url=None), "qa-k1", "quick", None
+    )
+    assert defaults.private_connect_alias == "qa-k1"
+
+
 def test_local_setup_keeps_no_connection_name(monkeypatch):
     monkeypatch.delenv("YOKE_ENV", raising=False)
     defaults = onboard_interactive.wizard_defaults(
@@ -122,6 +148,45 @@ def test_agent_hosted_sign_in_saves_under_the_env_name(
     assert (saved["env"], saved["api_url"]) == (expected, ORG_URL)
     assert set(machine_config.load_config()["connections"]) == {expected}
     assert started == ["CODE-1"]
+
+
+@pytest.mark.parametrize("alias", ["qa-k1", None])
+def test_agent_picker_hosted_sign_in_saves_the_env_name_apply_uses(
+    tmp_path: Path, monkeypatch, capsys, alias
+):
+    from runtime.api.cli.setup_agent_approvals_test_support import Server
+
+    isolate_agent_setup(tmp_path, monkeypatch)
+    drive = AgentDriver(capsys)
+    approvals = Server()
+    monkeypatch.setattr(hosted_machine_authorization, "start", approvals.start)
+    monkeypatch.setattr(hosted_machine_authorization, "poll_once", approvals.poll_once)
+    monkeypatch.setattr(yoke_token_verify, "verify", lambda *_a, **_k: VERIFIED)
+    monkeypatch.setattr(
+        admission.setup_release_start, "follow_after_sign_in", lambda _: None
+    )
+
+    flags = ("--env", alias) if alias else ()
+    assert drive("project.mode=machine-only", flags=flags)[0] == 0
+    code, steps = drive("connect.destination=hosted")
+    assert (code, steps[-1]["state"]) == (0, "browser"), steps
+    approvals.polls = [
+        HostedMachineCredential(api_url=ORG_URL, org="upyoke", token="fake-t")
+    ]
+    code, steps = drive()
+    assert (code, steps[-1]["key"]) == (0, "github.machine"), steps
+
+    saved = machine_config.active_connection()
+    expected = alias or "upyoke"
+    assert (saved["env"], saved["api_url"]) == (expected, ORG_URL)
+    assert set(machine_config.load_config()["connections"]) == {expected}
+    # Apply registers through the run's approved connection; it must be the
+    # connection the sign-in saved.
+    from runtime.api.cli.setup_agent_approvals_test_support import _saved
+    from yoke_cli.config.setup_run_facts import CONNECTION
+
+    fact = _saved()["facts"][CONNECTION]
+    assert (fact["env_name"], fact["api_url"]) == (expected, ORG_URL)
 
 
 def _second_sign_in(server, monkeypatch):

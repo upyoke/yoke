@@ -79,6 +79,8 @@ def test_wizard_runs_after_preparation_even_when_browser_setup_fails(
     parsed = SimpleNamespace(
         config_path=str(tmp_path / "cfg.json"),
         api_url=None,
+        env_name=None,
+        connect_url=None,
         token=None,
         token_file=None,
         quick=False,
