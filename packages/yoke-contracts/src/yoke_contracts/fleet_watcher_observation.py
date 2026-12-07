@@ -24,8 +24,7 @@ Liveness follows the harness manifest's ``agent_wake`` facts
 
 from __future__ import annotations
 
-from yoke_contracts.platform_process import process_command_lines
-
+import os
 import threading
 import time
 from collections.abc import Mapping, Sequence
@@ -33,6 +32,7 @@ from typing import Any
 
 from yoke_contracts.executor_labels import canonical_harness_id
 from yoke_contracts.harness_wake_capability import wake_capability_for_harness
+from yoke_contracts.platform_process import process_arguments, process_command_lines
 from yoke_contracts.session_control.capabilities import capabilities_for_harness
 
 
@@ -68,6 +68,8 @@ def _recent_process_cmdlines() -> tuple[str, ...]:
 def list_process_cmdlines() -> tuple[str, ...]:
     """Return this machine's process command lines, or empty on failure."""
     try:
+        if os.name == "nt":
+            return tuple(" ".join(arguments) for arguments in process_arguments())
         return tuple(" ".join(process.cmdline) for process in process_command_lines())
     except OSError:
         return ()
