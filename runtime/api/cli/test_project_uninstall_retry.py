@@ -98,8 +98,9 @@ def test_onboarded_checkout_uninstalls_completely(machine, monkeypatch, release_
     (root / ".yoke/strategy/MASTER-PLAN.md").write_text("plan\n")
     assert not git(root, "status", "--porcelain")
     check = uninstall(root, config_path=config, check=True)
+    # Install recorded no strategy view; the unrecorded plan stays, named.
     assert check["strategy_files_removed"] == []
-    assert check["strategy_files_preserved"] == [".yoke/strategy/MASTER-PLAN.md"]
+    assert check["strategy_files_preserved"] == []
     assert check["warnings"] == [
         "project_uninstall_strategy_views_kept: .yoke/strategy/MASTER-PLAN.md "
         "stay on disk untracked as your planning content; commit or delete them."
@@ -107,6 +108,10 @@ def test_onboarded_checkout_uninstalls_completely(machine, monkeypatch, release_
     assert (root / ".yoke/BOARD.md").is_file()
     assert not git(root, "status", "--porcelain")
     report = uninstall(root, config_path=config)
+    # The check previewed exactly this run.
+    assert {k: v for k, v in check.items() if k != "operation"} == {
+        k: v for k, v in report.items() if k != "operation"
+    }
     # Onboarding and uninstall commit nothing; only the named strategy view
     # stays, untracked.
     assert git(root, "rev-parse", "HEAD") == head

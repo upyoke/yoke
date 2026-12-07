@@ -49,14 +49,11 @@ def round_trip(root) -> tuple[dict, dict]:
     check = uninstall(root, check=True)
     report = uninstall(root)
     assert report["outcome"] == "complete", report
-    for key in ("strategy_files_removed", "strategy_files_preserved"):
-        if key == "strategy_files_preserved":
-            # The check lists views left on disk; the report lists records kept.
-            assert check[key] == [p for p in report[key] if (root / p).is_file()]
-        else:
-            assert check[key] == report[key]
-    kept = [w for w in report["warnings"] if w.startswith("project_uninstall_strategy_views_kept")]
-    assert check["warnings"] == kept
+    # The check previews exactly what the run did.
+    assert check["operation"] == "uninstall-check"
+    assert {k: v for k, v in check.items() if k != "operation"} == {
+        k: v for k, v in report.items() if k != "operation"
+    }
     return check, report
 
 

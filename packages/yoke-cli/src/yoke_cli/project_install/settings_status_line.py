@@ -38,6 +38,8 @@ MANAGED_STATUS_LINE_KEY = "claude_settings_status_line"
 STATUS_LINE_MANIFEST_KEY = "settings_status_line"
 
 _SETTINGS_FIELD = "statusLine"
+#: The settings field the status line pass owns.
+STATUS_LINE_FIELD = _SETTINGS_FIELD
 
 
 def _load(target: Path) -> Optional[Dict[str, Any]]:
@@ -174,8 +176,13 @@ def preview_settings_status_line(
 def remove_settings_status_line(
     repo_root: Path,
     record: Optional[Dict[str, Any]],
+    *,
+    check: bool = False,
 ) -> Dict[str, Any]:
-    """Uninstall pass: remove the status line if it still holds the recorded value."""
+    """Uninstall pass: remove the status line if it still holds the recorded value.
+
+    *check* reports the same result and writes nothing.
+    """
     if not local_record(record).get("value"):
         return {"removed": False}
     assert_resolved_targets_within(
@@ -188,7 +195,8 @@ def remove_settings_status_line(
     if not seeded_here(payload, record):
         return {"removed": False}
     payload.pop(_SETTINGS_FIELD, None)
-    _write(target, payload)
+    if not check:
+        _write(target, payload)
     return {"removed": True}
 
 
@@ -201,6 +209,7 @@ def _write(target: Path, payload: Dict[str, Any]) -> None:
 
 __all__ = [
     "MANAGED_STATUS_LINE_KEY",
+    "STATUS_LINE_FIELD",
     "STATUS_LINE_MANIFEST_KEY",
     "apply_settings_status_line",
     "preview_settings_status_line",

@@ -29,13 +29,20 @@ _Result = TypeVar("_Result")
 def serialized_mutation(
     operation: Callable[..., _Result],
 ) -> Callable[..., _Result]:
-    """Serialize one complete config read-modify-replace transaction."""
+    """Serialize one complete config read-modify-replace transaction.
+
+    A ``check=True`` call previews the transaction: it writes nothing, so it
+    runs the same ownership guard but takes no lock (which would create the
+    lock file).
+    """
 
     @wraps(operation)
     def locked(*args: Any, **kwargs: Any) -> _Result:
         cfg_path = machine_config.config_path(kwargs.get("path"))
         try:
             assert_write_owned(cfg_path)
+            if kwargs.get("check"):
+                return operation(*args, **kwargs)
             with machine_config_file.exclusive_lock(cfg_path):
                 return operation(*args, **kwargs)
         except (

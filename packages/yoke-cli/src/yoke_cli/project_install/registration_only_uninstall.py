@@ -14,11 +14,12 @@ from yoke_contracts.project_contract.install_error import ProjectInstallError
 
 
 @serialized_mutation
-def uninstall_registration(root: Path, *, path=None) -> dict:
+def uninstall_registration(root: Path, *, path=None, check: bool = False) -> dict:
     """Explicit uninstall owns only the exact selected registration, never unrecorded files.
 
     :func:`yoke_cli.project_install.uninstall.uninstall` has already refused
-    the Yoke source checkout.
+    the Yoke source checkout. *check* runs every refusal and reports the same
+    result without writing the machine config.
     """
     payload, cfg = load_payload(path)
     connection = owned_cleanup.registration_connection(
@@ -66,9 +67,10 @@ def uninstall_registration(root: Path, *, path=None) -> dict:
         )
     group = payload["connection_projects"][connection]
     group[:] = [entry for entry in group if Path(entry["checkout"]).resolve() != root]
-    machine_config_file.atomic_write_text(cfg, json.dumps(payload, indent=2) + "\n")
+    if not check:
+        machine_config_file.atomic_write_text(cfg, json.dumps(payload, indent=2) + "\n")
     return {
-        "operation": "uninstall",
+        "operation": "uninstall-check" if check else "uninstall",
         MODE_KEY: MODE_COPY,
         "repo_root": str(root),
         "outcome": "complete",

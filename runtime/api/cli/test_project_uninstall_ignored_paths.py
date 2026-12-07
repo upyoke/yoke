@@ -102,7 +102,7 @@ def test_check_previews_the_kept_strategy_views_the_real_run_names(checkout):
     assert check["strategy_files_removed"] == report["strategy_files_removed"]
     assert check["strategy_files_preserved"] == report["strategy_files_preserved"] == [edited]
     kept = [w for w in report["warnings"] if w.startswith("project_uninstall_strategy_views_kept")]
-    assert check["warnings"] == kept and len(kept) == 1
+    assert check["warnings"] == report["warnings"] and len(kept) == 1
 
 
 def test_seeded_project_config_is_removed_without_warning(checkout):

@@ -135,10 +135,18 @@ def refresh_registration_policy(root, config_path, connection, previous, updated
         ) from exc
 
 
-def cleanup(root: Path, manifest: dict, config_path) -> dict:
-    """Keep independent failures reviewable without claiming complete retirement."""
+def cleanup(
+    root: Path, manifest: dict, config_path, *, check: bool = False, retiring=()
+) -> dict:
+    """Keep independent failures reviewable without claiming complete retirement.
+
+    *check* returns the same rows and completeness from reads alone, reading
+    the *retiring* lanes an earlier step of the pass removes as gone.
+    """
     try:
-        return _cleanup(root, manifest, path=config_path)
+        return _cleanup(
+            root, manifest, path=config_path, check=check, retiring=tuple(retiring)
+        )
     except (
         OSError,
         ValueError,
@@ -154,7 +162,9 @@ def cleanup(root: Path, manifest: dict, config_path) -> dict:
 
 
 @serialized_mutation
-def _cleanup(root: Path, manifest: dict, *, path=None) -> dict:
+def _cleanup(
+    root: Path, manifest: dict, *, path=None, check: bool = False, retiring=()
+) -> dict:
     payload, cfg = load_payload(path)
     groups = contract.connection_project_maps(payload)
     owners = owning_connections(payload, root)
@@ -172,7 +182,9 @@ def _cleanup(root: Path, manifest: dict, *, path=None) -> dict:
     if not reason:
         from yoke_contracts.harness_lane_cleanup import cleanup_lane_configs
 
-        receipt = cleanup_lane_configs(managed_roots=(root / LANES_DIR,))
+        receipt = cleanup_lane_configs(
+            managed_roots=(root / LANES_DIR,), dry_run=check, retiring=retiring
+        )
         lane_cleanup = [
             dict(
                 harness=row["harness"],
@@ -186,7 +198,11 @@ def _cleanup(root: Path, manifest: dict, *, path=None) -> dict:
         ]
     trust = (
         revert_folder_trust(
-            root, exclusive_reason=reason, lanes_dir=root / LANES_DIR
+            root,
+            exclusive_reason=reason,
+            lanes_dir=root / LANES_DIR,
+            check=check,
+            retiring=retiring,
         )
         + lane_cleanup
     )
@@ -240,9 +256,10 @@ def _cleanup(root: Path, manifest: dict, *, path=None) -> dict:
                 )
             # The general writer also seeds identity and strips retired keys.
             # Here only the selected entry may change, under its existing lock.
-            machine_config_file.atomic_write_text(
-                cfg, json.dumps(payload, indent=2) + "\n"
-            )
+            if not check:
+                machine_config_file.atomic_write_text(
+                    cfg, json.dumps(payload, indent=2) + "\n"
+                )
         except (OSError, ValueError, RuntimeError) as exc:
             registration = _result("failed", "registration_cleanup_failed", str(exc))
         else:

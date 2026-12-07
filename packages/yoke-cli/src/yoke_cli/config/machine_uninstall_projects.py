@@ -43,8 +43,12 @@ def preflight(
 
 
 def warnings(args: list[str], stdout: str) -> list[str]:
-    """Read the named reasons from a project uninstall JSON report."""
-    if args[:2] != ["project", "uninstall"]:
+    """Read the named reasons from a project uninstall JSON report.
+
+    A ``--check`` preflight previews the same warnings the real project step
+    reports next, so only the real step's are read.
+    """
+    if args[:2] != ["project", "uninstall"] or "--check" in args:
         return []
     try:
         report = json.loads(stdout)

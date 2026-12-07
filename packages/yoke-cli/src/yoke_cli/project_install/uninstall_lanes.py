@@ -19,7 +19,8 @@ def settle(root: Path, *, remove: bool, check: bool = False) -> dict:
     """Remove clean lanes when *remove*; otherwise refuse while any lane exists.
 
     *check* runs every refusal and removes nothing. The report names each
-    removed lane and the branch it leaves behind in the checkout.
+    removed lane and the branch it leaves behind in the checkout; a check
+    names the lanes and branches the real run would.
     """
     report: dict = {"removed": [], "branches_kept": []}
     if not checkout_gate.is_git_checkout(root):
@@ -48,6 +49,8 @@ def settle(root: Path, *, remove: bool, check: bool = False) -> dict:
             + " hold uncommitted changes, so nothing was uninstalled. Commit or "
             "discard them in each lane (its branch keeps the commits), then retry."
         )
+    report["removed"] = [str(lane) for lane in lanes]
+    report["branches_kept"] = [branch for branch in lanes.values() if branch]
     if check:
         return report
     for lane in lanes:
@@ -61,8 +64,6 @@ def settle(root: Path, *, remove: bool, check: bool = False) -> dict:
             )
     if lanes_dir.is_dir() and not any(lanes_dir.iterdir()):
         lanes_dir.rmdir()
-    report["removed"] = [str(lane) for lane in lanes]
-    report["branches_kept"] = [branch for branch in lanes.values() if branch]
     return report
 
 

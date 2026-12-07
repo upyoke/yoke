@@ -166,7 +166,7 @@ def test_uninstall_preserves_checkout_used_by_another_connection(tmp_path, monke
     monkeypatch.setattr(
         owned_cleanup,
         "revert_folder_trust",
-        lambda root, exclusive_reason, lanes_dir: reasons.append(exclusive_reason)
+        lambda root, exclusive_reason, lanes_dir, **_: reasons.append(exclusive_reason)
         or [],
     )
     before = config.read_bytes()
