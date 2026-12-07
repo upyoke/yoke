@@ -21,6 +21,9 @@ OPERATOR_CONFIGS = {
     "table-only": "[tui]\nnotifications = true\n",
     "crlf": 'model = "o3"\r\n\r\n[tui]\r\nnotifications = true\r\n',
     "crlf-keys-only": 'model = "o3"\r\n',
+    "no-final-newline": 'model = "o3"',
+    "table-no-final-newline": 'model = "o3"\n\n[tui]\nnotifications = true',
+    "crlf-no-final-newline": 'model = "o3"\r\n\r\n[tui]\r\nnotifications = true',
 }
 
 
@@ -64,3 +67,12 @@ def test_yoke_created_cursor_config_is_removed_by_uninstall(tmp_path, monkeypatc
     revert_recorded()
     assert not path.exists()
     assert path.parent.is_dir()
+
+
+def test_removing_adjacent_trailing_tables_keeps_the_final_newline():
+    """Tables written with no blank line between them are not Yoke's appends."""
+    kept = '[projects."/work/main"]\ntrust_level = "trusted"\n'
+    text = kept + '[projects."/work/lane"]\ntrust_level = "trusted"\n'
+    filtered, _, removed = filter_tables(text, set(), {"/work/lane"})
+    assert removed == 1
+    assert filtered == kept

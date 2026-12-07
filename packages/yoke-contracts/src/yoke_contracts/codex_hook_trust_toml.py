@@ -95,15 +95,22 @@ def line_ending(text: str) -> str:
     return "\r\n" if "\r\n" in text else "\n"
 
 
+def final_line_ending(text: str) -> str:
+    """The ending to keep after the last line: none when the file had none."""
+    return line_ending(text) if not text or text.endswith(("\n", "\r")) else ""
+
+
 def append_hook_entries(text: str, hooks_path: Path, entries: dict[str, str]) -> str:
-    body, nl = text, line_ending(text)
-    if body and not body.endswith(("\n", "\r")):
+    body, nl, final = text, line_ending(text), final_line_ending(text)
+    if body and not final:
         body += nl
     for suffix in sorted(entries):
         key = _toml_string(f"{hooks_path}:{suffix}")
         digest = _toml_string(entries[suffix])
         body += f"{nl}[hooks.state.{key}]{nl}{TRUSTED_HASH_KEY} = {digest}{nl}"
-    return body
+    # Keep a file that had no final newline that way, so filter_tables can
+    # restore it exactly.
+    return body if final else body[: -len(nl)]
 
 
 def filter_tables(
@@ -130,6 +137,9 @@ def filter_tables(
         # append_hook_entries wrote one blank line before the table; drop it too.
         if kept and not kept[-1].strip():
             kept.pop()
+    if kept and not final_line_ending(text):
+        # The input had no final newline; neither does what is left of it.
+        kept[-1] = kept[-1].rstrip("\r\n")
     return "".join(kept), len(removed_hooks), len(removed_projects)
 
 
