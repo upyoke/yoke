@@ -21,6 +21,9 @@ OPERATOR_CONFIGS = {
     "table-only": "[tui]\nnotifications = true\n",
     "crlf": 'model = "o3"\r\n\r\n[tui]\r\nnotifications = true\r\n',
     "crlf-keys-only": 'model = "o3"\r\n',
+    "no-final-newline": 'model = "o3"',
+    "table-no-final-newline": 'model = "o3"\n\n[tui]\nnotifications = true',
+    "crlf-no-final-newline": 'model = "o3"\r\n\r\n[tui]\r\nnotifications = true',
 }
 
 
