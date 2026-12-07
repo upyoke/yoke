@@ -51,9 +51,11 @@ operation finishes. Rules-pointer failures can appear on any hook. The session
 continues.
 
 If a write or ledger save leaves a newly created agent, skill folder or rules
-file without a record, Yoke names the path. Address the error, move that path
-aside and run the doctor fix again. A failed save may also name unrecorded
-parent folders. Leave those folders in place.
+file without a record, Yoke names the path. Address the error and run the doctor
+fix again. An agent file or skill folder that still holds Yoke's exact shipped
+copy is then recorded as Yoke's; one you changed is left alone and unrecorded,
+so move it aside first if you want Yoke's copy. A failed save may also name
+unrecorded parent folders. Leave those folders in place.
 
 Setup's approval-mode, sandbox and hook settings for Claude Code, Codex and
 Cursor follow the same rule: Yoke writes each one only while it holds the

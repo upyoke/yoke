@@ -282,6 +282,7 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
         rows.append(_facet(
             home, harness, "skill_agents", lambda: skill_and_agents_ready(harness),
             lambda: ensure_skill_and_agents(harnesses=[harness]).warning, apply,
+            record_matching=True,
         ))
     return HarnessSetupResult(tuple(rows))
 

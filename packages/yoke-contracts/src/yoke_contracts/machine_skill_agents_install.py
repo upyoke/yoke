@@ -200,13 +200,34 @@ def _file_matches(path: Path, text: str) -> bool:
         return False
 
 
+def _adopt(path: Path, content) -> None:
+    """Record a path that holds Yoke's exact shipped bytes but has no record.
+
+    A failed save can leave Yoke's own copy unrecorded; any difference in
+    content, a link, or an extra file leaves the path alone and unrecorded.
+    """
+    file = isinstance(content, bytes)
+    entry = (ledger.created_file_entry if file else ledger.created_dir_entry)(path)
+    if entry in ledger.read():
+        return
+    with ledger.mutation() as entries:
+        exact = (path.is_file() and not is_link(path) and path.read_bytes() == content) if file else _tree_matches(path, content)
+        if exact and entry not in entries:
+            entries.append(entry)
+
+
 def _install(path, content, current, result, label, update_folder=None) -> bool:
     try:
+        if current():
+            _adopt(path, content)
+            return False
         return ledger.install_path(path, content, current, update_folder=update_folder)
     except ledger.UnownedPath:
         result.refuse(NOT_OWNED, RECOVERY_NOT_OWNED, f"{path} is not Yoke's; {label} is not installed there")
     except ledger.InstallPathError as exc:
         result.refuse(exc.reason, ledger.RETRY_INSTALL, str(exc))
+    except (OSError, ValueError) as exc:
+        result.refuse(ledger.INSTALL_FAILED, ledger.RETRY_INSTALL, f"{path} holds Yoke's copy but was not recorded ({exc})")
     return False
 
 
