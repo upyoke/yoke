@@ -56,6 +56,7 @@ command it prints. `background-wake` arms the command and a Monitor tail;
 `in-turn` runs foreground Bash with the printed timeout. `yoke watch --help`
 lists the wrappers. Main sessions and subagents follow different steps; if
 you are unsure which you are, follow the subagent steps. A yielded watch's exit 75 reaches the agent as a failed tool call.
+Run the printed resume line in the same turn.
 
 - An `in-turn` `ci-run`, `qa-case` or `qa-plan` watch exits 75 when a Fleet
   message waits: `ci-run` at any time, `qa-case` only while it polls CI,
