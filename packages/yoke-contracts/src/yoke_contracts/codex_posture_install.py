@@ -14,7 +14,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List, Optional
 
-from yoke_contracts.harness_unattended_posture import codex_config_path
+from yoke_contracts import harness_settings_ledger as ledger
+from yoke_contracts.harness_unattended_posture import CODEX_POSTURE_KEYS, codex_config_path
 from yoke_contracts.codex_config_posture import (
     changed,
     plan,
@@ -36,6 +37,10 @@ def configure_codex_unattended_posture(
     target = config_path if config_path is not None else codex_config_path()
     if not target.parent.is_dir():
         return []
+    return ledger.recorded_write("codex", target, lambda: _write(target, checkout))
+
+
+def _write(target: Path, checkout: Optional[Path]) -> List[str]:
     try:
         record = mutate(
             target,
@@ -51,6 +56,10 @@ def configure_codex_unattended_posture(
             f"codex: enabled unattended mode in {target} ({', '.join(granted)})"
         )
         actions.extend(record_written(target, record))
+    values = dict(CODEX_POSTURE_KEYS)
+    adopted = [k for k in record["matching"] if ledger.adopt(ledger.codex_key_entry(target, k, values[k]))]
+    if adopted:
+        actions.append(f"codex: recorded unattended keys already in {target} ({', '.join(adopted)})")
     for conflict in record["conflicts"]:
         actions.append(
             f"codex: left your own setting in place — {conflict}; "

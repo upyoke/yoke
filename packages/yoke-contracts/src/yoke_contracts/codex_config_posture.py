@@ -82,6 +82,7 @@ def _key_line(lines: List[str], end: int, key: str) -> Optional[int]:
 def _new_record() -> Dict[str, Any]:
     return {
         "set_keys": [],
+        "matching": [],
         "previous": {},
         "conflicts": [],
         "trusted_checkouts": [],
@@ -105,6 +106,7 @@ def plan(text: str, checkout: Optional[str] = None) -> Tuple[str, Dict[str, Any]
     for key, value in CODEX_POSTURE_KEYS:
         current = config.get(key)
         if current == value:
+            record["matching"].append(key)
             continue
         if key in config:
             record["previous"][key] = top_level_assignment(text, key)

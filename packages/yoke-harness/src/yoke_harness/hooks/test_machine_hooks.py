@@ -227,7 +227,7 @@ def test_rules_warning_does_not_show_other_hook_notes(tmp_path, capsys, monkeypa
     assert claude.resolve().is_relative_to(tmp_path.resolve())
     assert ledger.ledger_path().resolve().is_relative_to(tmp_path.resolve())
     claude.mkdir()
-    monkeypatch.setattr(machine_hooks, "_record_created", lambda *_: "unrelated hook note")
+    monkeypatch.setattr(machine_hooks.ledger, "recorded_write", lambda *_: ["unrelated hook note"])
     with ledger.mutation():
         ensure_machine_hooks_for_executor("claude-code", hook="PreToolUse")
     diagnostic = capsys.readouterr().err

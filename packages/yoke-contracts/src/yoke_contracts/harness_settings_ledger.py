@@ -35,6 +35,7 @@ from __future__ import annotations
 import json
 import os
 from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional
@@ -52,6 +53,9 @@ INSTALL_FAILED = "harness_file_install_failed"
 CLEANUP_FAILED = "retired_agent_cleanup_failed"
 SAVE_FAILED = "harness_file_record_failed"
 RETRY_INSTALL = "run `yoke doctor run --only harness-setup --fix` to retry"
+_IDENTITY = ("kind", "file", "keys", "key")
+# Entries of the ledger hold a recorded_write is inside; record() joins it.
+_HELD: ContextVar[Optional[List[Dict[str, Any]]]] = ContextVar("ledger_held", default=None)
 
 
 def ledger_path() -> Path:
@@ -70,33 +74,69 @@ def read() -> List[Dict[str, Any]]:
 
 
 def record(entry: Mapping[str, Any]) -> Optional[str]:
-    """Add *entry* once; return a report line when it could not be recorded.
+    """Add *entry* once; return a ``SAVE_FAILED`` line when it was not recorded.
 
-    The harness write already happened, so a failure here never undoes it;
-    it is reported so the operator knows uninstall will not revert it.
+    Inside :func:`recorded_write` the entry joins that held ledger. Otherwise
+    the harness write already happened, so a failure never undoes it; the
+    line fails Setup's row so the operator knows uninstall will not revert it.
     """
-    path = ledger_path()
+    held = _HELD.get()
+    if held is not None:
+        _add(held, entry)
+        return None
     try:
         with mutation() as entries:
-            entry = dict(entry)
-            if "previous" in entry:
-                identity = ("kind", "file", "keys", "key")
-                same = [
-                    old
-                    for old in entries
-                    if all(old.get(key) == entry.get(key) for key in identity)
-                ]
-                if same and _displaced_own_write(entry):
-                    entry = _keep_original_state(entry, same[0])
-                entries[:] = [old for old in entries if old not in same]
-            if entry not in entries:
-                entries.append(entry)
+            _add(entries, entry)
     except (OSError, ValueError) as exc:
         return (
-            f"not recorded in {path} ({exc}); yoke uninstall will not revert "
-            f"this setting in {entry.get('file')}"
+            f"{SAVE_FAILED}: not recorded in {ledger_path()} ({exc}); yoke uninstall "
+            f"will not revert this setting in {entry.get('file')}. Recovery: {RETRY_INSTALL}"
         )
     return None
+
+
+def _add(entries: List[Dict[str, Any]], entry: Mapping[str, Any]) -> None:
+    entry = dict(entry)
+    if "previous" in entry:
+        same = [old for old in entries if all(old.get(k) == entry.get(k) for k in _IDENTITY)]
+        if same and _displaced_own_write(entry):
+            entry = _keep_original_state(entry, same[0])
+        entries[:] = [old for old in entries if old not in same]
+    if entry not in entries:
+        entries.append(entry)
+
+
+def recorded_write(label: str, target: Path, write: Callable[[], List[str]]) -> List[str]:
+    """Check, write and record one harness setting under the ledger lock.
+
+    *write* runs while the lock is held and its :func:`record` calls join the
+    hold. A busy or unreadable ledger refuses before anything is written; a
+    save that fails after the write names the setting left without a record.
+    """
+    started = False
+    try:
+        with mutation() as entries:
+            started = True
+            token = _HELD.set(entries)
+            try:
+                return write()
+            finally:
+                _HELD.reset(token)
+    except (OSError, ValueError) as exc:
+        if not started:
+            note = f"record lock busy: {exc}" if isinstance(exc, BlockingIOError) else str(exc)
+            return [f"{label}: {INSTALL_FAILED}: {target} was not changed ({note}). Recovery: {RETRY_INSTALL}"]
+        return [f"{label}: {SAVE_FAILED}: {target} was changed but not recorded in {ledger_path()} "
+                f"({exc}); yoke uninstall will not revert it. Recovery: {RETRY_INSTALL}"]
+
+
+def adopt(entry: Mapping[str, Any]) -> bool:
+    """Inside :func:`recorded_write`, record a value already set but never recorded."""
+    held = _HELD.get()
+    if held is None or any(all(old.get(k) == entry.get(k) for k in _IDENTITY) for old in held):
+        return False
+    held.append(dict(entry))
+    return True
 
 
 def _displaced_own_write(entry: Mapping[str, Any]) -> bool:
@@ -291,8 +331,10 @@ __all__ = [
     "existing_depth",
     "json_container_entry",
     "json_entry",
+    "adopt",
     "ledger_path",
     "mutation",
     "read",
     "record",
+    "recorded_write",
 ]

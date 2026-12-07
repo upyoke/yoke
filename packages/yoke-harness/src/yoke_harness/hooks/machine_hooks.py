@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
+from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.harness_settings_ledger import INSTALL_FAILED, SAVE_FAILED
 from yoke_contracts.harness_machine_hooks import (
     HARNESS_MACHINE_HOOKS,
@@ -220,34 +221,32 @@ def ensure_harness(
     outcome = UNCHANGED if path.is_file() and is_current(spec, document) else INSTALLED
     unrecorded = ""
     if outcome == INSTALLED:
-        existed = path.is_file()
-        _write(path, _text(_render(spec, document)))
-        unrecorded = _record_created(path, existed, "hooks" in document)
+        written = ledger.recorded_write(spec.harness_id, path, lambda: _write_recorded(spec, path, document))
+        unrecorded = "; ".join(written)
     if outcome == INSTALLED or trust_when_unchanged:
         failure = _trust(spec, environ, prune=False)
         if failure:
             return MachineHookResult(spec.harness_id, str(path), TRUST_FAILED, failure)
     from yoke_harness.hooks.machine_personal_files import ensure_personal_files
     personal = ensure_personal_files(spec, environ)
-    failure = next((line for line in personal if line.startswith((INSTALL_FAILED, SAVE_FAILED))), "")
+    failure = next((line for line in (unrecorded, *personal) if INSTALL_FAILED in line or SAVE_FAILED in line), "")
     notes = "; ".join(filter(None, [unrecorded, *personal]))
     return MachineHookResult(spec.harness_id, str(path), outcome, notes, failure)
 
 
-def _record_created(path: Path, existed: bool, had_hooks: bool) -> str:
-    """Record the file and ``hooks`` object Yoke created, for uninstall."""
-    from yoke_contracts import harness_settings_ledger as ledger
-
-    entries = [] if existed else [ledger.json_container_entry(path, [])]
-    if not had_hooks:
-        entries.append(ledger.json_container_entry(path, ["hooks"]))
-    return "; ".join(line for line in map(ledger.record, entries) if line)
+def _write_recorded(spec: HarnessMachineHooks, path: Path, document: dict) -> list:
+    """Write the hooks and record the file and ``hooks`` object Yoke created."""
+    existed = path.is_file()
+    _write(path, _text(_render(spec, document)))
+    if not existed:
+        ledger.record(ledger.json_container_entry(path, []))
+    if "hooks" not in document:
+        ledger.record(ledger.json_container_entry(path, ["hooks"]))
+    return []
 
 
 def _created_by_yoke(path: Path) -> bool:
     """Whether the ledger records that Yoke created *path*; unknown keeps the file."""
-    from yoke_contracts import harness_settings_ledger as ledger
-
     try:
         return ledger.json_container_entry(path, []) in ledger.read()
     except (OSError, ValueError):
