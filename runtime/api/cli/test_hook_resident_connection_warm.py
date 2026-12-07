@@ -2,24 +2,40 @@
 
 from __future__ import annotations
 
-import time
 import urllib.request
 
 import httpx
 
-from yoke_harness import hook_resident_http
-from yoke_harness.hook_resident_http import ResidentHttpOpener
+from yoke_harness.hook_resident_http import (
+    CONNECTION_WARM_ACTIVE_S,
+    CONNECTION_WARM_INTERVAL_S,
+    ResidentHttpOpener,
+)
 
 
-def _opener(seen: list[str]) -> ResidentHttpOpener:
+class _Clock:
+    def __init__(self) -> None:
+        self.now = 10_000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def _opener(answer) -> tuple[ResidentHttpOpener, _Clock]:
+    opener = ResidentHttpOpener()
+    opener._client.close()
+    opener._client = httpx.Client(transport=httpx.MockTransport(answer))
+    clock = _Clock()
+    opener._clock = clock
+    return opener, clock
+
+
+def _recording(seen: list[str]):
     def answer(request: httpx.Request) -> httpx.Response:
         seen.append(request.url.path)
         return httpx.Response(200, json={"ok": True})
 
-    opener = ResidentHttpOpener()
-    opener._client.close()
-    opener._client = httpx.Client(transport=httpx.MockTransport(answer))
-    return opener
+    return answer
 
 
 def _evaluate(opener: ResidentHttpOpener) -> None:
@@ -32,58 +48,66 @@ def _evaluate(opener: ResidentHttpOpener) -> None:
     opener(request, timeout=5).close()
 
 
-def _wait_for(condition, seconds: float = 5.0) -> bool:
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        if condition():
-            return True
-        time.sleep(0.01)
-    return condition()
-
-
-def test_no_health_read_runs_before_any_hook(monkeypatch) -> None:
-    monkeypatch.setattr(hook_resident_http, "CONNECTION_WARM_INTERVAL_S", 0.02)
+def test_no_health_read_runs_before_any_hook() -> None:
     seen: list[str] = []
-    opener = _opener(seen)
+    opener, clock = _opener(_recording(seen))
     try:
-        time.sleep(0.2)
+        clock.now += CONNECTION_WARM_INTERVAL_S * 3
+        assert opener._warm_tick() is False
         assert seen == []
         assert opener._warm_thread is None
     finally:
         opener.close()
 
 
-def test_recent_hooks_keep_the_connection_warm_until_they_stop(monkeypatch) -> None:
-    monkeypatch.setattr(hook_resident_http, "CONNECTION_WARM_INTERVAL_S", 0.02)
-    monkeypatch.setattr(hook_resident_http, "CONNECTION_WARM_ACTIVE_S", 0.3)
+def test_recent_hooks_keep_the_connection_warm_until_they_stop() -> None:
     seen: list[str] = []
-    opener = _opener(seen)
+    opener, clock = _opener(_recording(seen))
     try:
         _evaluate(opener)
-        assert seen == ["/v1/hooks/evaluate"]
-        assert _wait_for(lambda: seen.count("/v1/health") >= 2)
-        time.sleep(0.35)  # The active window has passed: reads stop.
-        settled = len(seen)
-        time.sleep(0.2)
-        assert len(seen) == settled
+        clock.now += CONNECTION_WARM_INTERVAL_S / 2
+        assert opener._warm_tick() is False  # The pool was used just now.
+
+        clock.now += CONNECTION_WARM_INTERVAL_S
+        assert opener._warm_tick() is True
+        assert opener._warm_tick() is False  # The read itself counts as use.
+
+        clock.now += CONNECTION_WARM_INTERVAL_S
+        assert opener._warm_tick() is True
+        assert seen == ["/v1/hooks/evaluate", "/v1/health", "/v1/health"]
+
+        clock.now += CONNECTION_WARM_ACTIVE_S  # Hooks have stopped.
+        assert opener._warm_tick() is False
+        assert seen.count("/v1/health") == 2
     finally:
         opener.close()
 
 
-def test_close_stops_the_connection_warm_thread(monkeypatch) -> None:
-    monkeypatch.setattr(hook_resident_http, "CONNECTION_WARM_INTERVAL_S", 0.02)
+def test_a_hook_in_between_resets_the_idle_interval() -> None:
     seen: list[str] = []
-    opener = _opener(seen)
+    opener, clock = _opener(_recording(seen))
+    try:
+        _evaluate(opener)
+        clock.now += CONNECTION_WARM_INTERVAL_S - 1
+        _evaluate(opener)
+        clock.now += CONNECTION_WARM_INTERVAL_S - 1
+        assert opener._warm_tick() is False
+        assert "/v1/health" not in seen
+    finally:
+        opener.close()
+
+
+def test_close_stops_the_connection_warm_thread() -> None:
+    opener, _clock = _opener(_recording([]))
     _evaluate(opener)
     thread = opener._warm_thread
-    assert thread is not None
+    assert thread is not None and thread.is_alive()
     opener.close()
     thread.join(timeout=5)
     assert not thread.is_alive()
 
 
-def test_a_failed_health_read_leaves_hooks_untouched(monkeypatch) -> None:
-    monkeypatch.setattr(hook_resident_http, "CONNECTION_WARM_INTERVAL_S", 0.02)
+def test_a_failed_health_read_leaves_hooks_untouched() -> None:
     calls: list[str] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -92,14 +116,12 @@ def test_a_failed_health_read_leaves_hooks_untouched(monkeypatch) -> None:
             raise httpx.ConnectError("edge closed")
         return httpx.Response(200, json={"ok": True})
 
-    opener = ResidentHttpOpener()
-    opener._client.close()
-    opener._client = httpx.Client(transport=httpx.MockTransport(answer))
+    opener, clock = _opener(answer)
     try:
         _evaluate(opener)
-        assert _wait_for(lambda: calls.count("/v1/health") >= 2)
+        clock.now += CONNECTION_WARM_INTERVAL_S
+        assert opener._warm_tick() is True
         _evaluate(opener)
-        assert calls.count("/v1/hooks/evaluate") == 2
-        assert opener._warm_thread is not None and opener._warm_thread.is_alive()
+        assert calls == ["/v1/hooks/evaluate", "/v1/health", "/v1/hooks/evaluate"]
     finally:
         opener.close()

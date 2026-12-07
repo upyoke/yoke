@@ -87,6 +87,7 @@ class ResidentHttpOpener:
         self._last_request = 0.0
         self._closed = threading.Event()
         self._warm_thread: threading.Thread | None = None
+        self._clock = time.monotonic
         self._client = httpx.Client(
             follow_redirects=False,
             limits=httpx.Limits(
@@ -123,7 +124,7 @@ class ResidentHttpOpener:
             )
             self._note_hook(base_url + HEALTH_PATH)
         with self._warm_lock:
-            self._last_request = time.monotonic()
+            self._last_request = self._clock()
         body: Any = request.data
         if isinstance(body, str):
             body = body.encode("utf-8")
@@ -214,7 +215,7 @@ class ResidentHttpOpener:
     def _note_hook(self, health_url: str) -> None:
         with self._warm_lock:
             self._warm_url = health_url
-            self._last_hook = time.monotonic()
+            self._last_hook = self._clock()
             if self._warm_thread is None and not self._closed.is_set():
                 self._warm_thread = threading.Thread(
                     target=self._keep_connection_warm,
@@ -225,21 +226,25 @@ class ResidentHttpOpener:
 
     def _keep_connection_warm(self) -> None:
         while not self._closed.wait(CONNECTION_WARM_INTERVAL_S):
-            with self._warm_lock:
-                now = time.monotonic()
-                url = self._warm_url
-                due = (
-                    now - self._last_hook < CONNECTION_WARM_ACTIVE_S
-                    and now - self._last_request >= CONNECTION_WARM_INTERVAL_S
-                )
-                if due:
-                    self._last_request = now
-            if not due:
-                continue
+            self._warm_tick()
+
+    def _warm_tick(self) -> bool:
+        """Send one health read if a hook is recent and the pool sat idle."""
+        with self._warm_lock:
+            now = self._clock()
+            url = self._warm_url
+            due = bool(url) and (
+                now - self._last_hook < CONNECTION_WARM_ACTIVE_S
+                and now - self._last_request >= CONNECTION_WARM_INTERVAL_S
+            )
+            if due:
+                self._last_request = now
+        if due:
             try:
                 self._client.get(url, timeout=_CONNECTION_WARM_TIMEOUT_S).close()
             except (httpx.HTTPError, OSError):
                 pass  # The next hook reconnects, exactly as without this read.
+        return due
 
     def close(self) -> None:
         self._closed.set()
