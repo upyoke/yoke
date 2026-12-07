@@ -40,7 +40,7 @@ def test_cursor_delivers_the_hook_payload_to_yoke(tmp_path, owner, verb) -> None
     probe = tmp_path / "probe.py"
     probe.write_text(
         "import sys\n"
-        f"open({str(received)!r}, 'w', encoding='utf-8').write(sys.stdin.read())\n",
+        f"open({str(received)!r}, 'wb').write(sys.stdin.buffer.read())\n",
         encoding="utf-8",
     )
     bin_dir = tmp_path / "bin"
