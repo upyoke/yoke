@@ -57,7 +57,8 @@ Claude Code, Codex and Cursor. It restores approval modes replaced during setup
 and removes approval keys setup added, including values Claude Code wrote in
 answer to them: an `auto` default it switched to, and the bypass-warning
 acceptance when it was not there before setup. An unattended value setup found already
-set is reverted too once setup or the doctor fix has recorded it. It also removes the `hooks`
+set is reverted too once setup or the doctor fix has recorded it. Each key is judged on its own: a key setup changed is restored to
+its earlier value, and a key that already had the unattended value is removed. It also removes the `hooks`
 object, or the whole settings file, when Yoke created it and it is now empty; a
 hooks file that existed before keeps its own content. Folder-trust folders Yoke
 made, such as `~/.cursor/projects/<folder>`, go once empty. It stops the hook evaluator, local UI and embedded Postgres,
