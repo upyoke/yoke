@@ -149,7 +149,11 @@ def test_uninstall_leaves_no_codex_lock_sidecar(home, monkeypatch):
     assert not sidecar.exists()
 
 
-@pytest.mark.parametrize("windows", [True, False], ids=["windows", "posix"])
+@pytest.mark.parametrize("windows", [
+    pytest.param(True, id="windows"),
+    pytest.param(False, id="posix", marks=pytest.mark.posix_only(
+        reason="POSIX can unlink an open sidecar; Windows revert cannot")),
+])
 def test_sidecar_that_cannot_be_unlinked_while_held(home, monkeypatch, windows):
     """Windows retries after release; POSIX never unlinks an unlocked sidecar."""
     path = _seed("codex", PROMPTING["codex"])
