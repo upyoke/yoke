@@ -101,19 +101,16 @@ def final_line_ending(text: str) -> str:
 
 
 def append_hook_entries(text: str, hooks_path: Path, entries: dict[str, str]) -> str:
-    body, nl = text, line_ending(text)
-    separator = nl
-    if body and not body.endswith(("\n", "\r")):
-        # No final newline: the added one ends the last line and separates the
-        # first table without a blank line, which tells filter_tables to drop
-        # it again when that table is removed.
-        body, separator = body + nl, ""
+    body, nl, final = text, line_ending(text), final_line_ending(text)
+    if body and not final:
+        body += nl
     for suffix in sorted(entries):
         key = _toml_string(f"{hooks_path}:{suffix}")
         digest = _toml_string(entries[suffix])
-        body += f"{separator}[hooks.state.{key}]{nl}{TRUSTED_HASH_KEY} = {digest}{nl}"
-        separator = nl
-    return body
+        body += f"{nl}[hooks.state.{key}]{nl}{TRUSTED_HASH_KEY} = {digest}{nl}"
+    # Keep a file that had no final newline that way, so filter_tables can
+    # restore it exactly.
+    return body if final else body[: -len(nl)]
 
 
 def filter_tables(
@@ -127,7 +124,6 @@ def filter_tables(
         return text, 0, 0
     kept = lines[: headers[0][0]]
     removed_hooks, removed_projects = set(), set()
-    trailing_removed = None  # start of the run of removed tables reaching the end
     for offset, (start, document) in enumerate(headers):
         end = headers[offset + 1][0] if offset + 1 < len(headers) else len(lines)
         identity = _table_identity(document)
@@ -136,16 +132,13 @@ def filter_tables(
         )
         if removed is None:
             kept.extend(lines[start:end])
-            trailing_removed = None
             continue
         removed.add(identity[1])
-        trailing_removed = start if trailing_removed is None else trailing_removed
         # append_hook_entries wrote one blank line before the table; drop it too.
         if kept and not kept[-1].strip():
             kept.pop()
-    # A trailing run appended to a file with no final newline had no blank
-    # line before it; drop the newline append_hook_entries added.
-    if trailing_removed and kept and lines[trailing_removed - 1].strip() and kept[-1] == lines[trailing_removed - 1]:
+    if kept and not final_line_ending(text):
+        # The input had no final newline; neither does what is left of it.
         kept[-1] = kept[-1].rstrip("\r\n")
     return "".join(kept), len(removed_hooks), len(removed_projects)
 
