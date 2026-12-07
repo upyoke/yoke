@@ -122,7 +122,8 @@ def test_item_message_names_the_stage_and_member_bound_invocation():
         "yoke qa plan partitions --item EXT-541 --stage item-qa "
         "--deployment-run-id run-1 --plan PLAN" in body
     )
-    assert "never counts" in body
+    assert "The stage credits this member's own requirements at this stage." in body
+    assert "still count there, whichever run recorded them" in body
     assert "Launch each free walk in an itemless CLI session" in body
     assert "--partition KEY" in body
     assert (
