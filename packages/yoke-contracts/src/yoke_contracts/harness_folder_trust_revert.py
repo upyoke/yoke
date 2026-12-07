@@ -4,15 +4,24 @@ from __future__ import annotations
 
 import hashlib
 import json
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Iterator
 
 from yoke_contracts import harness_folder_trust as trust
 from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.harness_settings_revert import revert_entry
 
+_LEFT_ALONE = "left your setting in place:"
+
 
 def revert_folder_trust(
-    checkout: Path, *, exclusive_reason: str = "", lanes_dir: Path | None = None
+    checkout: Path,
+    *,
+    exclusive_reason: str = "",
+    lanes_dir: Path | None = None,
+    check: bool = False,
+    retiring: tuple[Path, ...] = (),
 ) -> list[dict]:
     """Consume successful exact-entry reverts; retain unresolved ownership evidence.
 
@@ -21,12 +30,18 @@ def revert_folder_trust(
     and whole user configuration files are never selected. Older created-file
     records lack content identity and cannot authorize removal. Trust the
     ledger does not record is not Yoke's, so it is neither changed nor reported.
+
+    *check* returns the same rows from reads alone: it takes no ledger lock
+    and changes no harness file or ledger entry. The lane-path cleanup that
+    runs first retires every lane that is missing or in *retiring*, so a
+    check reads those lanes' entries as already gone.
     """
     root = str(checkout.resolve())
     lanes = lanes_dir.expanduser().resolve() if lanes_dir is not None else None
+    gone = {path.expanduser().resolve() for path in retiring}
     results = []
     try:
-        with ledger.mutation() as entries:
+        with _ledger_entries(check) as entries:
             for entry in list(entries):
                 scope = _scope(entry)
                 if scope is None:
@@ -40,6 +55,11 @@ def revert_folder_trust(
                 if exclusive_reason:
                     results.append(_result(family, "preserved", exclusive_reason, root))
                     continue
+                retired = check and owner_path != checkout.resolve() and (
+                    owner_path in gone or not owner_path.exists()
+                )
+                if retired and family == "cursor":
+                    continue  # Its trust file is deleted, so the run never sees it.
                 try:
                     if entry["kind"] == "created_file" and Path(entry["file"]).exists():
                         target = Path(entry["file"])
@@ -57,14 +77,14 @@ def revert_folder_trust(
                                 )
                             )
                             continue
-                    line = revert_entry(entry)
-                    if line.startswith("left your setting in place:"):
+                    line = "" if retired else revert_entry(entry, check=check)
+                    if line.startswith(_LEFT_ALONE):
                         results.append(
                             _result(family, "preserved", "trust_modified", root)
                         )
                     else:
                         entries.remove(entry)
-                        _drop_created_folder(entries, entry)
+                        _drop_created_folder(entries, entry, check)
                         results.append(
                             _result(
                                 family,
@@ -84,12 +104,22 @@ def revert_folder_trust(
     return results
 
 
-def _drop_created_folder(entries: list, entry: dict) -> None:
+@contextmanager
+def _ledger_entries(check: bool) -> Iterator[list]:
+    """The ledger under its mutation lock, or a read-only copy for a check."""
+    if check:
+        yield ledger.read()
+        return
+    with ledger.mutation() as entries:
+        yield entries
+
+
+def _drop_created_folder(entries: list, entry: dict, check: bool = False) -> None:
     """Remove the per-workspace folder Yoke made for a Cursor trust file, once empty."""
     if entry["kind"] != "created_file":
         return
     folder = ledger.created_parent_dir_entry(Path(entry["file"]).parent)
-    if folder in entries and not revert_entry(folder).startswith("kept "):
+    if folder in entries and not revert_entry(folder, check=check).startswith("kept "):
         entries.remove(folder)
 
 

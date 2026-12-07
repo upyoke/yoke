@@ -142,20 +142,11 @@ def append(
 
 
 def remove(root: Path, owned: list[str], *, check: bool = False) -> list[str]:
+    """Drop the owned entries; *check* only proves the file is writable."""
     if not owned:
         return []
     path = _path(root)
-    data = _read(path)
-    pending = {entry.encode() for entry in owned}
-    removed = []
-    kept = []
-    for line in data.splitlines(keepends=True):
-        entry = line.rstrip(b"\r\n")
-        if entry in pending:
-            pending.remove(entry)
-            removed.append(entry.decode())
-        else:
-            kept.append(line)
+    removed, kept = _split(_read(path), owned)
     if removed:
         if check:
             try:
@@ -166,3 +157,26 @@ def remove(root: Path, owned: list[str], *, check: bool = False) -> list[str]:
         else:
             _write(path, b"".join(kept))
     return removed
+
+
+def remaining(root: Path, owned: list[str]) -> list[str]:
+    """The exclude lines :func:`remove` would leave, without their line ends."""
+    if not checkout_gate.is_git_checkout(root):
+        return []
+    kept = _split(_read(_path(root)), owned)[1]
+    return [line.rstrip(b"\r\n").decode("utf-8", "replace") for line in kept]
+
+
+def _split(data: bytes, owned: list[str]) -> tuple[list[str], list[bytes]]:
+    """The owned entries found (first occurrence each) and the lines kept."""
+    pending = {entry.encode() for entry in owned}
+    removed = []
+    kept = []
+    for line in data.splitlines(keepends=True):
+        entry = line.rstrip(b"\r\n")
+        if entry in pending:
+            pending.remove(entry)
+            removed.append(entry.decode())
+        else:
+            kept.append(line)
+    return removed, kept

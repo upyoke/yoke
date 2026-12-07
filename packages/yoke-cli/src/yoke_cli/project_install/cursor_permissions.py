@@ -182,12 +182,13 @@ def preview_cursor_permissions(
 
 
 def remove_cursor_permissions(
-    repo_root: Path, records: Optional[Dict[str, Any]],
+    repo_root: Path, records: Optional[Dict[str, Any]], *, check: bool = False,
 ) -> Dict[str, Any]:
     """Uninstall pass: remove exactly the entries and defaults we added.
 
     Deletes a file only when this pass created it and nothing else remains,
-    so an operator-authored Cursor config always survives.
+    so an operator-authored Cursor config always survives. *check* reports
+    the same result and writes nothing.
     """
     if not records:
         return {"removed_entries": {}, "deleted_files": []}
@@ -210,10 +211,11 @@ def remove_cursor_permissions(
         if removed:
             removed_by_rel[region.rel] = removed
         if record.get("created_file") and not payload:
-            target.unlink()
-            remove_empty_parents(repo_root, region.rel)
+            if not check:
+                target.unlink()
+                remove_empty_parents(repo_root, region.rel)
             deleted.append(region.rel)
-        elif removed or record.get("set_default"):
+        elif (removed or record.get("set_default")) and not check:
             _write(target, payload)
     return {"removed_entries": removed_by_rel, "deleted_files": deleted}
 

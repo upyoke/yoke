@@ -28,16 +28,20 @@ def cleanup_lane_configs(
     managed_roots: tuple[Path, ...] = (),
     dry_run: bool = False,
     keep_backup: bool = False,
+    retiring: tuple[Path, ...] = (),
 ) -> dict:
     """Drop exact retired-path settings, or missing paths inside managed roots.
 
     Retirement supplies one proved-disposable lane. A sweep supplies managed
     lane/deploy/fixture roots: paths outside them and all live paths remain.
     This ownership rule requires no ledger or other persistent record store.
+    A dry run counts the *retiring* paths, which an earlier step of the
+    same previewed pass removes, as missing.
     """
     rows = []
     exact = checkout.expanduser().resolve() if checkout is not None else None
     roots = tuple(root.expanduser().resolve() for root in managed_roots)
+    gone = {path.expanduser().resolve() for path in retiring}
 
     def selected(owner: str) -> bool:
         candidate = Path(owner).expanduser()
@@ -48,7 +52,7 @@ def cleanup_lane_configs(
             return candidate == exact
         return (
             any(candidate.is_relative_to(root) for root in roots)
-            and not candidate.exists()
+            and (candidate in gone or not candidate.exists())
         )
 
     for family, spec in HARNESS_MACHINE_HOOKS.items():

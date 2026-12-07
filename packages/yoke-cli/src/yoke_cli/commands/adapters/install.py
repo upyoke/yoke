@@ -115,7 +115,7 @@ def project_uninstall(args: List[str]) -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Run every refusal that would stop this uninstall and change nothing.",
+        help="Print exactly what this uninstall would do (every removal, preservation, warning, refusal and outcome) and change nothing; it exits nonzero only on a refusal.",
     )
     parser.add_argument(
         "--json", dest="json_mode", action="store_true", help="Print JSON output."
@@ -160,7 +160,8 @@ def _run(operation, *, json_mode: bool = False, config_path=None) -> int:
         write_local(result, sys.stdout)
         if setup:
             print("\n".join(setup["lines"]))
-    if result.get("outcome") == "partial":
+    # A check previews a partial outcome; only a refusal makes it fail.
+    if result.get("outcome") == "partial" and result.get("operation") != "uninstall-check":
         return 1
     return 0
 

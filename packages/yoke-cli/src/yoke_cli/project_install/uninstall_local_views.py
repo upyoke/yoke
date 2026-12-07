@@ -2,12 +2,15 @@
 
 The clone excludes hide generated views. A complete uninstall drops those
 excludes, so it first removes the regenerable board views, then names every
-``.yoke`` path still left untracked so nothing appears silently.
+``.yoke`` path still left untracked so nothing appears silently. A check
+names the same paths while the excludes still hide them.
 """
 
 from __future__ import annotations
 
+import os
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 
 from yoke_cli.project_install import checkout_gate
@@ -17,23 +20,40 @@ YOKE_DIR = ".yoke"
 STRATEGY_DIR = ".yoke/strategy/"
 
 
-def remove_board_views(root: Path) -> list[str]:
-    """Delete generated ``.yoke/BOARD.md*`` views; any board render recreates them."""
+def remove_board_views(root: Path, *, check: bool = False) -> list[str]:
+    """Delete generated ``.yoke/BOARD.md*`` views; any board render recreates them.
+
+    *check* names the same views and deletes nothing.
+    """
     removed: list[str] = []
     for view in sorted((root / YOKE_DIR).glob("BOARD.md*")):
         if _tracked(root, view.relative_to(root).as_posix()):
             continue  # Project content: the operator chose to version it.
-        if view.is_dir() and not view.is_symlink():
-            shutil.rmtree(view)
-        else:
-            view.unlink()
+        if not check:
+            if view.is_dir() and not view.is_symlink():
+                shutil.rmtree(view)
+            else:
+                view.unlink()
         removed.append(view.relative_to(root).as_posix())
     return removed
 
 
-def kept_warnings(root: Path) -> list[str]:
-    """Name every ``.yoke`` path the uninstall leaves on disk untracked."""
-    kept = _untracked(root)
+def kept_warnings(
+    root: Path, *, removed: Sequence[str] = (), excludes: list[str] | None = None
+) -> list[str]:
+    """Name every ``.yoke`` path the uninstall leaves on disk untracked.
+
+    *removed* names the paths (files or trees) this pass removes. A check
+    has removed nothing and its owned excludes still hide the views, so it
+    passes *excludes*, the exclude lines the real run leaves, to read Git's
+    view as it will be.
+    """
+    gone = tuple(removed)
+    kept = [
+        path
+        for path in (_untracked(root) if excludes is None else _visible_after(root, excludes))
+        if not any(path == rel or path.startswith(rel + "/") for rel in gone)
+    ]
     strategy = [path for path in kept if path.startswith(STRATEGY_DIR)]
     other = [path for path in kept if not path.startswith(STRATEGY_DIR)]
     warnings: list[str] = []
@@ -81,24 +101,36 @@ def strategy_kept_warning(paths: list[str]) -> str:
     )
 
 
-def strategy_views_to_keep(root: Path) -> list[str]:
-    """Strategy views a complete uninstall will leave, read before it runs.
+def _visible_after(root: Path, excludes: list[str]) -> list[str]:
+    """Untracked ``.yoke`` files Git shows once only *excludes* stay in info/exclude.
 
-    Ignore rules still hide them here, so this lists every untracked file
-    under ``.yoke/strategy`` rather than only the visible ones.
+    Per-directory ``.gitignore`` files and the global excludes file still
+    apply; the clone's exclude file is read as *excludes* instead.
     """
     if not checkout_gate.is_git_checkout(root):
         return _untracked(root)
-    listed = checkout_gate.run_git(
-        root, "ls-files", "-z", "--others", "--", STRATEGY_DIR
+    args = ["ls-files", "-z", "--others", "--exclude-per-directory=.gitignore"]
+    global_excludes = _global_excludes(root)
+    if global_excludes is not None:
+        args.append(f"--exclude-from={global_excludes}")
+    for line in excludes:
+        pattern = line.rstrip()
+        if pattern and not pattern.startswith("#"):
+            args += ["-x", pattern]
+    return _listed(
+        root, checkout_gate.run_git(root, *args, "--", YOKE_DIR), checked=True
     )
-    if listed.returncode != 0:
-        detail = listed.stderr.strip() or listed.stdout.strip() or "git ls-files failed"
-        raise ProjectInstallError(
-            f"project_uninstall_untracked_paths_unread: {detail}. Nothing was "
-            f"removed; repair Git access in {root}, then rerun the check."
-        )
-    return sorted(path for path in listed.stdout.split("\0") if path)
+
+
+def _global_excludes(root: Path) -> Path | None:
+    """Git's ``core.excludesFile``, or its XDG default, when the file exists."""
+    found = checkout_gate.run_git(root, "config", "--path", "--get", "core.excludesFile")
+    if found.returncode == 0 and found.stdout.strip():
+        path = root / found.stdout.strip()
+    else:
+        xdg = os.environ.get("XDG_CONFIG_HOME")
+        path = (Path(xdg) if xdg else Path.home() / ".config") / "git" / "ignore"
+    return path if path.is_file() else None
 
 
 def _tracked(root: Path, rel: str) -> bool:
@@ -116,13 +148,22 @@ def _untracked(root: Path) -> list[str]:
             for path in strategy.rglob("*")
             if path.is_file()
         ) if strategy.is_dir() else []
-    listed = checkout_gate.run_git(
-        root, "ls-files", "-z", "--others", "--exclude-standard", "--", YOKE_DIR
+    return _listed(
+        root,
+        checkout_gate.run_git(
+            root, "ls-files", "-z", "--others", "--exclude-standard", "--", YOKE_DIR
+        ),
     )
+
+
+def _listed(root: Path, listed, *, checked: bool = False) -> list[str]:
     if listed.returncode != 0:
         detail = listed.stderr.strip() or listed.stdout.strip() or "git ls-files failed"
         raise ProjectInstallError(
-            f"project_uninstall_untracked_paths_unread: {detail}. The Yoke layer "
+            f"project_uninstall_untracked_paths_unread: {detail}. Nothing was "
+            f"removed; repair Git access in {root}, then rerun the check."
+            if checked
+            else f"project_uninstall_untracked_paths_unread: {detail}. The Yoke layer "
             f"was removed and nothing was committed; run git status in {root} "
             "to see the .yoke paths left untracked."
         )

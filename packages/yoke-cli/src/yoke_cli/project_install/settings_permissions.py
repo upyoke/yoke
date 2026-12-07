@@ -239,11 +239,17 @@ def preview_settings_permissions(
 def remove_settings_permissions(
     repo_root: Path,
     record: Optional[Dict[str, Any]],
+    *,
+    check: bool = False,
+    cleared_fields: tuple = (),
 ) -> Dict[str, Any]:
     """Uninstall pass: remove the recorded allow set and the flag we seeded.
 
     Runs after the status line removal, so the file Yoke created is deleted
-    once nothing of anyone's remains in it.
+    once nothing of anyone's remains in it. *cleared_fields* names the
+    top-level fields that earlier pass removed: a check has not written
+    that removal, so they are dropped here before deciding. *check* reports
+    the same result and writes nothing.
     """
     record = local_record(record)
     if not record:
@@ -257,6 +263,8 @@ def remove_settings_permissions(
     payload = _load(target)
     if payload is None:
         return {"removed_allow": [], "unset_auto_memory": False, "deleted_file": False}
+    for field in cleared_fields:
+        payload.pop(field, None)
     rendered_allow = list(record.get("rendered_allow") or [])
     removed: List[str] = []
     permissions = payload.get("permissions")
@@ -277,10 +285,11 @@ def remove_settings_permissions(
         unset_auto = True
     deleted_file = False
     if record.get("created_file") and not payload:
-        target.unlink()
-        remove_empty_parents(repo_root, CLAUDE_LOCAL_SETTINGS_REL)
+        if not check:
+            target.unlink()
+            remove_empty_parents(repo_root, CLAUDE_LOCAL_SETTINGS_REL)
         deleted_file = True
-    elif removed or unset_auto:
+    elif (removed or unset_auto) and not check:
         _write(target, payload)
     return {
         "removed_allow": removed,

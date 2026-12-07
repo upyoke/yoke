@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import tomllib
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -17,6 +18,7 @@ from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.filesystem_safety import atomic_replace_bytes
 from yoke_contracts.owner_private_path import write_owner_private
 from yoke_contracts.platform_links import is_link, remove_link
+from yoke_contracts.refusal_recovery import compose_refusal
 from yoke_contracts.skill_agents_ownership import replaced_by_user
 from yoke_contracts.codex_config_posture import (
     remove_top_level_key,
@@ -24,7 +26,11 @@ from yoke_contracts.codex_config_posture import (
     top_level_assignment,
     remove_trust_table,
 )
-from yoke_contracts.codex_hook_trust_toml import CodexHookTrustStoreError, mutate
+from yoke_contracts.codex_hook_trust_toml import (
+    CodexHookTrustStoreError,
+    mutate,
+    read_config,
+)
 from yoke_contracts.harness_unattended_posture import (
     CODEX_PROJECTS_TABLE,
     CODEX_TRUST_LEVEL,
@@ -61,8 +67,12 @@ def revert_recorded() -> Tuple[List[str], List[str]]:
     return lines, failures
 
 
-def revert_entry(entry: Dict[str, Any]) -> str:
-    """Revert one already-selected owned entry; report changes or preservation."""
+def revert_entry(entry: Dict[str, Any], *, check: bool = False) -> str:
+    """Revert one already-selected owned entry; report changes or preservation.
+
+    *check* returns the same line from plain reads and writes nothing: no
+    file changes, no Codex config lock.
+    """
     kind = entry["kind"]
     target = Path(entry["file"])
     if kind in ("created_file", "created_dir") and replaced_by_user(target):
@@ -70,12 +80,13 @@ def revert_entry(entry: Dict[str, Any]) -> str:
     if kind == "created_file":
         if not target.is_file():
             return ""
-        target.unlink()
+        if not check:
+            target.unlink()
         return f"removed {target}"
     if kind == "created_dir":
-        return _revert_created_dir(target)
+        return _revert_created_dir(target, check)
     if kind == "created_parent_dir":
-        return _revert_parent_dir(target)
+        return _revert_parent_dir(target, check)
     if not target.is_file():
         return ""
     if kind == "json":
@@ -86,40 +97,48 @@ def revert_entry(entry: Dict[str, Any]) -> str:
             int(entry["existing_depth"]),
             entry.get("previous", _MISSING),
             tuple(entry.get("derived", ())),
+            check=check,
         )
     if kind == "json_container":
-        return _revert_json_container(target, list(entry["keys"]))
+        return _revert_json_container(target, list(entry["keys"]), check)
     if kind == "json_list_item":
         return _revert_json_list_item(
-            target, list(entry["keys"]), entry["value"], int(entry["existing_depth"])
+            target,
+            list(entry["keys"]),
+            entry["value"],
+            int(entry["existing_depth"]),
+            check,
         )
     if kind == "codex_key":
         return _revert_codex_key(
-            target, entry["key"], entry["value"], entry.get("previous", _MISSING)
+            target, entry["key"], entry["value"], entry.get("previous", _MISSING), check
         )
     if kind == "codex_trust":
-        return _revert_codex_trust(target, entry["trust_key"])
+        return _revert_codex_trust(target, entry["trust_key"], check)
     raise ValueError(f"unknown recorded setting kind {kind!r}")
 
 
-def _revert_created_dir(target: Path) -> str:
+def _revert_created_dir(target: Path, check: bool = False) -> str:
     # A Windows junction is a link too: remove it without following it.
     if is_link(target):
-        remove_link(target)
+        if not check:
+            remove_link(target)
     elif target.is_dir():
-        shutil.rmtree(target)
+        if not check:
+            shutil.rmtree(target)
     else:
         return ""
     return f"removed {target}"
 
 
-def _revert_parent_dir(target: Path) -> str:
+def _revert_parent_dir(target: Path, check: bool = False) -> str:
     """Remove a folder Yoke made to hold its entries, but only once empty."""
     if target.is_symlink() or not target.is_dir():
         return ""
     if any(target.iterdir()):
         return f"kept {target}: it holds files Yoke did not put there"
-    target.rmdir()
+    if not check:
+        target.rmdir()
     return f"removed empty {target}"
 
 
@@ -130,6 +149,8 @@ def _revert_json(
     existing: int,
     previous: Any = _MISSING,
     derived: tuple = (),
+    *,
+    check: bool = False,
 ) -> str:
     payload = json.loads(target.read_text(encoding="utf-8"))
     dotted = ".".join(keys)
@@ -162,17 +183,19 @@ def _revert_json(
         if parents[depth][keys[depth]]:
             break
         del parents[depth][keys[depth]]
-    _replace(target, json.dumps(payload, indent=2) + "\n")
+    if not check:
+        _replace(target, json.dumps(payload, indent=2) + "\n")
     return f"{'removed' if previous is _MISSING else 'restored'} {dotted} in {target}"
 
 
-def _revert_json_container(target: Path, keys: List[str]) -> str:
+def _revert_json_container(target: Path, keys: List[str], check: bool = False) -> str:
     """Remove an object Yoke created, or the file at ``[]``, once empty."""
     payload = json.loads(target.read_text(encoding="utf-8"))
     if not keys:
         if payload != {}:
             return ""
-        target.unlink()
+        if not check:
+            target.unlink()
         return f"removed empty {target}"
     node: Any = payload
     for key in keys[:-1]:
@@ -180,12 +203,13 @@ def _revert_json_container(target: Path, keys: List[str]) -> str:
     if not isinstance(node, dict) or node.get(keys[-1], _MISSING) != {}:
         return ""
     del node[keys[-1]]
-    _replace(target, json.dumps(payload, indent=2) + "\n")
+    if not check:
+        _replace(target, json.dumps(payload, indent=2) + "\n")
     return f"removed empty {'.'.join(keys)} in {target}"
 
 
 def _revert_json_list_item(
-    target: Path, keys: List[str], value: Any, existing: int
+    target: Path, keys: List[str], value: Any, existing: int, check: bool = False
 ) -> str:
     """Remove the one appended value; drop the containers Yoke created."""
     payload = json.loads(target.read_text(encoding="utf-8"))
@@ -205,12 +229,13 @@ def _revert_json_list_item(
         if path[depth + 1]:
             break
         del path[depth][keys[depth]]
-    _replace(target, json.dumps(payload, indent=2) + "\n")
+    if not check:
+        _replace(target, json.dumps(payload, indent=2) + "\n")
     return f"removed {value!r} from {'.'.join(keys)} in {target}"
 
 
 def _revert_codex_key(
-    target: Path, key: str, value: str, previous: Any = _MISSING
+    target: Path, key: str, value: str, previous: Any = _MISSING, check: bool = False
 ) -> str:
     def plan(text, document):
         current = document.get(key, _MISSING)
@@ -230,10 +255,10 @@ def _revert_codex_key(
             f"{'removed' if previous is _MISSING else 'restored'} {key} in {target}",
         )
 
-    return _mutate_codex(target, plan)
+    return _mutate_codex(target, plan, check)
 
 
-def _revert_codex_trust(target: Path, trust_key: str) -> str:
+def _revert_codex_trust(target: Path, trust_key: str, check: bool = False) -> str:
     def plan(text, document):
         table = (document.get(CODEX_PROJECTS_TABLE) or {}).get(trust_key)
         if not isinstance(table, dict) or CODEX_TRUST_LEVEL_KEY not in table:
@@ -246,12 +271,29 @@ def _revert_codex_trust(target: Path, trust_key: str) -> str:
             return text, _left_alone(target, dotted, table)
         return updated, f"removed {dotted} from {target}"
 
-    return _mutate_codex(target, plan)
+    return _mutate_codex(target, plan, check)
 
 
-def _mutate_codex(target, planner):
+def _mutate_codex(target, planner, check: bool = False):
+    """Apply *planner* under the config lock, or, for *check*, plan it from a plain read."""
     try:
-        return mutate(target, planner)
+        if not check:
+            return mutate(target, planner)
+        path = Path(target).resolve(strict=False)
+        text, document = read_config(path)
+        updated, result = planner(text, document)
+        if updated != text:
+            # The same validation the write performs before it publishes.
+            try:
+                tomllib.loads(updated)
+            except ValueError as exc:
+                raise CodexHookTrustStoreError(
+                    compose_refusal(
+                        f"refusing invalid Codex config update for {path}.",
+                        recovery="keep the original file and report the writer failure.",
+                    )
+                ) from exc
+        return result
     except CodexHookTrustStoreError as exc:
         raise ValueError(str(exc)) from exc
 

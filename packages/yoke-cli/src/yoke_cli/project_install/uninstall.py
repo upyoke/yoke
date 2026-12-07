@@ -1,7 +1,8 @@
 """Uninstall pass for ``yoke project uninstall`` (copy strategy only).
 
 Removes the seeded contract files and strategy views the install record
-names and strips the Claude and Cursor settings regions it seeded.
+names and strips the Claude and Cursor settings regions it seeded. A check
+runs the same pass with every write skipped.
 Source-link checkouts (the
 Yoke source repo) refuse entirely: the dev layer there is the repo's
 own tracked content, not an installed copy. Split from
@@ -58,8 +59,10 @@ def uninstall(
     authorize de-installing the source checkout; manifests without the
     mode key are copy manifests (pre-mode installed state).
 
-    *check* validates the checkout, recorded paths, Git excludes and lane state, and reports which generated strategy views a
-    complete cleanup would keep or remove. It makes no changes.
+    *check* runs this same pass as a dry run: every step decides what it
+    would do and skips only its writes, so the report names exactly what
+    the real run removes, preserves, refuses and warns about. It changes
+    nothing.
     """
     from yoke_cli.project_install.install_recovery import PENDING_REL
 
@@ -75,14 +78,12 @@ def uninstall(
     manifest = (
         None if recorded is None else git_boundary.writable_manifest(recorded, tracked)
     )
-    if manifest is None and check:
-        return {"operation": "uninstall-check", "repo_root": str(root), "warnings": []}
     if manifest is None:
         from yoke_cli.project_install.registration_only_uninstall import (
             uninstall_registration,
         )
 
-        return uninstall_registration(root, path=config_path)
+        return uninstall_registration(root, path=config_path, check=check)
     manifest_mode = manifest.get(MODE_KEY, MODE_COPY)
     if manifest_mode == MODE_SOURCE_LINK:
         raise source_link_uninstall_refusal(root)
@@ -97,28 +98,13 @@ def uninstall(
     )
     shared_scope = owned_cleanup.scope_reason(root, manifest, config_path)
     owned_excludes = manifest.get(clone_excludes.KEY, [])
-    clears_excludes = not shared_scope
-    if clears_excludes:
+    if not shared_scope:
+        # Refuse an unwritable exclude file before anything changes.
         clone_excludes.remove(root, owned_excludes, check=True)
     # Lanes settle before anything changes: an open lane refuses here.
     lanes = uninstall_lanes.settle(
         root, remove=remove_lanes, check=check
     )
-    if check:
-        # A complete cleanup drops the excludes, so the kept strategy views
-        # surface; the check names them as the real run will.
-        removable = uninstall_local_views.removable_strategy_views(root, manifest)
-        kept = [
-            rel for rel in uninstall_local_views.strategy_views_to_keep(root)
-            if rel not in removable
-        ] if clears_excludes else []
-        return {
-            "operation": "uninstall-check",
-            "repo_root": str(root),
-            "strategy_files_removed": removable if clears_excludes else [],
-            "strategy_files_preserved": kept,
-            "warnings": [uninstall_local_views.strategy_kept_warning(kept)] if kept else [],
-        }
     warnings: List[str] = []
     warnings.extend(uninstall_lanes.kept_branches_warning(root, lanes["branches_kept"]))
     # Contract files: remove only installer-created files still byte-equal
@@ -126,7 +112,7 @@ def uninstall(
     # pre-existing files were never recorded, so they are never touched.
     contract_records = dict(manifest.get("contract_files") or {})
     contract_removed, contract_skipped, contract_absent, contract_warnings = (
-        remove_manifest_files(root, contract_records)
+        remove_manifest_files(root, contract_records, check=check)
     )
     warnings.extend(contract_warnings)
     # A tracked settings file lost these records in the manifest view above.
@@ -134,23 +120,37 @@ def uninstall(
         settings_status_line_layer.remove_settings_status_line(
             root,
             manifest.get(settings_status_line_layer.STATUS_LINE_MANIFEST_KEY),
+            check=check,
         )
     )
     settings_permissions_removed = (
         settings_permissions_layer.remove_settings_permissions(
             root,
             manifest.get("settings_permissions"),
+            check=check,
+            cleared_fields=(
+                (settings_status_line_layer.STATUS_LINE_FIELD,)
+                if settings_status_line_removed["removed"]
+                else ()
+            ),
         )
     )
     cursor_permissions_removed = cursor_permissions_layer.remove_cursor_permissions(
         root,
         manifest.get(cursor_permissions_layer.MANIFEST_KEY),
+        check=check,
     )
     # Strategy views are planning content: only a view this install recorded
     # creating and that still matches its render leaves, with a complete cleanup.
     strategy_records = dict(manifest.get("strategy_files") or {})
     strategy_removed: List[str] = []
-    local_cleanup = owned_cleanup.cleanup(root, manifest, config_path)
+    local_cleanup = owned_cleanup.cleanup(
+        root,
+        manifest,
+        config_path,
+        check=check,
+        retiring=tuple(Path(lane) for lane in lanes["removed"]),
+    )
     if shared_scope:
         local_cleanup["complete"] = False
         warnings.append(
@@ -163,23 +163,30 @@ def uninstall(
         if row["status"] in {"preserved", "failed"} and code not in reasons:
             reasons.add(code)
             warnings.append(f"{code}: {row['recovery']}")
-    (root / PENDING_REL).unlink(missing_ok=True)
+    if not check:
+        (root / PENDING_REL).unlink(missing_ok=True)
     board_views_removed: List[str] = []
     # Excludes go only with a complete cleanup: a partial one keeps the
     # record and the excludes for its retry, and the views stay excluded.
     excludes_removed: List[str] = []
     if local_cleanup["complete"]:
-        excludes_removed = clone_excludes.remove(root, owned_excludes)
+        excludes_removed = clone_excludes.remove(root, owned_excludes, check=check)
         # Dropping the excludes would expose the generated board views.
-        board_views_removed = uninstall_local_views.remove_board_views(root)
+        board_views_removed = uninstall_local_views.remove_board_views(root, check=check)
         strategy_removed = remove_manifest_files(root, {
             rel: strategy_records[rel]
             for rel in uninstall_local_views.removable_strategy_views(root, manifest)
-        })[0]
-        remove_install_manifest(root)
-        warnings.extend(uninstall_local_views.kept_warnings(root))
+        }, check=check)[0]
+        if not check:
+            remove_install_manifest(root)
+        # A check still has its excludes, so it reads Git's view without them.
+        warnings.extend(uninstall_local_views.kept_warnings(
+            root,
+            removed=[PENDING_REL, *contract_removed, *board_views_removed, *strategy_removed],
+            excludes=clone_excludes.remaining(root, owned_excludes) if check else None,
+        ))
     report = {
-        "operation": "uninstall",
+        "operation": "uninstall-check" if check else "uninstall",
         MODE_KEY: MODE_COPY,
         "repo_root": str(root),
         "contract_files_removed": contract_removed,
@@ -216,11 +223,12 @@ def _tracked_records(recorded: Dict[str, Any], view: Dict[str, Any]) -> List[str
 
 
 def remove_manifest_files(
-    repo_root: Path, files: dict[str, str]
+    repo_root: Path, files: dict[str, str], *, check: bool = False
 ) -> tuple[list[str], list[str], list[str], list[str]]:
     """Uninstall pass over manifest files.
 
-    Returns (removed, skipped_modified, already_absent, warnings).
+    Returns (removed, skipped_modified, already_absent, warnings); *check*
+    returns the same and deletes nothing.
     """
     files_layer.assert_resolved_targets_within(
         repo_root,
@@ -247,7 +255,8 @@ def remove_manifest_files(
                 "if unwanted)"
             )
             continue
-        target.unlink()
-        files_layer.remove_empty_parents(repo_root, rel)
+        if not check:
+            target.unlink()
+            files_layer.remove_empty_parents(repo_root, rel)
         removed.append(rel)
     return removed, skipped, absent, warnings
