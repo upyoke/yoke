@@ -13,12 +13,14 @@ from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.codex_hook_trust_toml import append_hook_entries, filter_tables
 from yoke_contracts.harness_posture_install import configure_harness_unattended_posture
 from yoke_contracts.harness_settings_revert import revert_recorded
-from yoke_contracts.harness_unattended_posture import codex_config_path
+from yoke_contracts.harness_unattended_posture import codex_config_path, cursor_config_path
 
 OPERATOR_CONFIGS = {
     "table-after-blank": 'model = "o3"\n\n[tui]\nnotifications = true\n',
     "keys-only": 'model = "o3"\n',
     "table-only": "[tui]\nnotifications = true\n",
+    "crlf": 'model = "o3"\r\n\r\n[tui]\r\nnotifications = true\r\n',
+    "crlf-keys-only": 'model = "o3"\r\n',
 }
 
 
@@ -42,9 +44,23 @@ def test_posture_setup_then_uninstall_leaves_the_config_unchanged(tmp_path, monk
     assert ledger.ledger_path().resolve().is_relative_to(tmp_path.resolve())
     path = codex_config_path()
     path.parent.mkdir(parents=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_bytes(text.encode("utf-8"))  # exact bytes; text mode would translate line endings
     for _cycle in range(2):
         configure_harness_unattended_posture(harnesses=("codex",), stream=io.StringIO())
-        assert 'approval_policy = "never"' in path.read_text(encoding="utf-8")
+        assert 'approval_policy = "never"' in path.read_bytes().decode("utf-8")
         revert_recorded()
         assert path.read_bytes() == text.encode("utf-8")
+
+
+def test_yoke_created_cursor_config_is_removed_by_uninstall(tmp_path, monkeypatch):
+    set_home(monkeypatch, str(tmp_path))
+    monkeypatch.setenv("YOKE_HOME", str(tmp_path / ".yoke"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
+    assert ledger.ledger_path().resolve().is_relative_to(tmp_path.resolve())
+    path = cursor_config_path()
+    path.parent.mkdir(parents=True)
+    configure_harness_unattended_posture(harnesses=("cursor",), stream=io.StringIO())
+    assert '"unrestricted"' in path.read_text(encoding="utf-8")
+    revert_recorded()
+    assert not path.exists()
+    assert path.parent.is_dir()
