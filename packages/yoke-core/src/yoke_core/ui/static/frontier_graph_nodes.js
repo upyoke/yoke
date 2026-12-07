@@ -21,9 +21,7 @@ function rowNode(row, band, extra = {}) {
   return {
     ref,
     band,
-    home: row.frontier_group?.section || band,
     homeHref: homeHref(row),
-    activity: row.frontier_group?.activity || "",
     reference: band !== "waiting",
     stage: String(row.stage_label || row.status || band),
     title: String(row.title || ""),
