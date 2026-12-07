@@ -44,10 +44,10 @@ def test_posture_setup_then_uninstall_leaves_the_config_unchanged(tmp_path, monk
     assert ledger.ledger_path().resolve().is_relative_to(tmp_path.resolve())
     path = codex_config_path()
     path.parent.mkdir(parents=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_bytes(text.encode("utf-8"))  # exact bytes; text mode would translate line endings
     for _cycle in range(2):
         configure_harness_unattended_posture(harnesses=("codex",), stream=io.StringIO())
-        assert 'approval_policy = "never"' in path.read_text(encoding="utf-8")
+        assert 'approval_policy = "never"' in path.read_bytes().decode("utf-8")
         revert_recorded()
         assert path.read_bytes() == text.encode("utf-8")
 
