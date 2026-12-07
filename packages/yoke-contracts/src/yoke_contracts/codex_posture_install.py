@@ -47,7 +47,8 @@ def _write(target: Path, checkout: Optional[Path]) -> List[str]:
             lambda text, document: plan(text, str(checkout) if checkout else None),
         )
     except CodexHookTrustStoreError as exc:
-        return [f"codex: {exc}"]
+        # mutate() is atomic: on a refusal nothing changed and nothing recorded.
+        return [f"codex: {ledger.INSTALL_FAILED}: {exc}"]
     actions: List[str] = []
     if changed(record):
         granted = list(record["set_keys"])

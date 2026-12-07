@@ -157,8 +157,9 @@ def mutate(
         finally:
             # Windows cannot unlink an open file; its FileLock removes the
             # sidecar on release, and a lock another process holds cannot be
-            # deleted there, so retry once and record only what remains.
-            if pending and not _unlink(lock_path):
+            # deleted there, so retry once. On POSIX an unlocked unlink could
+            # split waiters across two files, so record it instead.
+            if pending and not (_UNLINK_AFTER_RELEASE and _unlink(lock_path)):
                 record_lock_sidecar(lock_path)
     except Timeout as exc:
         raise CodexHookTrustStoreError(
@@ -177,6 +178,11 @@ def mutate(
                 ),
             )
         ) from exc
+
+
+# Only Windows may retry the unlink after release: there a sidecar another
+# process holds open cannot be deleted.
+_UNLINK_AFTER_RELEASE = os.name == "nt"
 
 
 def _unlink(lock_path: Path) -> bool:

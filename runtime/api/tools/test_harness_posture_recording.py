@@ -149,8 +149,9 @@ def test_uninstall_leaves_no_codex_lock_sidecar(home, monkeypatch):
     assert not sidecar.exists()
 
 
-def test_sidecar_that_cannot_be_unlinked_while_held_is_removed_after_release(home, monkeypatch):
-    """Windows refuses to unlink an open file; the sidecar goes after release."""
+@pytest.mark.parametrize("windows", [True, False], ids=["windows", "posix"])
+def test_sidecar_that_cannot_be_unlinked_while_held(home, monkeypatch, windows):
+    """Windows retries after release; POSIX never unlinks an unlocked sidecar."""
     path = _seed("codex", PROMPTING["codex"])
     unlink, calls = codex_hook_trust_toml._unlink, []
 
@@ -159,8 +160,26 @@ def test_sidecar_that_cannot_be_unlinked_while_held_is_removed_after_release(hom
         return False if len(calls) == 1 else unlink(lock_path)
 
     monkeypatch.setattr(codex_hook_trust_toml, "_unlink", refused_while_held)
+    monkeypatch.setattr(codex_hook_trust_toml, "_UNLINK_AFTER_RELEASE", windows)
     monkeypatch.setattr(codex_hook_trust_toml, "FileLock", _KeepsSidecar)
     configure_harness_unattended_posture(harnesses=("codex",), stream=io.StringIO())
     sidecar = path.with_name(f".{path.name}.yoke.lock")
-    assert len(calls) == 2 and not sidecar.exists()
-    assert not any(entry["kind"] == "created_file" for entry in ledger.read())
+    recorded = any(entry["kind"] == "created_file" and entry["file"] == str(sidecar) for entry in ledger.read())
+    if windows:
+        assert len(calls) == 2 and not sidecar.exists() and not recorded
+    else:
+        assert len(calls) == 1 and sidecar.exists() and recorded
+        revert_recorded()
+        assert not sidecar.exists()
+
+
+def test_busy_codex_config_lock_refuses_the_row_for_a_set_value(home, monkeypatch):
+    path = _seed("codex", UNATTENDED["codex"])
+    monkeypatch.setattr(codex_hook_trust_toml, "CONFIG_LOCK_TIMEOUT_SECONDS", 0.05)
+    sidecar = path.with_name(f".{path.name}.yoke.lock")
+    with FileLock(str(sidecar)):
+        row = _posture_row("codex")
+    assert row.outcome in ("refused", "failed")
+    assert ledger.INSTALL_FAILED in row.detail
+    assert path.read_text(encoding="utf-8") == UNATTENDED["codex"]
+    assert not any(entry["file"] == str(path) for entry in ledger.read())
