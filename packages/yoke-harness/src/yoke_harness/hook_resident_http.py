@@ -242,8 +242,10 @@ class ResidentHttpOpener:
         if due:
             try:
                 self._client.get(url, timeout=_CONNECTION_WARM_TIMEOUT_S).close()
-            except (httpx.HTTPError, OSError):
-                pass  # The next hook reconnects, exactly as without this read.
+            except Exception:  # noqa: BLE001 - never ends the thread or reaches a hook
+                # Any failure, including a client closed mid-tick, only means
+                # the next hook reconnects, exactly as without this read.
+                pass
         return due
 
     def close(self) -> None:

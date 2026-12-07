@@ -125,3 +125,23 @@ def test_a_failed_health_read_leaves_hooks_untouched() -> None:
         assert calls == ["/v1/hooks/evaluate", "/v1/health", "/v1/hooks/evaluate"]
     finally:
         opener.close()
+
+
+def test_any_failure_in_a_health_read_is_absorbed() -> None:
+    """A non-HTTP error, or a client closed mid-tick, never ends the thread."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/health":
+            raise ValueError("not a JSON answer")
+        return httpx.Response(200, json={"ok": True})
+
+    opener, clock = _opener(answer)
+    try:
+        _evaluate(opener)
+        clock.now += CONNECTION_WARM_INTERVAL_S
+        assert opener._warm_tick() is True
+        opener._client.close()
+        clock.now += CONNECTION_WARM_INTERVAL_S
+        assert opener._warm_tick() is True
+    finally:
+        opener.close()
