@@ -92,6 +92,5 @@
 @media (max-width:1100px){.universe-app-root .fdv-graph-layout.has-detail{grid-template-columns:minmax(0,1fr)}.universe-app-root .fdv-graph-detail{position:static}}
 @media (max-width:720px){.universe-app-root .fdv-graph-layout:not(.has-detail),.universe-app-root .fdv-graph-canvas{display:none}.universe-app-root .fdv-graph-outline{display:block}}
 
-.universe-app-root .fdv-reference-home{font-size:11px;color:var(--yoke-muted)}
 .universe-app-root .frontier-progress-heading{grid-column:1/-1;margin:6px 0;font-size:13px;color:var(--yoke-muted)}
 .universe-app-root [id^="frontier-home-"]{scroll-margin-top:96px}

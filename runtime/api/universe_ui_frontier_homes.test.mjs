@@ -32,7 +32,8 @@ test("home membership and counts stay exclusive across the full chain", () => {
   const tile = frontierTile(new FakeDocument(), model, "I-1", { claimantFor: () => null });
   assert.equal(tile.classList.contains("is-reference"), true);
   assert.equal(byClass(tile, "fdv-tile-ref")[0].href, "#frontier-home-I-1");
-  assert.match(byClass(tile, "fdv-reference-home")[0].textContent, /In progress.*Idle/);
+  assert.equal(byClass(tile, "fdv-reference-home").length, 0);
+  assert.doesNotMatch(tile.textContent, /Reference ·/);
   assert.equal(byClass(tile, "next-actor").length, 0);
 });
 
