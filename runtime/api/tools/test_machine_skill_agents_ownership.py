@@ -1,8 +1,8 @@
 """A user's replacement for an installed agent or skill is never lost.
 
-The ledger still records a path after its file is deleted by hand, so a
-recorded path alone does not make the file there Yoke's. Repair, retired-agent
-cleanup and uninstall all keep content that is not Yoke's.
+Yoke always owns its ``yoke-*`` agent paths and the ``yoke`` skill folder:
+repair moves anything else there aside to a named backup and installs Yoke's
+copy. Retired-agent cleanup and uninstall keep content that is not Yoke's.
 """
 
 from __future__ import annotations
@@ -32,13 +32,17 @@ def env(tmp_path: Path) -> dict[str, str]:
 
 def _agents(env: dict[str, str]) -> list[Path]:
     return [
-        next(install.agents_dir(harness, env).glob("yoke-engineer.*"))
+        next(p for p in install.agents_dir(harness, env).glob("yoke-engineer.*") if ".yoke-backup-" not in p.name)
         for harness in HARNESS_PERSONAL_AGENTS
     ]
 
 
 def _skills(env: dict[str, str]) -> list[Path]:
     return sorted({install.skill_folder(h, env) for h in HARNESS_PERSONAL_AGENTS})
+
+
+def _backups(path: Path) -> list[Path]:
+    return sorted(path.parent.glob(f"{path.name}.yoke-backup-*"))
 
 
 def _replace(env: dict[str, str]) -> list[Path]:
@@ -55,18 +59,19 @@ def _replace(env: dict[str, str]) -> list[Path]:
     return files
 
 
-def test_repair_keeps_every_replacement_and_names_it(env) -> None:
-    files = _replace(env)
+def test_repair_backs_up_every_replacement_and_names_it(env) -> None:
+    _replace(env)
 
     result = install.ensure_skill_and_agents(env)
 
-    assert [path.read_text(encoding="utf-8") for path in files] == [MINE] * len(files)
-    assert result.reason == install.NOT_OWNED
-    assert "harness-setup --fix" in result.warning
+    assert not result.reason
     for path in [*_agents(env), *_skills(env)]:
-        assert str(path) in result.warning
+        [backup] = _backups(path)
+        kept = backup / "SKILL.md" if backup.is_dir() else backup
+        assert kept.read_text(encoding="utf-8") == MINE
+        assert any(f"{path} moved aside to {backup}" == line for line in result.backups)
     for harness in HARNESS_PERSONAL_AGENTS:
-        assert install.skill_and_agents_ready(harness, env)[0] is False
+        assert install.skill_and_agents_ready(harness, env) == (True, "")
 
 
 def test_moving_the_replacements_aside_lets_repair_finish(env) -> None:
@@ -108,7 +113,7 @@ def test_cleanup_of_a_retired_agent_keeps_a_replacement(env) -> None:
 
 
 @pytest.mark.posix_only(reason="creating symlinks on Windows needs a privilege")
-def test_links_the_user_put_in_place_are_kept(env, tmp_path: Path) -> None:
+def test_links_at_yoke_paths_are_moved_aside_and_their_targets_kept(env, tmp_path: Path) -> None:
     own = tmp_path / "dotfiles"
     own.mkdir()
     own_agent, own_skill = own / "agent.md", own / "skill"
@@ -121,22 +126,25 @@ def test_links_the_user_put_in_place_are_kept(env, tmp_path: Path) -> None:
     shutil.rmtree(skill)
     skill.symlink_to(own_skill, target_is_directory=True)
 
-    assert install.ensure_skill_and_agents(env).reason == install.NOT_OWNED
+    assert not install.ensure_skill_and_agents(env).reason
+    [agent_backup], [skill_backup] = _backups(agent), _backups(skill)
+    assert agent_backup.is_symlink() and skill_backup.is_symlink()
+    assert not agent.is_symlink() and not skill.is_symlink()
     assert revert_recorded()[1] == []
 
-    assert agent.is_symlink() and own_agent.read_bytes() == kept_agent
-    assert skill.is_symlink() and (own_skill / "SKILL.md").is_file()
+    assert own_agent.read_bytes() == kept_agent and (own_skill / "SKILL.md").is_file()
 
 
-def test_a_user_folder_without_a_skill_file_is_kept(env) -> None:
+def test_a_user_folder_without_a_skill_file_is_backed_up_whole(env) -> None:
     folder = install.skill_folder("claude-code", env)
     shutil.rmtree(folder)
     folder.mkdir()
     (folder / "notes.md").write_text(MINE, encoding="utf-8")
 
-    assert install.ensure_skill_and_agents(env).reason == install.NOT_OWNED
+    assert not install.ensure_skill_and_agents(env).reason
+    [backup] = _backups(folder)
     assert revert_recorded()[1] == []
-    assert (folder / "notes.md").read_text(encoding="utf-8") == MINE
+    assert (backup / "notes.md").read_text(encoding="utf-8") == MINE
 
 
 def test_damaged_yoke_content_is_still_restored_and_removed(env) -> None:
@@ -157,13 +165,13 @@ def test_damaged_yoke_content_is_still_restored_and_removed(env) -> None:
         assert not install.agents_dir(harness, env).exists()
 
 
-def test_setup_summary_names_each_refused_path_and_the_recovery(env) -> None:
+def test_setup_summary_names_each_backup(env) -> None:
     from yoke_cli.config import onboard_skill_agents
 
     _replace(env)
     result = install.ensure_skill_and_agents(env)
     summary = "\n".join(onboard_skill_agents.summary_lines(result.to_json()))
 
-    assert install.NOT_OWNED in summary and install.RECOVERY_NOT_OWNED in summary
     for path in [*_agents(env), *_skills(env)]:
-        assert str(path) in summary
+        [backup] = _backups(path)
+        assert f"{path} moved aside to {backup}" in summary

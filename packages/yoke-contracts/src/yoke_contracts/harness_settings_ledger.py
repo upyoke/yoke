@@ -76,9 +76,8 @@ def read() -> List[Dict[str, Any]]:
 def record(entry: Mapping[str, Any]) -> Optional[str]:
     """Add *entry* once; return a ``SAVE_FAILED`` line when it was not recorded.
 
-    Inside :func:`recorded_write` the entry joins that held ledger. Otherwise
-    the harness write already happened, so a failure never undoes it; the
-    line fails Setup's row so the operator knows uninstall will not revert it.
+    Inside :func:`recorded_write` the entry joins that held ledger. Otherwise the
+    write already happened; the line fails Setup's row, since uninstall can't revert it.
     """
     held = _HELD.get()
     if held is not None:
@@ -110,9 +109,8 @@ def _add(entries: List[Dict[str, Any]], entry: Mapping[str, Any]) -> None:
 def recorded_write(label: str, target: Path, write: Callable[[], List[str]]) -> List[str]:
     """Check, write and record one harness setting under the ledger lock.
 
-    *write* runs while the lock is held and its :func:`record` calls join the
-    hold. A busy or unreadable ledger refuses before anything is written; a
-    save that fails after the write names the setting left without a record.
+    *write* runs holding the lock; its :func:`record` calls join the hold. A busy
+    or unreadable ledger refuses before writing; a failed save names the setting.
     """
     phase = "lock"
     try:
@@ -131,8 +129,7 @@ def recorded_write(label: str, target: Path, write: Callable[[], List[str]]) -> 
         elif phase == "write":
             reason = f"{INSTALL_FAILED}: {target} could not be updated ({exc})."
         else:
-            reason = (f"{SAVE_FAILED}: {target} was changed but not recorded in {ledger_path()} "
-                      f"({exc}); yoke uninstall will not revert it.")
+            reason = f"{SAVE_FAILED}: {target} was changed but not recorded in {ledger_path()} ({exc}); yoke uninstall will not revert it."
         return [f"{label}: {compose_refusal(reason, recovery=RETRY_INSTALL)}"]
 
 
@@ -269,24 +266,31 @@ def install_path(
     current: Callable[[], bool],
     *,
     update_folder: Callable[[], bool | None] | None = None,
+    take_over: Callable[[Path], None] | None = None,
 ) -> bool:
     """Check, write and record one path under the nonwaiting ledger lock.
 
     Returns false when *current* already holds. A folder updater returns true
-    after an in-place update or false after removing the old folder.
+    after an in-place update or false after removing the old folder. With
+    *take_over* the path is always Yoke's: a matching copy is recorded, and
+    anything else is handed to *take_over* to move aside before writing.
     """
-    if current():
-        return False
     entry = created_file_entry(path) if isinstance(content, bytes) else created_dir_entry(path)
+    if current() and (take_over is None or entry in read()):
+        return False
     pending: list[dict] = []
     created: list[Path] = []
     try:
         with mutation() as entries:
             if current():
+                if take_over is not None and entry not in entries:
+                    entries.append(entry)
                 return False
-            if os.path.lexists(path):
-                if entry not in entries or replaced_by_user(path):
+            if os.path.lexists(path) and (entry not in entries or replaced_by_user(path)):
+                if take_over is None:
                     raise UnownedPath(path)
+                take_over(path)
+            elif os.path.lexists(path):
                 if isinstance(content, bytes):
                     atomic_replace_bytes(path, content)
                     return True

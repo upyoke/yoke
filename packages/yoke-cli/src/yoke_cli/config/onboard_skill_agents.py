@@ -55,13 +55,19 @@ def apply(
 
 
 def summary_lines(fragment: Any) -> tuple[str, ...]:
-    """The Apply-summary lines a refusal owes the operator; empty otherwise."""
-    if not isinstance(fragment, Mapping) or not fragment.get("recovery"):
+    """The Apply-summary lines a refusal or a backup owes the operator."""
+    if not isinstance(fragment, Mapping):
         return ()
+    backups = tuple(
+        f"Kept your file at a Yoke path as a backup: {line}" for line in fragment.get("backups") or ()
+    )
+    if not fragment.get("recovery"):
+        return backups
     return (
         f"The yoke skill and named agents were not fully installed: {fragment.get('reason')}",
         *(str(line) for line in fragment.get("refused") or ()),
         str(fragment.get("recovery")),
+        *backups,
     )
 
 

@@ -253,9 +253,11 @@ def test_skills_and_agents_converge_for_each_installed_harness(machine, monkeypa
     agent = home / ".claude/agents/yoke-engineer.md"
     agent.write_text("mine", encoding="utf-8")
     fixed = setup.reconcile_harness_setup(paths=[])
-    (row,) = [r for r in fixed.rows if r.facet == "skill_agents" and r.outcome == "refused"]
-    assert f"skill_agents_path_not_owned: {agent}" in row.line()
-    assert agent.read_text(encoding="utf-8") == "mine"
+    (row,) = [r for r in fixed.rows if r.facet == "skill_agents" and r.harness_id == "claude-code"]
+    [backup] = agent.parent.glob("yoke-engineer.md.yoke-backup-*")
+    assert row.outcome == "written" and f"{agent} moved aside to {backup}" in row.detail
+    assert backup.read_text(encoding="utf-8") == "mine"
+    assert agent.read_text(encoding="utf-8") != "mine"
 
 
 @pytest.mark.windows_only(reason="Reconciles both drive spellings of a native checkout")

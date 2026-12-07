@@ -147,7 +147,7 @@ def test_repair_rewrites_edited_files_and_drops_retired_agents(home: Path) -> No
         assert install.skill_and_agents_ready(harness_id, _env(home)) == (True, "")
 
 
-def test_a_path_yoke_did_not_write_is_never_overwritten(home: Path) -> None:
+def test_a_foreign_file_at_a_yoke_path_is_backed_up_and_replaced(home: Path) -> None:
     own_agent = home / ".claude/agents/yoke-engineer.md"
     own_agent.parent.mkdir(parents=True)
     own_agent.write_text("mine", encoding="utf-8")
@@ -157,11 +157,15 @@ def test_a_path_yoke_did_not_write_is_never_overwritten(home: Path) -> None:
 
     result = install.ensure_skill_and_agents(_env(home))
 
-    assert result.reason == install.NOT_OWNED
-    assert "harness-setup --fix" in result.warning
-    assert own_agent.read_text(encoding="utf-8") == "mine"
-    assert (own_skill / "SKILL.md").read_text(encoding="utf-8") == "mine"
-    assert any(str(own_agent) in line for line in result.lines)
+    assert not result.reason
+    [agent_backup] = own_agent.parent.glob("yoke-engineer.md.yoke-backup-*")
+    [skill_backup] = own_skill.parent.glob("yoke.yoke-backup-*")
+    assert agent_backup.read_text(encoding="utf-8") == "mine"
+    assert (skill_backup / "SKILL.md").read_text(encoding="utf-8") == "mine"
+    assert own_agent.read_text(encoding="utf-8") != "mine"
+    assert ledger.created_file_entry(own_agent) in ledger.read()
+    assert ledger.created_dir_entry(own_skill) in ledger.read()
+    assert any(str(agent_backup) in line for line in result.backups)
     assert (home / ".claude/agents/yoke-tester.md").is_file()
     assert (home / ".claude/skills/yoke/SKILL.md").is_file()
 

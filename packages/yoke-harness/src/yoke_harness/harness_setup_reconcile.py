@@ -141,6 +141,12 @@ def _machine_hooks(harness: str) -> tuple[bool, str]:
     return result.outcome == "installed", f"{reason}: {result.line()}"
 
 
+def _skill_agents_output(harness: str) -> str:
+    """The install's refusal, or the backups it made of files it replaced."""
+    result = ensure_skill_and_agents(harnesses=[harness])
+    return result.warning or "; ".join(result.backups)
+
+
 def _facet(
     target: Path,
     harness: str,
@@ -149,6 +155,7 @@ def _facet(
     write: Callable,
     apply: bool,
     record_matching: bool = False,
+    report_output: bool = False,
 ) -> HarnessSetupRow:
     """*record_matching* runs *write* even when ready, to record a value set unrecorded."""
     try:
@@ -168,7 +175,7 @@ def _facet(
         outcome = "written" if ready else "refused"
         return HarnessSetupRow(
             str(target), harness, name, outcome,
-            "" if ready else f"harness_setup_incomplete: {detail}; {output}",
+            (output if report_output else "") if ready else f"harness_setup_incomplete: {detail}; {output}",
             "" if ready else RECOVERY,
         )
     except Exception as exc:  # each facet must leave the rest runnable
@@ -281,8 +288,7 @@ def _walk(paths: Sequence[Path] | None, *, apply: bool) -> HarnessSetupResult:
         )
         rows.append(_facet(
             home, harness, "skill_agents", lambda: skill_and_agents_ready(harness),
-            lambda: ensure_skill_and_agents(harnesses=[harness]).warning, apply,
-            record_matching=True,
+            lambda: _skill_agents_output(harness), apply, record_matching=True, report_output=True,
         ))
     return HarnessSetupResult(tuple(rows))
 

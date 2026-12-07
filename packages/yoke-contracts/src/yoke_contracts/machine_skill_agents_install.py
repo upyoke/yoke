@@ -19,11 +19,11 @@ setup, doctor's harness-setup fix and every session-start hook rewrite them.
 Yoke checks, writes and records each path under the harness settings ledger
 lock. Uninstall uses those records. A busy lock requires retrying, and a failed
 save names the paths left without a record.
-A path is Yoke's only while it is recorded and still holds Yoke's content
-(:mod:`yoke_contracts.skill_agents_ownership`). Anything else is never
-overwritten: the result names ``skill_agents_path_not_owned``, the path and
-the recovery. An agent this release no longer ships is removed, unless a
-person replaced it; their file stays and its record is dropped.
+The ``yoke-*`` agent files and the ``yoke`` skill folder are always Yoke's: a
+matching copy is recorded, and anything else there is moved aside to a
+timestamped backup beside it before Yoke's copy is written; ``backups`` names
+each one. An agent this release no longer ships is removed, unless a person
+replaced it; their file stays and its record is dropped.
 A harness whose home is absent is skipped; its home is never created.
 """
 
@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import os
 import shutil
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Dict, Iterable, List, Mapping, Optional
@@ -53,12 +54,7 @@ from yoke_contracts.platform_links import is_link
 from yoke_contracts.shipped_tree_paths import rewrite_tree_paths
 from yoke_contracts.skill_agents_ownership import replaced_by_user
 
-NOT_OWNED = "skill_agents_path_not_owned"
 NOT_SHIPPED = "skill_agents_not_shipped"
-RECOVERY_NOT_OWNED = (
-    "move each named path aside, then run `yoke doctor run --only "
-    "harness-setup --fix`; it works outside a project"
-)
 RECOVERY_NOT_SHIPPED = "reinstall Yoke, then run `yoke setup` again"
 
 _TOML_BODY = 'developer_instructions = """\n'
@@ -73,6 +69,7 @@ class SkillAgentsResult:
     reason: str = ""
     recovery: str = ""
     refused: List[str] = field(default_factory=list)
+    backups: List[str] = field(default_factory=list)
 
     @property
     def warning(self) -> str:
@@ -97,6 +94,7 @@ class SkillAgentsResult:
             "reason": self.reason,
             "recovery": self.recovery,
             "refused": self.refused,
+            "backups": self.backups,
         }
 
     def refuse(self, reason: str, recovery: str, line: str) -> None:
@@ -195,39 +193,24 @@ def _tree_matches(folder: Path, files: Mapping[str, bytes]) -> bool:
 
 def _file_matches(path: Path, text: str) -> bool:
     try:
-        return path.is_file() and not is_link(path) and path.read_text(encoding="utf-8") == text
+        return path.is_file() and not is_link(path) and path.read_bytes() == text.encode("utf-8")
     except (OSError, UnicodeError):
         return False
 
 
-def _adopt(path: Path, content) -> None:
-    """Record a path that holds Yoke's exact shipped bytes but has no record.
-
-    A failed save can leave Yoke's own copy unrecorded; any difference in
-    content, a link, or an extra file leaves the path alone and unrecorded.
-    """
-    file = isinstance(content, bytes)
-    entry = (ledger.created_file_entry if file else ledger.created_dir_entry)(path)
-    if entry in ledger.read():
-        return
-    with ledger.mutation() as entries:
-        exact = (path.is_file() and not is_link(path) and path.read_bytes() == content) if file else _tree_matches(path, content)
-        if exact and entry not in entries:
-            entries.append(entry)
-
-
 def _install(path, content, current, result, label, update_folder=None) -> bool:
+    def set_aside(existing: Path) -> None:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        backup = existing.with_name(f"{existing.name}.yoke-backup-{stamp}")
+        os.replace(existing, backup)
+        result.backups.append(f"{existing} moved aside to {backup}")
+
     try:
-        if current():
-            _adopt(path, content)
-            return False
-        return ledger.install_path(path, content, current, update_folder=update_folder)
-    except ledger.UnownedPath:
-        result.refuse(NOT_OWNED, RECOVERY_NOT_OWNED, f"{path} is not Yoke's; {label} is not installed there")
+        return ledger.install_path(path, content, current, update_folder=update_folder, take_over=set_aside)
     except ledger.InstallPathError as exc:
         result.refuse(exc.reason, ledger.RETRY_INSTALL, str(exc))
     except (OSError, ValueError) as exc:
-        result.refuse(ledger.INSTALL_FAILED, ledger.RETRY_INSTALL, f"{path} holds Yoke's copy but was not recorded ({exc})")
+        result.refuse(ledger.INSTALL_FAILED, ledger.RETRY_INSTALL, f"could not install {label} at {path} ({exc})")
     return False
 
 
@@ -336,7 +319,6 @@ def skill_and_agents_ready(
 
 
 __all__ = [
-    "NOT_OWNED",
     "NOT_SHIPPED",
     "SkillAgentsResult",
     "agent_files",

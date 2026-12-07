@@ -129,7 +129,18 @@ def test_persons_path_appearing_after_check_is_preserved(install, home, monkeypa
     _later_release(install, home, monkeypatch)
     install.run()
     revert_recorded()
-    assert install.file.read_text(encoding="utf-8") == "a person's file"
+    _assert_persons_file_kept(install)
+
+
+def _assert_persons_file_kept(install):
+    """Yoke-named paths keep the person's file as a backup; others keep it in place."""
+    if install.path.name == "yoke" or install.path.name.startswith("yoke-"):
+        [backup] = install.path.parent.glob(f"{install.path.name}.yoke-backup-*")
+        kept = backup / install.file.relative_to(install.path) if backup.is_dir() else backup
+        assert kept.read_text(encoding="utf-8") == "a person's file"
+        assert not install.path.exists()
+    else:
+        assert install.file.read_text(encoding="utf-8") == "a person's file"
 
 
 @pytest.mark.parametrize("failure", ["busy", "create", "save"])
@@ -168,7 +179,7 @@ def test_rules_failure_is_visible_during_session_start(home, capsys, monkeypatch
         assert not target.exists()
 
 
-def test_retired_agent_cleanup_lock_refusal_preserves_other_refusals(home, monkeypatch):
+def test_retired_agent_cleanup_lock_refusal_keeps_the_rest_of_the_install(home, monkeypatch):
     folder = agents.agents_dir("codex")
     folder.mkdir(parents=True)
     person = folder / "yoke-engineer.toml"
@@ -184,7 +195,7 @@ def test_retired_agent_cleanup_lock_refusal_preserves_other_refusals(home, monke
 
     monkeypatch.setattr(agents, "_remove_retired", busy_cleanup)
     result = agents.ensure_skill_and_agents(harnesses=["codex"])
-    assert str(person) in result.warning
+    assert any(str(person) in line for line in result.backups)
     assert "retired" in result.warning and "retry" in result.warning
     assert retired.is_file() and ledger.created_file_entry(retired) in ledger.read()
 
@@ -280,10 +291,13 @@ def test_crash_before_ownership_save_keeps_a_persons_later_file(install, home, m
 
     install.file.write_text("a person's file", encoding="utf-8")
     _later_release(install, home, monkeypatch)
-    assert install.run()
-    assert install.entry not in ledger.read()
+    warning = install.run()
+    if install.path.name == "yoke" or install.path.name.startswith("yoke-"):
+        assert warning == "" and install.entry in ledger.read()
+    else:
+        assert warning and install.entry not in ledger.read()
     assert revert_recorded()[1] == []
-    assert install.file.read_text(encoding="utf-8") == "a person's file"
+    _assert_persons_file_kept(install)
 
 
 def test_write_failure_names_a_path_this_attempt_created(install, monkeypatch):
