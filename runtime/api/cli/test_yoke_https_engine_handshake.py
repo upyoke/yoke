@@ -19,6 +19,7 @@ from yoke_cli.transport import https_engine_handshake as yoke_handshake
 from yoke_cli.transport.dispatcher import emit_response
 from yoke_cli.transport.https import HttpsConnection, relay_https
 from yoke_cli.transport.https_engine_handshake import ServerHandshake
+from yoke_contracts.install_binding import CLIENT_DISTRIBUTION_NAME
 from yoke_contracts.api.function_call import (
     FunctionCallResponse,
 )
@@ -162,7 +163,7 @@ class TestLocalHandshakeVersion:
             ev,
             "distribution_version_for_module",
             lambda dist, _origin: (
-                "2.9.0" if dist == ev.CLIENT_DISTRIBUTION_NAME else "3.0.0"
+                "2.9.0" if dist == CLIENT_DISTRIBUTION_NAME else "3.0.0"
             ),
         )
         assert ev.local_handshake_version() == "2.9.0"
@@ -182,7 +183,7 @@ class TestLocalHandshakeVersion:
             ev,
             "distribution_version_for_module",
             lambda dist, _origin: (
-                "2.9.0" if dist == ev.CLIENT_DISTRIBUTION_NAME else ""
+                "2.9.0" if dist == CLIENT_DISTRIBUTION_NAME else ""
             ),
         )
         assert ev.installed_engine_version() == ""

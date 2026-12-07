@@ -5,12 +5,14 @@ from __future__ import annotations
 import io
 import json
 import threading
+import time
 import urllib.error
 import urllib.request
 from typing import Any
 
 import httpx
 
+from yoke_contracts.api_urls import HEALTH_PATH
 from yoke_contracts.response_limits import SMALL_JSON_RESPONSE_LIMIT_BYTES
 from yoke_contracts.hook_evaluator_protocol import (
     HOOK_CLIENT_WALL_CAPABILITY,
@@ -18,6 +20,18 @@ from yoke_contracts.hook_evaluator_protocol import (
     HOOK_OBSERVATION_BATCH_CAPABILITY,
 )
 
+
+# The hosted edge closes a keep-alive connection after between 65 and 90 s
+# idle, and the next hook then pays a fresh TLS handshake (about 100 ms).
+# While hooks are recent, an unauthenticated health read on the same pool
+# keeps one connection open. It runs beside hooks, never on their path, and
+# a failed read only means the next hook reconnects as it would anyway.
+# This owns only the server connection. The relay's ResidentKeepWarm
+# (yoke_cli.hook_resident_keepwarm) owns the resident process's lifetime; this
+# read is not hook activity and never delays the resident's idle retirement.
+CONNECTION_WARM_INTERVAL_S = 40.0
+CONNECTION_WARM_ACTIVE_S = 600.0
+_CONNECTION_WARM_TIMEOUT_S = 5.0
 
 _HOP_BY_HOP_HEADERS = frozenset(
     {"connection", "content-length", "host", "proxy-connection", "transfer-encoding"}
@@ -67,6 +81,13 @@ class ResidentHttpOpener:
         self._observation_batch_supported = threading.Event()
         self._client_wall_supported = threading.Event()
         self._request_state = threading.local()
+        self._warm_lock = threading.Lock()
+        self._warm_url = ""
+        self._last_hook = 0.0
+        self._last_request = 0.0
+        self._closed = threading.Event()
+        self._warm_thread: threading.Thread | None = None
+        self._clock = time.monotonic
         self._client = httpx.Client(
             follow_redirects=False,
             limits=httpx.Limits(
@@ -96,10 +117,14 @@ class ResidentHttpOpener:
                 ),
                 "",
             )
+            base_url = request.full_url[: -len("/v1/hooks/evaluate")]
             self._request_state.client_wall_target = (
-                request.full_url[: -len("/v1/hooks/evaluate")] + HOOK_CLIENT_WALL_PATH,
+                base_url + HOOK_CLIENT_WALL_PATH,
                 authorization,
             )
+            self._note_hook(base_url + HEALTH_PATH)
+        with self._warm_lock:
+            self._last_request = self._clock()
         body: Any = request.data
         if isinstance(body, str):
             body = body.encode("utf-8")
@@ -187,8 +212,49 @@ class ResidentHttpOpener:
         target = getattr(self._request_state, "client_wall_target", None)
         return target if target and target[1] else None
 
+    def _note_hook(self, health_url: str) -> None:
+        with self._warm_lock:
+            self._warm_url = health_url
+            self._last_hook = self._clock()
+            if self._warm_thread is None and not self._closed.is_set():
+                self._warm_thread = threading.Thread(
+                    target=self._keep_connection_warm,
+                    name="hook-connection-warm",
+                    daemon=True,
+                )
+                self._warm_thread.start()
+
+    def _keep_connection_warm(self) -> None:
+        while not self._closed.wait(CONNECTION_WARM_INTERVAL_S):
+            self._warm_tick()
+
+    def _warm_tick(self) -> bool:
+        """Send one health read if a hook is recent and the pool sat idle."""
+        with self._warm_lock:
+            now = self._clock()
+            url = self._warm_url
+            due = bool(url) and (
+                now - self._last_hook < CONNECTION_WARM_ACTIVE_S
+                and now - self._last_request >= CONNECTION_WARM_INTERVAL_S
+            )
+            if due:
+                self._last_request = now
+        if due:
+            try:
+                self._client.get(url, timeout=_CONNECTION_WARM_TIMEOUT_S).close()
+            except Exception:  # noqa: BLE001 - never ends the thread or reaches a hook
+                # Any failure, including a client closed mid-tick, only means
+                # the next hook reconnects, exactly as without this read.
+                pass
+        return due
+
     def close(self) -> None:
+        self._closed.set()
         self._client.close()
 
 
-__all__ = ["ResidentHttpOpener"]
+__all__ = [
+    "CONNECTION_WARM_ACTIVE_S",
+    "CONNECTION_WARM_INTERVAL_S",
+    "ResidentHttpOpener",
+]
