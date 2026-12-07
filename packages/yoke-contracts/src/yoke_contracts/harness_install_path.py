@@ -17,6 +17,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.filesystem_safety import atomic_replace_bytes
+from yoke_contracts.platform_links import is_link
 from yoke_contracts.refusal_recovery import compose_refusal
 from yoke_contracts.skill_agents_ownership import replaced_by_user
 
@@ -42,15 +43,32 @@ def content_digest(content: bytes | Mapping[str, bytes]) -> str:
 
 
 def disk_digest(path: Path, folder: bool) -> Optional[str]:
-    """What :func:`content_digest` gives for *path* as it is now; ``None`` if unreadable."""
+    """What :func:`content_digest` gives for *path* as it is now.
+
+    ``None`` when it is unreadable or holds a link, which Yoke never writes.
+    """
     try:
+        if is_link(path):
+            return None
         if not folder:
             return content_digest(path.read_bytes())
-        return content_digest(
-            {p.relative_to(path).as_posix(): p.read_bytes() for p in path.rglob("*") if p.is_file()}
-        )
+        children = list(path.rglob("*"))
+        if any(is_link(child) for child in children):
+            return None
+        return content_digest({p.relative_to(path).as_posix(): p.read_bytes() for p in children if p.is_file()})
     except OSError:
         return None
+
+
+def edited_since_written(entry: Mapping[str, Any]) -> bool:
+    """Whether a hashed ``created_file``/``created_dir`` path no longer holds what Yoke wrote.
+
+    An unreadable path counts as edited, so it is kept; a missing one does not.
+    """
+    target = Path(str(entry.get("file")))
+    if "sha256" not in entry or not os.path.lexists(target):
+        return False
+    return disk_digest(target, entry.get("kind") == "created_dir") != entry["sha256"]
 
 
 def recorded_entry(entries: List[Dict[str, Any]], entry: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
@@ -165,6 +183,7 @@ __all__ = [
     "UnownedPath",
     "content_digest",
     "disk_digest",
+    "edited_since_written",
     "install_path",
     "is_recorded",
     "recorded_entry",

@@ -79,7 +79,7 @@ def _claude_rules(spec: HarnessMachineHooks, env, rules: Path, apply: bool) -> s
             return ""
         if current():
             return ""
-        if os.path.lexists(target) and ledger.created_file_entry(target) not in _recorded():
+        if os.path.lexists(target) and install_paths.recorded_entry(_recorded(), ledger.created_file_entry(target)) is None:
             raise install_paths.UnownedPath(target)
         return f"rules pointer {target} is stale; run `yoke setup` to refresh it"
     except install_paths.UnownedPath:

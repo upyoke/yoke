@@ -7,6 +7,7 @@ copy. Retired-agent cleanup and uninstall keep content that is not Yoke's.
 
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -126,6 +127,24 @@ def test_cleanup_of_a_retired_agent_keeps_an_edited_copy(env) -> None:
     assert not is_recorded(ledger.created_file_entry(edited))
 
 
+@pytest.mark.posix_only(reason="POSIX file modes make a file unreadable")
+def test_cleanup_of_a_retired_agent_keeps_an_unreadable_copy(env) -> None:
+    folder = install.agents_dir("claude-code", env)
+    unreadable = folder / "yoke-retired.md"
+    shipped = (folder / "yoke-engineer.md").read_bytes()
+    unreadable.write_bytes(shipped)
+    ledger.record({**ledger.created_file_entry(unreadable), "sha256": content_digest(shipped)})
+    unreadable.chmod(0)
+    try:
+        if os.access(unreadable, os.R_OK):
+            pytest.skip("this user can read a mode-0 file")
+        install.ensure_skill_and_agents(env)
+        assert unreadable.exists()
+    finally:
+        unreadable.chmod(0o644)
+    assert unreadable.read_bytes() == shipped
+
+
 @pytest.mark.posix_only(reason="creating symlinks on Windows needs a privilege")
 def test_links_at_yoke_paths_are_moved_aside_and_their_targets_kept(env, tmp_path: Path) -> None:
     own = tmp_path / "dotfiles"
@@ -161,7 +180,7 @@ def test_a_user_folder_without_a_skill_file_is_backed_up_whole(env) -> None:
     assert (backup / "notes.md").read_text(encoding="utf-8") == MINE
 
 
-def test_damaged_yoke_content_is_still_restored_and_removed(env) -> None:
+def test_damaged_yoke_content_is_restored_and_a_later_change_kept_by_uninstall(env) -> None:
     for agent in _agents(env):
         with agent.open("a", encoding="utf-8") as handle:
             handle.write("\n# edited\n")
@@ -172,9 +191,12 @@ def test_damaged_yoke_content_is_still_restored_and_removed(env) -> None:
     for harness in HARNESS_PERSONAL_AGENTS:
         assert install.skill_and_agents_ready(harness, env) == (True, "")
 
-    (_skills(env)[0] / "SKILL.md").unlink()
-    assert revert_recorded()[1] == []
-    assert not any(folder.exists() for folder in _skills(env))
+    changed, *untouched = _skills(env)
+    (changed / "SKILL.md").unlink()
+    lines, failures = revert_recorded()
+    assert failures == []
+    assert f"kept {changed}: it was changed after Yoke wrote it" in lines
+    assert changed.is_dir() and not any(folder.exists() for folder in untouched)
     for harness in HARNESS_PERSONAL_AGENTS:
         assert not install.agents_dir(harness, env).exists()
 

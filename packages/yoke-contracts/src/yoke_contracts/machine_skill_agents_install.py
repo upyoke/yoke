@@ -268,8 +268,7 @@ def _remove_retired(harness_id: str, folder: Path, files: Mapping[str, str], res
         for entry in retired:
             target = Path(entry["file"])
             entries.remove(entry)
-            edited = "sha256" in entry and install_paths.disk_digest(target, False) not in (None, entry["sha256"])
-            if edited or replaced_by_user(target):
+            if install_paths.edited_since_written(entry) or replaced_by_user(target):
                 result.lines.append(f"{harness_id}: kept {target}: it no longer holds what Yoke installed")
                 continue
             target.unlink(missing_ok=True)

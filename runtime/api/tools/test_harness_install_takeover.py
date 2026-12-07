@@ -81,6 +81,31 @@ def test_a_recorded_copy_a_person_edited_is_backed_up_and_replaced(install):
 
 
 @OWNED
+def test_uninstall_keeps_a_copy_a_person_edited(install):
+    assert install.run() == ""
+    shipped = install.file.read_bytes()
+    install.file.write_bytes(shipped + MY_LINE)
+
+    lines, failures = revert_recorded()
+
+    assert failures == []
+    assert f"kept {install.path}: it was changed after Yoke wrote it" in lines
+    assert install.file.read_bytes() == shipped + MY_LINE
+
+
+@pytest.mark.parametrize("install", ["skill"], indirect=True)
+def test_uninstall_keeps_a_skill_folder_with_an_added_file(install):
+    assert install.run() == ""
+    added = install.path / "my-notes.md"
+    added.write_text("mine", encoding="utf-8")
+
+    lines, _ = revert_recorded()
+
+    assert f"kept {install.path}: it was changed after Yoke wrote it" in lines
+    assert added.read_text(encoding="utf-8") == "mine"
+
+
+@OWNED
 def test_yokes_unchanged_earlier_copy_is_updated_without_a_backup(install):
     assert install.run() == ""
     shipped = install.file.read_bytes()

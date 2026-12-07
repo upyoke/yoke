@@ -34,7 +34,7 @@ the doctor fix, update and session start write Yoke's copy there and record it.
   with no backup. Setup's summary, Setup's `skill_agents` row and every later
   `yoke doctor run` name the latest backups and count older ones. A copy that
   already matches Yoke's exactly is just recorded, with no backup. Uninstall
-  removes only Yoke's copy and keeps the backups. For your own agent or skill,
+  removes Yoke's unchanged copy, keeps one you changed, and keeps the backups. For your own agent or skill,
   use a name that does not start with `yoke`.
 - **Retired agents** that a release no longer ships are removed only while Yoke
   recorded them and they still hold what Yoke wrote; your replacement or

@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Tuple
 
 from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.filesystem_safety import atomic_replace_bytes
+from yoke_contracts.harness_install_path import edited_since_written
 from yoke_contracts.owner_private_path import write_owner_private
 from yoke_contracts.platform_links import is_link, remove_link
 from yoke_contracts.refusal_recovery import compose_refusal
@@ -77,6 +78,8 @@ def revert_entry(entry: Dict[str, Any], *, check: bool = False) -> str:
     target = Path(entry["file"])
     if kind in ("created_file", "created_dir") and replaced_by_user(target):
         return f"kept {target}: it no longer holds what Yoke installed"
+    if kind in ("created_file", "created_dir") and edited_since_written(entry):
+        return f"kept {target}: it was changed after Yoke wrote it"
     if kind == "created_file":
         if not target.is_file():
             return ""
