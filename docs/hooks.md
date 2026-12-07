@@ -125,10 +125,11 @@ subfolders use `yoke folder disable PATH`; `yoke folder enable PATH` restores.
 start time; a loading one exits at once. Failures name a running pid or held start lock with recovery;
 a restart accepts a resident a live hook launched meanwhile. A failed Windows pipe accept is logged and retried after 100ms; five in a row end the resident, and the next hook cold-starts one.
 
-The shared `hook_runner_total_timeout_ms` ceiling (default 10000ms;
-`yoke_core.domain.hook_runner_deadline`) spans both chain halves. Client policies
-consume it in order; POST uses the remainder and passes `deadline_ms`; the server
-clamps that remainder to its ceiling and stops launching policies at exhaustion.
+The engine's `hook_runner_total_timeout_ms` ceiling (default 10000ms;
+`yoke_core.domain.hook_runner_deadline`) bounds the policy chain the engine runs.
+Client policies consume the hook process's own budget (default 20000ms, above) in
+order; POST uses the remainder and passes `deadline_ms`; the server clamps that
+remainder to its 10000ms ceiling and stops launching policies at exhaustion.
 A computed deny survives expiry. Otherwise `degraded` includes
 `deadline_exhausted` and `deadline_skipped:N:a,b,c`. Server metrics are
 `yoke.hook.wait_ms` and `yoke.hook.requests`, with
