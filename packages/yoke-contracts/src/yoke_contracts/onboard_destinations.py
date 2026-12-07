@@ -19,6 +19,7 @@ import urllib.parse
 from yoke_contracts.api_urls import (
     HOSTED_PLATFORM_URL,
     HOSTED_PROD_API_URL,
+    HOSTED_PUBLIC_SITE_URLS,
     HOSTED_STAGE_API_URL,
     HOSTED_STAGE_PLATFORM_URL,
 )
@@ -62,9 +63,23 @@ _HOSTED_ENVIRONMENTS = (
 )
 
 
+# Hosted addresses a person may type, each mapped to the hosted app it means.
+# The public website serves no Yoke API, so it means the production app.
+_HOSTED_ADDRESSES = {
+    HOSTED_PLATFORM_URL: HOSTED_PLATFORM_URL,
+    HOSTED_STAGE_PLATFORM_URL: HOSTED_STAGE_PLATFORM_URL,
+    **{site: HOSTED_PLATFORM_URL for site in HOSTED_PUBLIC_SITE_URLS},
+}
+
+
+def hosted_platform_url(url: object) -> str | None:
+    """The hosted app a typed address names, or None for any other address."""
+    return _HOSTED_ADDRESSES.get(str(url or "").strip().rstrip("/").lower())
+
+
 def is_hosted_url(api_url: object) -> bool:
     """Whether ``api_url`` is one of the hosted-platform endpoints."""
-    value = str(api_url or "").strip().rstrip("/")
+    value = hosted_platform_url(api_url) or str(api_url or "").strip().rstrip("/")
     if value in _HOSTED_URLS:
         return True
     parsed = urllib.parse.urlsplit(value)
@@ -82,7 +97,8 @@ def hosted_environment_for_url(api_url: object) -> str | None:
     """Return the hosted environment selected by one hosted URL."""
     if not is_hosted_url(api_url):
         return None
-    parsed = urllib.parse.urlsplit(str(api_url or "").strip().rstrip("/"))
+    value = hosted_platform_url(api_url) or str(api_url or "").strip().rstrip("/")
+    parsed = urllib.parse.urlsplit(value)
     for env_name, platform in _HOSTED_ENVIRONMENTS:
         if parsed.scheme == platform.scheme and parsed.netloc == platform.netloc:
             return env_name
@@ -143,6 +159,7 @@ def resolve_choice(
         return DESTINATION_LOCAL, None
     url = str(connect_url or "").strip()
     if url:
+        url = hosted_platform_url(url) or url
         return destination_for_api_url(url), url
     overridden = _parse_override(override_value)
     if overridden is not None:
@@ -160,6 +177,7 @@ def _parse_override(value: str | None) -> tuple[str, str | None] | None:
     if text in (DESTINATION_LOCAL, DESTINATION_HOSTED):
         return text, None
     if text.startswith(("http://", "https://")):
+        text = hosted_platform_url(text) or text
         return destination_for_api_url(text), text
     if text == DESTINATION_SERVER:
         raise ValueError(
@@ -184,6 +202,7 @@ __all__ = [
     "ENV_STAGE",
     "destination_for_api_url",
     "hosted_environment_for_url",
+    "hosted_platform_url",
     "is_hosted_url",
     "matches_stored_hosted_authority",
     "resolve_choice",

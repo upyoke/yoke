@@ -9,7 +9,8 @@ private setup store, prints the browser step as this call's outcome and exits.
 The next ``yoke setup --agent`` asks once: an approval continues setup, a
 pending one prints the same browser step again, and a denial, expiry or failure
 takes the wizard's own routes. The saved authorization is cleared as soon as it
-is used up. A machine approval that ends in the error question is saved as that
+is used up, or when this call's own answer turns away from it; replaying the
+run's saved answers to reach it never clears it. A machine approval that ends in the error question is saved as that
 error until it is answered, so the next call asks the same question
 instead of starting a fresh approval.
 """
@@ -55,6 +56,14 @@ class ApprovalPending(Exception):
 
 class AgentApprovals:
     """Overrides of the wizard's browser waits for one-call-at-a-time setup."""
+
+    # Whether the answer being applied came from this call's command line,
+    # rather than a replay of the run's saved answers.
+    _answer_given_now = False
+
+    def _accept(self, prompt: Any, staged: dict[str, str], *, used: list[str]) -> None:
+        self._answer_given_now = any(name in self._cli for name in used)
+        super()._accept(prompt, staged, used=used)
 
     # ── machine approval ────────────────────────────────────
 
@@ -120,7 +129,12 @@ class AgentApprovals:
         super()._goto_hosted_machine_error(message)
 
     def _return_to_destination_picker(self, *, drop_current: bool = True) -> None:
-        self._forget_approval("machine")
+        saved = self._saved_approval("machine")
+        if saved and (self._answer_given_now or "error" in saved):
+            # A replayed ``back`` only retraces the run's path to where it
+            # waits; the pending code it reaches next is still the one the
+            # person approves. A finished error record goes either way.
+            self._forget_approval("machine")
         super()._return_to_destination_picker(drop_current=drop_current)
 
     # ── GitHub sign-in ──────────────────────────────────────
