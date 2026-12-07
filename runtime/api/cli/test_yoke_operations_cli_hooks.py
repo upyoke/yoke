@@ -117,7 +117,7 @@ def test_hook_evaluate_https_posts_contract_and_relays(
     assert "entrypoint" in body
     assert "model" not in body, "tool-call relays never pay the transcript read"
     assert 0 < body["deadline_ms"] <= TOTAL_TIMEOUT_DEFAULT_MS
-    assert 0 < captured["timeout"] <= 10.0
+    assert 0 < captured["timeout"] <= TOTAL_TIMEOUT_DEFAULT_MS / 1000
     out = capsys.readouterr()
     assert out.err == "yoke (PreToolUse): DENY: blocked by policy\n"
     assert rc == 2
