@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from yoke_contracts import harness_settings_ledger as ledger
+from yoke_contracts.harness_install_path import is_recorded
 from yoke_contracts import machine_skill_agents_install as install
 from yoke_contracts.agent_rules_pointer import RULES_RELATIVE_PATH, shipped_tree_root
 from yoke_contracts.harness_personal_agents import (
@@ -142,7 +143,7 @@ def test_repair_rewrites_edited_files_and_drops_retired_agents(home: Path) -> No
     assert "# edited" not in agent.read_text(encoding="utf-8")
     assert not (home / ".agents/skills/yoke/stray.md").exists()
     assert not retired.exists()
-    assert ledger.created_file_entry(retired) not in ledger.read()
+    assert not is_recorded(ledger.created_file_entry(retired))
     for harness_id in HARNESS_PERSONAL_AGENTS:
         assert install.skill_and_agents_ready(harness_id, _env(home)) == (True, "")
 
@@ -163,8 +164,8 @@ def test_a_foreign_file_at_a_yoke_path_is_backed_up_and_replaced(home: Path) -> 
     assert agent_backup.read_text(encoding="utf-8") == "mine"
     assert (skill_backup / "SKILL.md").read_text(encoding="utf-8") == "mine"
     assert own_agent.read_text(encoding="utf-8") != "mine"
-    assert ledger.created_file_entry(own_agent) in ledger.read()
-    assert ledger.created_dir_entry(own_skill) in ledger.read()
+    assert is_recorded(ledger.created_file_entry(own_agent))
+    assert is_recorded(ledger.created_dir_entry(own_skill))
     assert any(str(agent_backup) in line for line in result.backups)
     assert (home / ".claude/agents/yoke-tester.md").is_file()
     assert (home / ".claude/skills/yoke/SKILL.md").is_file()

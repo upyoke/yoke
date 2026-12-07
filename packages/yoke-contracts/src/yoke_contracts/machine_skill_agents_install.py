@@ -20,10 +20,13 @@ Yoke checks, writes and records each path under the harness settings ledger
 lock. Uninstall uses those records. A busy lock requires retrying, and a failed
 save names the paths left without a record.
 The ``yoke-*`` agent files and the ``yoke`` skill folder are always Yoke's: a
-matching copy is recorded, and anything else there is moved to
-``<harness home>/yoke-backups/<UTC time>/<name>``, outside every folder a
-harness loads, before Yoke's copy is written; ``backups`` names each one. An agent this release no longer ships is removed, unless a person
-replaced it; their file stays and its record is dropped.
+matching copy is recorded, and Yoke's own earlier copy (still holding the
+SHA-256 its record keeps) is updated in place. Anything else there, including
+a recorded copy a person edited, is moved to
+``<harness home>/yoke-backups/<UTC time>/<name>``
+(:mod:`yoke_contracts.harness_install_backups`) before Yoke's copy is
+written; ``backups`` names each one. An agent this release no longer ships is
+removed, unless a person changed it; their file stays and its record is dropped.
 A harness whose home is absent is skipped; its home is never created.
 """
 
@@ -31,11 +34,12 @@ from __future__ import annotations
 
 import os
 import shutil
-from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Dict, Iterable, List, Mapping, Optional
 
+from yoke_contracts import harness_install_path as install_paths
+from yoke_contracts.harness_install_backups import backup_notes as _notes, backup_root, backup_stamp, move_aside
 from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.agent_rules_pointer import (
     RULES_RELATIVE_PATH,
@@ -55,7 +59,6 @@ from yoke_contracts.shipped_tree_paths import rewrite_tree_paths
 from yoke_contracts.skill_agents_ownership import replaced_by_user
 
 NOT_SHIPPED = "skill_agents_not_shipped"
-BACKUP_FOLDER = "yoke-backups"
 RECOVERY_NOT_SHIPPED = "reinstall Yoke, then run `yoke setup` again"
 
 _TOML_BODY = 'developer_instructions = """\n'
@@ -71,6 +74,7 @@ class SkillAgentsResult:
     recovery: str = ""
     refused: List[str] = field(default_factory=list)
     backups: List[str] = field(default_factory=list)
+    stamp: str = field(default_factory=backup_stamp)
 
     @property
     def warning(self) -> str:
@@ -199,29 +203,19 @@ def _file_matches(path: Path, text: str) -> bool:
         return False
 
 
-def _backup_root(path: Path) -> Path:
-    """``<harness home>/yoke-backups``: beside ``agents``/``skills``, never in them."""
-    return path.parent.parent / BACKUP_FOLDER
-
-
 def backup_notes(harness_id: str, environ: Optional[Mapping[str, str]] = None) -> List[str]:
     """Each earlier file Yoke moved aside for *harness_id*, so doctor keeps naming it."""
-    roots = {_backup_root(agents_dir(harness_id, environ) / "x"), _backup_root(skill_folder(harness_id, environ))}
-    found = sorted(kept for root in roots if root.is_dir() for kept in root.glob("*/*"))
-    return [f"your earlier {kept.name} is kept at {kept}" for kept in found]
+    return _notes([backup_root(agents_dir(harness_id, environ) / "x"), backup_root(skill_folder(harness_id, environ))])
 
 
 def _install(path, content, current, result, label, update_folder=None) -> bool:
     def set_aside(existing: Path) -> None:
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        backup = _backup_root(existing) / stamp / existing.name
-        backup.parent.mkdir(parents=True)
-        os.replace(existing, backup)
+        backup = move_aside(existing, result.stamp)
         result.backups.append(f"{existing} moved aside to {backup}")
 
     try:
-        return ledger.install_path(path, content, current, update_folder=update_folder, take_over=set_aside)
-    except ledger.InstallPathError as exc:
+        return install_paths.install_path(path, content, current, update_folder=update_folder, take_over=set_aside)
+    except install_paths.InstallPathError as exc:
         result.refuse(exc.reason, ledger.RETRY_INSTALL, str(exc))
     except (OSError, ValueError) as exc:
         result.refuse(ledger.INSTALL_FAILED, ledger.RETRY_INSTALL, f"could not install {label} at {path} ({exc})")
@@ -249,7 +243,7 @@ def _install_agents(harness_id: str, files: Mapping[str, str], result: SkillAgen
         try:
             _remove_retired(harness_id, folder, files, result)
         except (OSError, ValueError) as exc:
-            failure = ledger.InstallPathError(
+            failure = install_paths.InstallPathError(
                 ledger.CLEANUP_FAILED, f"could not remove retired agents in {folder} ({exc})",
             )
             result.refuse(failure.reason, ledger.RETRY_INSTALL, str(failure))
@@ -274,7 +268,8 @@ def _remove_retired(harness_id: str, folder: Path, files: Mapping[str, str], res
         for entry in retired:
             target = Path(entry["file"])
             entries.remove(entry)
-            if replaced_by_user(target):
+            edited = "sha256" in entry and install_paths.disk_digest(target, False) not in (None, entry["sha256"])
+            if edited or replaced_by_user(target):
                 result.lines.append(f"{harness_id}: kept {target}: it no longer holds what Yoke installed")
                 continue
             target.unlink(missing_ok=True)

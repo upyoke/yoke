@@ -8,6 +8,7 @@ import pytest
 
 from yoke_contracts import filesystem_safety
 from yoke_contracts import harness_settings_ledger as ledger
+from yoke_contracts.harness_install_path import is_recorded, recorded_entry
 from yoke_contracts import machine_skill_agents_install as agents
 from yoke_contracts.agent_rules_pointer import CLAUDE_PERSONAL_RULES_FILE
 from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
@@ -48,6 +49,7 @@ class Installation:
     file: Path
     entry: dict
     run: Callable[[], str]
+    asks_to_move_aside: bool = False  # only the rules file; Yoke backs up its own paths itself
 
 
 @pytest.fixture(params=["agent", "skill", "rules"])
@@ -57,7 +59,7 @@ def install(request, home, monkeypatch):
         path = CLAUDE.home_path() / CLAUDE_PERSONAL_RULES_FILE
         return Installation(
             path, path, ledger.created_file_entry(path),
-            lambda: "\n".join(personal.ensure_personal_files(CLAUDE)),
+            lambda: "\n".join(personal.ensure_personal_files(CLAUDE)), asks_to_move_aside=True,
         )
     codex = HARNESS_MACHINE_HOOKS["codex"]
     codex.home_path().mkdir(parents=True)
@@ -83,7 +85,7 @@ def test_busy_lock_leaves_missing_path_untouched_and_retry_records_it(install):
         assert "retry" in warning.lower() or "run `yoke" in warning
     assert install.run() == ""
     assert install.file.is_file()
-    assert install.entry in ledger.read()
+    assert is_recorded(install.entry)
 
 
 def test_failed_save_keeps_and_names_unrecorded_path(install, monkeypatch):
@@ -98,12 +100,12 @@ def test_failed_save_keeps_and_names_unrecorded_path(install, monkeypatch):
     warning = install.run()
 
     assert install.file.is_file()
-    assert install.entry not in ledger.read()
+    assert not is_recorded(install.entry)
     assert str(install.path) in warning
     assert "simulated ledger save failure" in warning
     assert "left without a record" in warning
     assert f"move {install.path.parent} aside" not in warning
-    assert f"move {install.path} aside" in warning
+    assert (f"move {install.path} aside" in warning) == install.asks_to_move_aside
 
 
 def test_persons_path_appearing_after_check_is_preserved(install, home, monkeypatch):
@@ -125,7 +127,7 @@ def test_persons_path_appearing_after_check_is_preserved(install, home, monkeypa
     assert f"{install.path} left without a record" not in warning
 
     assert install.file.read_text(encoding="utf-8") == "a person's file"
-    assert install.entry not in ledger.read()
+    assert not is_recorded(install.entry)
     _later_release(install, home, monkeypatch)
     install.run()
     revert_recorded()
@@ -151,7 +153,7 @@ def test_rules_failure_is_visible_during_session_start(home, capsys, monkeypatch
     target.unlink()
     target.parent.rmdir()
     with ledger.mutation() as entries:
-        entries.remove(ledger.created_file_entry(target))
+        entries.remove(recorded_entry(entries, ledger.created_file_entry(target)))
     monkeypatch.setattr(machine_hooks, "ensure_skill_and_agents", lambda **_: agents.SkillAgentsResult())
     if failure == "busy":
         with ledger.mutation():
@@ -197,7 +199,7 @@ def test_retired_agent_cleanup_lock_refusal_keeps_the_rest_of_the_install(home, 
     result = agents.ensure_skill_and_agents(harnesses=["codex"])
     assert any(str(person) in line for line in result.backups)
     assert "retired" in result.warning and "retry" in result.warning
-    assert retired.is_file() and ledger.created_file_entry(retired) in ledger.read()
+    assert retired.is_file() and is_recorded(ledger.created_file_entry(retired))
 
 
 def test_simulated_transient_windows_sharing_violation_is_retried(install, monkeypatch):
@@ -216,7 +218,7 @@ def test_simulated_transient_windows_sharing_violation_is_retried(install, monke
     monkeypatch.setattr(filesystem_safety, "_RETRY_SHARING_VIOLATIONS", True)
     assert install.run() == ""
     assert attempts >= 2
-    assert install.entry in ledger.read()
+    assert is_recorded(install.entry)
 
 
 def test_simulated_persistent_windows_save_failure_reports_agents_not_tried(home, monkeypatch):
@@ -267,7 +269,7 @@ def test_busy_lock_defers_a_recorded_release_update(install, home, monkeypatch):
 
     assert install.run() == ""
     assert install.file.read_bytes() != original
-    assert install.entry in ledger.read()
+    assert is_recorded(install.entry)
     assert revert_recorded()[1] == []
     assert not install.path.exists()
 
@@ -287,15 +289,15 @@ def test_crash_before_ownership_save_keeps_a_persons_later_file(install, home, m
         changes.setattr(ledger.os, "replace", stop)
         with pytest.raises(StoppedBeforeSave):
             install.run()
-    assert install.file.is_file() and install.entry not in ledger.read()
+    assert install.file.is_file() and not is_recorded(install.entry)
 
     install.file.write_text("a person's file", encoding="utf-8")
     _later_release(install, home, monkeypatch)
     warning = install.run()
     if install.path.name == "yoke" or install.path.name.startswith("yoke-"):
-        assert warning == "" and install.entry in ledger.read()
+        assert warning == "" and is_recorded(install.entry)
     else:
-        assert warning and install.entry not in ledger.read()
+        assert warning and not is_recorded(install.entry)
     assert revert_recorded()[1] == []
     _assert_persons_file_kept(install)
 
@@ -306,9 +308,9 @@ def test_write_failure_names_a_path_this_attempt_created(install, monkeypatch):
 
     monkeypatch.setattr(ledger.os, "fsync", refuse_flush)
     warning = install.run()
-    assert install.file.parent.exists() and install.entry not in ledger.read()
+    assert install.file.parent.exists() and not is_recorded(install.entry)
     assert f"{install.path} left without a record" in warning
-    assert f"move {install.path} aside" in warning
+    assert (f"move {install.path} aside" in warning) == install.asks_to_move_aside
 
 
 def test_write_failure_does_not_call_a_recorded_path_unrecorded(home, monkeypatch):
@@ -321,7 +323,7 @@ def test_write_failure_does_not_call_a_recorded_path_unrecorded(home, monkeypatc
 
     monkeypatch.setattr(ledger.os, "fsync", refuse_flush)
     [warning] = personal.ensure_personal_files(CLAUDE)
-    assert ledger.created_file_entry(path) in ledger.read()
+    assert is_recorded(ledger.created_file_entry(path))
     assert str(path) in warning
     assert "left without a record" not in warning and "move" not in warning
 

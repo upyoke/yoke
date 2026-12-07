@@ -25,20 +25,20 @@ Cursor CLI does not dispatch personal named agents; each manifest's
 The `yoke-*` agent files and the `yoke` skill folder are always Yoke's. Setup,
 the doctor fix, update and session start write Yoke's copy there and record it.
 
-- **Your own file, folder or link at one of these paths** is moved aside first,
-  to `<harness home>/yoke-backups/<UTC time>/<name>`, outside the folders a
-  harness loads agents and skills from. Setup's summary, Setup's
-  `skill_agents` row and every later `yoke doctor run` name the backup. A copy that already matches Yoke's exactly is
-  just recorded, with no backup. Uninstall removes only Yoke's copy and keeps
-  the backup. For your own agent or skill, use a name that does not start with
-  `yoke`.
+- **Anything at one of these paths that differs from what Yoke wrote** is
+  moved aside first, to `<harness home>/yoke-backups/<UTC time>/<name>`,
+  outside the folders a harness loads agents and skills from. That includes
+  your own file, folder or link, and Yoke's copy after you edited it or added
+  files to the skill folder. Yoke's record keeps a SHA-256 of each copy it
+  writes, so its own unchanged copy from an earlier release is updated in place
+  with no backup. Setup's summary, Setup's `skill_agents` row and every later
+  `yoke doctor run` name the latest backups and count older ones. A copy that
+  already matches Yoke's exactly is just recorded, with no backup. Uninstall
+  removes only Yoke's copy and keeps the backups. For your own agent or skill,
+  use a name that does not start with `yoke`.
 - **Retired agents** that a release no longer ships are removed only while Yoke
-  recorded them and they still have text Yoke ships (`Yoke rules: read` for an
-  agent); your replacement stays.
-- **Edits to Yoke's copies** do not last. Repair restores an edited agent that
-  still has its `Yoke rules: read` line. It also restores the whole skill
-  folder, which removes files you added there. For your own version, use a
-  different name.
+  recorded them and they still hold what Yoke wrote; your replacement or
+  edited copy stays.
 
 `yoke uninstall` removes Yoke's copies. It removes an agents folder only if
 Yoke created that folder and it is now empty.

@@ -28,6 +28,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Optional
 
+from yoke_contracts import harness_install_path as install_paths
 from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.filesystem_safety import atomic_replace_bytes
 from yoke_contracts.agent_rules_pointer import (
@@ -74,19 +75,19 @@ def _claude_rules(spec: HarnessMachineHooks, env, rules: Path, apply: bool) -> s
 
     try:
         if apply:
-            ledger.install_path(target, text.encode("utf-8"), current)
+            install_paths.install_path(target, text.encode("utf-8"), current)
             return ""
         if current():
             return ""
         if os.path.lexists(target) and ledger.created_file_entry(target) not in _recorded():
-            raise ledger.UnownedPath(target)
+            raise install_paths.UnownedPath(target)
         return f"rules pointer {target} is stale; run `yoke setup` to refresh it"
-    except ledger.UnownedPath:
+    except install_paths.UnownedPath:
         return compose_refusal(
             f"{target} exists and Yoke did not write it, so the Yoke rules pointer is not installed.",
             recovery="move that file aside, then run `yoke setup` again",
         )
-    except ledger.InstallPathError as exc:
+    except install_paths.InstallPathError as exc:
         return str(exc)
 
 

@@ -24,7 +24,10 @@ revert. Each entry is one of:
   optional ``previous`` holds its original assignment text for restoration;
 - ``{"kind": "codex_trust", "file", "trust_key"}`` — a Codex trust table;
 - ``{"kind": "created_file", "file"}`` — a file Yoke created whole;
-- ``{"kind": "created_dir", "file"}`` — a folder or symlink Yoke created whole;
+- ``{"kind": "created_dir", "file"}`` — a folder or symlink Yoke created whole.
+  Both carry ``sha256`` of what Yoke wrote when written by
+  :mod:`yoke_contracts.harness_install_path`, so a later install can tell
+  Yoke's unchanged copy from one a person edited;
 - ``{"kind": "created_parent_dir", "file"}`` — a folder Yoke created only to
   hold one of its own entries; uninstall removes it only while it is empty.
   Installs record it after the entry it holds, so revert empties it first.
@@ -41,10 +44,9 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from yoke_contracts import platform_file_lock
-from yoke_contracts.filesystem_safety import atomic_replace_bytes, retry_sharing_violations
+from yoke_contracts.filesystem_safety import retry_sharing_violations
 from yoke_contracts.machine_config.runtime import yoke_home
 from yoke_contracts.refusal_recovery import compose_refusal
-from yoke_contracts.skill_agents_ownership import replaced_by_user
 
 _MISSING = object()
 
@@ -240,95 +242,6 @@ def mutation():
             tmp = path.with_suffix(path.suffix + ".yoke-tmp")
             tmp.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8", newline="\n")
             retry_sharing_violations(lambda: os.replace(tmp, path))
-
-
-class UnownedPath(Exception):
-    """The path already exists and this installer has no authority to change it."""
-
-
-class InstallPathError(OSError):
-    def __init__(self, reason: str, detail: str, recovery: str = RETRY_INSTALL):
-        self.reason = reason
-        super().__init__(compose_refusal(f"{reason}: {detail}", recovery=recovery))
-
-
-def _create_file(path: Path, data: bytes, created: list[Path]) -> None:
-    with open(path, "xb", opener=lambda name, flags: os.open(name, flags, 0o644)) as stream:
-        created.append(path)
-        stream.write(data)
-        stream.flush()
-        os.fsync(stream.fileno())
-
-
-def install_path(
-    path: Path,
-    content: bytes | Mapping[str, bytes],
-    current: Callable[[], bool],
-    *,
-    update_folder: Callable[[], bool | None] | None = None,
-    take_over: Callable[[Path], None] | None = None,
-) -> bool:
-    """Check, write and record one path under the nonwaiting ledger lock.
-
-    Returns false when *current* already holds. A folder updater returns true
-    after an in-place update or false after removing the old folder. With
-    *take_over* the path is always Yoke's: a matching copy is recorded, and
-    anything else is handed to *take_over* to move aside before writing.
-    """
-    entry = created_file_entry(path) if isinstance(content, bytes) else created_dir_entry(path)
-    if current() and (take_over is None or entry in read()):
-        return False
-    pending: list[dict] = []
-    created: list[Path] = []
-    try:
-        with mutation() as entries:
-            if current():
-                if take_over is not None and entry not in entries:
-                    entries.append(entry)
-                return False
-            if os.path.lexists(path) and (entry not in entries or replaced_by_user(path)):
-                if take_over is None:
-                    raise UnownedPath(path)
-                take_over(path)
-            elif os.path.lexists(path):
-                if isinstance(content, bytes):
-                    atomic_replace_bytes(path, content)
-                    return True
-                if update_folder is not None and update_folder():
-                    return True
-            parents = []
-            for parent in path.parents:
-                if os.path.lexists(parent):
-                    break
-                parents.append(parent)
-            for parent in reversed(parents):
-                parent.mkdir()
-            if isinstance(content, bytes):
-                _create_file(path, content, created)
-            else:
-                path.mkdir()
-                created.append(path)
-                for name, data in content.items():
-                    child = path / name
-                    child.parent.mkdir(parents=True, exist_ok=True)
-                    _create_file(child, data, created)
-            pending = [item for item in (entry, *map(created_parent_dir_entry, parents))
-                       if item not in entries]
-            entries.extend(pending)
-    except (OSError, ValueError) as exc:
-        if created and entry not in entries:
-            pending = [entry]
-        note = f"record lock busy: {exc}" if isinstance(exc, BlockingIOError) else str(exc)
-        detail = f"could not install {path} or save its record in {ledger_path()} ({note})"
-        recovery = RETRY_INSTALL
-        if entry in pending and created:
-            recovery = f"move {path} aside, then {RETRY_INSTALL}"
-        if pending:
-            detail += ". " + ". ".join(f"{item['file']} left without a record" for item in pending)
-            recovery = f"fix the reported error, then {recovery}"
-        reason = SAVE_FAILED if pending else INSTALL_FAILED
-        raise InstallPathError(reason, detail, recovery) from exc
-    return True
 
 
 __all__ = [

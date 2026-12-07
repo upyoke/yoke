@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from yoke_contracts import harness_settings_ledger as ledger
+from yoke_contracts.harness_install_path import content_digest, is_recorded
 from yoke_contracts import machine_skill_agents_install as install
 from yoke_contracts.harness_personal_agents import HARNESS_PERSONAL_AGENTS
 from yoke_contracts.harness_settings_revert import revert_recorded
@@ -107,9 +108,22 @@ def test_cleanup_of_a_retired_agent_keeps_a_replacement(env) -> None:
 
     assert mine.read_text(encoding="utf-8") == MINE
     assert not yokes.exists()
-    recorded = ledger.read()
-    assert ledger.created_file_entry(mine) not in recorded
-    assert ledger.created_file_entry(yokes) not in recorded
+    assert not is_recorded(ledger.created_file_entry(mine))
+    assert not is_recorded(ledger.created_file_entry(yokes))
+
+
+def test_cleanup_of_a_retired_agent_keeps_an_edited_copy(env) -> None:
+    folder = install.agents_dir("claude-code", env)
+    edited = folder / "yoke-retired.md"
+    shipped = (folder / "yoke-engineer.md").read_bytes()
+    edited.write_bytes(shipped)
+    ledger.record({**ledger.created_file_entry(edited), "sha256": content_digest(shipped)})
+    edited.write_bytes(shipped + b"\nmy own line\n")
+
+    install.ensure_skill_and_agents(env)
+
+    assert edited.read_bytes() == shipped + b"\nmy own line\n"
+    assert not is_recorded(ledger.created_file_entry(edited))
 
 
 @pytest.mark.posix_only(reason="creating symlinks on Windows needs a privilege")
