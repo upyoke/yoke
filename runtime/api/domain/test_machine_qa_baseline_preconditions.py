@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import pytest
+
 from yoke_core.domain.coordination_claim_record import CoordinationClaim
 from yoke_core.domain.work_claim_targets import make_qa_admission_target
 from yoke_core.domain.host_control_runner import TestMachineMaterial
 from yoke_core.domain.machine_qa_execution import MachineQaLease
 
 from runtime.api.domain.machine_qa_test_support import FakeHostControl, make_conn
+
+pytestmark = pytest.mark.usefixtures("hosted_prod_connection")
 
 
 def _execution(control: FakeHostControl) -> MachineQaLease:

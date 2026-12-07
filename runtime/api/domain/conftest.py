@@ -91,3 +91,18 @@ def recorded_harness_clis(monkeypatch):
             True, {"harness_cli_versions": versions}
         ),
     )
+
+
+@pytest.fixture
+def hosted_prod_connection(monkeypatch):
+    """Walk as a controller connected to hosted production.
+
+    A shell-preconfigured baseline installs the release this connection's
+    distribution publishes, so a walk that reaches it needs one.
+    """
+    from yoke_contracts.api_urls import HOSTED_PROD_API_URL
+    from yoke_contracts.machine_config import reader as machine_config
+
+    monkeypatch.setattr(
+        machine_config, "active_connection", lambda: {"api_url": HOSTED_PROD_API_URL}
+    )

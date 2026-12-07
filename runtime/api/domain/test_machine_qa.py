@@ -6,8 +6,6 @@ from pathlib import Path
 import pytest
 
 from yoke_cli.config import path_doctor
-from yoke_contracts.api_urls import HOSTED_PROD_API_URL
-from yoke_contracts.machine_config import reader as machine_config
 from yoke_contracts.machine_config.capability_secrets import (
     TEST_MACHINE_SECRET_KEYS,
 )
@@ -163,12 +161,8 @@ def test_active_machine_lease_projects_its_owning_work_item() -> None:
     }
 
 
-def test_baselines_keep_full_reset_distinct_from_shell_preconfiguration(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        machine_config, "active_connection", lambda: {"api_url": HOSTED_PROD_API_URL}
-    )
+@pytest.mark.usefixtures("hosted_prod_connection")
+def test_baselines_keep_full_reset_distinct_from_shell_preconfiguration() -> None:
     control = FakeHostControl()
     fresh = run_host_baseline(control, "fresh-host")
     assert fresh.ok

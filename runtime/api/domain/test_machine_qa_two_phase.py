@@ -44,6 +44,8 @@ from yoke_core.domain.machine_qa_local_execution import (
     execute_machine_case_contract,
 )
 
+pytestmark = pytest.mark.usefixtures("hosted_prod_connection")
+
 ACTOR = ActorContext(actor_id="1", session_id="session-machine-two-phase")
 
 

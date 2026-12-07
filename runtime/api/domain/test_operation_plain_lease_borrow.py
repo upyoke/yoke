@@ -34,6 +34,8 @@ from yoke_core.domain.machine_operation_recording import (
 from yoke_core.domain.machine_qa_capability import host_claim_target
 from yoke_core.domain.machine_qa_local_execution import execute_host_operation_contract
 
+pytestmark = pytest.mark.usefixtures("hosted_prod_connection")
+
 PLAIN_REASON = "lab cleanup before handing back"
 
 
