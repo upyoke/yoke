@@ -99,7 +99,9 @@ already signed in and approve the code, or approve a Yoke machine with
 `yoke machines approve CODE` on a machine already connected. When a password
 is needed, ask the person for just that entry. When approval is done, run the
 line's `answer_command`. The same browser line again means approval has not
-finished. The code lapses after `wait.max_seconds`. A lapsed or failed machine
+finished. Each approval is asked for once: the rerun replays the saved answers,
+including a `back` from an earlier question, and resumes the saved code; only
+an answer given in the current call that leaves it drops it. The code lapses after `wait.max_seconds`. A lapsed or failed machine
 approval asks `connect.hosted_machine_error` on every call until it is
 answered; `retry` starts one fresh approval. `guidance` names how to choose
 differently instead.
@@ -127,7 +129,8 @@ out. Changed project flags (such as `--project-mode`, `--checkout` or
 and item prefix; other project answers are asked again for the new path.
 Before any question is answered, changed flags replace the saved presets, so
 `yoke setup --post-install` from install can be followed by
-`yoke setup --connect URL --agent`. Once an answer is saved, a pending browser
+`yoke setup --connect URL --agent`. Like `yoke connect`, `--connect
+https://upyoke.com` (or `https://www.upyoke.com`) selects the hosted app. Once an answer is saved, a pending browser
 approval exists or Apply failed, changing any other flag refuses with
 `setup_agent_flags_changed` before setup runs, leaves the setup file unchanged
 and names the saved waiting `key`. Rerun without changed flags to see that

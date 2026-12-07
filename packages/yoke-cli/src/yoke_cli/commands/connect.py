@@ -20,8 +20,8 @@ from yoke_cli.config import teammate_invite_redemption
 from yoke_contracts.api_urls import (
     HOSTED_PLATFORM_URL,
     HOSTED_PUBLIC_SITE_URLS,
-    HOSTED_STAGE_PLATFORM_URL,
 )
+from yoke_contracts.onboard_destinations import hosted_platform_url
 from yoke_contracts.designed_wait import announce_designed_wait, poll_every
 from yoke_contracts.machine_authorization import (
     MATCH_CODE_LABEL,
@@ -30,13 +30,6 @@ from yoke_contracts.machine_authorization import (
 from yoke_contracts.harness_sandbox_recovery import running_harness_family
 
 AdapterFn = Callable[[List[str]], int]
-
-# Hosted addresses a person may type, each mapped to the hosted app it means.
-_HOSTED_PLATFORMS: Dict[str, str] = {
-    HOSTED_PLATFORM_URL: HOSTED_PLATFORM_URL,
-    HOSTED_STAGE_PLATFORM_URL: HOSTED_STAGE_PLATFORM_URL,
-    **{site: HOSTED_PLATFORM_URL for site in HOSTED_PUBLIC_SITE_URLS},
-}
 
 CONNECT_USAGE = (
     "yoke connect [URL] [--name ENV] [--token-file PATH | --token-stdin | --invite-code-stdin] "
@@ -154,12 +147,8 @@ def connect(args: List[str]) -> int:
             f"a server URL is required with an explicit token or invite code: {CONNECT_USAGE}"
         )
     if parsed.url:
-        parsed.url = _HOSTED_PLATFORMS.get(
-            parsed.url.strip().rstrip("/").lower(), parsed.url
-        )
-    parsed.self_host = bool(
-        parsed.url and parsed.url not in _HOSTED_PLATFORMS.values()
-    )
+        parsed.url = hosted_platform_url(parsed.url) or parsed.url
+    parsed.self_host = bool(parsed.url) and hosted_platform_url(parsed.url) is None
     if parsed.url:
         try:
             parsed.url = server_connect._normalized_api_url(parsed.url)
