@@ -43,32 +43,32 @@ An in-flight host abort first requests cancellation and retains custody until
 [case cleanup is proven](deployment-plan-execution.md#stop-host-work-safely),
 including restoration only when that case declared a baseline.
 
-A requirement-filtered `qa.run.list` puts that native-selected attempt first
-and retains every historical run, including detached review audit rows. Case
-detail resolves the explicit `current_run_id` from that same snapshot, independently
-of history order. The field is null for empty or unfiltered history; unfiltered
-run lists retain their existing audit order. A client missing this response field
-refuses with `qa_current_run_identity_unavailable` and names the serving-response
-floor; the control-plane operator must serve the release carrying the field.
-Merge and terminal close-out read the same selected execution and proof through
-`qa_terminal_records`. An older item-detail response missing current proof,
-subject proof or human-review fields refuses `qa_proof_response_unavailable`
-with serving-response floor `next-release`: use the installed client matched
-to that engine, or update engine and client together to the release carrying
-this reader. Merge requests proof grading with `qa_proof: true` on
-`items.detail.get`; ordinary item-detail reads keep the display summary.
-The run writer records a start commit when available, as an observation only,
-and preserves a verified commit already in the evidence. The latest completed
-pass on the item's effective requirement counts without commit comparison,
-including after a rebase or when no start commit was recorded. Required
-merge-queue CI still proves the final commit. The landing refuses
-`lane_head_superseded` if the branch advanced; retry the merge.
-A missing or ambiguous start
-refuses the case read with the same named ordering reason as native grading.
-Native `qa.run.list` and `qa.run.get` project each run's `case_outcome` through
-the shared judged-outcome model. A final review of a `needs_review` capture
-therefore reads passed or failed without rewriting its stored capture outcome,
-raw evidence or timestamps. Case detail displays that native projection.
+A requirement-filtered `qa.run.list` puts that native-selected attempt first and
+retains every historical run, including detached review audit rows. Case detail
+resolves the explicit `current_run_id` from that same snapshot, independently of
+history order. The field is null for empty or unfiltered history; unfiltered run
+lists retain their existing audit order. A client missing this response field
+refuses with `qa_current_run_identity_unavailable` and names the
+serving-response floor; the control-plane operator must serve the release
+carrying the field. Merge and terminal close-out read the same selected
+execution and proof through `qa_terminal_records`. An older item-detail response
+missing current proof, subject proof or human-review fields refuses
+`qa_proof_response_unavailable` with serving-response floor `next-release`: use
+the installed client matched to that engine, or update engine and client
+together to the release carrying this reader. Merge requests proof grading with
+`qa_proof: true` on `items.detail.get`; ordinary item-detail reads keep the
+display summary. The run writer records a start commit when available, as an
+observation only, and preserves a verified commit already in the evidence. The
+latest completed pass on the item's effective requirement counts without commit
+comparison, including after a rebase or when no start commit was recorded.
+Required merge-queue CI still proves the final commit. The landing refuses
+`lane_head_superseded` if the branch advanced; retry the merge. A missing or
+ambiguous start refuses the case read with the same named ordering reason as
+native grading. Native `qa.run.list` and `qa.run.get` project each run's
+`case_outcome` through the shared judged-outcome model. A final review of a
+`needs_review` capture therefore reads passed or failed without rewriting its
+stored capture outcome, raw evidence or timestamps. Case detail displays that
+native projection.
 
 ## Reviews
 
@@ -257,33 +257,33 @@ Links held by a waived or retracted row carry no obligation. The gate and the
 writer guards read one rule, so any change to the scope rule reaches both.
 
 A failed deployment run keeps open requirements and in-flight executions,
-including failed cases, until retry or takeover by a later containing release
-on the same flow and target. Requirement and execution IDs, history and host
-custody survive. Passes already recorded on moved requirements keep counting on
-the successor, whichever run recorded them, unless recorded against a different
-destination or before the case's method_config was corrected; evidence from a
-standalone plan, another member or another stage counts only through a
-steering waiver. A rebound target keeps its immutable `deployment.starting_run_id`.
-Cancellation aborts the live executions still on the run and retracts its
-unsettled requirements at once; passing proof and standing plans remain. An
-execution under a recorded abort keeps its host until cleanup proof settles it.
-A standalone plan run retracts nothing when it ends. The plan's next run makes
-its new row the replacement of each matching unsettled row the ended run left,
-so only the newest copy counts; see [standalone plans](standalone-plans.md).
+including failed cases, until retry or takeover by a later containing release on
+the same flow and target. Requirement and execution IDs, history and host
+custody survive. Recorded passes on moved requirements keep counting on the
+successor, unless recorded against another destination or before a method_config
+correction; standalone-plan, other-member and other-stage evidence counts only
+through a steering waiver. A rebound target keeps its immutable
+`deployment.starting_run_id`. Cancellation aborts the live executions still on
+the run and retracts its unsettled requirements at once; passing proof and
+standing plans remain. An execution under a recorded abort keeps its host until
+cleanup proof settles it. A standalone plan run retracts nothing when it ends.
+The plan's next run makes its new row the replacement of each matching unsettled
+row the ended run left, so only the newest copy counts; see
+[standalone plans](standalone-plans.md).
 
-A takeover moves QA ownership without aborting or retracting it. Ordinary
-member removal (`yoke deployment-runs remove-item`) aborts that member's live
-executions with reason `deployment-member-removed`.
-A runner checked in on a host case, or a mission walk holding its Test Machine,
-instead keeps custody and heartbeat authority under the cooperative abort `yoke
-qa plan abort` records. Its check-in reports `abort_requested`; its cleanup
-proof or the walk's `yoke qa mission walk-end`
-settles it and frees the host, which no waiting execution gets first. A gone
-runner's recovery: "Stopping a host case" in `yoke qa plan run --help`. The runner's abort response returns the execution's `release_reason`. When it
-names the removal, `yoke qa plan run` reports the case as `case_outcome:
+A takeover moves QA ownership without aborting or retracting it. Ordinary member
+removal (`yoke deployment-runs remove-item`) aborts that member's live
+executions with reason `deployment-member-removed`. A runner checked in on a
+host case, or a mission walk holding its Test Machine, instead keeps custody and
+heartbeat authority under the cooperative abort `yoke qa plan abort` records.
+Its check-in reports `abort_requested`; its cleanup proof or the walk's `yoke qa
+mission walk-end` settles it and frees the host, which no waiting execution gets
+first. A gone runner's recovery: "Stopping a host case" in `yoke qa plan run
+--help`. The runner's abort response returns the execution's `release_reason`.
+When it names the removal, `yoke qa plan run` reports the case as `case_outcome:
 removed` with plan state `removed` and exit status 1, not as a host-control
-error. QA was cancelled, not passed, and no host needs repair. The item owes
-its QA in its next release.
+error. QA was cancelled, not passed, and no host needs repair. The item owes its
+QA in its next release.
 
 An aborted or errored execution retains a typed review bundle for its completed
 captures. Its owner retrieves that bundle through `qa.plan_review.begin`:
