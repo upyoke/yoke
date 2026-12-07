@@ -132,7 +132,8 @@ def mutate(
     """Serialize read, plan and atomic publication for one physical config.
 
     Some FileLock releases keep the lock sidecar, so the call that created it
-    removes it on the way out; a sidecar that cannot be removed is recorded
+    unlinks it while still holding the lock; a waiter that locked the unlinked
+    file sees it gone and retries. A sidecar that cannot be removed is recorded
     for ``yoke uninstall`` instead of being left behind unowned.
     """
     target = path
@@ -140,17 +141,14 @@ def mutate(
         target = path.resolve(strict=False)
         lock_path = target.with_name(f".{target.name}.yoke.lock")
         created_lock = not lock_path.exists()
-        try:
-            with FileLock(
-                str(lock_path), timeout=CONFIG_LOCK_TIMEOUT_SECONDS, mode=0o600
-            ):
+        with FileLock(
+            str(lock_path), timeout=CONFIG_LOCK_TIMEOUT_SECONDS, mode=0o600
+        ):
+            try:
                 return _mutate_locked(target, planner)
-        finally:
-            if created_lock:
-                try:
-                    lock_path.unlink(missing_ok=True)
-                except OSError:
-                    record_lock_sidecar(lock_path)
+            finally:
+                if created_lock:
+                    _remove_own_sidecar(lock_path)
     except Timeout as exc:
         raise CodexHookTrustStoreError(
             compose_refusal(
@@ -168,6 +166,13 @@ def mutate(
                 ),
             )
         ) from exc
+
+
+def _remove_own_sidecar(lock_path: Path) -> None:
+    try:
+        lock_path.unlink(missing_ok=True)
+    except OSError:
+        record_lock_sidecar(lock_path)
 
 
 def record_lock_sidecar(lock_path: Path) -> None:

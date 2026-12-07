@@ -11,7 +11,7 @@ from typing import Callable, Sequence
 
 from yoke_contracts.machine_config.reader import all_registered_checkouts
 from yoke_contracts import harness_unattended_posture as posture
-from yoke_contracts.harness_settings_ledger import CLEANUP_FAILED, SAVE_FAILED
+from yoke_contracts.harness_settings_ledger import CLEANUP_FAILED, INSTALL_FAILED, SAVE_FAILED
 from yoke_contracts.harness_folder_trust import (
     claude_state_path,
     claude_trust_key,
@@ -160,6 +160,8 @@ def _facet(
             output = str(write() or "")
             if any(reason in output for reason in (CLEANUP_FAILED, SAVE_FAILED)):
                 return HarnessSetupRow(str(target), harness, name, "failed", output)
+            if record_matching and INSTALL_FAILED in output:  # nothing written or recorded
+                return HarnessSetupRow(str(target), harness, name, "refused", output, RECOVERY)
             ready, detail = inspect()
         if was_ready and ready and output in ("", "[]"):
             return HarnessSetupRow(str(target), harness, name, "already_set")

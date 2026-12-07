@@ -74,6 +74,28 @@ def test_busy_record_lock_refuses_a_posture_write(home, harness):
     assert ledger.read() == []
 
 
+@pytest.mark.parametrize("seed", [PROMPTING, UNATTENDED], ids=["prompting", "set-unrecorded"])
+@pytest.mark.parametrize("harness", ["claude-code", "cursor", "codex"])
+def test_busy_record_lock_refuses_the_setup_row(home, harness, seed):
+    path = _seed(harness, seed[harness])
+    with ledger.mutation():
+        row = _posture_row(harness)
+    assert row.outcome == "refused"
+    assert ledger.INSTALL_FAILED in row.detail and "record lock busy" in row.detail
+    assert path.read_text(encoding="utf-8") == seed[harness]
+    assert ledger.read() == []
+
+
+def test_write_that_fails_before_changing_anything_says_so(home, tmp_path):
+    def fail():
+        raise PermissionError("simulated write failure")
+
+    [line] = ledger.recorded_write("codex", tmp_path / "config.toml", fail)
+    assert ledger.INSTALL_FAILED in line and "could not be updated" in line
+    assert "was changed" not in line
+    assert ledger.read() == []
+
+
 @pytest.mark.parametrize("harness", ["claude-code", "cursor", "codex"])
 def test_failed_record_fails_the_setup_row(home, harness, monkeypatch):
     _seed(harness, PROMPTING[harness])
@@ -107,11 +129,13 @@ def test_fix_records_an_unattended_value_set_without_a_record(home, harness):
 
 
 class _KeepsSidecar(FileLock):
-    """A FileLock release that leaves its sidecar, as some filelock releases do."""
+    """A FileLock whose release keeps its sidecar, as filelock 3.32 does."""
 
     def release(self, force: bool = False) -> None:
+        kept = Path(self.lock_file).exists()
         super().release(force=force)
-        Path(self.lock_file).touch()
+        if kept:
+            Path(self.lock_file).touch()
 
 
 def test_uninstall_leaves_no_codex_lock_sidecar(home, monkeypatch):

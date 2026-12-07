@@ -88,9 +88,10 @@ def record(entry: Mapping[str, Any]) -> Optional[str]:
         with mutation() as entries:
             _add(entries, entry)
     except (OSError, ValueError) as exc:
-        return (
+        return compose_refusal(
             f"{SAVE_FAILED}: not recorded in {ledger_path()} ({exc}); yoke uninstall "
-            f"will not revert this setting in {entry.get('file')}. Recovery: {RETRY_INSTALL}"
+            f"will not revert this setting in {entry.get('file')}.",
+            recovery=RETRY_INSTALL,
         )
     return None
 
@@ -113,21 +114,26 @@ def recorded_write(label: str, target: Path, write: Callable[[], List[str]]) -> 
     hold. A busy or unreadable ledger refuses before anything is written; a
     save that fails after the write names the setting left without a record.
     """
-    started = False
+    phase = "lock"
     try:
         with mutation() as entries:
-            started = True
-            token = _HELD.set(entries)
+            phase, token = "write", _HELD.set(entries)
             try:
-                return write()
+                lines = write()
             finally:
                 _HELD.reset(token)
+            phase = "save"
+            return lines
     except (OSError, ValueError) as exc:
-        if not started:
+        if phase == "lock":
             note = f"record lock busy: {exc}" if isinstance(exc, BlockingIOError) else str(exc)
-            return [f"{label}: {INSTALL_FAILED}: {target} was not changed ({note}). Recovery: {RETRY_INSTALL}"]
-        return [f"{label}: {SAVE_FAILED}: {target} was changed but not recorded in {ledger_path()} "
-                f"({exc}); yoke uninstall will not revert it. Recovery: {RETRY_INSTALL}"]
+            reason = f"{INSTALL_FAILED}: {target} was not changed ({note})."
+        elif phase == "write":
+            reason = f"{INSTALL_FAILED}: {target} could not be updated ({exc})."
+        else:
+            reason = (f"{SAVE_FAILED}: {target} was changed but not recorded in {ledger_path()} "
+                      f"({exc}); yoke uninstall will not revert it.")
+        return [f"{label}: {compose_refusal(reason, recovery=RETRY_INSTALL)}"]
 
 
 def adopt(entry: Mapping[str, Any]) -> bool:
