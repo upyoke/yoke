@@ -27,6 +27,7 @@ from runtime.api.domain.deployment_run_target_takeover_test_support import (
 )
 from yoke_core.domain.db_helpers import iso8601_now
 from yoke_core.domain.deployment_qa_dispatch_wait_notice import notify_stage_wait
+from yoke_core.domain.deployment_qa_pass_carry_text import carried_passes_count
 from yoke_core.domain.deployment_qa_plan_ownership import (
     open_walk_members,
     plan_only_members,
@@ -216,6 +217,7 @@ def test_ended_walk_owner_is_still_told_to_wait(test_db, monkeypatch):
     )
 
     [body] = _bodies(test_db, f"deployment-qa-moved:{NEW}:{WAITING}")
+    assert carried_passes_count(NEW) in body
     assert "do not act on the predecessor's wake" in body
 
 

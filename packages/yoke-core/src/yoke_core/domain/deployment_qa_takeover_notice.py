@@ -12,6 +12,11 @@ from typing import Any
 
 from yoke_core.domain.db_savepoint import SavepointLostError, savepoint
 from yoke_core.domain.deployment_qa_manual_wake import MANUAL_WAKE_RECHECK_INSTRUCTION
+from yoke_core.domain.deployment_qa_pass_carry_text import (
+    CARRY_EXCEPTIONS,
+    FOREIGN_EVIDENCE_RULE,
+    carried_passes_count,
+)
 from yoke_core.domain import deployment_run_driver_notice
 from yoke_core.domain.merge_queue_landing_notice import HOLDER
 from yoke_core.domain.session_message_types import SessionMessageError
@@ -55,11 +60,16 @@ def moved_member_body(
         )
         return (
             f"{item_ref}'s manual-wake QA moved from run {old_id} to run {new_id}. "
+            f"{carried_passes_count(new_id)} Only its manual-wake evidence "
+            f"without a pass is still owed. {CARRY_EXCEPTIONS} "
+            f"{FOREIGN_EVIDENCE_RULE} "
             f"{instruction}{MANUAL_WAKE_RECHECK_INSTRUCTION}"
         )
     return (
         f"{item_ref}'s QA moved from run {old_id} to run {new_id}. "
-        f"It opens when {new_id} reaches item QA stage {stage_name!r}. "
+        f"{carried_passes_count(new_id)} Only its moved cases without a pass "
+        f"are still owed, and they open when {new_id} reaches item QA stage "
+        f"{stage_name!r}. {CARRY_EXCEPTIONS} {FOREIGN_EVIDENCE_RULE} "
         "The successor's QA dispatch will wake you; do not act on the "
         "predecessor's wake."
     )

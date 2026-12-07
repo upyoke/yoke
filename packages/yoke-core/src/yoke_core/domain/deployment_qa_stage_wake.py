@@ -19,6 +19,7 @@ from yoke_contracts.timestamps import parse_instant, utc_now
 from datetime import datetime
 from typing import Any, Optional
 
+from yoke_core.domain.deployment_qa_pass_carry_text import carried_pass_rule
 from yoke_core.domain.deployment_run_driver_notice import (
     DRIVER,
     push_run_scoped_notice,
@@ -163,7 +164,8 @@ def stage_wait_message(
         "partition with delegated QA access. The holder retains its work claim. "
         "Leave other held partitions and their host queues in place. "
         "Supply the full walker instructions from the walking guide. "
-        "The stage credits its own member and stage; it never counts evidence from another stage. "
+        "The stage credits this member's own requirements at this stage. "
+        f"{carried_pass_rule(run_id)} "
         "The stage binds the run's own "
         "deployed target, so a plan authored before this release still "
         f"verifies it. {WALK_LAUNCH_GUIDANCE} {HOST_WAIT_TEACHING} Check 'yoke deployment-runs get "
