@@ -8,6 +8,9 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from yoke_contracts.runtime_ports.remote_file_copy import get_remote_file_copy
+from yoke_contracts.runtime_ports.ssh_mac_host_operations import (
+    get_ssh_mac_host_operations,
+)
 from yoke_contracts.runtime_ports.ssh_mac_transport import get_ssh_mac_transport
 
 from yoke_core.domain import machine_config
@@ -27,16 +30,22 @@ from yoke_core.domain.ssh_mac_terminal_legacy import (
 ZSH_READER = get_remote_file_copy().ZSH_READER
 stream_remote_file = get_remote_file_copy().stream_remote_file
 SSH_OPTIONS = get_ssh_mac_transport().SSH_OPTIONS
-SshMacTransport = get_ssh_mac_transport().SshMacTransport
+SshMacHostOperations = get_ssh_mac_host_operations().SshMacHostOperations
 
-class SshMacHostControl(SshMacTransport):
-    """Approved structured adapter for a project-owned macOS test resource."""
+
+class SshMacHostControl(SshMacHostOperations):
+    """Approved structured adapter for a project-owned macOS test resource.
+
+    Inherits the shared SSH baselines, so ``reach_baseline`` installs the
+    release of the walker's active connection, as on Linux and Windows.
+    """
 
     def __init__(self, material: TestMachineMaterial) -> None:
         self.material = material
         super().__init__(
             settings=material.settings,
             key_path=material.secret_paths["ssh_private_key"],
+            secret_values=tuple(material.secrets.values()),
         )
         self._pending_terminal_size: tuple[int, int] | None = None
 
