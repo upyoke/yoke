@@ -90,14 +90,19 @@ def all_hook_entries(document: dict[str, Any]) -> dict[str, Any]:
     return dict(state) if isinstance(state, dict) else {}
 
 
+def line_ending(text: str) -> str:
+    """The file's own line ending, so Yoke's edits keep CRLF files CRLF."""
+    return "\r\n" if "\r\n" in text else "\n"
+
+
 def append_hook_entries(text: str, hooks_path: Path, entries: dict[str, str]) -> str:
-    body = text
+    body, nl = text, line_ending(text)
     if body and not body.endswith(("\n", "\r")):
-        body += "\n"
+        body += nl
     for suffix in sorted(entries):
         key = _toml_string(f"{hooks_path}:{suffix}")
         digest = _toml_string(entries[suffix])
-        body += f"\n[hooks.state.{key}]\n{TRUSTED_HASH_KEY} = {digest}\n"
+        body += f"{nl}[hooks.state.{key}]{nl}{TRUSTED_HASH_KEY} = {digest}{nl}"
     return body
 
 

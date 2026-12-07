@@ -26,6 +26,8 @@ from yoke_contracts.harness_unattended_posture import (
 
 import tomllib
 
+from yoke_contracts.codex_hook_trust_toml import line_ending
+
 
 class CodexConfigUnreadable(ValueError):
     """The Codex config exists but does not parse as TOML."""
@@ -161,7 +163,8 @@ def _apply(text: str, wanted: List[Tuple[str, str]], record: Dict[str, Any]) -> 
         while lines and not lines[-1].strip():
             lines.pop()
         lines.extend(block)
-    return "\n".join(lines) + "\n"
+    nl = line_ending(text)
+    return nl.join(lines) + nl
 
 
 def record_written(target: Path, record: Dict[str, Any]) -> List[str]:
@@ -232,7 +235,8 @@ def remove_top_level_key(text: str, key: str) -> Optional[str]:
         and not lines[index - 1].strip()
     ):
         del lines[index]
-    return "\n".join(lines) + "\n" if lines else ""
+    nl = line_ending(text)
+    return nl.join(lines) + nl if lines else ""
 
 
 def remove_trust_table(text: str, checkout_key: str) -> Optional[str]:
@@ -255,7 +259,8 @@ def remove_trust_table(text: str, checkout_key: str) -> Optional[str]:
             return None
         start = index - 1 if index and not lines[index - 1].strip() else index
         del lines[start:end]
-        return "\n".join(lines) + "\n" if lines else ""
+        nl = line_ending(text)
+        return nl.join(lines) + nl if lines else ""
     return None
 
 

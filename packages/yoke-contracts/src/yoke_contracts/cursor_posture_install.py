@@ -74,6 +74,7 @@ def configure_cursor_unattended_posture(
 
 
 def _write(target: Path) -> List[str]:
+    created = not target.is_file()
     config = _load(target)
     if config is None:
         return []
@@ -99,6 +100,9 @@ def _write(target: Path) -> List[str]:
             f"cursor: enabled unattended mode in {target} "
             f"({', '.join(record['set_keys'])})"
         )
+        if created:
+            # Uninstall removes the file Yoke created once its keys are gone.
+            ledger.record(ledger.json_container_entry(target, []))
         for dotted in record["set_keys"]:
             keys = dotted.split(".")
             ledger.record(
