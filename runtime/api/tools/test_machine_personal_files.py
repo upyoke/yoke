@@ -9,6 +9,7 @@ import pytest
 
 from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts import harness_settings_revert
+from yoke_contracts.harness_install_path import is_recorded
 from yoke_contracts.agent_rules_pointer import (
     CLAUDE_PERSONAL_RULES_FILE,
     claude_personal_rules_text,
@@ -54,7 +55,7 @@ def test_claude_rules_file_is_written_once_and_removed_by_uninstall(tmp_path, en
     )
     assert ensure_personal_files(CLAUDE, env) == []
     assert ensure_personal_files(CLAUDE, env, apply=False) == []
-    assert ledger.created_file_entry(target) in ledger.read()
+    assert is_recorded(ledger.created_file_entry(target))
     harness_settings_revert.revert_recorded()
     assert not target.exists() and not target.parent.exists()
 

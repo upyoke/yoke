@@ -12,6 +12,7 @@ import pytest
 from runtime.api.tools.test_harness_install_lock import _later_release
 from runtime.api.tools.test_harness_install_lock import home as home, install as install
 from yoke_contracts import harness_settings_ledger as ledger
+from yoke_contracts.harness_install_path import is_recorded
 from yoke_contracts import machine_skill_agents_install as agents
 from yoke_contracts.agent_rules_pointer import claude_personal_rules_text
 from yoke_contracts.harness_machine_hooks import HARNESS_MACHINE_HOOKS
@@ -57,7 +58,7 @@ def test_busy_install_can_retry_update_and_uninstall(install, home, monkeypatch,
     expected_content = _release_content(install, home)
     release_warning = install.run()
     updated = install.file.read_bytes() == expected_content
-    recorded = install.entry in ledger.read()
+    recorded = is_recorded(install.entry)
     lines, failures = revert_recorded()
     remained = install.path.exists()
     print(json.dumps({
@@ -121,9 +122,10 @@ def test_fresh_agent_skill_and_rules_records_match_main(home):
     assert not agents.ensure_skill_and_agents().warning
     assert not ensure_personal_files(HARNESS_MACHINE_HOOKS["claude-code"])
     actual = [
-        {**entry, "file": Path(entry["file"]).relative_to(home).as_posix()}
+        {"kind": entry["kind"], "file": Path(entry["file"]).relative_to(home).as_posix()}
         for entry in ledger.read()
     ]
+    assert all("sha256" in entry for entry in ledger.read() if entry["kind"] != "created_parent_dir")
     expected = [{"kind": kind, "file": path} for kind, path in _BASELINE_RECORDS]
     print(json.dumps({"actual": actual, "expected": expected}))
     assert len(actual) == len(expected) == 31
@@ -161,6 +163,6 @@ def test_record_file_held_open_by_another_process_is_replaced_once_released(inst
         for holder in holders:
             holder.wait(timeout=20)
     assert holders, "the install never saved its record"
-    assert install.entry in ledger.read()
+    assert is_recorded(install.entry)
     if os.name == "nt":
         assert refused, "the record was never held open while the install saved it"

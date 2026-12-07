@@ -70,7 +70,9 @@ def _run_locked_apply(
             writer.step_done(action, target)
         elif status == "skipped":
             writer.step_skipped(action, target)
-        elif status == "incomplete":
+        elif status in ("incomplete", "failed"):
+            # A step that reported its own failure ends there; its report fragment
+            # (stored below) carries the cause and recovery.
             writer.step_incomplete(action, target)
         if tui_progress is not None:
             tui_progress(action, target, status)
@@ -110,6 +112,8 @@ def _run_locked_apply(
 
         report["install_health"] = setup_readiness(report, kwargs)
         writer.payload["install_health"] = report["install_health"]
+    if report.get("skill_agents"):
+        writer.payload["skill_agents"] = report["skill_agents"]
     writer.finish()
     if writer.payload.get("cli_followed_release"):
         report["cli_followed_release"] = writer.payload["cli_followed_release"]

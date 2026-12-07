@@ -215,6 +215,7 @@ def test_harness_setup_reports_ownership_failures(
 ):
     from yoke_cli.config import harness_posture_install
     from yoke_contracts import harness_settings_ledger as ledger
+    from yoke_contracts.harness_install_path import is_recorded, recorded_entry
     from yoke_contracts import machine_skill_agents_install as agents
     from yoke_contracts.agent_rules_pointer import CLAUDE_PERSONAL_RULES_FILE
 
@@ -244,7 +245,7 @@ def test_harness_setup_reports_ownership_failures(
             replace = ledger.os.replace
 
             def refuse_save(source, path):
-                if path == ledger.ledger_path() and entry in json.loads(source.read_text(encoding="utf-8")):
+                if path == ledger.ledger_path() and recorded_entry(json.loads(source.read_text(encoding="utf-8")), entry):
                     raise OSError("simulated ownership save failure")
                 return replace(source, path)
 
@@ -281,7 +282,7 @@ def test_harness_setup_reports_ownership_failures(
 
     assert target.exists()
     if owner != "retired_cleanup":
-        assert entry not in ledger.read() and str(target) in detail
+        assert not is_recorded(entry) and str(target) in detail
     assert expected in detail
 
     if failure == "flush":

@@ -22,21 +22,23 @@ keep them current, so a release update reaches them at the next session.
 Cursor CLI does not dispatch personal named agents; each manifest's
 `personal_agents` field records that and the skill placement.
 
-Yoke changes or removes an agent or the skill folder only while it is still
-Yoke's: Yoke recorded the path, and the content still has text Yoke ships. For
-an agent, that is the `Yoke rules: read` line. For the skill folder, it is the
-`# Yoke — Command Router` heading in `SKILL.md`, or the `# /yoke help` heading
-in `help/SKILL.md` when `SKILL.md` is missing. A link is never Yoke's.
+The `yoke-*` agent files and the `yoke` skill folder are always Yoke's. Setup,
+the doctor fix, update and session start write Yoke's copy there and record it.
 
-- **Your own file, folder or link at one of these paths** stays. Install and
-  repair refuse with `skill_agents_path_not_owned` and name the path: move it
-  aside, then run `yoke doctor run --only harness-setup --fix`, which works
-  outside a project. `yoke uninstall` and the cleanup of agents a release no
-  longer ships also keep it.
-- **Edits to Yoke's copies** do not last. Repair restores an edited agent that
-  still has its `Yoke rules: read` line. It also restores the whole skill
-  folder, which removes files you added there. For your own version, use a
-  different name.
+- **Anything at one of these paths that differs from what Yoke wrote** is
+  moved aside first, to `<harness home>/yoke-backups/<UTC time>/<name>`,
+  outside the folders a harness loads agents and skills from. That includes
+  your own file, folder or link, and Yoke's copy after you edited it or added
+  files to the skill folder. Yoke's record keeps a SHA-256 of each copy it
+  writes, so its own unchanged copy from an earlier release is updated in place
+  with no backup. Setup's summary, Setup's `skill_agents` row and every later
+  `yoke doctor run` name the latest backups and count older ones. A copy that
+  already matches Yoke's exactly is just recorded, with no backup. Uninstall
+  removes Yoke's unchanged copy, keeps one you changed, and keeps the backups. For your own agent or skill,
+  use a name that does not start with `yoke`.
+- **Retired agents** that a release no longer ships are removed only while Yoke
+  recorded them and they still hold what Yoke wrote; your replacement or
+  edited copy stays.
 
 `yoke uninstall` removes Yoke's copies. It removes an agents folder only if
 Yoke created that folder and it is now empty.
@@ -51,9 +53,10 @@ operation finishes. Rules-pointer failures can appear on any hook. The session
 continues.
 
 If a write or ledger save leaves a newly created agent, skill folder or rules
-file without a record, Yoke names the path. Address the error, move that path
-aside and run the doctor fix again. A failed save may also name unrecorded
-parent folders. Leave those folders in place.
+file without a record, Yoke names the path. Address the error and run the doctor
+fix again: it records an agent or skill copy that still matches, and backs up
+and replaces one that changed. A failed save may also name unrecorded parent
+folders. Leave those folders in place.
 
 Setup's approval-mode, sandbox and hook settings for Claude Code, Codex and
 Cursor follow the same rule: Yoke writes each one only while it holds the

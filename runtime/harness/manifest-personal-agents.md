@@ -43,8 +43,10 @@ Yoke's (`yoke_contracts.skill_agents_ownership`).
 | `verified_on_surface` | string | Session surface where that was observed. Empty until observed. |
 | `evidence` | string | What was observed, and when. |
 
-A file, folder or link at an install path that Yoke did not record, or that no
-longer holds Yoke's content, is never overwritten or removed: install reports `skill_agents_path_not_owned` with the path and
-the recovery step (move it aside, then run
-`yoke doctor run --only harness-setup --fix`). A package without the skill or
-agents reports `skill_agents_not_shipped`: reinstall Yoke.
+The `yoke-*` agent paths and the `yoke` skill folder are always Yoke's. A file,
+folder or link there that differs from what Yoke wrote (its record keeps the
+SHA-256) is moved to `<harness home>/yoke-backups/<UTC time>/<name>` before
+Yoke's copy is written and recorded; Yoke's unchanged earlier copy is updated
+in place, and an exact copy is just recorded. Setup and doctor name each backup. A
+package without the skill or agents reports `skill_agents_not_shipped`:
+reinstall Yoke.

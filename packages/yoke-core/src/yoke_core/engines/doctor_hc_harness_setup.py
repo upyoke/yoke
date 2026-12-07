@@ -71,11 +71,14 @@ def hc_harness_setup(conn, args: DoctorArgs, rec: RecordCollector) -> None:
         if relay_state is None
         else ""
     )
+    # Rows that passed can still carry something to find later, such as a
+    # person's earlier file Yoke kept as a backup.
+    kept = [row.line() for row in result.rows if row.outcome not in ("refused", "failed") and row.detail]
     rec.record(
         SLUG,
         TITLE,
         "PASS" if harnesses else "N/A",
-        f"{', '.join(harnesses)}; {len(targets)} targets{unconnected}"
+        "\n".join([f"{', '.join(harnesses)}; {len(targets)} targets{unconnected}", *kept])
         if harnesses
         else "No harness home is configured; no files were created.",
     )

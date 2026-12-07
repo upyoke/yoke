@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from yoke_cli.commands.adapters.doctor_install import _install_row_ready
-from yoke_cli.config import onboard_hook_resident, setup_agent_response as responses
+from yoke_cli.config import onboard_hook_resident, onboard_skill_agents, setup_agent_response as responses
 from yoke_cli.config import onboard_wizard_apply_prompts as apply_prompts
 from yoke_cli.config.onboard_wizard_state import _View
 from yoke_cli.config.setup_prompt import (
@@ -255,9 +255,7 @@ class AnswerFlow:
             setup = read_project(checkout)
             action = setup["next_action"]
             if action:
-                next_steps.append(
-                    "After session readiness passes: " + next_line(action)
-                )
+                next_steps.append("After session readiness passes: " + next_line(action))
             elif setup["lines"]:
                 next_steps.extend(setup["lines"])
         health = report.get("install_health")
@@ -275,11 +273,7 @@ class AnswerFlow:
         problems = []
         recovery = []
         if isinstance(health, dict) and health.get("ready") is False:
-            checks = [
-                row["hc"]
-                for row in health.get("results", [])
-                if row.get("hc") and not _install_row_ready(row)
-            ]
+            checks = [row["hc"] for row in health.get("results", []) if row.get("hc") and not _install_row_ready(row)]
             error = health.get("error") or {}
             checks.extend(error.get("missing_checks") or [])
             if error.get("code"):
@@ -291,6 +285,11 @@ class AnswerFlow:
                 problems.append("hook-resident")
             fields["detail"].extend(onboard_hook_resident.summary_lines(evaluator))
             recovery.insert(0, evaluator["recovery"])
+        skill_agents = report.get("skill_agents")
+        fields["detail"].extend(onboard_skill_agents.summary_lines(skill_agents))
+        if isinstance(skill_agents, dict) and skill_agents.get("recovery"):
+            problems.append("skill-agents")
+            recovery.append(skill_agents["recovery"])
         if problems:
             return responses.response(
                 responses.STATE_FINISHED_WITH_PROBLEMS,

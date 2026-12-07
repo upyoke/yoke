@@ -19,11 +19,14 @@ setup, doctor's harness-setup fix and every session-start hook rewrite them.
 Yoke checks, writes and records each path under the harness settings ledger
 lock. Uninstall uses those records. A busy lock requires retrying, and a failed
 save names the paths left without a record.
-A path is Yoke's only while it is recorded and still holds Yoke's content
-(:mod:`yoke_contracts.skill_agents_ownership`). Anything else is never
-overwritten: the result names ``skill_agents_path_not_owned``, the path and
-the recovery. An agent this release no longer ships is removed, unless a
-person replaced it; their file stays and its record is dropped.
+The ``yoke-*`` agent files and the ``yoke`` skill folder are always Yoke's: a
+matching copy is recorded, and Yoke's own earlier copy (still holding the
+SHA-256 its record keeps) is updated in place. Anything else there, including
+a recorded copy a person edited, is moved to
+``<harness home>/yoke-backups/<UTC time>/<name>``
+(:mod:`yoke_contracts.harness_install_backups`) before Yoke's copy is
+written; ``backups`` names each one. An agent this release no longer ships is
+removed, unless a person changed it; their file stays and its record is dropped.
 A harness whose home is absent is skipped; its home is never created.
 """
 
@@ -35,6 +38,8 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Dict, Iterable, List, Mapping, Optional
 
+from yoke_contracts import harness_install_path as install_paths
+from yoke_contracts.harness_install_backups import backup_notes as _notes, backup_root, backup_stamp, move_aside
 from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.agent_rules_pointer import (
     RULES_RELATIVE_PATH,
@@ -53,12 +58,7 @@ from yoke_contracts.platform_links import is_link
 from yoke_contracts.shipped_tree_paths import rewrite_tree_paths
 from yoke_contracts.skill_agents_ownership import replaced_by_user
 
-NOT_OWNED = "skill_agents_path_not_owned"
 NOT_SHIPPED = "skill_agents_not_shipped"
-RECOVERY_NOT_OWNED = (
-    "move each named path aside, then run `yoke doctor run --only "
-    "harness-setup --fix`; it works outside a project"
-)
 RECOVERY_NOT_SHIPPED = "reinstall Yoke, then run `yoke setup` again"
 
 _TOML_BODY = 'developer_instructions = """\n'
@@ -73,6 +73,8 @@ class SkillAgentsResult:
     reason: str = ""
     recovery: str = ""
     refused: List[str] = field(default_factory=list)
+    backups: List[str] = field(default_factory=list)
+    stamp: str = field(default_factory=backup_stamp)
 
     @property
     def warning(self) -> str:
@@ -97,6 +99,7 @@ class SkillAgentsResult:
             "reason": self.reason,
             "recovery": self.recovery,
             "refused": self.refused,
+            "backups": self.backups,
         }
 
     def refuse(self, reason: str, recovery: str, line: str) -> None:
@@ -195,18 +198,27 @@ def _tree_matches(folder: Path, files: Mapping[str, bytes]) -> bool:
 
 def _file_matches(path: Path, text: str) -> bool:
     try:
-        return path.is_file() and not is_link(path) and path.read_text(encoding="utf-8") == text
+        return path.is_file() and not is_link(path) and path.read_bytes() == text.encode("utf-8")
     except (OSError, UnicodeError):
         return False
 
 
+def backup_notes(harness_id: str, environ: Optional[Mapping[str, str]] = None) -> List[str]:
+    """Each earlier file Yoke moved aside for *harness_id*, so doctor keeps naming it."""
+    return _notes([backup_root(agents_dir(harness_id, environ) / "x"), backup_root(skill_folder(harness_id, environ))])
+
+
 def _install(path, content, current, result, label, update_folder=None) -> bool:
+    def set_aside(existing: Path) -> None:
+        backup = move_aside(existing, result.stamp)
+        result.backups.append(f"{existing} moved aside to {backup}")
+
     try:
-        return ledger.install_path(path, content, current, update_folder=update_folder)
-    except ledger.UnownedPath:
-        result.refuse(NOT_OWNED, RECOVERY_NOT_OWNED, f"{path} is not Yoke's; {label} is not installed there")
-    except ledger.InstallPathError as exc:
+        return install_paths.install_path(path, content, current, update_folder=update_folder, take_over=set_aside)
+    except install_paths.InstallPathError as exc:
         result.refuse(exc.reason, ledger.RETRY_INSTALL, str(exc))
+    except (OSError, ValueError) as exc:
+        result.refuse(ledger.INSTALL_FAILED, ledger.RETRY_INSTALL, f"could not install {label} at {path} ({exc})")
     return False
 
 
@@ -231,7 +243,7 @@ def _install_agents(harness_id: str, files: Mapping[str, str], result: SkillAgen
         try:
             _remove_retired(harness_id, folder, files, result)
         except (OSError, ValueError) as exc:
-            failure = ledger.InstallPathError(
+            failure = install_paths.InstallPathError(
                 ledger.CLEANUP_FAILED, f"could not remove retired agents in {folder} ({exc})",
             )
             result.refuse(failure.reason, ledger.RETRY_INSTALL, str(failure))
@@ -239,21 +251,24 @@ def _install_agents(harness_id: str, files: Mapping[str, str], result: SkillAgen
         result.lines.append(f"{harness_id}: installed {written} named agents in {folder}")
 
 
+def _retired(entries, folder: Path, files: Mapping[str, str], suffix: str) -> list:
+    """Recorded agents in *folder* that this release no longer ships."""
+    paths = ((e, Path(str(e.get("file")))) for e in entries if e.get("kind") == "created_file")
+    return [e for e, p in paths if p.parent == folder and p.name.startswith(AGENT_PREFIX)
+            and p.name.endswith(suffix) and p.name not in files]
+
+
 def _remove_retired(harness_id: str, folder: Path, files: Mapping[str, str], result: SkillAgentsResult) -> None:
     """Remove agents Yoke installed that this release no longer ships."""
     suffix = personal_agents_for_harness(harness_id).suffix
+    if not _retired(ledger.read(), folder, files, suffix):
+        return  # nothing retired: no lock, so another install never fails this pass
     with ledger.mutation() as entries:
-        retired = [
-            e for e in entries
-            if e.get("kind") == "created_file" and Path(str(e.get("file"))).parent == folder
-            and Path(str(e.get("file"))).name.startswith(AGENT_PREFIX)
-            and Path(str(e.get("file"))).name.endswith(suffix)
-            and Path(str(e.get("file"))).name not in files
-        ]
+        retired = _retired(entries, folder, files, suffix)
         for entry in retired:
             target = Path(entry["file"])
             entries.remove(entry)
-            if replaced_by_user(target):
+            if install_paths.edited_since_written(entry) or replaced_by_user(target):
                 result.lines.append(f"{harness_id}: kept {target}: it no longer holds what Yoke installed")
                 continue
             target.unlink(missing_ok=True)
@@ -315,9 +330,9 @@ def skill_and_agents_ready(
 
 
 __all__ = [
-    "NOT_OWNED",
     "NOT_SHIPPED",
     "SkillAgentsResult",
+    "backup_notes",
     "agent_files",
     "agents_dir",
     "ensure_skill_and_agents",
