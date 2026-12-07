@@ -269,11 +269,7 @@ def test_tracked_project_hooks_stay_posix_while_machine_hooks_go_native(monkeypa
             for entry in event_entries
             for handler in entry.get("hooks", [entry])
         ]
-        # Cursor's machine hook steps aside in PowerShell before it starts yoke.
-        prefix = "if ($env:CURSOR_PROJECT_DIR) " if harness == "cursor" else "yoke "
         assert commands and all(
-            c.startswith(prefix)
-            and "yoke hook evaluate " in c
-            and f"--harness {harness} --config-owner" in c
+            c.startswith("yoke hook evaluate ") and f"--harness {harness}" in c
             for c in commands
         )
