@@ -25,12 +25,14 @@ from yoke_harness.hooks import machine_personal_files as personal
 
 root, harness, release, gate, mode = sys.argv[1:]
 spec = HARNESS_MACHINE_HOOKS[harness]
+# Lexical containment: resolve() can race another worker creating a folder.
+home = Path(root).absolute()
 for config in HARNESS_MACHINE_HOOKS.values():
-    assert config.home_path().resolve().is_relative_to(Path(root).resolve())
+    assert config.home_path().absolute().is_relative_to(home)
 for name in owner.HARNESS_PERSONAL_AGENTS:
-    assert owner.agents_dir(name).resolve().is_relative_to(Path(root).resolve())
-    assert owner.skill_folder(name).resolve().is_relative_to(Path(root).resolve())
-assert ledger.ledger_path().resolve().is_relative_to(Path(root).resolve())
+    assert owner.agents_dir(name).absolute().is_relative_to(home)
+    assert owner.skill_folder(name).absolute().is_relative_to(home)
+assert ledger.ledger_path().absolute().is_relative_to(home)
 
 if release == "updated":
     skill_files = owner.skill_files

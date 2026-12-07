@@ -55,6 +55,14 @@ file without a record, Yoke names the path. Address the error, move that path
 aside and run the doctor fix again. A failed save may also name unrecorded
 parent folders. Leave those folders in place.
 
+Setup's approval-mode, sandbox and hook settings for Claude Code, Codex and
+Cursor follow the same rule: Yoke writes each one only while it holds the
+ledger lock and saves its record in the same hold. A busy lock leaves the
+setting unchanged and names the retry. A setting Yoke changed but could not
+record fails Setup's row, because uninstall could not revert it. A later setup
+or doctor fix records an unattended value it finds already set without a
+record, so uninstall reverts it.
+
 ## Outside a project: /yoke outside
 
 The `yoke` skill is the only Yoke entry point, including for a session opened

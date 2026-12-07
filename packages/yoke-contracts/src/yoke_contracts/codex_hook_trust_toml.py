@@ -110,19 +110,22 @@ def filter_tables(
     headers = [(index, doc) for index, doc in headers if doc is not None]
     if not headers:
         return text, 0, 0
-    chunks = ["".join(lines[: headers[0][0]])]
+    kept = lines[: headers[0][0]]
     removed_hooks, removed_projects = set(), set()
     for offset, (start, document) in enumerate(headers):
         end = headers[offset + 1][0] if offset + 1 < len(headers) else len(lines)
         identity = _table_identity(document)
-        if identity and identity[0] == "hook" and identity[1] in hook_keys:
-            removed_hooks.add(identity[1])
+        removed = removed_hooks if identity and identity[0] == "hook" and identity[1] in hook_keys else (
+            removed_projects if identity and identity[0] == "project" and identity[1] in project_paths else None
+        )
+        if removed is None:
+            kept.extend(lines[start:end])
             continue
-        if identity and identity[0] == "project" and identity[1] in project_paths:
-            removed_projects.add(identity[1])
-            continue
-        chunks.append("".join(lines[start:end]))
-    return "".join(chunks), len(removed_hooks), len(removed_projects)
+        removed.add(identity[1])
+        # append_hook_entries wrote one blank line before the table; drop it too.
+        if kept and not kept[-1].strip():
+            kept.pop()
+    return "".join(kept), len(removed_hooks), len(removed_projects)
 
 
 def mutate(
@@ -131,22 +134,32 @@ def mutate(
 ) -> _Result:
     """Serialize read, plan and atomic publication for one physical config.
 
-    FileLock removes the lock sidecar on release, and a waiter that opened the
-    unlinked file retries. A sidecar that could not be removed is recorded for
-    ``yoke uninstall`` instead of being left behind unowned.
+    Some FileLock releases keep the lock sidecar, so the call that created it
+    unlinks it while still holding the lock; a waiter that locked the unlinked
+    file sees it gone and retries. Where an open file cannot be unlinked, it is
+    retried after release, and a sidecar that still cannot be removed is
+    recorded for ``yoke uninstall`` instead of being left behind unowned.
     """
     target = path
     try:
         target = path.resolve(strict=False)
         lock_path = target.with_name(f".{target.name}.yoke.lock")
         created_lock = not lock_path.exists()
+        pending = False
         try:
             with FileLock(
                 str(lock_path), timeout=CONFIG_LOCK_TIMEOUT_SECONDS, mode=0o600
             ):
-                return _mutate_locked(target, planner)
+                try:
+                    return _mutate_locked(target, planner)
+                finally:
+                    pending = created_lock and not _unlink(lock_path)
         finally:
-            if created_lock and lock_path.exists():
+            # Windows cannot unlink an open file; its FileLock removes the
+            # sidecar on release, and a lock another process holds cannot be
+            # deleted there, so retry once. On POSIX an unlocked unlink could
+            # split waiters across two files, so record it instead.
+            if pending and not (_UNLINK_AFTER_RELEASE and _unlink(lock_path)):
                 record_lock_sidecar(lock_path)
     except Timeout as exc:
         raise CodexHookTrustStoreError(
@@ -165,6 +178,19 @@ def mutate(
                 ),
             )
         ) from exc
+
+
+# Only Windows may retry the unlink after release: there a sidecar another
+# process holds open cannot be deleted.
+_UNLINK_AFTER_RELEASE = os.name == "nt"
+
+
+def _unlink(lock_path: Path) -> bool:
+    try:
+        lock_path.unlink(missing_ok=True)
+    except OSError:
+        return False
+    return True
 
 
 def record_lock_sidecar(lock_path: Path) -> None:

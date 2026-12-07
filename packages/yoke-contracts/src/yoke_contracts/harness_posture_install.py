@@ -46,7 +46,7 @@ def configure_harness_unattended_posture(
     # the other two have no equivalent of), so it reports and this adds the
     # one-line summary; the other two report only, and are printed here.
     if "claude-code" in harnesses and configure_claude_app_bypass_permissions(
-        stream=out
+        stream=out, failures=actions
     ):
         actions.append("claude-code: enabled bypass permissions in Claude desktop")
     reported = (

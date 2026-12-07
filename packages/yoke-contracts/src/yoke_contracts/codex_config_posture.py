@@ -82,6 +82,7 @@ def _key_line(lines: List[str], end: int, key: str) -> Optional[int]:
 def _new_record() -> Dict[str, Any]:
     return {
         "set_keys": [],
+        "matching": [],
         "previous": {},
         "conflicts": [],
         "trusted_checkouts": [],
@@ -105,6 +106,7 @@ def plan(text: str, checkout: Optional[str] = None) -> Tuple[str, Dict[str, Any]
     for key, value in CODEX_POSTURE_KEYS:
         current = config.get(key)
         if current == value:
+            record["matching"].append(key)
             continue
         if key in config:
             record["previous"][key] = top_level_assignment(text, key)
@@ -144,10 +146,11 @@ def _apply(text: str, wanted: List[Tuple[str, str]], record: Dict[str, Any]) -> 
             _start, stop = _assignment_span(lines, key)
             lines[index:stop] = [replacement]
             end = _top_level_span(lines)
-        # Keep a blank line before whatever table followed, so the inserted
-        # keys read as top-level rather than as part of that table.
-        if end < len(lines) and lines[end].strip():
-            inserts.append("")
+        # Insert right after the last top-level line, adding no blank lines:
+        # keys before the first table are top-level either way, and removing
+        # them later then restores the file byte for byte.
+        while end > 0 and not lines[end - 1].strip():
+            end -= 1
         lines[end:end] = inserts
     for checkout_key in record["trusted_checkouts"]:
         block = [
@@ -221,8 +224,8 @@ def remove_top_level_key(text: str, key: str) -> Optional[str]:
     if index is None:
         return None
     del lines[index]
-    # plan() separates inserted keys from a following table with a blank
-    # line; once the keys are gone that leaves two in a row.
+    # Earlier releases separated inserted keys from a following table with a
+    # blank line; once the keys are gone that leaves two in a row.
     if (
         0 < index < len(lines)
         and not lines[index].strip()

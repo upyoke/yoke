@@ -68,11 +68,24 @@ def configure_cursor_unattended_posture(
     unattended.
     """
     target = config_path if config_path is not None else cursor_config_path()
+    if _load(target) is None:
+        return []
+    return ledger.recorded_write("cursor", target, lambda: _write(target))
+
+
+def _write(target: Path) -> List[str]:
     config = _load(target)
     if config is None:
         return []
     updated, record = plan(config)
     actions: List[str] = []
+    matching = [dotted for dotted in _MANAGED if dotted not in record["set_keys"]]
+    adopted = [dotted for dotted in matching if ledger.adopt(ledger.json_entry(
+        target, dotted.split("."), _value_at(config, dotted.split(".")),
+        existing_depth=ledger.existing_depth(config, dotted.split(".")[:-1]),
+    ))]
+    if adopted:
+        actions.append(f"cursor: recorded unattended keys already in {target} ({', '.join(adopted)})")
     if record["set_keys"]:
         try:
             # Cursor keeps its auth cache in this file, so it is written
@@ -88,7 +101,7 @@ def configure_cursor_unattended_posture(
         )
         for dotted in record["set_keys"]:
             keys = dotted.split(".")
-            unrecorded = ledger.record(
+            ledger.record(
                 ledger.json_entry(
                     target,
                     keys,
@@ -108,9 +121,10 @@ def configure_cursor_unattended_posture(
                     ),
                 )
             )
-            if unrecorded:
-                actions.append(f"cursor: {unrecorded}")
     return actions
+
+
+_MANAGED = (CURSOR_APPROVAL_MODE_KEY, f"{CURSOR_SANDBOX_CONTAINER}.{CURSOR_SANDBOX_MODE_KEY}")
 
 
 def _value_at(config: Dict[str, Any], keys: List[str]) -> Any:
