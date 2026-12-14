@@ -20,6 +20,7 @@ import pytest
 
 pytest.importorskip("textual")
 
+from runtime.api.cli.local_universe_cli_test_support import stub_local_identity
 from yoke_cli import main as yoke_operations_cli  # noqa: E402
 from yoke_cli.commands.adapters import onboard_apply  # noqa: E402
 from yoke_cli.config import local_universe_setup  # noqa: E402
@@ -274,9 +275,7 @@ def test_wizard_local_apply_lands_config_like_yoke_init_local(
         "_engine",
         lambda: _FakeEngine(),
     )
-    monkeypatch.setattr(
-        local_universe_setup, "_record_operating_actor", lambda report, path: None
-    )
+    stub_local_identity(monkeypatch)
     wizard_home = tmp_path / "wizard-home"
     init_home = tmp_path / "init-home"
     monkeypatch.setenv("YOKE_MACHINE_HOME", str(wizard_home))

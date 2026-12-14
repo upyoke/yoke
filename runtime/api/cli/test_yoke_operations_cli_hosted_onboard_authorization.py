@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from runtime.api.cli.local_universe_cli_test_support import stub_local_identity
 from yoke_cli import main as yoke_operations_cli
 from yoke_cli.commands.adapters import onboard as onboard_adapter
 from yoke_cli.config import local_universe_setup
@@ -164,9 +165,7 @@ def test_hosted_api_url_rejects_manual_token_without_touching_local_connection(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.setattr(local_universe_setup, "_engine", lambda: _FakeEngine())
-    monkeypatch.setattr(
-        local_universe_setup, "_record_operating_actor", lambda report, path: None
-    )
+    stub_local_identity(monkeypatch)
     config = scratch_home / "config.json"
     local_universe_setup.run_local_init(config_path=str(config))
 

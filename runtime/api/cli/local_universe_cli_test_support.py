@@ -44,13 +44,18 @@ def _stub_engine(
 def machine_home(monkeypatch, tmp_path) -> Path:
     home = tmp_path / "machine-home"
     monkeypatch.setenv("YOKE_MACHINE_HOME", str(home))
+    stub_local_identity(monkeypatch)
+    return home
+
+
+def stub_local_identity(monkeypatch) -> None:
+    """Skip the actor binding and registration a stubbed universe cannot hold."""
     monkeypatch.setattr(setup, "_record_operating_actor", lambda report, path: None)
     monkeypatch.setattr(
         setup.local_universe_machine,
         "register_local_machine",
         lambda path: {"machine_id": "test-machine", "registered": True},
     )
-    return home
 
 
 @pytest.fixture()

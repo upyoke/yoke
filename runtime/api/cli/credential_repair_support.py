@@ -183,6 +183,10 @@ def registration_server(tmp_path, monkeypatch, isolate_credential_repair):
     assert server.errors == []
 
 
+#: What ``yoke init --local`` leaves on the Apply report for a local destination.
+LOCAL_INIT_REGISTRY = {"machine_id": "local-machine", "registered": True}
+
+
 @pytest.fixture
 def apply_registry(registration_server, monkeypatch):
     runtime = onboard_apply_runtime
@@ -212,6 +216,7 @@ def apply_registry(registration_server, monkeypatch):
             "plan": {"steps": []},
             "identity": {},
             "next_steps": [],
+            **({"machine_registry": dict(LOCAL_INIT_REGISTRY)} if local else {}),
         }
         runtime.apply(
             config_path=registration_server.config,
