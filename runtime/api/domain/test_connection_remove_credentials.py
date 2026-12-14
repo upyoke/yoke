@@ -37,13 +37,14 @@ def _config(home: Path) -> dict:
 
 
 @pytest.mark.parametrize("single", [True, False])
-def test_removal_result_names_retained_machine_record(machine_home, single):
-    machine_id = _config(machine_home)["machine_id"]
+def test_removal_result_makes_no_registry_claim(machine_home, single):
+    # Only the connection's registry knows whether this machine stays
+    # registered there; the config writer must not answer for it.
     if single:
         report = writer.remove_connection("retiring")
     else:
         report = writer.remove_connections(("retiring", "external"))
-    assert report["machine_record_kept"] == machine_id
+    assert not any("machine" in key for key in report)
 
 
 def _set_credential_path(home: Path, env: str, path: Path) -> dict:

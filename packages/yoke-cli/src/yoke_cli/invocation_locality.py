@@ -8,7 +8,8 @@ refuses a direct database connection the caller's machine cannot have.
 from __future__ import annotations
 
 import contextlib
-from typing import Optional
+import os
+from typing import Iterator, Optional
 
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_contracts.control_plane_locality import (
@@ -17,6 +18,7 @@ from yoke_contracts.control_plane_locality import (
     remote_control_plane,
 )
 from yoke_contracts.machine_config.schema import TRANSPORT_HTTPS
+from yoke_contracts.machine_config.schema_connections import ENV_OVERRIDE
 
 
 def control_plane_is_remote(explicit_env: Optional[str]) -> bool:
@@ -64,4 +66,29 @@ def connection_locality(env: str):
     return local_authority_exempt()
 
 
-__all__ = ["connection_locality", "control_plane_is_remote", "control_plane_locality"]
+@contextlib.contextmanager
+def routed_connection(env: str) -> Iterator[None]:
+    """Route calls in this block to connection *env*, under its locality.
+
+    Selecting *env* for the block makes the dispatcher resolve that
+    connection whatever is active: an https one relays, any other runs
+    in-process against that connection's own database.
+    """
+    previous = os.environ.get(ENV_OVERRIDE)
+    os.environ[ENV_OVERRIDE] = env
+    try:
+        with connection_locality(env):
+            yield
+    finally:
+        if previous is None:
+            os.environ.pop(ENV_OVERRIDE, None)
+        else:
+            os.environ[ENV_OVERRIDE] = previous
+
+
+__all__ = [
+    "connection_locality",
+    "control_plane_is_remote",
+    "control_plane_locality",
+    "routed_connection",
+]

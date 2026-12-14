@@ -19,28 +19,79 @@ from runtime.api.cli.yoke_operations_cli_config_write_test_support import (
 from yoke_cli import main as yoke_operations_cli
 
 
-@pytest.mark.parametrize("has_machine_id", [True, False])
-def test_connection_remove_reports_machine_retirement_command(
-    cfg, tmp_path, capsys, has_machine_id,
-) -> None:
+def _registry_answers(monkeypatch, outcome: dict) -> list:
+    from yoke_cli.config import machine_registration
+
+    asked = []
+
+    def show(config_path=None, *, environment=None):
+        asked.append(environment)
+        return outcome
+
+    monkeypatch.setattr(machine_registration, "show_this_machine", show)
+    return asked
+
+
+def _remove_prod(cfg, tmp_path, capsys) -> str:
     _seed(cfg, tmp_path, "prod")
-    payload = _payload(cfg)
-    machine_id = payload["machine_id"]
-    if not has_machine_id:
-        payload.pop("machine_id")
-        cfg.write_text(json.dumps(payload))
     capsys.readouterr()
-
     assert yoke_operations_cli.main(["connection", "remove", "prod"]) == 0
+    return capsys.readouterr().out
 
-    out = capsys.readouterr().out
-    if has_machine_id:
-        assert f"machine record: {machine_id} stays registered on prod" in out
-        assert f"`yoke --env prod machine retire {machine_id} --confirm`" in out
-        assert "from another machine connected to the same server" in out
-    else:
-        assert "machine record:" not in out
-        assert "machine retire" not in out
+
+def test_connection_remove_reports_a_registered_machine_retirement_command(
+    cfg, tmp_path, capsys, monkeypatch,
+) -> None:
+    asked = _registry_answers(
+        monkeypatch, {"machine_id": "m-1", "registered": True}
+    )
+
+    out = _remove_prod(cfg, tmp_path, capsys)
+
+    assert asked == ["prod"]
+    assert "machine record: m-1 stays registered on prod" in out
+    assert "`yoke --env prod machine retire m-1 --confirm`" in out
+    assert "from another machine connected to the same server" in out
+
+
+def test_connection_remove_says_an_unregistered_machine_keeps_no_record(
+    cfg, tmp_path, capsys, monkeypatch,
+) -> None:
+    _registry_answers(
+        monkeypatch,
+        {
+            "machine_id": "m-1",
+            "registered": False,
+            "code": "machine_unregistered",
+            "reason": "machine_unregistered: machine m-1 is not registered",
+        },
+    )
+
+    out = _remove_prod(cfg, tmp_path, capsys)
+
+    assert "machine record: m-1 is not registered on prod" in out
+    assert "stays registered" not in out
+    assert "machine retire" not in out
+
+
+def test_connection_remove_names_an_unreadable_registry(
+    cfg, tmp_path, capsys, monkeypatch,
+) -> None:
+    _registry_answers(
+        monkeypatch,
+        {
+            "machine_id": "m-1",
+            "registered": False,
+            "code": "https_transport_failed",
+            "reason": "https_transport_failed: connection refused",
+        },
+    )
+
+    out = _remove_prod(cfg, tmp_path, capsys)
+
+    assert "m-1 may still be registered on prod" in out
+    assert "connection refused" in out
+    assert "stays registered" not in out
 
 
 def test_connection_set_then_env_use_round_trip(cfg, tmp_path, capsys) -> None:

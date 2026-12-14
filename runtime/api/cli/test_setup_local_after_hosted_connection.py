@@ -11,16 +11,17 @@ from __future__ import annotations
 
 from yoke_contracts.project_contract.install_manifest import install_manifest_path
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from runtime.api.cli.project_onboarding_test_helpers import (
     run_git,
-    write_https_config,
 )
-from runtime.api.fixtures import pg_testdb
+from runtime.api.cli.local_universe_pg_test_support import (
+    HOSTED,
+    universe as universe,
+)
 from yoke_cli import main as cli
 from yoke_cli.config import (
     existing_project_lookup,
@@ -44,41 +45,9 @@ from yoke_contracts.control_plane_locality import (
 )
 from yoke_contracts.machine_config import reader as machine_config
 from yoke_contracts.onboard_destinations import DESTINATION_LOCAL
-from yoke_core.domain import db_backend, local_universe, yoke_connected_env
-from yoke_core.domain.handlers.__init_register__ import register_all_handlers
-from yoke_core.domain.local_operating_actor import ensure_local_operating_actor
+from yoke_core.domain import db_backend
 
 LOCAL = local_universe_setup.LOCAL_ENV
-HOSTED = "prod"
-
-
-@pytest.fixture()
-def universe(tmp_path: Path):
-    """A hosted machine whose unpinned local universe is a disposable database."""
-    register_all_handlers()
-    with pg_testdb.test_database() as conn, pytest.MonkeyPatch.context() as patch:
-        actor_id, _seeded = ensure_local_operating_actor(conn, name="Test Person")
-        conn.commit()
-        dsn = db_backend.resolve_pg_dsn()
-        config = write_https_config(tmp_path, "hosted-token")
-        for name in (PG_DSN_ENV, PG_DSN_FILE_ENV, "YOKE_ENV"):
-            patch.delenv(name, raising=False)
-        patch.setenv("YOKE_MACHINE_HOME", str(config.parent))
-        # Resolve the database from that temporary config, as a real run does.
-        patch.setenv(yoke_connected_env.PYTEST_ENABLE_ENV, "1")
-        patch.setattr(
-            local_universe,
-            "birth",
-            lambda **_kwargs: {
-                "born": False,
-                "repaired": False,
-                "dsn": dsn,
-                "human_actor_id": actor_id,
-                "org": {},
-                "cluster": {},
-            },
-        )
-        yield SimpleNamespace(conn=conn, config=config, dsn=dsn, actor_id=actor_id)
 
 
 def _add_local_connection(universe, *, activate: bool) -> None:
@@ -166,9 +135,7 @@ def test_local_lookups_reach_the_local_database_while_hosted_is_active(
 
     with remote_control_plane():
         holders = onboard_project_prefixes.read_holders(
-            SimpleNamespace(
-                destination=DESTINATION_LOCAL, config_path=universe.config
-            ),
+            SimpleNamespace(destination=DESTINATION_LOCAL, config_path=universe.config),
             lambda: None,
         )
         project = existing_project_lookup.find_local_by_project_id(
@@ -200,9 +167,7 @@ def test_agent_project_read_reaches_the_local_database_after_the_switch(
     assert setup["lines"][0].startswith("Setup: no saved run"), setup
 
 
-def test_hosted_call_still_relays_under_the_remote_mark(
-    universe, monkeypatch
-) -> None:
+def test_hosted_call_still_relays_under_the_remote_mark(universe, monkeypatch) -> None:
     relayed: list[tuple[str, bool]] = []
 
     def relay(request, connection, **_kwargs):

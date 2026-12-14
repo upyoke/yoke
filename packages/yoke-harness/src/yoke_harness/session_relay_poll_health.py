@@ -37,6 +37,14 @@ _CONNECT_THEN_INSTALL = (
     "`yoke connect`, then `yoke relay install` so the loaded service uses the "
     "new credential. `yoke relay install` alone does not mint credentials."
 )
+_MACHINE_UNREGISTERED = "machine_unregistered"
+_REGISTER_MACHINE = (
+    "Control-plane poll refused ({code}): this machine is not registered in "
+    "the universe the relay polls. Register it there: for a local universe "
+    "rerun `yoke init --local`; for a server connection run "
+    "`yoke machine register`. The relay's next poll then succeeds; check "
+    "`yoke relay status`."
+)
 _RESTORE_TRANSPORT = (
     "Control-plane connection failed ({code}). Restore control-plane transport "
     "and leave the relay running; `yoke relay install` alone does not mint "
@@ -170,6 +178,8 @@ def connection_recovery(code: str) -> str:
     """Operator recovery for one failed control-plane poll code."""
     if code in _CREDENTIAL_CODES:
         return _RECONNECT_DESTINATION.format(code=code)
+    if code == _MACHINE_UNREGISTERED:
+        return _REGISTER_MACHINE.format(code=code)
     if error_code_is_terminal_authentication(code):
         return _CONNECT_THEN_INSTALL.format(code=code)
     return _RESTORE_TRANSPORT.format(code=code)

@@ -45,6 +45,11 @@ def machine_home(monkeypatch, tmp_path) -> Path:
     home = tmp_path / "machine-home"
     monkeypatch.setenv("YOKE_MACHINE_HOME", str(home))
     monkeypatch.setattr(setup, "_record_operating_actor", lambda report, path: None)
+    monkeypatch.setattr(
+        setup.local_universe_machine,
+        "register_local_machine",
+        lambda path: {"machine_id": "test-machine", "registered": True},
+    )
     return home
 
 

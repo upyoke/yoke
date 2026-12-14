@@ -9,12 +9,12 @@ SUBCOMMAND_REGISTRY misses.
 
 ``yoke init --local`` is the birth path for local mode: embedded Postgres
 fetched lazily and started under ``~/.yoke/``, control-plane schema
-bootstrapped, org identity card and the one human actor ensured, and the
-machine config pointed at the new universe. ``yoke local-postgres
-start|stop|status`` manage the embedded server on its own. ``yoke
-universe export`` dumps the universe database to one self-contained
-portable archive (a tar carrying the database dump and its freeze
-receipt) — the leave/graduate half of dump-and-restore between
+bootstrapped, org identity card and the one human actor ensured, machine
+config pointed at the new universe and this machine registered in it.
+``yoke local-postgres start|stop|status`` manage the embedded server on its
+own. ``yoke universe export`` dumps the universe database to one
+self-contained portable archive (a tar carrying the database dump and its
+freeze receipt) — the leave/graduate half of dump-and-restore between
 deployment modes.
 """
 
@@ -33,7 +33,7 @@ from yoke_cli.commands.adapters.machine_backup import (
 from yoke_cli.commands.local_demo_seed_command import DEMO_SEED_USAGE, local_demo_seed
 from yoke_cli.commands.local_universe_import_command import universe_import
 from yoke_cli.commands.local_universe_usage import IMPORT_USAGE
-from yoke_cli.config import local_universe_setup as setup
+from yoke_cli.config import local_universe_machine, local_universe_setup as setup
 from yoke_contracts import onboard_destinations as onboard_destinations
 from yoke_cli.config.universe_export_download import (
     UniverseExportDownloadError,
@@ -317,11 +317,11 @@ def _print_init_summary(report: Dict[str, Any]) -> None:
     org = report.get("org") or {}
     if org:
         print(f"org: {org.get('name')} (slug={org.get('slug')})")
-    connection = report.get("connection") or {}
-    if connection.get("written"):
-        print("machine config: connections.local written")
-    else:
-        print("machine config: connections.local already matches")
+    written = (report.get("connection") or {}).get("written")
+    print(
+        f"machine config: connections.local {'written' if written else 'already matches'}"
+    )
+    print(local_universe_machine.summary_line(report))
     print(f"active env: {report.get('active_env')}")
 
 

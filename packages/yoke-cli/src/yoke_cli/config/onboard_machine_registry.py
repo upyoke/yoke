@@ -1,7 +1,8 @@
 """Put this machine in the control-plane machine registry as onboarding applies.
 
 Apply writes and verifies the connection, registers this machine, then
-installs or reuses the relay. Successful registration makes the machine row
+installs or reuses the relay. For a local destination ``yoke init --local``
+already registered it, and this step reports that outcome. Successful registration makes the machine row
 available for the relay's first poll and for session launches.
 
 Registration is idempotent, and a refusal is reported on the Apply summary with
@@ -36,12 +37,17 @@ def apply(
     *,
     progress: onboard_apply_progress.ProgressCallback | None,
     report: dict[str, Any],
-    environment: str | None = None,
+    environment: str,
+    local_destination: bool = False,
 ) -> None:
-    """Register this machine, recording the outcome on the onboarding report."""
+    """Register this machine, recording the outcome on the onboarding report.
+
+    A local destination was registered by ``yoke init --local`` earlier in
+    Apply, which left its outcome on the report; this step reports it.
+    """
     onboard_apply_progress.emit(progress, REGISTER_ACTION, REGISTER_TARGET, "running")
-    if environment is None:
-        outcome = register_this_machine(config_path)
+    if local_destination:
+        outcome = report["machine_registry"]
     else:
         outcome = register_this_machine(config_path, environment=environment)
         notices = credential_repair.repair_after_rotation(environment, path=config_path)
