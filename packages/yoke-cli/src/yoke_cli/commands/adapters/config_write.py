@@ -9,7 +9,6 @@ The env arg is positional on every writer because the CLI's global
 from __future__ import annotations
 
 import argparse
-import shlex
 from typing import List
 
 from yoke_cli.commands._helpers import (
@@ -166,20 +165,16 @@ def connection_remove(args: List[str]) -> int:
     writer = _writer()
 
     def remove_and_describe() -> dict:
+        from yoke_cli.config.machine_registration import kept_record_notice
+
+        notice = kept_record_notice(parsed.env.strip(), parsed.config_path)
         result = writer.remove_connection(
             parsed.env,
             activate=parsed.activate,
             path=parsed.config_path,
         )
-        machine_id = result.pop("machine_record_kept", None)
-        if machine_id:
-            env = shlex.quote(parsed.env.strip())
-            result["machine record"] = (
-                f"{machine_id} stays registered on {env}; retire it with "
-                f"`yoke --env {env} machine retire {machine_id} --confirm` "
-                "from another machine connected to the same server. "
-                "Use that machine's connection name."
-            )
+        if not result["already_removed"]:
+            result["machine record"] = notice
         return result
 
     return _run(remove_and_describe)

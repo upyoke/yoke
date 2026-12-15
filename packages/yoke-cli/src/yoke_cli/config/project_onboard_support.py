@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import os
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
@@ -11,7 +10,7 @@ from yoke_cli.config import project_onboarding_handoff
 from yoke_cli.config.project_github_adoption import (
     with_github_adoption_report,
 )
-from yoke_cli.invocation_locality import connection_locality
+from yoke_cli.invocation_locality import routed_connection
 from yoke_cli.transport.dispatcher import call_dispatcher
 from yoke_contracts.api.function_call import TargetRef
 from yoke_contracts.machine_config.paths import select_read_config
@@ -209,7 +208,10 @@ def dispatch(
     env: str = "",
 ) -> Mapping[str, Any]:
     """Dispatch on the selected connection, or on *env* when one is named."""
-    with machine_config_path(config_path), _connection(env):
+    with (
+        machine_config_path(config_path),
+        routed_connection(env) if env else contextlib.nullcontext(),
+    ):
         response = call_dispatcher(
             function_id=function_id,
             target=TargetRef(kind="global"),
@@ -221,22 +223,6 @@ def dispatch(
         code = response.error.code if response.error else "unknown_error"
         raise ProjectDispatchError(function_id, code, message)
     return response.result or {}
-
-
-@contextlib.contextmanager
-def _connection(env: str) -> Iterator[None]:
-    """Route the call to *env* and run it under that connection's locality."""
-    previous = os.environ.get("YOKE_ENV")
-    if env:
-        os.environ["YOKE_ENV"] = env
-    try:
-        with connection_locality(env) if env else contextlib.nullcontext():
-            yield
-    finally:
-        if env and previous is None:
-            os.environ.pop("YOKE_ENV", None)
-        elif env:
-            os.environ["YOKE_ENV"] = previous
 
 
 @contextlib.contextmanager

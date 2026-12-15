@@ -138,8 +138,8 @@ The retired machine keeps its row and history on the Machines page. A second
 retired after its code was issued is refused at delivery the same way: the
 client swaps in a new identity and tells you to run `yoke connect` again. A
 server older than this behavior issues the code and refuses only at delivery,
-which takes that same path. On a local universe, `yoke machine register` and
-setup's registration step make the same one-time swap.
+which takes that same path. Local init, `yoke machine register` and setup's
+registration step make the same one-time swap on a local universe.
 
 Only retired machines get a new identity. An active machine registered to
 another person still refuses as `machine_owner_mismatch`: its owner or an

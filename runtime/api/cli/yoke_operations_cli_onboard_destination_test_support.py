@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from runtime.api.cli.local_universe_cli_test_support import stub_local_identity
 from yoke_cli import main as yoke_operations_cli
 
 from yoke_cli.config import local_universe_setup
@@ -48,9 +49,7 @@ class _FakeEngine:
 @pytest.fixture()
 def fake_engine(monkeypatch):
     monkeypatch.setattr(local_universe_setup, "_engine", lambda: _FakeEngine())
-    monkeypatch.setattr(
-        local_universe_setup, "_record_operating_actor", lambda report, path: None
-    )
+    stub_local_identity(monkeypatch)
 
 
 @pytest.fixture()

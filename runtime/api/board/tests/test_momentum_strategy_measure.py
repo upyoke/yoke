@@ -8,6 +8,7 @@ universe past its event retention window looks like.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -22,8 +23,11 @@ from yoke_core.domain.strategy_docs_schema import (
 from runtime.api.fixtures.file_test_db import connect_test_db, init_test_db
 
 PROJECT = 1
-DAY = "2026-08-14"
-OTHER_DAY = "2026-08-15"
+# Recent days, so every save falls inside the measured window whenever the
+# suite runs.
+_TODAY = datetime.now(timezone.utc).date()
+DAY = (_TODAY - timedelta(days=3)).isoformat()
+OTHER_DAY = (_TODAY - timedelta(days=2)).isoformat()
 
 
 @pytest.fixture
@@ -160,7 +164,7 @@ def test_strategy_day_bucket_uses_utc_with_native_microseconds(tmp_db, zone):
             "native UTC day",
             source_operation="replace",
             actor_id=None,
-            created_at=parse_instant("2026-08-15T05:29:59.999999+05:30"),
+            created_at=parse_instant(f"{OTHER_DAY}T05:29:59.999999+05:30"),
         )
         assert _series(conn) == {DAY: len("native UTC day")}
     finally:

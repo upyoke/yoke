@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 from yoke_contracts.machine_config import reader as machine_config
-from yoke_cli.config import machine_config_file
+from yoke_cli.config import local_universe_machine, machine_config_file
 from yoke_cli.config import writer
 from yoke_cli.config.local_universe_connection import (
     LOCAL_ENV,
@@ -85,7 +85,8 @@ def run_local_init(
     leaves an existing matching ``local`` connection untouched. A socket-only
     DSN relocation reported by the engine is updated automatically because it
     still addresses the same durable cluster. Missing credential files and stale
-    actor bindings are repaired automatically. Other conflicting connections
+    actor bindings are repaired automatically, and this machine is registered
+    in the local universe for the relay. Other conflicting connections
     require ``force``; activation is independent. ``admin_name`` is the
     installer's name; a new universe's first admin is created as that person,
     and creating one without it refuses by name.
@@ -118,6 +119,9 @@ def run_local_init(
     if activate or not _active_env(config_path):
         writer.set_active_env(LOCAL_ENV, path=config_path)
     _record_operating_actor(report, config_path)
+    report["machine_registry"] = local_universe_machine.register_local_machine(
+        config_path
+    )
     report["operating_actor_repaired"] = bool(binding)
     repairs = list(connection.get("repairs") or ())
     if binding and not any("operating actor" in reason for reason in repairs):

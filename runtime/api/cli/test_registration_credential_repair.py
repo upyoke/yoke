@@ -9,6 +9,7 @@ import pytest
 
 from runtime.api.cli.credential_repair_support import (
     ACME_TOKEN,
+    LOCAL_INIT_REGISTRY,
     PROD_TOKEN,
     URL,
     apply_registry as apply_registry,
@@ -264,20 +265,17 @@ def test_failed_machine_register_does_not_repair(
     assert failure["error"]["code"] == expected
 
 
-def test_local_apply_uses_the_default_dispatch_without_repair(
+def test_local_apply_reports_init_registration_without_registering_again(
     apply_registry, monkeypatch
 ):
-    calls = []
-
-    def register(config_path, *, environment=None):
-        calls.append(environment)
-        return {"registered": True}
-
-    monkeypatch.setattr(onboard_machine_registry, "register_this_machine", register)
+    monkeypatch.setattr(
+        onboard_machine_registry,
+        "register_this_machine",
+        lambda *_a, **_kw: pytest.fail("local Apply registers once, at init"),
+    )
     monkeypatch.setattr(
         credential_repair,
         "repair_after_rotation",
         lambda *_a, **_kw: pytest.fail("local registration cannot repair"),
     )
-    assert apply_registry(local=True)["machine_registry"] == {"registered": True}
-    assert calls == [None]
+    assert apply_registry(local=True)["machine_registry"] == LOCAL_INIT_REGISTRY

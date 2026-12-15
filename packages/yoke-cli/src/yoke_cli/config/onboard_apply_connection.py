@@ -60,6 +60,8 @@ def apply_local_universe(
         universe_target,
         "done",
     )
+    # Init registered this machine in the universe it owns; Apply reports it.
+    report["machine_registry"] = local_report["machine_registry"]
     report["local_universe"] = {
         "born": bool(local_report.get("born")),
         "repaired": bool(local_report.get("repaired")),

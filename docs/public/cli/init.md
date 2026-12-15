@@ -6,7 +6,9 @@
 
 `yoke init` creates a free universe on this machine: embedded PostgreSQL,
 the control-plane schema, an organization identity card, the first human
-administrator, and a machine-config connection named `local`.
+administrator, and a machine-config connection named `local`. It then
+registers this machine in that universe as its administrator, so
+`yoke relay install` needs no other step before the relay's first poll.
 
 ## Initialize
 
@@ -29,5 +31,8 @@ that connection before choosing it.
 Run `yoke init --help` for the installed flags. `--config` selects a
 machine-config file and `--json` selects structured output.
 Re-running init can restart the local database while preserving the active
-connection. Follow [Local connection repair](../verification/local-connection-repair.md)
+connection, and registers this machine again if its registry row is missing.
+Registration always goes to `local`, never to the active connection. When the
+local registry refuses this machine, init fails with
+`local_machine_registration_failed` and the registry's reason. Follow [Local connection repair](../verification/local-connection-repair.md)
 when local is unreachable or the selected connection is wrong.

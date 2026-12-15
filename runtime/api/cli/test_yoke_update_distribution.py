@@ -74,8 +74,7 @@ def test_distribution_and_last_connection_preserve_identity_state(
         write_owner_private(config_file, json.dumps(payload))
         identity = None
 
-    report = writer.remove_connection("stage")
-    assert report.get("machine_record_kept") == identity
+    writer.remove_connection("stage")
     payload = json.loads(config_file.read_text())
     assert not payload["connections"]
     assert not payload.get("active_env")
