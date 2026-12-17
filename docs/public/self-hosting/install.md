@@ -9,11 +9,9 @@ the published server image plus a Postgres 17 database. Your data stays on
 hardware you control; engineers point their CLIs at your server instead of the
 hosted platform.
 
-Windows hosting requires WSL2 Ubuntu with Yoke and Docker Compose inside.
-Native Windows hosting refuses before writes; native Windows clients can
-connect to the server. Same-PC `localhost` forwarding is expected but
-untested. See [Windows hosting](../start/windows-wsl.md#hosting-a-server-requires-wsl2)
-and [Yoke on native Windows](../start/windows-native.md).
+Windows hosting needs WSL2 Ubuntu with Yoke and Docker Compose inside; native
+hosting refuses before writes. Same-PC `localhost` forwarding is untested. See
+[Windows hosting](../start/windows-wsl.md) and [native Windows](../start/windows-native.md).
 
 ## Quickstart
 
