@@ -11,7 +11,8 @@ native Windows when WSL is blocked or you prefer Windows tools. Use
 inside Linux, or to host a server. Keep the two installations separate.
 
 This page states exactly what was tested. Anything not listed under
-[What was tested](#what-was-tested) is untested.
+[What was tested](#what-was-tested) is untested, unsupported or a known
+issue, as listed below.
 
 ## Install
 
@@ -23,8 +24,8 @@ irm https://upyoke.com/install.ps1 | iex
 yoke setup
 ```
 
-The installer installs `uv` when it is missing, and uv supplies Python 3.12;
-your system Python is unchanged. Native Windows needs Python 3.12 or newer.
+The installer installs `uv` when it is missing and runs Yoke on Python 3.12
+through uv, installing it when uv finds none; your system Python is unchanged.
 Rerun the installer, or run `yoke update`, to upgrade. When an agent runs the
 installer without a terminal, it installs Yoke and prints
 `Run yoke setup in a new terminal.`; the agent then runs `yoke setup --agent`
@@ -74,7 +75,8 @@ Each line below passed on native Windows on the machines under
 **Modes.** All three modes ran natively as a client:
 
 - **This machine:** a local universe, including install, Setup, the local
-  database across SSH commands and stop, and uninstall.
+  database across SSH commands and stop, and uninstall (see
+  [Uninstall](#uninstall) for its limits).
 - **upyoke.com:** install, browser machine approval, Setup Review and Apply,
   browser identity verify and uninstall.
 - **A team server:** a server running in WSL2 on another Windows machine
@@ -88,7 +90,7 @@ Each line below passed on native Windows on the machines under
 | Tool | Tested on native Windows |
 |---|---|
 | Claude Code CLI | Items, claims, lanes, watch, `yoke ui` and messages (local); claim, lane and relay launch (upyoke.com); relay wake on the same session (upyoke.com); first hook registers the session and shows Orientation, cold and again after 11 minutes idle (local) |
-| Codex CLI | Relay launch follows its mandate (local and team server); relay launch and wake (upyoke.com); wake and resume (team server); a session opened directly registers on its first tool; same-session wake after a reboot (local); hook trust with both `C:` and `c:` drive spellings |
+| Codex CLI | Relay launch follows its mandate (local and team server); relay launch and wake (upyoke.com); wake and resume (team server); a session opened directly registers on its first tool (upyoke.com); same-session wake after a reboot (local); hook trust and session registration, not guard enforcement, with both `C:` and `c:` drive spellings |
 | Cursor CLI | Relay launch binds its session (upyoke.com and team server); claim, lane and cleanup (local) |
 
 **Desktop apps and VS Code extensions.**
@@ -96,10 +98,10 @@ Each line below passed on native Windows on the machines under
 | Surface | Tested on native Windows |
 |---|---|
 | Claude Desktop | Workflow (local); identity, claim, lane and acknowledgment (upyoke.com) |
-| Codex in the ChatGPT desktop app | Workflow (local and upyoke.com), with Orientation before the first reply; **Full access** mode only |
-| Cursor Desktop | Workflow and first-prompt Orientation (local); identity, claim, acknowledgment, a real lane and first-prompt Orientation (upyoke.com) |
+| Codex in the ChatGPT desktop app | Workflow (local and upyoke.com); Orientation before the first reply (upyoke.com, hook evaluator already running); **Full access** mode only |
+| Cursor Desktop | Workflow and first-prompt Orientation (local); identity, claim, acknowledgment, a real lane and first-prompt Orientation (upyoke.com). Orientation was shown with the hook evaluator already running |
 | Claude Code for VS Code | Identity, item, claim, lane, cleanup and acknowledgment (local and upyoke.com) |
-| Codex for VS Code | The same operations, with Orientation (local and upyoke.com); **Full access** mode only |
+| Codex for VS Code | The same operations, with Orientation (local and upyoke.com, hook evaluator already running); **Full access** mode only |
 
 Setup keeps an existing private Cursor configuration, and the machine hook
 registers Claude and Cursor desktop sessions.
@@ -109,22 +111,32 @@ the next login after a reboot. `yoke connect` installs the relay as a Task
 Scheduler task. The relay restarts into a newly installed release, and Setup's
 Apply follows a served release that moved during Setup.
 
-**Shells.** `yoke.cmd` resolved and returned its exit codes in Windows
-PowerShell 5.1 (including process execution policies Restricted and
-AllSigned under an effective Unrestricted policy), cmd and Git Bash.
+**Shells.** In hidden desktop shells without profiles, `yoke` exited 0 and 2
+as expected in Windows PowerShell 5.1 (effective Unrestricted; process
+Restricted and AllSigned), in cmd (the file that ran was inferred to be
+`yoke.cmd`) and in Git Bash (the extensionless shim).
 
 **Other.**
 
 - Without Git or Python on `PATH`: install, machine-only Setup, `yoke status`,
   `yoke --version` and `yoke projects list` worked; uv installed its own Python.
+  This checked only those processes' `PATH`; Git or Python may still have been
+  installed. Setup and first use ran over SSH.
 - Under code page 437, `--version` and `--help` exited 0 and captured help was
   UTF-8.
-- A path over the Windows limit refused with its recovery and created nothing.
+- A 293-character path refused with its recovery and created nothing (the
+  preflight check only).
 - A busy dashboard port refused with `--port` advice.
 - From an administrator shell, `yoke --version` ran.
 - `yoke update --check` worked with `HTTPS_PROXY` set for that one process,
   using a local universe.
 - A universe moved from Windows to macOS and back.
+
+### Uninstall
+
+Uninstall reported no failures in each mode, and the leftovers it listed were
+absent. This is not a claim of full removal or of unchanged app settings: it
+keeps uv, uv's `PATH` entry and the machine record.
 
 ## Tested machines
 
@@ -132,6 +144,8 @@ AllSigned under an effective Unrestricted policy), cmd and Git Bash.
   user account, with WSL absent.
 - Agent tools from their vendors' public installers, including Codex CLI
   0.171 to 0.174, VS Code 1.148, Cursor 3.30 and the Claude desktop app 6.28.
+- Yoke releases from late November 2026 through 0.2.0.202612150015. Each
+  result applies to the release it ran on.
 
 Other Windows editions and builds, and Windows on ARM, are untested.
 
@@ -144,9 +158,10 @@ them:
 - Two people using Yoke on one PC, and installing as a second user.
 - AppLocker and other application-control policies, and a restricted Task
   Scheduler.
-- Setup as administrator, real UAC prompts and administrator use on
-  Windows 11. Installing or updating from an administrator shell and then
-  using Yoke as a normal user is checked in CI on Windows Server only.
+- Setup as administrator, real UAC prompts, administrator use on Windows 11
+  and repairing installs affected by an administrator install. Installing or
+  updating as administrator, then using Yoke as a normal user, has a CI check
+  on Windows Server only; it is untested on Windows 11.
 - Display of text in a non-UTF-8 code page; retrying the dashboard on another
   port.
 - Projects, repositories, hooks that use Git, agent tools and GitHub without
@@ -154,7 +169,8 @@ them:
 - Proxies, apart from the single `yoke update --check` result above: the
   signed-in request to app.upyoke.com, other commands, the installer, uv, Git,
   the relay, `NO_PROXY`, proxy sign-in and per-user proxy settings.
-- On a team server, Claude Code CLI relay launch and wake.
+- On a team server, Claude Code CLI relay wake.
+- Cursor CLI's full guarded workflow (local).
 - Running commands across two updates in a row from an older release.
 - Desktop apps: first run and first sign-in, Codex's **Ask for approval**
   mode, the first hook while Yoke's hook evaluator is not yet running, and
@@ -165,16 +181,25 @@ them:
 ## Unsupported
 
 - **A whole-PC (system) proxy,** including one that uses a company's own root
-  certificate. Yoke does not route through it. Environment-variable proxies
-  are a separate case; see [Untested](#untested).
+  certificate, isn't supported. Environment-variable proxies are a separate
+  case; see [Untested](#untested).
 - **Hosting a server from native Windows.** See [Hosting](#hosting).
 
 ## Hook timing
 
-Each agent hook spends more time on the client side on Windows than on macOS
-and Linux, so agent tools can pause briefly before each tool call. Yoke's
-hooks fail open: a hook that runs out of time warns that Yoke's guard rules
-weren't applied to that call rather than blocking your agent.
+Provisional, pending current timing results: each hook takes longer on the
+client on Windows than on macOS and Linux, so agents can pause before each
+tool call. A hook that runs out of time warns that Yoke's guard rules weren't
+enforced instead of blocking your agent.
+
+## Known issues
+
+- On a team server, a Claude Code CLI relay check failed: a completed tool
+  was marked abandoned. A fix shipped and is not yet retested.
+- Every Codex CLI hook can run twice; a Codex session can read as working
+  after it exits; the reported Codex version can be wrong.
+- Setup's finish screen can report a full apply after
+  `harness_file_install_failed`.
 
 ## Known Cursor issues on Windows
 

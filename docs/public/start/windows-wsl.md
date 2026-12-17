@@ -37,8 +37,8 @@ open Ubuntu and install Yoke inside that distribution as above. Make Docker
 Engine with Compose available inside Ubuntu and follow [Self-host Yoke](../self-hosting/install.md)
 there. Keep the bundle and secrets in the Linux filesystem.
 
-A native Windows client on another PC connects to that server as to any team
-server. A native client on the same PC should reach it through `localhost`,
+A native Windows client on another PC connected to that server; see
+[Yoke on native Windows](windows-native.md) for what was tested. A native client on the same PC should reach it through `localhost`,
 which WSL2 forwards by default; that same-PC route is untested.
 
 ## systemd, idle shutdown, and the relay

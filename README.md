@@ -61,7 +61,7 @@ Rerun it to upgrade.
 
 **Supported platforms:** macOS (local mode needs macOS 15+), Linux with glibc,
 Windows through WSL2, and native Windows 11 x64 with stated limits. On native
-Windows, run `irm https://upyoke.com/install.ps1 | iex` in PowerShell.
+Windows, run `irm https://upyoke.com/install.ps1 | iex` in Windows PowerShell.
 **Note:** setup turns off command-approval prompts and sandbox limits in the
 agent tools it installs into, so Yoke-driven sessions can run unattended.
 

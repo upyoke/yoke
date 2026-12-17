@@ -39,7 +39,7 @@ available, uv downloads a managed one automatically for the installer and
 `yoke update`, without changing your system Python.
 On Windows, choose one route. To run Yoke directly on Windows 11, run
 `irm https://upyoke.com/install.ps1 | iex` in Windows PowerShell; native
-Windows uses Python 3.12 or newer, which uv supplies. See
+Windows runs on Python 3.12 through uv. See
 [Yoke on native Windows](windows-native.md) for what was tested and its
 limits. To run Yoke and your agent CLIs in Ubuntu on WSL2, follow
 [Yoke on Windows (WSL)](windows-wsl.md).
