@@ -16,7 +16,10 @@ person and answers it with a command.
 
 - Without a terminal, `yoke setup` starts in agent mode by itself. The public
   installer does the same: an agent's `curl … | sh` installs Yoke, then runs
-  `yoke setup --agent --post-install` and prints the first question.
+  `yoke setup --agent --post-install` and prints the first question. On
+  native Windows, `irm https://upyoke.com/install.ps1 | iex` without a
+  terminal installs Yoke and prints `Run yoke setup in a new terminal.`; the
+  agent then runs `yoke setup --agent`.
 - `yoke setup --agent` forces agent mode, even in a terminal.
 - `yoke setup --tui` forces the full-screen wizard; without a terminal it
   refuses with `setup_tui_requires_terminal`.

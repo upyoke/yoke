@@ -10,8 +10,10 @@ hardware you control; engineers point their CLIs at your server instead of the
 hosted platform.
 
 Windows hosting requires WSL2 Ubuntu with Yoke and Docker Compose inside.
-Native hosting refuses before writes. Same-PC `localhost` forwarding is
-expected, unverified. See [Windows hosting](../start/windows-wsl.md).
+Native Windows hosting refuses before writes; native Windows clients can
+connect to the server. Same-PC `localhost` forwarding is expected but
+untested. See [Windows hosting](../start/windows-wsl.md#hosting-a-server-requires-wsl2)
+and [Yoke on native Windows](../start/windows-native.md).
 
 ## Quickstart
 

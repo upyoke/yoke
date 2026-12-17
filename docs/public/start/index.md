@@ -20,7 +20,8 @@ themselves.
 - [Modes](modes.md) — Choose local, hosted or self-hosted ownership.
 - [Concepts](concepts.md) — Understand universes, projects, items and workflows.
 - [Project installation](project-install.md) — Install repository guidance and manage source launcher ownership.
-- [Windows and WSL](windows-wsl.md) — Keep Yoke, agents and checkouts inside supported Linux on Windows.
+- [Native Windows](windows-native.md) — Install and run Yoke directly on Windows 11; what was tested and its limits.
+- [Windows and WSL](windows-wsl.md) — Run Yoke, agents and checkouts inside Linux on Windows with WSL2.
 - [Terminal setup (optional)](terminal-onboarding.md) — Set up Yoke yourself in a terminal instead of through your agent.
 - [Uninstall](uninstall.md) — Preserve chosen data and remove machine or project guidance.
 <!-- /yoke:contents -->

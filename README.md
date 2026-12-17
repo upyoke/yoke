@@ -60,7 +60,8 @@ runs Yoke on a managed Python 3.11–3.14; your system Python is unchanged.
 Rerun it to upgrade.
 
 **Supported platforms:** macOS (local mode needs macOS 15+), Linux with glibc,
-and Windows through WSL2.
+Windows through WSL2, and native Windows 11 x64 with stated limits. On native
+Windows, run `irm https://upyoke.com/install.ps1 | iex` in PowerShell.
 **Note:** setup turns off command-approval prompts and sandbox limits in the
 agent tools it installs into, so Yoke-driven sessions can run unattended.
 
@@ -68,6 +69,7 @@ Read more: [Installation and setup](docs/public/guide/setup.install.md) ·
 [Agent setup](docs/public/start/agent-setup.md) ·
 [Terminal setup](docs/public/start/terminal-onboarding.md) ·
 [Install reference](docs/public/start/install.md) ·
+[Native Windows](docs/public/start/windows-native.md) ·
 [Windows and WSL](docs/public/start/windows-wsl.md) ·
 [Uninstall](docs/public/start/uninstall.md)
 

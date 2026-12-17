@@ -42,4 +42,5 @@ Python route that does not use `iex`; application-control restrictions still
 apply. Paths exceeding MAX_PATH refuse with the `LongPathsEnabled` recovery.
 Windows PATH inspection reads `HKCU\Environment\Path`; repair adds uv's bin
 only when missing. Uninstall retains that shared entry because uv owns it.
-This work is preparation for native Windows acceptance, not a support claim.
+What native Windows support covers, and its limits, is in
+[Yoke on native Windows](../../docs/public/start/windows-native.md).

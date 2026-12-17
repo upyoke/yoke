@@ -1,7 +1,7 @@
 {
  "id": "wsl",
  "term": "WSL",
- "definition": "The Linux environment on Windows used for supported Yoke and agent setup.",
+ "definition": "The Linux environment on Windows: one of two supported Windows routes beside native Windows, and the one required to host a server.",
  "status": "draft",
- "sources": ["docs/public/start/windows-wsl.md"]
+ "sources": ["docs/public/start/windows-wsl.md", "docs/public/start/windows-native.md"]
 }

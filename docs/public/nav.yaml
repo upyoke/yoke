@@ -44,7 +44,8 @@ root:
       - {title: "Modes", summary: "Choose local, hosted or self-hosted ownership.", path: "start/modes.md"}
       - {title: "Concepts", summary: "Understand universes, projects, items and workflows.", path: "start/concepts.md"}
       - {title: "Project installation", summary: "Install repository guidance and manage source launcher ownership.", path: "start/project-install.md"}
-      - {title: "Windows and WSL", summary: "Keep Yoke, agents and checkouts inside supported Linux on Windows.", path: "start/windows-wsl.md"}
+      - {title: "Native Windows", summary: "Install and run Yoke directly on Windows 11; what was tested and its limits.", path: "start/windows-native.md"}
+      - {title: "Windows and WSL", summary: "Run Yoke, agents and checkouts inside Linux on Windows with WSL2.", path: "start/windows-wsl.md"}
       - {title: "Terminal setup (optional)", summary: "Set up Yoke yourself in a terminal instead of through your agent.", path: "start/terminal-onboarding.md"}
       - {title: "Uninstall", summary: "Preserve chosen data and remove machine or project guidance.", path: "start/uninstall.md"}
     - title: "Agents"

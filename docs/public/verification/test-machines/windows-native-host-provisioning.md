@@ -6,7 +6,8 @@
 
 Follow the [normal-user installation rule](index.md#install-as-the-test-user).
 
-Native Windows 11 lab procedure, WSL absent; no Windows support claim.
+Native Windows 11 lab procedure, WSL absent. The product support claim and its
+limits live in [Yoke on native Windows](../../start/windows-native.md).
 Follow [setup responsibilities](setup-responsibilities.md); inventory holds
 hosts/accounts/evidence. Record results; mark untested steps unverified.
 

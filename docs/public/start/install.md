@@ -37,14 +37,12 @@ Prerequisites: a shell and `curl`. The installer installs `uv` automatically
 when it is missing. Yoke supports Python 3.11–3.14. When no supported interpreter is
 available, uv downloads a managed one automatically for the installer and
 `yoke update`, without changing your system Python.
-On Windows, follow [Yoke on Windows (WSL)](windows-wsl.md) to install and run
-Yoke and your agent CLIs in Ubuntu on WSL2.
-
-When running the native Windows test build from PowerShell, `yoke.cmd` can
-lose the inner quotes in inline JSON. Save the JSON with
-`$json | Out-File -Encoding utf8 d.json` and pass `'@d.json'` to
-`--declarations-json`, `--step-json`, or `qa artifact add --metadata`.
-See [Native Windows browser identities](../verification/test-machines/windows-browser-identities.md#supply-declarations-from-powershell).
+On Windows, choose one route. To run Yoke directly on Windows 11, run
+`irm https://upyoke.com/install.ps1 | iex` in Windows PowerShell; native
+Windows uses Python 3.12 or newer, which uv supplies. See
+[Yoke on native Windows](windows-native.md) for what was tested and its
+limits. To run Yoke and your agent CLIs in Ubuntu on WSL2, follow
+[Yoke on Windows (WSL)](windows-wsl.md).
 
 Local mode on macOS requires **macOS 15.0 or newer** on Apple Silicon and
 Intel. The pinned embedded PostgreSQL 17.11.1 build sets this minimum.

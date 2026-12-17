@@ -48,7 +48,9 @@ Version-specific platform requirements live in the [installation reference](../s
 
 ## Windows and WSL
 
-Use WSL2 with Ubuntu, keep the repository in the Linux filesystem, and run Yoke and your agent CLI inside Linux. Setup configures systemd and, where supported, WSL's idle-shutdown setting so background work can continue after terminals close.
+On Windows 11 x64 you can run Yoke natively: install with `irm https://upyoke.com/install.ps1 | iex` in Windows PowerShell and keep the repository on a local NTFS drive. See [Yoke on native Windows](../start/windows-native.md) for what was tested and its limits, including hosting a server, which needs WSL2.
+
+For WSL, use WSL2 with Ubuntu, keep the repository in the Linux filesystem, and run Yoke and your agent CLI inside Linux. Setup configures systemd and, where supported, WSL's idle-shutdown setting so background work can continue after terminals close.
 
 If setup requests a WSL restart, save your work before following it. Browser links can open on the Windows side while the agent and repository stay in WSL. See [Windows and WSL](../start/windows-wsl.md) for the supported path and recovery details.
 

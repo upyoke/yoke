@@ -4,9 +4,11 @@
 [Getting started](../index.md) > [Command and technical reference](../guide/reference/index.md) > [Installation reference](index.md) > Windows and WSL
 <!-- /yoke:breadcrumbs -->
 
-On Windows, everything Yoke runs belongs inside Linux: use WSL2 with Ubuntu.
-Native Windows execution and Windows-side desktop apps, including their WSL
-reach-in modes, are unsupported.
+This page covers running Yoke inside Linux on Windows with WSL2 and Ubuntu.
+To run Yoke, your checkouts and your agent tools directly on Windows, see
+[Yoke on native Windows](windows-native.md). Keep the two installations
+separate. Windows-side desktop apps that reach into WSL are unsupported:
+keep each agent, its app and its checkout on the same side.
 
 ## Install inside Ubuntu
 
@@ -35,8 +37,9 @@ open Ubuntu and install Yoke inside that distribution as above. Make Docker
 Engine with Compose available inside Ubuntu and follow [Self-host Yoke](../self-hosting/install.md)
 there. Keep the bundle and secrets in the Linux filesystem.
 
-A native client on the same PC should reach that server through `localhost`,
-which WSL2 forwards by default. This is not a verified support claim.
+A native Windows client on another PC connects to that server as to any team
+server. A native client on the same PC should reach it through `localhost`,
+which WSL2 forwards by default; that same-PC route is untested.
 
 ## systemd, idle shutdown, and the relay
 
