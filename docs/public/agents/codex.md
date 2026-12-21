@@ -109,8 +109,9 @@ If the OS denies starting or connecting to Postgres, Yoke reports the OS
 reason and uses the active harness and turn to name the recovery.
 
 Setup, project install/refresh and lane preparation use the same reconcile.
-The relay runs it when a harness home appears, covering registered checkouts
-and their lanes without reinstalling projects. Absent harness homes are never
+A relay for the default `~/.yoke` machine home runs it when a harness home
+appears, covering registered checkouts and their lanes without reinstalling
+projects; with a custom `YOKE_MACHINE_HOME`, rerun Setup after an install. Absent harness homes are never
 created. A failed facet names its reason and recovery while other facets run;
 the relay records failures and retries after 15 minutes, or immediately when
 the list of existing harness homes changes again.

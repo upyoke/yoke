@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from yoke_contracts.harness_machine_hooks import installed_machine_hooks
+from yoke_contracts.machine_config.paths import default_yoke_home, yoke_home
 from yoke_contracts.timestamps import format_instant, utc_now
 from yoke_harness.harness_setup_reconcile import (
     HarnessSetupResult,
@@ -128,9 +129,21 @@ def reconcile_on_change(*, path: Path | None = None, now: float | None = None) -
     return updated
 
 
+def _serves_default_machine_home() -> bool:
+    """Whether this relay's machine home is the profile's own ``~/.yoke``.
+
+    A relay service starts without the harness-home variables Setup may have
+    used, so its harness writers target the real profile. Only a relay for
+    the profile's default machine home may change that profile's harness
+    settings; a custom home reruns Setup or doctor after a harness install.
+    """
+    return yoke_home().resolve() == default_yoke_home().resolve()
+
+
 def refresh_harness_inventory() -> object:
     """The non-broker relay inventory callback; retain the probe's return value."""
     try:
         return refresh_surface_probe_cache()
     finally:
-        reconcile_on_change()
+        if _serves_default_machine_home():
+            reconcile_on_change()
