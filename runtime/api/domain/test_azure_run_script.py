@@ -29,7 +29,7 @@ def _power(*results):
         return original(argv, **kwargs)
 
     runner.run = run
-    return AzureMachinePower(runner, ("az",), {"AZURE_CONFIG_DIR": "/tmp/az"}, ID, "yoke", lambda line: None), runner, seen
+    return AzureMachinePower(runner, ("az",), {"AZURE_CONFIG_DIR": "/tmp/az"}, ID, "yoke", lambda line: None, "azure-lab"), runner, seen
 
 
 def _output(stdout, stderr=""):
@@ -56,6 +56,10 @@ def test_non_zero_cli_exit_refuses_with_stderr():
         power.run_script("x", timeout=60)
     assert error.value.code == "machine_fixture_failed"
     assert "in progress" in error.value.stderr
+    assert "Azure VM azure-lab failed" in str(error.value)
+    assert "/subscriptions/" not in str(error.value)
+    assert "Azure VM azure-lab failed" in str(error.value)
+    assert "/subscriptions/" not in str(error.value)
 
 
 def test_missing_verify_record_refuses_with_the_script_stderr():

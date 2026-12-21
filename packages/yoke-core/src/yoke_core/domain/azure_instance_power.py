@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import subprocess
@@ -34,6 +35,9 @@ class AzureMachinePower:
     instance_id: str
     project: str
     emit: Callable[[str], None]
+    # Routine lines name the Test Machine; the resource id carries the
+    # subscription id, so only recovery commands print it.
+    name: str
     clock: Callable[[], float] = time.monotonic
     sleeper: Callable[[float], None] = field(default_factory=lambda: time.sleep)
     # One power operation reads the VM once; waits re-read it.
@@ -104,7 +108,7 @@ class AzureMachinePower:
 
     def start(self):
         state = self._details()["powerState"]
-        self.emit(f"  Azure VM {self.instance_id} is {state}")
+        self.emit(f"  Azure VM {self.name} is {state}")
         if state == "VM running":
             self._attach_public_ip()
             return "running"
@@ -129,7 +133,7 @@ class AzureMachinePower:
 
     def _announce(self, action):
         announce_designed_wait(
-            f"Azure VM {self.instance_id} {action}",
+            f"Azure VM {self.name} {action}",
             max_wait_seconds=600,
             cadence=poll_every(5),
             write=self.emit,
@@ -185,7 +189,7 @@ class AzureMachinePower:
     def _script_failed(self, records, stderr):
         return MachineFixtureFailed(
             records=records,
-            detail=f"SYSTEM script on Azure VM {self.instance_id} failed",
+            detail=f"SYSTEM script on Azure VM {self.name} failed",
             stderr=stderr,
             recovery_hint=(
                 "Read the verify records and stderr, repair the named state, then retry; "
@@ -199,7 +203,7 @@ class AzureMachinePower:
             self._announce("deallocate")
             self._mutate("deallocate", ("VM deallocating", "VM deallocated"))
             self._wait("VM deallocated")
-            self.emit(f"  deallocated Azure VM {self.instance_id}")
+            self.emit(f"  deallocated Azure VM {self.name}")
         self._delete_public_ip()
 
     @property
@@ -215,7 +219,10 @@ class AzureMachinePower:
             self.runner.run,
             [*self.command, "network", *args, "--output", "json"],
             self.env,
-            action="network " + " ".join(args),
+            # The action names the command, not its resource ids.
+            action=" ".join(
+                ["network", *itertools.takewhile(lambda arg: not arg.startswith("--"), args)]
+            ),
             timeout=120,
             retry=retry,
         )
@@ -296,7 +303,7 @@ class AzureMachinePower:
             "Static",
         )
         self._update_public_ip(selectors, self.public_ip_id)
-        self.emit(f"  attached Azure public IP {self.public_ip_id}")
+        self.emit(f"  attached Azure public IP to {self.name}")
 
     def _delete_public_ip(self):
         config_id, attached, _ = self._ip_config()
@@ -317,4 +324,4 @@ class AzureMachinePower:
             ) from None
         if self.public_ip_id.lower() in resource_ids:
             self._network("public-ip", "delete", "--ids", self.public_ip_id)
-            self.emit(f"  deleted Azure public IP {self.public_ip_id}")
+            self.emit(f"  deleted Azure public IP of {self.name}")

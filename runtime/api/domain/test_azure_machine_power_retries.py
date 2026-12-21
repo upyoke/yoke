@@ -71,7 +71,7 @@ def test_read_slower_than_the_old_cap_succeeds_first_time(controller):
 
 
 def _provider(runner, lines):
-    return AzureMachinePower(runner, ("az",), {}, ID, "project", lines.append)
+    return AzureMachinePower(runner, ("az",), {}, ID, "project", lines.append, "azure-lab")
 
 
 def test_timed_out_start_rereads_and_waits_without_resending():
@@ -107,7 +107,7 @@ def idle_stop(monkeypatch):
     def install(runner):
         @contextmanager
         def machine_power(project, settings, _runner, emit):
-            yield AzureMachinePower(runner, ("az",), {}, ID, project, emit)
+            yield AzureMachinePower(runner, ("az",), {}, ID, project, emit, "azure-lab")
 
         monkeypatch.setattr(power, "machine_power", machine_power)
 
