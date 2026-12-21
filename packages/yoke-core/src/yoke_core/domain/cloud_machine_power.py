@@ -216,7 +216,10 @@ def machine_power(
         with azure_session(
             project, config, run=runner.run, retry=ReadRetry(emit=emit)
         ) as (command, env):
-            yield AzureMachinePower(runner, command, env, instance_id, project, emit)
+            yield AzureMachinePower(
+                runner, command, env, instance_id, project, emit,
+                str(settings["resource_name"]),
+            )
     else:
         raise _refused(
             "test_machine_cloud_provider_unsupported",

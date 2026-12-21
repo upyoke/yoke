@@ -155,8 +155,17 @@ def run_remote_command(
             f"could not start ssh: {exc}",
             "Install OpenSSH's `ssh` client on this machine and put it on PATH.",
         ) from exc
+    # ssh's first-connection warning names the HostKeyAlias, a cloud resource
+    # id that can carry an account id; keep it out of the transcript. OpenSSH
+    # lowercases the alias before printing it.
     completed = _stream_command(
-        argv, process=process, password=administrator_password, timeout=timeout
+        argv,
+        process=process,
+        password=administrator_password,
+        stderr_redactions=(
+            (cloud_instance_id, cloud_instance_id.lower()) if cloud_instance_id else ()
+        ),
+        timeout=timeout,
     )
     if completed.returncode == SSH_CONNECTION_FAILURE_EXIT:
         raise RemoteExecRefusal(
@@ -180,6 +189,7 @@ def _stream_command(
     password: str | None = None,
     input_text: str | None = None,
     redaction_secret: str | None = None,
+    stderr_redactions: Sequence[str] = (),
     stdout=None,
     stderr=None,
     timeout=None,
@@ -189,6 +199,7 @@ def _stream_command(
 
     encoding = "utf-8"
     secret = (redaction_secret or password or "").encode("utf-8")
+    stderr_secrets = tuple(value.encode("utf-8") for value in stderr_redactions)
     deadline = time.monotonic() + timeout if timeout is not None else None
     with process:
         assert process.stdout is not None and process.stderr is not None
@@ -208,11 +219,11 @@ def _stream_command(
                     stream: (
                         destination,
                         codecs.getincrementaldecoder(encoding)(errors="backslashreplace"),
-                        PasswordRedactor(secret),
+                        [PasswordRedactor(value) for value in (secret, *extra) if value],
                     )
-                    for stream, destination in (
-                        (process.stdout, stdout if stdout is not None else sys.stdout),
-                        (process.stderr, stderr if stderr is not None else sys.stderr),
+                    for stream, destination, extra in (
+                        (process.stdout, stdout if stdout is not None else sys.stdout, ()),
+                        (process.stderr, stderr if stderr is not None else sys.stderr, stderr_secrets),
                     )
                 }
                 while reader.pending:
@@ -223,8 +234,10 @@ def _stream_command(
                     if event is None:
                         continue
                     stream, chunk = event
-                    destination, decoder, redactor = outputs[stream]
-                    safe = redactor.feed(chunk, final=not chunk)
+                    destination, decoder, redactors = outputs[stream]
+                    safe = chunk
+                    for redactor in redactors:
+                        safe = redactor.feed(safe, final=not chunk)
                     destination.write(decoder.decode(safe, final=not chunk))
                     destination.flush()
                     tail = tails[stream]

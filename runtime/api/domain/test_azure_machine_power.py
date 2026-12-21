@@ -165,7 +165,7 @@ def test_waits_for_an_inflight_deallocation_before_start():
             details(),
         ]
     )
-    provider = AzureMachinePower(runner, ("az",), {}, ID, "project", lambda _: None)
+    provider = AzureMachinePower(runner, ("az",), {}, ID, "project", lambda _: None, "azure-lab")
     assert provider.start() == "VM deallocating"
     assert runner.calls[5]["argv"][1:3] == ["vm", "start"]
 
@@ -183,7 +183,7 @@ def test_unmanaged_static_ip_names_rollout_recovery():
             ),
         ]
     )
-    provider = AzureMachinePower(runner, ("az",), {}, ID, "project", lambda _: None)
+    provider = AzureMachinePower(runner, ("az",), {}, ID, "project", lambda _: None, "azure-lab")
     with pytest.raises(
         AzureAdminError, match="unmanaged public IP.*operator exception"
     ):
@@ -194,7 +194,7 @@ def test_power_transition_timeout_names_recovery():
     runner = FakeRunner([details("VM starting"), nic(True)])
     clock = iter([0, 601])
     provider = AzureMachinePower(
-        runner, ("az",), {}, ID, "project", lambda _: None, clock=lambda: next(clock)
+        runner, ("az",), {}, ID, "project", lambda _: None, "azure-lab", clock=lambda: next(clock)
     )
     with pytest.raises(AzureAdminError, match="600s.*azure exec"):
         provider.start()
@@ -232,7 +232,7 @@ def test_fleet_report_names_cloud_provider(monkeypatch):
 def test_power_accepts_resource_id_casing_allowed_by_settings(instance_id):
     runner = FakeRunner([details(), nic(), OK, OK])
     provider = AzureMachinePower(
-        runner, ("az",), {}, instance_id, "project", lambda _: None
+        runner, ("az",), {}, instance_id, "project", lambda _: None, "azure-lab"
     )
     assert provider.public_ip_id.lower() == IP_ID.lower()
     assert provider.start() == "running"
@@ -248,7 +248,7 @@ def test_ip_attachment_uses_required_cli_selectors_from_actual_nic(group):
         data({"ipConfigurations": [{"id": config_id, "publicIPAddress": None}]}),
         OK, OK,
     ])
-    provider = AzureMachinePower(runner, ("az",), {}, ID, "project", lambda _: None)
+    provider = AzureMachinePower(runner, ("az",), {}, ID, "project", lambda _: None, "azure-lab")
     provider._attach_public_ip()
     assert runner.calls[3]["argv"] == [
         "az", "network", "nic", "ip-config", "update",
@@ -264,7 +264,7 @@ def test_invalid_ip_configuration_id_refuses_before_creating_public_ip(config_id
         details(),
         data({"ipConfigurations": [{"id": config_id, "publicIPAddress": None}]}),
     ])
-    provider = AzureMachinePower(runner, ("az",), {}, ID, "project", lambda _: None)
+    provider = AzureMachinePower(runner, ("az",), {}, ID, "project", lambda _: None, "azure-lab")
     with pytest.raises(AzureAdminError, match="configuration id is invalid"):
         provider._attach_public_ip()
     assert len(runner.calls) == 2
