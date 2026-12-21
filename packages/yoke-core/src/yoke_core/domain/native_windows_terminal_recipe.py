@@ -2,6 +2,10 @@
 
 import time
 
+from yoke_contracts.machine_qa_failures import (
+    WINDOWS_TERMINAL_LAUNCH_RECOVERY,
+    WINDOWS_TERMINAL_LAUNCH_TIMEOUT,
+)
 from yoke_contracts.machine_qa_result_safety import redact_machine_qa_value
 from yoke_contracts.runtime_ports.ssh_windows_host_operations import (
     get_ssh_windows_host_operations,
@@ -134,8 +138,13 @@ def _interactive(
     rows = []
     try:
         if not terminal.launch(entry, size):
-            raise RuntimeError(
-                "windows_terminal_unavailable: unlock the test desktop and verify its native console"
+            return HostActionResult(
+                False,
+                {
+                    "terminal_backend": "windows-console",
+                    "recovery": WINDOWS_TERMINAL_LAUNCH_RECOVERY,
+                },
+                WINDOWS_TERMINAL_LAUNCH_TIMEOUT,
             )
         for action in config["actions"]:
             if action.get("operator_gate"):

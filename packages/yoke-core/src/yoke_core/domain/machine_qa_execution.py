@@ -34,6 +34,7 @@ from yoke_core.domain.machine_qa_case_result import (
     MachineCaseResult,
     MachineQaLeaseHeld,
 )
+from yoke_contracts.machine_qa_failures import WINDOWS_TERMINAL_LAUNCH_TIMEOUT
 from yoke_contracts.machine_qa_result_safety import (
     redact_machine_qa_value,
 )
@@ -217,6 +218,14 @@ class MachineQaLease:
             ),
             **safe,
         }
+        if raw.error_code == WINDOWS_TERMINAL_LAUNCH_TIMEOUT:
+            # The owned console never started, so no case step ran.
+            return MachineCaseResult(
+                case_outcome="blocked_on_precondition",
+                verdict="blocked",
+                evidence={**evidence, "case_started": False},
+                error_code=raw.error_code,
+            )
         if not raw.ok:
             return MachineCaseResult(
                 case_outcome="failed",

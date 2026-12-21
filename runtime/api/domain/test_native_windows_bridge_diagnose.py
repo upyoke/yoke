@@ -109,7 +109,7 @@ def test_a_healthy_console_passes_every_capability_in_order(monkeypatch):
             ScriptedTerminal(launch=False),
             True,
             {"windows_console_launch", "windows_console_input_transcript"},
-            "windows_terminal_unavailable",
+            "windows_terminal_launch_timeout",
         ),
         (
             ScriptedTerminal(launch=RuntimeError("scheduler refused")),

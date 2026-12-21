@@ -4,6 +4,11 @@ import base64
 import time
 from uuid import uuid4
 
+from yoke_contracts.machine_qa_failures import (
+    WINDOWS_TERMINAL_LAUNCH_RECOVERY,
+    WINDOWS_TERMINAL_LAUNCH_SECONDS,
+    WINDOWS_TERMINAL_LAUNCH_TIMEOUT,
+)
 from yoke_contracts.test_machine_types import HostActionResult
 from yoke_harness.native_windows.desktop import desktop_script
 from yoke_harness.native_windows.transport import quote
@@ -82,7 +87,7 @@ class WindowsTerminal:
             self.token, "powershell.exe", '-NoLogo -NoExit -File "' + self.root + '.ps1"', 2400,
         ))
         require_task_result(self.control, start, phase="terminal_task_start")
-        deadline = time.monotonic() + 20
+        deadline = time.monotonic() + WINDOWS_TERMINAL_LAUNCH_SECONDS
         while time.monotonic() < deadline:
             pid = self.control.read_remote_text(self.root + ".pid")
             if pid:
@@ -189,10 +194,8 @@ def run_native_terminal_case(
         if not terminal.launch(entry_surface, size):
             return HostActionResult(
                 False,
-                {
-                    "recovery": "Log on and unlock the standard test user; select Windows Console Host and retry."
-                },
-                "windows_terminal_unavailable",
+                {"recovery": WINDOWS_TERMINAL_LAUNCH_RECOVERY},
+                WINDOWS_TERMINAL_LAUNCH_TIMEOUT,
             )
         for step in steps:
             if step.get("send") and not terminal.send(str(step["send"])):

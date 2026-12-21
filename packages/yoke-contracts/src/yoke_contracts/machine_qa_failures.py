@@ -11,6 +11,16 @@ MACHINE_QA_DIAGNOSTIC_LIMIT = 512
 #: SSH could not reach the Test Machine (connect timeout, refusal, no route).
 #: QA records it as the host's failed verification and waits on its line.
 SSH_UNAVAILABLE = "ssh_unavailable"
+#: Seconds a native Windows console has to report its process after its task starts.
+WINDOWS_TERMINAL_LAUNCH_SECONDS = 20
+#: The owned console never reported its process, so the case never started.
+WINDOWS_TERMINAL_LAUNCH_TIMEOUT = "windows_terminal_launch_timeout"
+WINDOWS_TERMINAL_LAUNCH_RECOVERY = (
+    "The console task started, but its PowerShell did not report its process "
+    f"within {WINDOWS_TERMINAL_LAUNCH_SECONDS} seconds, so nothing ran. On the "
+    "host, check the test user's desktop session and the task's history, then "
+    "rerun; the cause is not known from this result."
+)
 _PRIVATE_KEY_BLOCK = re.compile(
     r"-----BEGIN [^-\n]*PRIVATE KEY-----.*?"
     r"-----END [^-\n]*PRIVATE KEY-----",
@@ -89,6 +99,9 @@ def host_control_failure(
 __all__ = [
     "MACHINE_QA_DIAGNOSTIC_LIMIT",
     "SSH_UNAVAILABLE",
+    "WINDOWS_TERMINAL_LAUNCH_RECOVERY",
+    "WINDOWS_TERMINAL_LAUNCH_SECONDS",
+    "WINDOWS_TERMINAL_LAUNCH_TIMEOUT",
     "HostControlLocalError",
     "bounded_machine_qa_diagnostic",
     "host_control_failure",

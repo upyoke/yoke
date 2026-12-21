@@ -51,3 +51,13 @@ If PowerShell fails to load or returns no host-facts object, Yoke retries that
 read once. For `native_windows_host_resources_exhausted`, free memory or
 enlarge the Windows page file, then rerun the command. A returned host-facts
 object with invalid fields still reports `native_windows_host_facts_invalid`.
+
+## Console bridge known issues
+
+Terminal cases type into the owned console with SendKeys, including
+`paste_file:` keys, and SendKeys can drop Shift: capital letters and shifted
+symbols in typed text may arrive wrong. This is an open defect. When the
+console task starts but its PowerShell does not report
+its process within 20 seconds, the case stays unstarted as
+`windows_terminal_launch_timeout` (`blocked_on_precondition`); check the test
+user's desktop session and the task's history on the host, then rerun.

@@ -10,7 +10,11 @@ its own error code and the change that clears it.
 import time
 from uuid import uuid4
 
-from yoke_contracts.machine_qa_failures import bounded_machine_qa_diagnostic
+from yoke_contracts.machine_qa_failures import (
+    WINDOWS_TERMINAL_LAUNCH_RECOVERY,
+    WINDOWS_TERMINAL_LAUNCH_TIMEOUT,
+    bounded_machine_qa_diagnostic,
+)
 from yoke_contracts.machine_qa_host_control import (
     NATIVE_WINDOWS_TERMINAL_BRIDGE_CHECKS,
 )
@@ -80,7 +84,9 @@ def _launch(diagnosis, terminal):
     if launched:
         diagnosis.passed(LAUNCH_CHECK, pid=terminal.pid)
     else:
-        diagnosis.failed(LAUNCH_CHECK, "windows_terminal_unavailable", LAUNCH_RECOVERY)
+        diagnosis.failed(
+            LAUNCH_CHECK, WINDOWS_TERMINAL_LAUNCH_TIMEOUT, WINDOWS_TERMINAL_LAUNCH_RECOVERY
+        )
     return launched
 
 
