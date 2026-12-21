@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+from yoke_contracts.testing.real_home_isolation import set_home
 from yoke_harness import session_relay_harness_reconcile as relay
 from yoke_harness.harness_setup_reconcile import HarnessSetupResult, HarnessSetupRow
 
@@ -69,8 +70,7 @@ def test_new_fingerprint_retries_failed_attempt_immediately(monkeypatch, tmp_pat
 
 def _profile(monkeypatch, tmp_path, machine_home):
     """Point the profile at ``tmp_path`` and select the relay's machine home."""
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    set_home(monkeypatch, tmp_path)
     monkeypatch.setenv("YOKE_MACHINE_HOME", str(machine_home))
 
 
