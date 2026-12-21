@@ -8,9 +8,13 @@ operator or the harness already wrote, and skip a harness that is not here.
 from __future__ import annotations
 
 import json
+import os
+import stat
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PureWindowsPath
 from types import SimpleNamespace
+
+import pytest
 
 from yoke_contracts import harness_settings_ledger as ledger
 from yoke_contracts.harness_folder_trust import (
@@ -83,6 +87,20 @@ def test_claude_grant_and_ledger_use_the_claude_key(tmp_path: Path, monkeypatch)
     assert projects[sentinel][CLAUDE_TRUST_KEY] is True
     [entry] = ledger.read()
     assert entry["keys"][1] == sentinel
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX mode bits")
+def test_claude_grant_preserves_private_state(tmp_path: Path):
+    state = _claude(tmp_path, {"other": "kept"})
+    state.chmod(0o600)
+
+    assert grant_folder_trust(CHECKOUT, harnesses=("claude-code",), claude_state=state)
+
+    assert stat.S_IMODE(state.stat().st_mode) == 0o600
+    assert json.loads(state.read_text()) == {
+        "other": "kept",
+        CLAUDE_PROJECTS_KEY: {claude_trust_key(CHECKOUT): {CLAUDE_TRUST_KEY: True}},
+    }
 
 
 def test_every_present_harness_is_granted(tmp_path: Path):
