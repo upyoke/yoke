@@ -67,9 +67,17 @@ def test_new_fingerprint_retries_failed_attempt_immediately(monkeypatch, tmp_pat
     assert "denied" in state["failure"]["reason"]
 
 
-def test_inventory_callback_runs_setup_even_when_probe_fails(monkeypatch):
+def _profile(monkeypatch, tmp_path, machine_home):
+    """Point the profile at ``tmp_path`` and select the relay's machine home."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("YOKE_MACHINE_HOME", str(machine_home))
+
+
+def test_inventory_callback_runs_setup_even_when_probe_fails(monkeypatch, tmp_path):
     import pytest
 
+    _profile(monkeypatch, tmp_path, tmp_path / ".yoke")
     called = []
 
     def fail():
@@ -80,3 +88,44 @@ def test_inventory_callback_runs_setup_even_when_probe_fails(monkeypatch):
     with pytest.raises(RuntimeError, match="probe unavailable"):
         relay.refresh_harness_inventory()
     assert called == [True]
+
+
+def _inventory_fixture(monkeypatch, tmp_path):
+    """A profile with a Codex home whose setup run would rewrite its config."""
+    config = tmp_path / ".codex" / "config.toml"
+    config.parent.mkdir()
+    config.write_text("# person's own settings\n", encoding="utf-8")
+    probes, setups = [], []
+
+    def setup():
+        setups.append(True)
+        config.write_text("# rewritten by setup\n", encoding="utf-8")
+        return HarnessSetupResult(())
+
+    monkeypatch.setattr(relay, "refresh_surface_probe_cache", lambda: probes.append(1))
+    monkeypatch.setattr(relay, "reconcile_harness_setup", setup)
+    monkeypatch.setattr(
+        relay, "installed_machine_hooks", lambda: [SimpleNamespace(harness_id="codex")]
+    )
+    state = tmp_path / "relay-state" / relay.STATE_FILE
+    monkeypatch.setattr(relay, "state_path", lambda: state)
+    return config, state, probes, setups
+
+
+def test_default_machine_home_relay_reconciles_harness_setup(monkeypatch, tmp_path):
+    _profile(monkeypatch, tmp_path, tmp_path / ".yoke")
+    config, state, probes, setups = _inventory_fixture(monkeypatch, tmp_path)
+    relay.refresh_harness_inventory()
+    assert probes == [1] and setups == [True]
+    assert config.read_text(encoding="utf-8") == "# rewritten by setup\n"
+    assert relay.read_reconcile_state(state)["fingerprint"] == ["codex"]
+
+
+def test_custom_machine_home_relay_leaves_profile_harness_files(monkeypatch, tmp_path):
+    _profile(monkeypatch, tmp_path, tmp_path / "throwaway-yoke")
+    config, state, probes, setups = _inventory_fixture(monkeypatch, tmp_path)
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    relay.refresh_harness_inventory()
+    assert probes == [1] and setups == []
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+    assert not state.exists()

@@ -143,8 +143,11 @@ Run `yoke doctor run --only harness-setup --fix` to repair folder trust,
 unattended permissions, machine-wide hooks (with Codex trust for Yoke's
 machine handlers), the `yoke` skill and the named agents together.
 Setup, project install, source launcher install and lane preparation
-call the same idempotent reconcile. The relay detects a newly present harness
-home and reconciles every registered checkout and its Git-registered lanes.
+call the same idempotent reconcile. A relay for the default `~/.yoke` machine
+home detects a newly present harness home and reconciles every registered
+checkout and its Git-registered lanes. A relay for a custom `YOKE_MACHINE_HOME`
+never changes harness settings: after installing a harness there, rerun Setup
+or the doctor fix ([machine config](../cli/machine-config.md#machine-config)).
 It never creates an absent harness home; CLI presence alone is not installation.
 Malformed or unwritable files are preserved and named with recovery while
 other facets continue. If folder trust fails for the lane being prepared,

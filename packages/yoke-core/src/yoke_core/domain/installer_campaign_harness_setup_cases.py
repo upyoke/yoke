@@ -76,6 +76,7 @@ def run_probe() -> None:
         environment = {
             "HOME": str(home),
             "USERPROFILE": str(home),
+            "YOKE_MACHINE_HOME": str(home / ".yoke"),
             "CODEX_HOME": str(home / ".codex"),
             "XDG_CONFIG_HOME": str(home / ".config"),
         }

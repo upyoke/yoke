@@ -288,8 +288,9 @@ posture, machine-wide hooks (with Codex trust for Yoke's machine handlers),
 skill and agents through existing writers. A project or lane hook file gets no
 trust from Yoke.
 Setup, project install/refresh, source launcher install and lane preparation
-call it; lane preparation scopes folder work to that lane. The relay detects
-installed-harness home changes and covers registered checkouts and Git lanes.
+call it; lane preparation scopes folder work to that lane. A relay for the
+default `~/.yoke` machine home detects installed-harness home changes and
+covers registered checkouts and Git lanes; a custom-home relay never runs it.
 Absent homes stay absent; malformed files are preserved and failures carry
 recovery while other facets continue. Repeated runs leave ready files intact.
 Run `yoke doctor run --only harness-setup --fix` for repair; omit `--fix` to

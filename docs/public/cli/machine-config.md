@@ -58,6 +58,14 @@ through a symlink. Remove `--config` and retry with the selected config.
 This check runs before config
 locking or credential changes; readers may inspect an explicit foreign file.
 
+A relay for a custom machine home never changes harness settings. Its service
+starts without the harness-home variables Setup may have used, so its writers
+would reach the real profile's `~/.claude`, `~/.codex` and `~/.cursor`. Setup
+still configures harnesses in every machine home. Only a relay for the
+default `~/.yoke` sets up a harness installed later. With a custom
+`YOKE_MACHINE_HOME`, after installing a new harness, rerun Setup or
+`yoke doctor run --only harness-setup --fix`.
+
 Relay-launched sessions discard an inherited `YOKE_MACHINE_CONFIG_FILE` for
 all harnesses and surfaces. They retain the selected machine home, and their
 child processes inherit that environment. An explicit launcher environment
