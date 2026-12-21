@@ -107,7 +107,7 @@ def test_claude_bypass_sets_when_absent(tmp_path: Path, monkeypatch):
     assert "claude desktop" in out
 
 
-@pytest.mark.skipif(os.name == "nt", reason="POSIX mode bits")
+@pytest.mark.posix_only(reason="POSIX mode bits")
 def test_claude_bypass_preserves_private_desktop_config(tmp_path: Path):
     config = _claude_config_at(tmp_path, {"preferences": {"other": "kept"}})
     config.chmod(0o600)
@@ -142,7 +142,7 @@ def test_claude_cli_preserves_private_settings(tmp_path: Path):
     }
 
 
-@pytest.mark.skipif(os.name == "nt", reason="POSIX mode bits")
+@pytest.mark.posix_only(reason="POSIX mode bits")
 def test_claude_cli_creates_settings_with_default_mode(tmp_path: Path):
     settings = tmp_path / "settings.json"
 

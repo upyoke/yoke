@@ -8,7 +8,6 @@ operator or the harness already wrote, and skip a harness that is not here.
 from __future__ import annotations
 
 import json
-import os
 import stat
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PureWindowsPath
@@ -89,7 +88,7 @@ def test_claude_grant_and_ledger_use_the_claude_key(tmp_path: Path, monkeypatch)
     assert entry["keys"][1] == sentinel
 
 
-@pytest.mark.skipif(os.name == "nt", reason="POSIX mode bits")
+@pytest.mark.posix_only(reason="POSIX mode bits")
 def test_claude_grant_preserves_private_state(tmp_path: Path):
     state = _claude(tmp_path, {"other": "kept"})
     state.chmod(0o600)
