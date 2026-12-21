@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import stat
 from pathlib import Path
 
 import pytest
 
+from yoke_contracts.claude_posture_install import configure_claude_cli_permission_mode
+from yoke_contracts.windows_private_directory import is_private_file, make_private_file
 from yoke_core.tools import install_yoke_launcher as isl
 
 
@@ -103,12 +107,49 @@ def test_claude_bypass_sets_when_absent(tmp_path: Path, monkeypatch):
     assert "claude desktop" in out
 
 
-def test_claude_bypass_atomic_write_no_tmp_left_behind(tmp_path: Path, monkeypatch):
-    monkeypatch.setattr(isl.sys, "platform", "darwin")
-    cfg = _claude_config_at(tmp_path, {"preferences": {}})
-    isl.configure_claude_app_bypass_permissions(config_path=cfg, stream=io.StringIO())
-    tmp_leftover = cfg.with_suffix(cfg.suffix + ".yoke-tmp")
-    assert not tmp_leftover.exists()
+@pytest.mark.posix_only(reason="POSIX mode bits")
+def test_claude_bypass_preserves_private_desktop_config(tmp_path: Path):
+    config = _claude_config_at(tmp_path, {"preferences": {"other": "kept"}})
+    config.chmod(0o600)
+
+    assert isl.configure_claude_app_bypass_permissions(config_path=config, stream=io.StringIO())
+
+    assert stat.S_IMODE(config.stat().st_mode) == 0o600
+    assert json.loads(config.read_text()) == {
+        "preferences": {"other": "kept", "bypassPermissionsModeEnabled": True}
+    }
+    assert not list(tmp_path.glob("*.tmp"))
+    assert not list(tmp_path.glob("*.yoke-tmp"))
+
+
+def test_claude_cli_preserves_private_settings(tmp_path: Path):
+    settings = tmp_path / "settings.json"
+    settings.write_text('{"permissions": {"allow": ["Read"]}}', encoding="utf-8")
+    if os.name == "nt":
+        make_private_file(settings)
+        assert is_private_file(settings)
+    else:
+        settings.chmod(0o600)
+
+    assert configure_claude_cli_permission_mode(settings_path=settings, stream=io.StringIO())
+
+    if os.name == "nt":
+        assert is_private_file(settings)
+    else:
+        assert stat.S_IMODE(settings.stat().st_mode) == 0o600
+    assert json.loads(settings.read_text()) == {
+        "permissions": {"allow": ["Read"], "defaultMode": "bypassPermissions"}
+    }
+
+
+@pytest.mark.posix_only(reason="POSIX mode bits")
+def test_claude_cli_creates_settings_with_default_mode(tmp_path: Path):
+    settings = tmp_path / "settings.json"
+
+    assert configure_claude_cli_permission_mode(settings_path=settings, stream=io.StringIO())
+
+    assert stat.S_IMODE(settings.stat().st_mode) == 0o644
+    assert json.loads(settings.read_text()) == {"permissions": {"defaultMode": "bypassPermissions"}}
 
 
 def test_claude_bypass_handles_malformed_json(tmp_path: Path, monkeypatch):

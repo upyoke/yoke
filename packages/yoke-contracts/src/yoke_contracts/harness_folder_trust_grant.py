@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from yoke_contracts import harness_settings_ledger as ledger
+from yoke_contracts.filesystem_safety import atomic_replace_bytes
 from yoke_contracts.timestamps import format_instant, utc_now
 
 from yoke_contracts.harness_folder_trust import (
@@ -165,9 +166,7 @@ def _grant_cursor(path: str, trust_file: Optional[Path]) -> List[str]:
 
 def _write_json(target: Path, payload: Any) -> None:
     """Replace *target* atomically so a crash cannot truncate harness state."""
-    tmp = target.with_suffix(target.suffix + ".yoke-tmp")
-    tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(target)
+    atomic_replace_bytes(target, (json.dumps(payload, indent=2) + "\n").encode("utf-8"))
 
 
 __all__ = ["grant_folder_trust"]

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
 from pathlib import Path
 from typing import Optional
 
 from yoke_contracts import harness_settings_ledger as ledger
+from yoke_contracts.filesystem_safety import atomic_replace_bytes
 from yoke_contracts.harness_unattended_posture import (
     CLAUDE_BYPASS_KEY,
     CLAUDE_PERMISSIONS_CONTAINER,
@@ -75,16 +75,9 @@ def _write_app_bypass(target: Path, out) -> list:
         ))
         return []
     prefs[CLAUDE_BYPASS_KEY] = True
-    tmp = target.with_suffix(target.suffix + ".yoke-tmp")
     try:
-        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        os.replace(str(tmp), str(target))
+        atomic_replace_bytes(target, (json.dumps(data, indent=2) + "\n").encode("utf-8"))
     except OSError as exc:
-        if tmp.exists():
-            try:
-                tmp.unlink()
-            except OSError:
-                pass
         out.write(f"Could not write Claude desktop config at {target}: {exc}\n")
         return []
     ledger.record(
@@ -147,10 +140,8 @@ def _write_cli_permission_mode(target: Path, out) -> list:
         return [f"claude-code: recorded the unattended mode already in {target}"] if adopted else []
     permissions[CLAUDE_SETTINGS_PERMISSION_MODE_KEY] = CLAUDE_SETTINGS_PERMISSION_MODE
     data[CLAUDE_PERMISSIONS_CONTAINER] = permissions
-    tmp = target.with_suffix(target.suffix + ".yoke-tmp")
     try:
-        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        os.replace(str(tmp), str(target))
+        atomic_replace_bytes(target, (json.dumps(data, indent=2) + "\n").encode("utf-8"))
     except OSError as exc:
         out.write(f"Could not write Claude CLI settings at {target}: {exc}\n")
         return [f"claude-code: {target} could not be updated ({exc})"]
