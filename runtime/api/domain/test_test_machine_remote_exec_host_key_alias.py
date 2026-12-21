@@ -52,12 +52,12 @@ def _run(tmp_path, popen):
     )
 
 
-def test_first_connection_warning_does_not_print_the_alias(tmp_path, capfd):
+def test_first_connection_warning_does_not_print_the_alias(tmp_path, capsys):
     calls: list[list[str]] = []
     completed = _run(
         tmp_path, _ssh(f"{INSTANCE}\n", WARNING + f"remote {INSTANCE} error\n", 0, calls)
     )
-    out, err = capfd.readouterr()
+    out, err = capsys.readouterr()
     assert f"HostKeyAlias={INSTANCE}" in calls[0]
     for text in (err, completed.stderr):
         assert "/subscriptions/" not in text.lower()
@@ -67,10 +67,10 @@ def test_first_connection_warning_does_not_print_the_alias(tmp_path, capfd):
     assert out == completed.stdout == f"{INSTANCE}\n"
 
 
-def test_keepalive_timeout_stays_visible_and_recovery_stays_runnable(tmp_path, capfd):
+def test_keepalive_timeout_stays_visible_and_recovery_stays_runnable(tmp_path, capsys):
     with pytest.raises(RemoteExecRefusal) as refusal:
         _run(tmp_path, _ssh("", WARNING + KEEPALIVE, 255, []))
-    _, err = capfd.readouterr()
+    _, err = capsys.readouterr()
     assert KEEPALIVE.strip() in err and "/subscriptions/" not in err
     assert KEEPALIVE.strip() in str(refusal.value)
     assert "/subscriptions/" not in str(refusal.value)
