@@ -27,12 +27,17 @@ KNOWN_HOSTS_DIR_NAME = "test-machine"
 KNOWN_HOSTS_FILE_NAME = "known_hosts"
 SSH_AUTH_SOCK_ENV = "SSH_AUTH_SOCK"
 SSH_CONNECTION_FAILURE_EXIT = 255
+# Allow routine lab setup through Xcode's first launch. Platform downloads
+# and disk repairs can take longer and specify their own timeout.
+DEFAULT_EXEC_TIMEOUT_SECONDS = 1800
 DIAGNOSTIC_TAIL_BYTES = 64 * 1024
 _READ_CHUNK_BYTES = 8192
 SSH_OPTIONS = (
     "IdentityFile=none",
     "BatchMode=yes",
     "ConnectTimeout=10",
+    "ServerAliveInterval=30",
+    "ServerAliveCountMax=3",
 )
 
 
@@ -99,12 +104,14 @@ def run_remote_command(
     popen: Callable[..., subprocess.Popen] = subprocess.Popen,
     administrator_password: str | None = None,
     cloud_instance_id: str | None = None,
+    timeout: int = DEFAULT_EXEC_TIMEOUT_SECONDS,
 ) -> subprocess.CompletedProcess[str]:
     """Tee output live with inherited stdin; return bounded diagnostic tails.
 
     Raises :class:`RemoteExecRefusal` before connecting when no ssh-agent is
     reachable, and after ssh itself fails to connect (exit 255), so the
     caller prints one diagnosed reason instead of a bare ssh exit status.
+    Raises :class:`subprocess.TimeoutExpired` after killing and reaping local SSH.
     """
     if not command or any(not word for word in command):
         raise RemoteExecRefusal(
@@ -148,7 +155,9 @@ def run_remote_command(
             f"could not start ssh: {exc}",
             "Install OpenSSH's `ssh` client on this machine and put it on PATH.",
         ) from exc
-    completed = _stream_command(argv, process=process, password=administrator_password)
+    completed = _stream_command(
+        argv, process=process, password=administrator_password, timeout=timeout
+    )
     if completed.returncode == SSH_CONNECTION_FAILURE_EXIT:
         raise RemoteExecRefusal(
             "test_machine_ssh_failed",
@@ -236,6 +245,7 @@ def _stream_command(
 
 
 __all__ = [
+    "DEFAULT_EXEC_TIMEOUT_SECONDS",
     "DIAGNOSTIC_TAIL_BYTES",
     "KNOWN_HOSTS_DIR_NAME",
     "KNOWN_HOSTS_FILE_NAME",

@@ -152,7 +152,7 @@ An EC2 Mac grows the same way after `modify-volume`; then, with the disk and
 APFS container read from `diskutil list physical external`:
 
 ```text
-yoke test-machine exec --test-machine NAME --admin -- sh -c 'yes | diskutil repairDisk DISK'
+yoke test-machine exec --test-machine NAME --admin --timeout 3600 -- sh -c 'yes | diskutil repairDisk DISK'
 yoke test-machine exec --test-machine NAME --admin -- diskutil apfs resizeContainer CONTAINER 0
 ```
 

@@ -1,0 +1,8 @@
+{
+ "id": "remote-exec-timeout",
+ "title": "Test Machine SSH command timeouts",
+ "status": "observed",
+ "summary": "yoke test-machine exec bounds the local SSH command to 1800 seconds by default. Pass --timeout SECONDS before -- for a different limit. The clock starts after lease and power setup. SSH sends keepalives every 30 seconds and disconnects after three missed replies. A deadline stops local SSH and reports test_machine_exec_timeout with the machine and limit. Check the host for the remote command before rerunning with a larger limit. Yoke releases the lease it acquired for the command in cleanup.",
+ "commands": ["yoke test-machine exec"],
+ "sources": ["docs/public/verification/test-machine-desktop.md", "packages/yoke-harness/src/yoke_harness/test_machine_remote_exec.py", "packages/yoke-cli/src/yoke_cli/commands/adapters/test_machine_exec.py"]
+}

@@ -31,7 +31,7 @@ For Xcode and iOS Simulator setup on a Mac with Xcode installed:
 ```text
 yoke test-machine exec --test-machine NAME --admin -- xcodebuild -license accept
 yoke test-machine exec --test-machine NAME --admin -- xcodebuild -runFirstLaunch
-yoke test-machine exec --test-machine NAME --admin -- xcodebuild -downloadPlatform iOS
+yoke test-machine exec --test-machine NAME --admin --timeout 3600 -- xcodebuild -downloadPlatform iOS
 yoke test-machine exec --test-machine NAME -- xcrun simctl list runtimes
 ```
 

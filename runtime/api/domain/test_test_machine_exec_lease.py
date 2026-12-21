@@ -90,6 +90,8 @@ class FakeCloudMachine:
     def run(self, **kw: Any) -> subprocess.CompletedProcess:
         assert self.running, "ran on a stopped machine"
         self.events.append("ran")
+        if kw["timeout"] == 1:
+            raise subprocess.TimeoutExpired(kw["command"], kw["timeout"])
         return subprocess.CompletedProcess([], 0, "", "")
 
 
@@ -120,12 +122,18 @@ def _exec(*argv: str, name: str = "linux-lab") -> int:
     return adapter.test_machine_exec(["--test-machine", name, "--", *argv])
 
 
+@pytest.mark.parametrize("options, exit_code", [([], 0), (["--timeout", "1"], 1)])
 def test_exec_on_a_stopped_unleased_machine_leases_powers_on_runs_and_releases(
-    machine,
+    machine, options, exit_code, capsys,
 ) -> None:
     fake = machine()
 
-    assert _exec("true") == 0
+    args = ["--test-machine", "linux-lab", *options, "--", "true"]
+    assert adapter.test_machine_exec(args) == exit_code
+    if options:
+        err = capsys.readouterr().err
+        assert "test_machine_exec_timeout: linux-lab exceeded the SSH time limit (1 s)" in err
+        assert "The remote command may still be running" in err and "--timeout" in err
 
     assert fake.events == [
         "test_machine.get",

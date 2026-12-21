@@ -14,6 +14,7 @@ release.
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 from typing import Any, List
 
@@ -28,7 +29,10 @@ from yoke_cli.transport.dispatcher import build_actor, call_dispatcher
 from yoke_cli.transport.test_machine_response_field import read_test_machine_field
 
 
-EXEC_USAGE = "yoke test-machine exec [--test-machine TEST_MACHINE] [--admin] [--session-id S] -- ARGV..."
+EXEC_USAGE = (
+    "yoke test-machine exec [--test-machine TEST_MACHINE] [--admin] "
+    "[--timeout SECONDS] [--session-id S] -- ARGV..."
+)
 _REFUSED_EXIT = 1
 
 
@@ -66,6 +70,12 @@ def _lease_refusal(detail: dict[str, Any], session_id: str) -> int | None:
 
 
 def test_machine_exec(args: List[str]) -> int:
+    from yoke_harness.test_machine_remote_exec import (
+        DEFAULT_EXEC_TIMEOUT_SECONDS,
+        RemoteExecRefusal,
+        run_remote_command,
+    )
+
     split = args.index("--") if "--" in args else len(args)
     command = args[split + 1 :]
     parser = argparse.ArgumentParser(
@@ -97,6 +107,14 @@ def test_machine_exec(args: List[str]) -> int:
         "yoke test-machine list.",
     )
     parser.add_argument(
+        "--timeout",
+        type=int,
+        default=DEFAULT_EXEC_TIMEOUT_SECONDS,
+        metavar="SECONDS",
+        help="Limit the SSH command to this many positive whole seconds "
+        f"(default: {DEFAULT_EXEC_TIMEOUT_SECONDS}). The limit starts after lease and power setup.",
+    )
+    parser.add_argument(
         "--admin",
         action="store_true",
         help="Run through sudo on macOS or Linux using the machine's stored "
@@ -106,6 +124,10 @@ def test_machine_exec(args: List[str]) -> int:
     add_session_arg(parser)
     parsed = parse_or_usage_error(parser, args[:split], EXEC_USAGE)
     if parsed is None:
+        return 2
+    if parsed.timeout <= 0:
+        print(f"usage: {EXEC_USAGE}", file=sys.stderr)
+        print("--timeout must be a positive number of seconds", file=sys.stderr)
         return 2
     if not command:
         print(f"usage: {EXEC_USAGE}", file=sys.stderr)
@@ -133,11 +155,6 @@ def test_machine_exec(args: List[str]) -> int:
     if refused is not None:
         return refused
     settings = detail.get("settings") or {}
-    from yoke_harness.test_machine_remote_exec import (
-        RemoteExecRefusal,
-        run_remote_command,
-    )
-
     from yoke_cli.commands.test_machine_desktop_lease import desktop_lease
 
     test_machine = read_test_machine_field(detail, function_id="test_machine.get")
@@ -176,8 +193,17 @@ def test_machine_exec(args: List[str]) -> int:
                 user=str(settings["user"]),
                 command=command,
                 yoke_home=machine_config.yoke_home(),
+                timeout=parsed.timeout,
                 **admin_options,
             )
+    except subprocess.TimeoutExpired:
+        return _refuse(
+            "test_machine_exec_timeout",
+            f"{test_machine} exceeded the SSH time limit ({parsed.timeout} s). "
+            "The remote command may still be running.",
+            "Check the host for the running command before retrying, "
+            "or rerun with a larger `--timeout` if it is safe to repeat.",
+        )
     except RemoteExecRefusal as refusal:
         return _refuse(refusal.code, str(refusal), refusal.recovery)
     except RuntimeError as exc:

@@ -18,9 +18,9 @@ from yoke_harness.test_machine_remote_exec import (
 from yoke_harness.ssh_mac_gui_session import classify_macos_session_context_failure
 
 
-def _execute(tmp_path, program):
+def _execute(tmp_path, program, *, start=subprocess.Popen, **options):
     def popen(argv, **kwargs):
-        return subprocess.Popen([sys.executable, "-c", program], **kwargs)
+        return start([sys.executable, "-c", program], **kwargs)
 
     return run_remote_command(
         host="test.example",
@@ -29,7 +29,24 @@ def _execute(tmp_path, program):
         yoke_home=tmp_path,
         environ={"SSH_AUTH_SOCK": "/tmp/agent.sock"},
         popen=popen,
+        **options,
     )
+
+
+def test_deadline_kills_and_reaps_the_local_ssh_process(tmp_path):
+    processes = []
+
+    def start(argv, **kwargs):
+        process = subprocess.Popen(argv, **kwargs)
+        processes.append(process)
+        return process
+
+    with pytest.raises(subprocess.TimeoutExpired):
+        _execute(tmp_path, "import time; time.sleep(10)", start=start, timeout=1)
+
+    (process,) = processes
+    assert process.returncode is not None
+    assert process.returncode != 0
 
 
 def test_both_streams_arrive_before_child_exits_without_a_newline(
