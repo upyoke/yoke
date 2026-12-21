@@ -32,7 +32,8 @@ def _ssh(stdout: str, stderr: str, returncode: int, calls: list[list[str]]):
         script = (
             "import sys\n"
             f"for c in {stderr!r}: sys.stderr.write(c); sys.stderr.flush()\n"
-            f"sys.stdout.write({stdout!r}); sys.exit({returncode})"
+            # Raw bytes: Windows text mode would turn \n into \r\n.
+            f"sys.stdout.buffer.write({stdout.encode()!r}); sys.exit({returncode})"
         )
         return subprocess.Popen([sys.executable, "-c", script], **kwargs)
 
