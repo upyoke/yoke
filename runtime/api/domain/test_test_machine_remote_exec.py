@@ -6,7 +6,6 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
-
 from types import SimpleNamespace
 
 import pytest
@@ -17,12 +16,12 @@ from yoke_cli.commands.adapters import test_machine_exec as adapter
 from yoke_core.domain import cloud_machine_power
 from yoke_cli.commands.tool_shaped import resolve_tool_shaped
 from yoke_harness.test_machine_remote_exec import (
+    DEFAULT_EXEC_TIMEOUT_SECONDS,
     RemoteExecRefusal,
     known_hosts_path,
     remote_exec_argv,
     run_remote_command,
 )
-
 
 HOST = "test-mac.example.ts.net"
 USER = "tester"
@@ -58,8 +57,8 @@ def test_argv_skips_ssh_config_and_pins_keys_under_the_yoke_home(tmp_path) -> No
     assert f"UserKnownHostsFile={tmp_path / 'test-machine' / 'known_hosts'}" in argv
     assert "IdentityFile=none" in argv
     assert "StrictHostKeyChecking=accept-new" in argv
-    # `--` ends ssh's own options, so a command word like `-a` is never
-    # re-read as an ssh flag.
+    assert {"ServerAliveInterval=30", "ServerAliveCountMax=3"} <= set(argv)
+    # `--` prevents SSH from reading a command word like `-a` as its own flag.
     assert argv[-4:] == ["--", f"{USER}@{HOST}", "uname", "-a"]
 
 
@@ -186,6 +185,7 @@ def test_exec_runs_as_the_capability_user_at_its_host(cli) -> None:
             "user": USER,
             "command": ["uname", "-a"],
             "yoke_home": cli.ran[0]["yoke_home"],
+            "timeout": DEFAULT_EXEC_TIMEOUT_SECONDS,
         }
     ]
 

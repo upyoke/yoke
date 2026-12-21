@@ -74,6 +74,15 @@ recover that space, grow its disk online as the Machine QA
 [disk sizing and online resize](test-machines/host-provisioning.md#disk-sizing-and-online-resize)
 section describes before retrying QA. Test Machines need at least 40 GiB.
 
+`yoke test-machine exec --timeout SECONDS` limits the local SSH process to
+1800 seconds (30 minutes) by default. The timer starts when SSH starts,
+after Yoke acquires the lease and powers on the host if needed. SSH also
+uses keepalives every 30 seconds and disconnects after three missed
+replies. A command that exceeds the deadline stops local SSH and reports
+`test_machine_exec_timeout`. Check the host because the remote command may
+still be running. If it is safe to repeat, pass a larger `--timeout` before
+`--`. Yoke releases a lease it acquired for the command during cleanup.
+
 The named machine's `desktop_password` secret is its administrator password,
 used for desktop access and macOS/Linux administrator commands. Run one setup
 command with `yoke test-machine exec --test-machine NAME --admin -- COMMAND ARGS...`.
