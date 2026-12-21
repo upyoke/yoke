@@ -18,8 +18,9 @@ from yoke_harness.test_machine_remote_exec import (
     run_remote_command,
 )
 
-INSTANCE = "/subscriptions/sub-0001/resourceGroups/lab/providers/Microsoft.Compute/virtualMachines/vm"
-WARNING = f"Warning: Permanently added '{INSTANCE}' (ED25519) to the list of known hosts.\n"
+INSTANCE = "/subscriptions/sub-0001/resourceGroups/Lab/providers/Microsoft.Compute/virtualMachines/VM"
+# OpenSSH lowercases HostKeyAlias before it prints the warning.
+WARNING = f"Warning: Permanently added '{INSTANCE.lower()}' (ED25519) to the list of known hosts.\n"
 KEEPALIVE = "Timeout, server lab.example.ts.net not responding.\n"
 
 
@@ -52,12 +53,15 @@ def _run(tmp_path, popen):
 
 def test_first_connection_warning_does_not_print_the_alias(tmp_path, capfd):
     calls: list[list[str]] = []
-    completed = _run(tmp_path, _ssh(f"{INSTANCE}\n", WARNING + "remote error\n", 0, calls))
+    completed = _run(
+        tmp_path, _ssh(f"{INSTANCE}\n", WARNING + f"remote {INSTANCE} error\n", 0, calls)
+    )
     out, err = capfd.readouterr()
     assert f"HostKeyAlias={INSTANCE}" in calls[0]
-    assert INSTANCE not in err and INSTANCE not in completed.stderr
+    for text in (err, completed.stderr):
+        assert "/subscriptions/" not in text.lower()
     assert "Permanently added '[REDACTED]' (ED25519)" in err
-    assert "remote error" in err
+    assert "remote [REDACTED] error" in err
     # Remote stdout is the command's own answer and stays byte-faithful.
     assert out == completed.stdout == f"{INSTANCE}\n"
 
@@ -66,8 +70,9 @@ def test_keepalive_timeout_stays_visible_and_recovery_stays_runnable(tmp_path, c
     with pytest.raises(RemoteExecRefusal) as refusal:
         _run(tmp_path, _ssh("", WARNING + KEEPALIVE, 255, []))
     _, err = capfd.readouterr()
-    assert KEEPALIVE.strip() in err and INSTANCE not in err
-    assert KEEPALIVE.strip() in str(refusal.value) and INSTANCE not in str(refusal.value)
+    assert KEEPALIVE.strip() in err and "/subscriptions/" not in err
+    assert KEEPALIVE.strip() in str(refusal.value)
+    assert "/subscriptions/" not in str(refusal.value)
     assert (
         f"ssh-keygen -R {INSTANCE} -f {known_hosts_path(tmp_path)}"
         in refusal.value.recovery
